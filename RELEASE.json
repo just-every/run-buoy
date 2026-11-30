@@ -1,10 +1,8 @@
 {
-  "version": "0.1.5",
-  "publicReleaseNotes": "Buoy 0.1.5 opens the hosted demo with sample renewal data, updates the Business agent door on Run Edit Run 0.2.144, and supports deployment with outbound email turned off and owner sign-in through rer signin.",
-  "migrations": [
-    "migrations/core/0081_agent_door_relay.sql"
-  ],
+  "version": "0.1.6",
+  "publicReleaseNotes": "Buoy 0.1.6 takes Run Edit Run relay mail from the deploy env file. It pins rer 0.2.144.\n\nA sender from a Run Edit Run Business (`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private `MAIL_API_KEY`) goes into the private `--env-file` as it is and is bound to the Worker; before, `MAIL_RELAY_URL` was not bound, so sign-in mail failed after a deploy that looked healthy. Other providers are unchanged.\n\nThere are no migrations. A redeploy keeps the Worker's held key and sender. To move an existing Worker to the relay, run `rer deploy --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY` once.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up and exercise a restored copy first. Update to v0.1.5 and run pnpm install --frozen-lockfile, then rer setup locally or rer deploy --environment <name> hosted with the same environment to apply the additive relay migration. Use the pinned Run Edit Run 0.2.144 toolchain. Deployments with MAIL_PROVIDER=none use rer signin for owner access.",
-  "previousVersion": "0.1.4"
+  "agentUpdateInstructions": "Update Buoy 0.1.5 in place with the pinned rer 0.2.144; there are no migrations and no data change. A Run Edit Run Business sender's settings go into the deploy env file unchanged.",
+  "previousVersion": "0.1.5"
 }
