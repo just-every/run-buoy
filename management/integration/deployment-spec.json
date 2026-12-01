@@ -526,8 +526,8 @@
     {
       "binding": "DB",
       "name": "0082_buoy_renewal_readiness.sql",
-      "sha256": "f6fe9e4a8769c96e89819845fcb7e6f8322b0fc8e8ae5a2230d4205ac2a525f3",
-      "sql": "-- Move the untouched default to the readiness window. Keep explicitly saved settings.\nUPDATE buoy_renewal_settings\nSET document=json_set(document,'$.leadDays',120),revision=lower(hex(randomblob(16)))\nWHERE singleton=1 AND revision='initial';\n"
+      "sha256": "fb348981f0961e5f191b994760a7023ca05844c484545335c27f55c7f4055427",
+      "sql": "-- Move the untouched default to the readiness window. Keep explicitly saved settings.\n-- Archive restore recognizes a fresh destination by replaying its seeded rows.\nUPDATE buoy_renewal_settings\nSET document=json_set(document,'$.leadDays',120),revision='readiness-default'\nWHERE singleton=1 AND revision='initial';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

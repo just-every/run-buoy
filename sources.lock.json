@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7e3ec9253bc81085d2175bb3a3e158de47925d562e32f91fa3c9443db5f52651",
+      "sha256": "6a27ca706e10731910c8d385016983f87496c4ea17dd48f521d7669e50ca87da",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -684,7 +684,7 @@
       "executable": false
     },
     "migrations/core/0082_buoy_renewal_readiness.sql": {
-      "sha256": "f6fe9e4a8769c96e89819845fcb7e6f8322b0fc8e8ae5a2230d4205ac2a525f3",
+      "sha256": "fb348981f0961e5f191b994760a7023ca05844c484545335c27f55c7f4055427",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -5512,7 +5512,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "226e8c612541d4b08f1e21513e3c118ec057b2d92490bcd9bca5107ac68a7697",
       "executable": false
     },
     "tests/portal-browser.mjs": {
