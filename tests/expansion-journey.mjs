@@ -77,6 +77,7 @@ export async function expansionJourney({browser} = {}) {
   assert.ok(html.includes('href="/app/notifications#notice-' + alert.id + '"'))
 
   const edit = {revision: opportunity.revision, stage: 'qualified', expectedArrMinor: 3600000}
+  const outboundBeforeEdit = app.outbound.length
   const submitted = await app.dispatch(new Request(app.origin + page, {
    method: 'POST', headers: {cookie: member, origin: app.origin},
    body: new URLSearchParams({action: 'expansion-edit', expansionId: opportunity.id, ...edit}),
@@ -84,6 +85,7 @@ export async function expansionJourney({browser} = {}) {
   assert.equal(submitted.status, 303, await submitted.clone().text())
   const saved = await app.request(submitted.headers.get('location'), {cookie: member})
   assert.match(await saved.text(), /Qualified · \$36,000 USD expected ARR/)
+  assert.equal(app.outbound.length, outboundBeforeEdit, 'Editing an estimate has no outbound effects')
   assert.equal((await app.request(apiPath, {method: 'PUT', cookie: member, body: edit})).status, 409)
 
   await sdk.track(crossing)
