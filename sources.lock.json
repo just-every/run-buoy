@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "559e3605bebfd90291bd914180bd639f52c7a9f56ff5e09746b146d308de1702",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "639e0fb0d6c2d8f6c48b8248abbd6bf7dd2ee51ecb42f370e976796e43ee4dd7",
       "executable": false
     },
     "DEMO.md": {
@@ -136,7 +136,7 @@
       "executable": false
     },
     "docs/accounts.md": {
-      "sha256": "045023562dd063ede6050d93d3c82bd45ba3c2904a9c70878a8f8bc50983452e",
+      "sha256": "b159e6afbad7d24d43b6d9b8d0edffe642ebe8d9512b8e2341c76191e5623134",
       "executable": false
     },
     "docs/adoption.md": {
@@ -1776,7 +1776,7 @@
       "executable": false
     },
     "src/buoy/activity.ts": {
-      "sha256": "f5dcf90350849ee2c6e173d861510f038fbc79cedab992be935d99c01408c612",
+      "sha256": "4cb4a9cf07e7eb3aa6a716ef7dcb421036944082ba9e19e22170856c43431a3a",
       "executable": false
     },
     "src/buoy/adoption/consumers-alerts.ts": {
@@ -2544,7 +2544,7 @@
       "executable": false
     },
     "src/buoy/ui/account.ts": {
-      "sha256": "2a57e368763146b3bd67f2fde7666a4277bd6002dd3c1624e326d5cc4f5a0f03",
+      "sha256": "191743ea9b280f23bf19c2f150d340dce416dc56f3f5f5e2b09dcd6d4c4e56de",
       "executable": false
     },
     "src/buoy/ui/actions.ts": {
@@ -2584,7 +2584,7 @@
       "executable": false
     },
     "src/buoy/ui/billing.ts": {
-      "sha256": "c23401bc7025064b3e3f8c6d78821baafabf0da079b3cc5633e21e481e661e35",
+      "sha256": "44631145c0f1c4682abf754a5ff3a016f18990bc3218fb069b938a8099ed81d8",
       "executable": false
     },
     "src/buoy/ui/browser.ts": {
@@ -2648,7 +2648,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "68957db4db08705e4c1ee2080406b6e71f15a9af5414ae623596fd6132a2382c",
+      "sha256": "2be040bf044193ae5dca7806121fd695fb28834f1ace42c3e6781942b2fe6fe6",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -5264,7 +5264,7 @@
       "executable": false
     },
     "tests/billing-journey.mjs": {
-      "sha256": "c98c0075a649cf9910ca40d24e66dd21c9f23322c0deb54f75c4053f323d3080",
+      "sha256": "23fef25a2f53710653308c93a27896e3b5e0fec275b7fbac52189a98bb0f0eb7",
       "executable": false
     },
     "tests/billing-portability.mjs": {

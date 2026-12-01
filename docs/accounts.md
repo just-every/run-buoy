@@ -104,9 +104,12 @@ accounts remain detached with their IDs and record kinds preserved; reattach the
 explicitly. A product relationship is never silently converted or erased with its
 parent. Erased-parent source history is withdrawn.
 
-**Current record activity** links native sources in observation/action order,
-newest first, with stable pages. Connected mailbox, meeting, CRM and support
-history remains unfinished; the current feed does not claim a connected timeline.
+The **Account activity timeline** combines native activity and dated support
+observations with Stripe test-mode invoices and payments. Filter by kind, source
+or customer person. Entries show the newest dates first. Repeated Stripe syncs
+show each provider record once, on its original creation date, with a link to
+the latest retained copy. Support links open the exact dated observation.
+Stripe source records are available to owners and administrators.
 
 Proposals on a parent also bind its current subtree source revisions and UTC
 evidence day. A changed child source refuses stale approval even when the

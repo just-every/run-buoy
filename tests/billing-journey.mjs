@@ -33,11 +33,11 @@ export function billingSource({now=Date.now()}={}){
   }
   if(url.pathname==='/v1/invoices'){
    if(customer!==c1)return list([])
-   const invoice={id:'synthetic-buoy-601',object:'invoice',livemode:false,customer,currency:'usd',status:'open',amount_due:8500,amount_paid:source.paymentFailed?0:1000,amount_remaining:source.paymentFailed?8500:7500,due_date:baseTime-86400,attempted:true,attempt_count:1,payment_intent:'synthetic-buoy-701',created:baseTime}
-   const paid={...invoice,id:'synthetic-buoy-602',status:'paid',amount_paid:1000,amount_remaining:0,amount_due:1000,attempted:true,payment_intent:'synthetic-buoy-702'}
+   const invoice={id:'synthetic-buoy-601',object:'invoice',livemode:false,customer,currency:'usd',status:'open',amount_due:8500,amount_paid:source.paymentFailed?0:1000,amount_remaining:source.paymentFailed?8500:7500,due_date:baseTime-86400,attempted:true,attempt_count:1,payment_intent:'synthetic-buoy-701',created:baseTime-3*86400}
+   const paid={...invoice,id:'synthetic-buoy-602',status:'paid',amount_paid:1000,amount_remaining:0,amount_due:1000,attempted:true,payment_intent:'synthetic-buoy-702',created:baseTime-5*86400}
    return source.pages?(url.searchParams.has('starting_after')?list([paid]):list([invoice],true)):list([invoice,paid])
   }
-  if(url.pathname==='/v1/payment_intents')return list(customer===c1?[{id:'synthetic-buoy-701',object:'payment_intent',livemode:false,customer,currency:'usd',amount:8500,amount_received:source.paymentFailed?0:1000,status:source.paymentFailed?'requires_payment_method':'processing',last_payment_error:source.paymentFailed?{code:'card_declined'}:null,created:baseTime},{id:'synthetic-buoy-702',object:'payment_intent',livemode:false,customer,currency:'usd',amount:1000,amount_received:1000,status:'succeeded',last_payment_error:null,created:baseTime}]:[])
+  if(url.pathname==='/v1/payment_intents')return list(customer===c1?[{id:'synthetic-buoy-701',object:'payment_intent',livemode:false,customer,currency:'usd',amount:8500,amount_received:source.paymentFailed?0:1000,status:source.paymentFailed?'requires_payment_method':'processing',last_payment_error:source.paymentFailed?{code:'card_declined'}:null,created:baseTime},{id:'synthetic-buoy-702',object:'payment_intent',livemode:false,customer,currency:'usd',amount:1000,amount_received:1000,status:'succeeded',last_payment_error:null,created:baseTime-4*86400}]:[])
   if(url.pathname==='/v1/charges')return list(customer===c1?[{id:'synthetic-buoy-801',object:'charge',livemode:false,customer}]:[])
   if(url.pathname.startsWith('/v1/charges/'))return Response.json({id:url.pathname.split('/').at(-1),object:'charge',livemode:false,customer:c1})
   if(url.pathname==='/v1/refunds')return list([{id:'synthetic-buoy-901',object:'refund',charge:'synthetic-buoy-801',currency:'usd',amount:200,status:'succeeded',created:baseTime}])
@@ -46,12 +46,61 @@ export function billingSource({now=Date.now()}={}){
  }
  return source
 }
+
+async function billingTimeline(app,api,accountId,otherId,member,sync,expected){
+ const activity='/accounts/'+accountId+'/activity',page='/app/accounts/'+accountId
+ const read=(filters={})=>api(activity+'?'+new URLSearchParams(filters))
+ const kinds=['invoice','payment','support-observation']
+ const timeline=async()=> (await read()).records.filter(record=>kinds.includes(record.kind))
+ const olderLink=(await timeline()).find(record=>record.kind==='invoice').href
+ await sync()
+ const records=await timeline()
+ assert.deepEqual(records.map(record=>record.reference),expected,'Two complete Stripe syncs leave one entry per record in date order alongside support history')
+ assert.equal(new Set(records.map(record=>record.id)).size,expected.length)
+ assert.ok(records.every((record,index)=>index===0||records[index-1].occurredAt>record.occurredAt))
+ assert.deepEqual((await read({source:'stripe-test'})).records,records.filter(record=>record.source==='stripe-test'))
+ assert.deepEqual((await read({source:'recorded-support'})).records,records.filter(record=>record.kind==='support-observation'))
+ for(const kind of kinds) assert.deepEqual((await read({kind})).records,records.filter(record=>record.kind===kind))
+ assert.deepEqual((await read({kind:'invoice',source:'recorded-support'})).records,[])
+ const firstPage=await read({source:'stripe-test',limit:'2'})
+ assert.ok(firstPage.nextCursor)
+ assert.deepEqual([...firstPage.records,...(await read({source:'stripe-test',limit:'2',cursor:firstPage.nextCursor})).records],records.filter(record=>record.source==='stripe-test'))
+ assert.ok((await api('/accounts/'+otherId+'/activity')).records.every(record=>!records.some(row=>row.reference===record.reference)))
+ assert.deepEqual((await api(activity+'?source=stripe-test','GET',undefined,200,{cookie:member})).records,[])
+ assert.equal((await app.request('/api/buoy'+activity)).status,401)
+
+ const html=async(path,cookie=app.cookie)=>{const response=await app.request(path,{cookie});assert.equal(response.status,200);return response.text()}
+ const panel=(document,id)=>document.match(new RegExp(`<section[^>]* id="${id}">([\\s\\S]*?)</section>`))?.[1]??''
+ const rendered=panel(await html(page),'record-activity')
+ let position=-1
+ for(const record of records){
+  const href=record.href.replaceAll('&','&amp;'),index=rendered.indexOf(`href="${href}"`)
+  assert.ok(index>position,'Rendered timeline links are in date order');position=index
+  assert.equal(rendered.indexOf(`href="${href}"`,index+1),-1,'Each retained source is linked once')
+  const url=new URL(href.replaceAll('&amp;','&'),app.origin)
+  const source=panel(await html(url.pathname+url.search),url.hash.slice(1))
+  assert.ok(source.includes(record.reference));assert.ok(source.includes(record.occurredAt))
+ }
+ assert.ok(panel(await html(olderLink),'stripe-source-record').includes('synthetic-buoy-601'),'The first sync’s source link still opens its retained snapshot')
+ const filtered=panel(await html(page+'?activityKind=payment&activitySource=stripe-test'),'record-activity')
+ assert.match(filtered,/<option value="payment" selected>/)
+ assert.match(filtered,/<option value="stripe-test" selected>/)
+ assert.match(filtered,/Showing 2 matching activity entries/)
+ assert.doesNotMatch(filtered,/Stripe invoice |Support observation<\/a>/)
+ const supportLink=records.find(record=>record.kind==='support-observation').href
+ assert.ok(!panel(await html(supportLink.replace(accountId,otherId)),'retained-support-observation'),'Support links cannot read another account’s observation')
+ console.log('ACCOUNT-002 Worker: repeated sync, dated support history, kind/source filters, pagination, account isolation and rendered evidence links passed.')
+}
+
 export async function billingJourney(app,source){
  const call=(path,method='GET',body,extra={})=>app.request('/api/buoy'+path,{cookie:app.cookie,method,body,...extra})
  const api=async(path,method='GET',body,status=200,extra={})=>{const r=await call(path,method,body,extra);assert.equal(r.status,status,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
  const state=()=>api('/billing'),on=new Date().toISOString().slice(0,10),future=n=>new Date(Date.parse(on)+n*86400000).toISOString().slice(0,10)
- const account=async(id,name)=>api('/accounts','POST',{id,name,renewalDate:future(365),noticeDays:30,renewalEvidence:'Customer-approved order',billing:null,support:null},201)
- const a1=await account('synthetic-buoy-11','Monthly Stripe customer'),a2=await account('synthetic-buoy-12','Annual Stripe customer'),a3=await account('synthetic-buoy-13','Unmapped account')
+ const support=(days,reference)=>({observedAt:future(days),reference,openTickets:2,urgentTickets:0})
+ const earlierSupport=support(-7,'Earlier support review'),recentSupport=support(-2,'Recent support review')
+ const account=async(id,name,support=null)=>api('/accounts','POST',{id,name,renewalDate:future(365),noticeDays:30,renewalEvidence:'Customer-approved order',billing:null,support},201)
+ const a1=await account('synthetic-buoy-11','Monthly Stripe customer',earlierSupport),a2=await account('synthetic-buoy-12','Annual Stripe customer',support(-1,'Other account support')),a3=await account('synthetic-buoy-13','Unmapped account')
+ await api('/accounts/'+a1.id,'PUT',{...a1,support:recentSupport})
  const connection=await api('/connections','POST',{name:'Stripe billing sandbox',key:billingFixtureKey},201),base='/billing/'+connection.id
  await api(base+'/settings','PUT',{staleDays:30});await api(base+'/webhook-secret','PUT',{secret:billingWebhookSecret})
  assert.equal((await app.request('/api/buoy/billing')).status,401)
@@ -68,6 +117,9 @@ export async function billingJourney(app,source){
  assert.deepEqual((await state()).bindings,before.bindings,'Preview never binds or attributes an account')
  await api(base+'/bindings','POST',{token:preview.token},403,{cookie:member})
  await api(base+'/bindings','POST',{token:preview.token},201)
+ const sync=async()=>{const run=await api(base+'/sync','POST',{});assert.equal(run.status,'succeeded',run.error);return run}
+ await sync()
+ await billingTimeline(app,api,a1.id,a2.id,member,sync,['synthetic-buoy-701',recentSupport.reference,'synthetic-buoy-601','synthetic-buoy-702','synthetic-buoy-602',earlierSupport.reference])
  for(const [customerId,accountId]of [[c2,a2.id]]){const p=await api(base+'/bindings/preview','POST',{customerId,accountId});await api(base+'/bindings','POST',{token:p.token},201)}
  await api(base+'/bindings/preview','POST',{customerId:c1,accountId:a3.id},409)
  await api(base+'/bindings/preview','POST',{customerId:c3,accountId:'synthetic-buoy-missing'},404)
@@ -75,7 +127,6 @@ export async function billingJourney(app,source){
  await api('/accounts/'+a3.id,'PUT',{...a3,name:'Unmapped account revised'})
  await api(base+'/bindings','POST',{token:stalePreview.token},409)
  const read=id=>(async()=>{const s=await state(),r=s.observations.find(r=>r.accountId===id);assert.ok(r,'Complete source observation for '+id);return r})()
- const sync=async()=>{const run=await api(base+'/sync','POST',{});assert.equal(run.status,'succeeded',run.error);return run}
  await sync();await sync()
  let first=await read(a1.id),annual=await read(a2.id)
  assert.equal(first.document.revenue[0].arr.roundedMinor,2500*3*12);assert.equal(first.document.revenue[0].mrr.roundedMinor,2500*3)

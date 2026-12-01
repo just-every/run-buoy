@@ -1,4 +1,5 @@
 import {scorecardBreakdown} from './scorecards';
+import type {accountActivity} from '../activity';
 import {importedJourneys} from './imported-journeys';
 import {importedHealth} from './imported-health';
 import { accountForm } from './account-form';
@@ -10,6 +11,21 @@ import type { View } from './work';
 
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const select = (name: string, label: string, options: string[], chosen: string, prompt: string) => `<label>${escape(label)}<select name="${name}" required><option value="">${escape(prompt)}</option>${options.map(option => `<option value="${option}"${chosen === option ? ' selected' : ''}>${capital(option)}</option>`).join('')}</select></label>`;
+
+export function accountActivityPanel(activity: Awaited<ReturnType<typeof accountActivity>>, people: {id: string; name: string}[], query: URLSearchParams) {
+  const base = `/app/accounts/${pathId(activity.accountId)}`;
+  const filter = (key: string, label: string, choices: {id: string; name: string}[]) =>
+    `<label>${escape(label)}<select aria-label="${escape(label)}" name="${escape(key)}"><option value="">All</option>${choices.map(choice => `<option value="${escape(choice.id)}"${query.get(key) === choice.id ? ' selected' : ''}>${escape(choice.name)}</option>`).join('')}</select></label>`;
+  const {kinds, sources} = activity.filters;
+  const filters = `<form method="get" action="${base}#record-activity">${filter('activityKind', 'Activity kind', kinds)}${filter('activityPerson', 'Customer person', people)}${filter('activitySource', 'Activity source', sources)}${button('Filter record activity')}</form>`;
+  const entries = activity.records.map(record => `<li class="record"><h3><a href="${escape(record.href)}">${escape(record.title)}</a></h3><p>${escape(kinds.find(kind => kind.id === record.kind)?.name ?? record.kind)} · ${escape(record.occurredAt)}${record.occurredAt.length === 10 ? '' : ' UTC'}</p><p>Source: ${escape(sources.find(source => source.id === record.source)?.name ?? 'Earlier product source')} · Reference: ${escape(record.reference)}</p></li>`).join('');
+  const nextQuery = new URLSearchParams(query);
+  if (activity.nextCursor) nextQuery.set('activityCursor', activity.nextCursor);
+  const earlier = activity.nextCursor ? `<p><a href="${base}?${escape(nextQuery.toString())}#record-activity">Earlier record activity</a></p>` : '';
+  const support = activity.supportObservation;
+  const evidence = support ? section('Retained support observation', `<dl><dt>Observed (UTC)</dt><dd>${escape(support.observedAt)}</dd><dt>Reference</dt><dd>${escape(support.reference)}</dd><dt>Open tickets</dt><dd>${escape(support.openTickets)}</dd><dt>Urgent tickets</dt><dd>${escape(support.urgentTickets)}</dd></dl><p><a href="${base}#record-activity">Back to account activity</a></p>`, 'retained-support-observation') : '';
+  return evidence + section('Account activity timeline', `<p>${escape(activity.interpretation)}</p>${filters}<p role="status">Showing ${activity.records.length} matching activity ${activity.records.length === 1 ? 'entry' : 'entries'}.</p><ol class="journal">${entries}</ol>${earlier}`, 'record-activity');
+}
 
 export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string): View {
   const base = `/app/accounts/${pathId(account.id)}`;

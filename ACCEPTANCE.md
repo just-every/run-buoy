@@ -147,8 +147,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Connect a CRM, a billing source, a support source and an inbox in a test workspace, generate one record of each kind, and open the account timeline; every entry appears once, in order, with a working source link, and filters return only the chosen kinds.
 
-**Evidence.** `src/buoy/ui/account.ts`; `src/buoy/core.ts`; `src/buoy/usage/read.ts`; `src/buoy/inapp/`; `tests/usage-journey.mjs`; `tests/inapp-journey.mjs`; `tests/inapp-browser.mjs`; `src/buoy/activity.ts`; `tests/hierarchy-journey.mjs`
-**Gap.** Connected CRM/billing/support/inbox/calendar account/contact timelines, notes with mentions/attachments and the original multi-source acceptance remain unproved. Native source/person/kind filtering now exists for attributed current records; this is not a connected timeline.
+**Evidence.** `src/buoy/ui/account.ts`; `src/buoy/core.ts`; `src/buoy/usage/read.ts`; `src/buoy/inapp/`; `tests/usage-journey.mjs`; `tests/inapp-journey.mjs`; `tests/inapp-browser.mjs`; `src/buoy/activity.ts`; `src/buoy/ui/billing.ts`; `tests/hierarchy-journey.mjs`; `tests/billing-journey.mjs`
+**Gap.** The account timeline includes Stripe test-mode invoices and payments and dated support observations with kind and source filters and retained evidence links. Connected CRM, support, inbox and calendar records, contact timelines, notes with mentions and attachments, and the full multi-source acceptance remain unproved.
 
 #### ACCOUNT-003 — Workspaces, lists and saved views
 
