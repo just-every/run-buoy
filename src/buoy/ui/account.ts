@@ -1,5 +1,6 @@
 import {scorecardBreakdown} from './scorecards';
 import type {accountActivity} from '../activity';
+import {healthHistoryPanel, type HealthHistory} from './health-history';
 import {importedJourneys} from './imported-journeys';
 import {importedHealth} from './imported-health';
 import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues';
@@ -99,7 +100,8 @@ export function accountActivityPanel(activity: Awaited<ReturnType<typeof account
   return evidence + section('Account activity timeline', `<p>${escape(activity.interpretation)}</p>${filters}<p role="status">Showing ${activity.records.length} matching activity ${activity.records.length === 1 ? 'entry' : 'entries'}.</p><ol class="journal">${entries}</ol>${earlier}`, 'record-activity');
 }
 
-export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[], risks: RiskChecklist, customObjects: AccountCustomObjects): View {
+export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[], risks: RiskChecklist, customObjects: AccountCustomObjects,
+  history: { data?: HealthHistory; before: string | null; selection: string | null }): View {
   const base = `/app/accounts/${pathId(account.id)}`;
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
   const mine = (action: string) => values?.action === action;
@@ -156,6 +158,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
     state.operator.role === 'owner' ? disclosure('Delete account', 'Removes this account’s domain records.', `<p>Deleting this account removes its domain records. Export a backup first if they need to be retained.</p>${form('delete', base, hidden('action', 'delete') + field('confirmation', `Type ${account.name} to confirm deletion`, mine('delete') ? v('confirmation') : '', 'text', true, 'autocomplete="off"') + button('Delete account', true))}`, 'delete-account', mine('delete'), 'danger') : '',
   ].join('');
 
-  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
+  const historyPanel = healthHistoryPanel(base, history.data, history.before, history.selection);
+  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${historyPanel}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
   return { head, body:body+customObjectPanel(account.id,customObjects,canManage(state),values), style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
 }

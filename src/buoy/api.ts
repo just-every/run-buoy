@@ -39,6 +39,7 @@ import {invitationOutbox,inviteContact} from './surveys/invitations'
 import {resolveRevenueReconciliation} from './revenue/reconciliation'
 import {revenueState,saveContract} from './revenue'
 import {scorecardState,previewScorecard,publishScorecard,recalculateScorecards} from './scorecards'
+import {accountScorecardHistory} from './scorecards/history'
 import {search} from './search'
 import {consumerState,saveConsumer} from './adoption/consumers'
 import {recordAdoptionAlerts} from './adoption/consumers-alerts'
@@ -272,6 +273,8 @@ buoyApi.post('/api/buoy/accounts/:id/risks/:riskId/discard', async c => {
  return c.json(await discardRiskDraft(c.env.DB, c.get('actor'), c.req.param('id'), c.req.param('riskId')))
 })
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
+buoyApi.get('/api/buoy/accounts/:id/health/history', async c => c.json(await accountScorecardHistory(
+ c.env.DB, c.get('actor'), c.req.param('id'), c.req.query('before') ?? null, c.req.query('calculation') ?? null)))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.
 buoyApi.put('/api/buoy/accounts/:id/owner', async c => c.json(await assignAccount(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))

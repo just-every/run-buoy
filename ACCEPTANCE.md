@@ -539,8 +539,9 @@ Core · target · **done**
 
 **Acceptance.**
 1. Build a scorecard with five measures and segment-specific weights, preview it, publish it, then change a source value and remove a source; the changed account rescores within five minutes of the source change, an unchanged account shows a recalculation timestamp no older than an hour, every account shows a score with its measure breakdown and sources, history shows the change of version, and the missing source is reweighted or shown as unknown exactly as configured.
+2. Drive one account from 82 to 54 to 79. On its account page, select the drop and see the changed measures compared with the preceding retained calculation, the sources and freshness recorded for both calculations, and the scorecard version used.
 
-**Evidence.** `src/buoy/scorecards/`; `src/buoy/scorecard-health.ts`; `src/buoy/ui/scorecards.ts`; `migrations/core/0041_buoy_scorecards.sql`; `tests/health-scorecard-journey.mjs`; `tests/health-scorecard-browser.mjs`; `tests/portable.mjs`; `tests/revenue-health-journey.mjs`; `tests/revenue-health-browser.mjs`; `tests/survey-scorecard-journey.mjs`; `tests/related-health-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/scorecard-custody-journey.mjs`
+**Evidence.** `src/buoy/scorecards/`; `src/buoy/scorecard-health.ts`; `src/buoy/ui/scorecards.ts`; `src/buoy/ui/account.ts`; `migrations/core/0041_buoy_scorecards.sql`; `tests/health-scorecard-journey.mjs`; `tests/health-scorecard-browser.mjs`; `tests/health-history-browser.mjs`; `tests/portable.mjs`; `tests/revenue-health-journey.mjs`; `tests/revenue-health-browser.mjs`; `tests/survey-scorecard-journey.mjs`; `tests/related-health-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/scorecard-custody-journey.mjs`
 **Gap.** None.
 
 #### HEALTH-002 — CSM sentiment and manual measures

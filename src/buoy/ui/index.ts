@@ -50,6 +50,7 @@ import {localNps} from '../surveys/invitations';
 import { auditPage, type AuditPage } from './audit';
 import { accountActivityPanel, accountPage } from './account';
 import type { riskChecklist } from '../risk-evidence';
+import type { HealthHistory } from './health-history';
 import { ApiError, apiCall, mutate } from './actions';
 import { escape, section } from './html';
 import { backupsPage, importsPage, importsStyle } from './imports';
@@ -199,10 +200,20 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   } else if (path === '/app/backups') {
     title = 'Backups'; body = backupsPage(state.operator.role === 'owner');
   } else if (account) {
+    const before = url.searchParams.get('healthBefore'), selection = url.searchParams.get('healthCalculation');
+    const historyQuery = new URLSearchParams();
+    if (before !== null) historyQuery.set('before', before);
+    if (selection !== null) historyQuery.set('calculation', selection);
+    let history: HealthHistory | undefined;
+    try {
+      history = await apiCall<HealthHistory>(api, request, `/api/buoy/accounts/${encodeURIComponent(account.id)}/health/history?${historyQuery}`);
+    } catch (caught) {
+      if (!(caught instanceof ApiError)) throw caught;
+    }
     const customObjects=await apiCall<Awaited<ReturnType<typeof accountCustomObjects>>>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/custom-objects');
     const risks = await apiCall<Awaited<ReturnType<typeof riskChecklist>>>(api, request, `/api/buoy/accounts/${encodeURIComponent(account.id)}/risks`);
     const issues=await apiCall<LinkedIssue[]>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/issues');
-    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today, issues, risks, customObjects));
+    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today, issues, risks, customObjects, {data: history, before, selection}));
     if(canManage(state)){
       const onboarding=await apiCall<OnboardingState>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/onboarding');
       body='<p><a href="#onboarding">Onboarding projects</a></p>'+body+onboardingPanel(onboarding,account.id,state.operator.role==='owner',fields);
