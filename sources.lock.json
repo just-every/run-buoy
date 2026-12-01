@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5a5f34ec486d77ad07d372da051a21f58495d26803bcb9af847bb4a080e3587c",
+      "sha256": "290bf82aa03eab0084233ae8fe5adce4994fc55d94b806fac7daca33bc6659bf",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d3c635520ccb90fe69e64b3567f19824881e52b0a3bca664acb36e036268cff0",
+      "sha256": "e6b3fc38d067b5417a96c4c292d7a938a04da83ac9b0173de396376161728d32",
       "executable": false
     },
     "DEMO.md": {
@@ -2244,7 +2244,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "d0f53441572357bc0ad205a47853779db3e5c0eefcda2dd67ec53db6506ea2cf",
+      "sha256": "5c32fb63d571b2882da9d88bd814a737285123bbd8bc504c1b93bcf9901bf525",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -2508,7 +2508,7 @@
       "executable": false
     },
     "src/buoy/surveys/invitations.ts": {
-      "sha256": "e305fe0ca888453dbf6cb855a9b302e4f95312bb0ed4c11580ae1abbf852f20d",
+      "sha256": "789c65bf19e7efed954fa080d513bc907f92dae7ce9de2434e1c38c014b2b0c0",
       "executable": false
     },
     "src/buoy/surveys/model.ts": {
@@ -5648,7 +5648,7 @@
       "executable": false
     },
     "tests/survey-invitations.mjs": {
-      "sha256": "525f9f87a5a9af6199276e3f1d5672cd828a7aa1ba4a6c29c9ca12e90b9777e0",
+      "sha256": "635b9ff992097d487949bd84b91e4ce326741a02623d4cfac803bcacca58e8b9",
       "executable": false
     },
     "tests/survey-scorecard-browser.mjs": {

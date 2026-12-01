@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import test from 'node:test'
 import {playFixture} from './play-fixture.mjs'
 
@@ -35,6 +36,9 @@ test('EMAIL-002 local survey invitations honor opt-out after the 90-day cooldown
   }))
 
   assert.equal((await app.request('/api/buoy' + path, {method: 'POST', body: avery})).status, 401)
+  assert.equal((await app.request('/api/buoy' + path, {
+   method: 'POST', cookie: app.cookie, body: avery, headers: {origin: 'https://another-company.example.test'},
+  })).status, 403)
   assert.equal((await app.request('/api/buoy' + path, {method: 'POST', cookie: app.cookie, body: body(other, avery.email, 'Wrong account')})).status, 409)
   assert.match(await (await app.request(staffPage, {cookie: app.cookie})).text(), /Queue local invitation/)
   const form = new URLSearchParams({
@@ -93,6 +97,67 @@ test('EMAIL-002 local survey invitations honor opt-out after the 90-day cooldown
   assert.match(page, /Follow-up relationship survey · Avery Optout<\/h3>\s*<p>Skipped · Recipient opted out/)
   assert.match(page, /Follow-up relationship survey · Morgan Eligible<\/h3>\s*<p>Captured in local outbox/)
   assert.doesNotMatch(page, /Avery Duplicate/)
+
+  const legacyDigest = createHash('sha256').update('legacy@example.test').digest('hex')
+  await app.db.prepare('INSERT INTO buoy_survey_opt_outs(recipient_key,opted_out_at) VALUES(?,?)')
+   .bind('email:' + legacyDigest, instant).run()
+  assert.equal((await invite(body(other, 'legacy@example.test', laterSurvey), otherPath)).status, 'opted-out')
+  const mailbox = await app.db.prepare("SELECT recipient_key FROM buoy_survey_opt_outs WHERE recipient_key LIKE 'email:hmac:%'").first()
+  assert.ok(/^email:hmac:[a-f0-9]{64}$/.test(mailbox?.recipient_key), 'New mailbox suppression is keyed to the installation')
+
+  const [followUp] = await outbox()
+  const followUpLink = new URL(followUp.headers['List-Unsubscribe'].slice(1, -1))
+  assert.equal((await post(followUpLink.pathname, oneClick)).status, 200)
+  const personId = '/customer-people/' + eligible.id + '/privacy/'
+  const {revision} = (await api('/customer-people')).records.find(person => person.id === eligible.id)
+  const request = {
+   revision, confirmation: 'Morgan Eligible',
+   request: {verificationMethod: 'verified-offline', receivedDate: new Date(instant).toISOString().slice(0, 10), requesterReference: crypto.randomUUID()},
+  }
+  const exported = await api(personId + 'export', 'POST', request)
+  assert.deepEqual(exported.records.surveyInvitations.map(attempt => attempt.status).sort(), ['captured', 'captured', 'cooldown'])
+  assert.equal(exported.records.surveyOptOuts.length, 1)
+  assert.equal(exported.records.surveyMailboxOptOuts.length, 1)
+  assert.deepEqual(exported.records.surveyLocalMail.map(message => message.recipient), [morgan.email])
+  assert.ok(!JSON.stringify(exported).includes(followUpLink.pathname), 'Contact export excludes the unsubscribe capability')
+  const {fingerprint} = await api(personId + 'preview', 'POST', {revision, emails: []})
+  const erased = await api(personId + 'erase', 'POST', {...request, fingerprint})
+  assert.equal(erased.receipt.outcome, 'erased')
+  assert.deepEqual(await outbox(), [])
+  assert.equal((await post(followUpLink.pathname, oneClick)).status, 404)
+  assert.equal((await invite(body(other, morgan.email, laterSurvey), otherPath)).status, 'opted-out',
+   'Erasing a contact keeps mailbox consent for duplicate records')
+
+  const otherAttempt = await invite(body(other, 'different@example.test', laterSurvey), otherPath)
+  assert.equal(otherAttempt.status, 'captured')
+  const [otherEmail] = await outbox()
+  const otherLink = new URL(otherEmail.headers['List-Unsubscribe'].slice(1, -1))
+  assert.equal((await app.request('/api/buoy/accounts/' + otherAccount, {
+   method: 'DELETE', cookie: app.cookie, body: {confirmation: 'Playbook customer ' + otherAccount},
+  })).status, 200)
+  assert.deepEqual(await outbox(), [])
+  assert.equal((await post(otherLink.pathname, oneClick)).status, 404)
+
+  const separate = await playFixture({secure: false, bindings: () => ({MAIL_PROVIDER: 'development'})})
+  try {
+   const separateAccount = await separate.create('separate-company-customer')
+   const separateContact = await separate.api('/customer-people', 'POST', {
+    kind: 'contact', name: 'Other company contact', accountIds: [separateAccount], source: 'Separate installation directory',
+   })
+   const separatePath = '/accounts/' + separateAccount + '/survey-invitations'
+   const attempt = await separate.api(separatePath, 'POST', body(separateContact, avery.email, laterSurvey))
+   assert.equal(attempt.status, 'captured', 'Consent is scoped to one installation')
+   assert.equal((await separate.app.request(link.pathname)).status, 404)
+   const mail = await separate.app.db.prepare('SELECT message FROM rer_mail_development_outbox WHERE id=?').bind(attempt.id).first()
+   const message = JSON.parse(mail.message)
+   assert.equal(message.headers['List-Unsubscribe'], undefined, 'The mail header requires HTTPS')
+   const localLink = new URL(message.text.split('Unsubscribe from survey invitations: ')[1])
+   assert.equal(localLink.origin, separate.app.origin)
+   const response = await separate.app.dispatch(new Request(localLink, {method: 'POST', body: oneClick}))
+   assert.equal(response.status, 200)
+  } finally {
+   await separate.app.close()
+  }
   assert.equal(app.outbound.length, 0, 'Capturing local invitations never calls an external provider')
  } finally {
   await app.close()

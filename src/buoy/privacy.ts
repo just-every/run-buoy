@@ -21,6 +21,7 @@ const stores=[
  ['surveyResponses','buoy_survey_responses','person_id=?'],
  ['surveyInvitations','buoy_survey_invitations','person_id=?'],
  ['surveyOptOuts','buoy_survey_opt_outs','person_id=?'],
+ ['surveyMailboxOptOuts','buoy_survey_opt_outs',"recipient_key IN(SELECT 'email:'||i.recipient_hash FROM buoy_survey_invitations i WHERE i.person_id=?)"],
  ['portalEvents','buoy_portal_events','person_id=?'],
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],
@@ -142,8 +143,17 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
  statements.push(stmt(db,'INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
   stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),
   auditRecord(db,actor,action==='erased'&&held?'customer.erasure-held':'customer.'+action,receipt.subject),stmt(db,'DELETE FROM buoy_assertions'))
- await db.batch(statements)
- return action==='exported'?{receipt,format:'buoy-customer-export/v1',records:{...current.data,freeTextMatches:reviewed.matches}}: {receipt}
+ if(action==='erased'){
+  await db.batch(statements)
+  return {receipt}
+ }
+ // Export the envelope while it is in the outbox. Bodies and headers contain
+ // bearer links and are outside the retained customer record.
+ const results=await db.batch([...statements,stmt(db,`SELECT o.id,o.created_at AS capturedAt,
+  json_extract(o.message,'$.to[0]') AS recipient,json_extract(o.message,'$.subject') AS subject
+  FROM rer_mail_development_outbox o JOIN buoy_survey_invitations i ON i.id=o.id
+  WHERE i.person_id=? ORDER BY o.created_at,o.id`,personId)])
+ return {receipt,format:'buoy-customer-export/v1',records:{...current.data,surveyLocalMail:results.at(-1)!.results,freeTextMatches:reviewed.matches}}
 }
 export const privacyApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 privacyApi.get('/api/buoy/privacy/receipts',async c=>{const actor=c.get('actor');requirePerson(actor,true);const result=await c.env.DB.batch([owner(c.env.DB,actor),stmt(c.env.DB,'SELECT document FROM buoy_privacy_receipts ORDER BY recorded_at DESC,id'),stmt(c.env.DB,'DELETE FROM buoy_assertions')]);return c.json({receipts:result[1].results.map(r=>JSON.parse(String((r as {document:string}).document)))})})

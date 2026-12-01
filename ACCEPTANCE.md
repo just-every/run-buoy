@@ -92,7 +92,7 @@ Core · published · **done** · Cites BASE-DATA-003, BASE-DATA-006
 
 Core · published · **partial** · Cites BASE-DATA-001, BASE-BACKUP-001, BASE-SECRET-001, BASE-AGENT-004
 
-**Requirement.** Buoy archives carry native customer records and reviewed import custody. Destination authentication belongs to the new owner; agent tokens, connector credentials, outbox mail and installation settings confer no restored authority and are excluded. Archive volume follows SCALE-001.
+**Requirement.** Buoy archives carry native customer records and reviewed import custody, including survey invitation attempts and suppression. Destination authentication belongs to the new owner; agent tokens, connector credentials, outbox mail, survey unsubscribe links and installation settings confer no restored authority and are excluded. Archive volume follows SCALE-001.
 
 **Acceptance.**
 1. Export an installation with accounts, approved decisions, an agent token and an erased account; restore into an empty copy, then attempt a second restore and a damaged archive; state matches, the agent token is refused, the tombstone holds and both bad restores fail.
@@ -712,7 +712,7 @@ Core · target · **partial** · Rules D-3
 2. Queue local survey invitations for two contacts. Use one invitation’s unsubscribe action, advance beyond the 90-day cooldown and invite both again. The account shows which recipient opted out and the local outbox captures only the eligible recipient’s new invitation.
 
 **Evidence.** `src/buoy/surveys/invitations.ts`; `src/buoy/surveys/unsubscribe.ts`; `src/buoy/ui/surveys.ts`; `migrations/core/0082_buoy_survey_invitations.sql`; `tests/survey-invitations.mjs`
-**Gap.** Account staff can capture individual survey invitations in the local outbox and see opt-out skips. Recipient POSTs suppress the contact and normalized mailbox across the installation, including after cooldown. HTTPS invitations support the one-click mail headers. Live survey delivery needs the EMAIL-003 verified-domain path. Send windows, daily and mailbox caps, postal address, bounce and complaint intake, stop-on-reply and policy-authorized drafts remain open.
+**Gap.** Owners and admins can capture individual survey invitations in the local outbox. Staff can see opt-out skips. Recipient POSTs suppress the contact and normalized mailbox across the installation, including after cooldown. New mailbox suppression uses the installation replay key. The contact export includes invitation history, linked suppression and the retained local mail envelope. Erasure removes the contact history, local mail and links while preserving mailbox consent. HTTPS invitations support one-click mail headers. Live survey delivery needs the EMAIL-003 verified-domain path. Send windows, daily and mailbox caps, postal address, bounce and complaint intake, stop-on-reply and policy-authorized drafts remain open.
 
 #### EMAIL-003 — Journey sending provider and domain authentication
 
