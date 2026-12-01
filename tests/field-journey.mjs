@@ -135,4 +135,13 @@ export async function fieldJourney({call,json,request,cookie,member,account,sign
  assert.equal((await call('/accounts', 'POST', {...initial, name: 'Duplicate account', customFields: {plan: 'Enterprise'}})).status, 409)
  assert.equal((await call('/accounts/' + created.id, 'PUT', {...initial, revision: created.revision, customFields})).status, 400)
  assert.deepEqual(await read(), fieldsAfterCreate)
+
+ const report = await json(await call('/reports', 'POST', {spec: {
+  name: 'Accounts by plan', object: 'account', groupBy: 'custom.plan',
+  measure: 'count', operation: 'count', chart: 'table', segmentId: null,
+  rules: {match: 'all', conditions: []}, formula: null, sharedRoles: [],
+ }}), 201)
+ const csv = await call('/reports/' + report.id + '/export.csv')
+ assert.equal(csv.status, 200)
+ assert.match(await csv.text(), /"Accounts by plan","Starter","","1","0","1","accounts","count"/)
 }

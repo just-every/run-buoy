@@ -91,8 +91,9 @@ provider delivery or hosted acceptance.
    `src/branding.json` before `rer dev`. These are also the defaults for `APP_NAME`
    and `PRIMARY_COLOR` in `rer setup`, which writes the file when applying those
    answers. The installed lobby, sign-in, setup and signed-in app use that name
-   and accent. Set `purpose`, `tagline` and `footer` in
-   `src/buoy/customization.json` for the product description and signed-in footer.
+   and accent. Set `purpose` for the Accounts first-use checklist, `footer` for
+   the signed-in footer and `tagline` for public run-site metadata in
+   `src/buoy/customization.json`.
    `{deployment}` interpolates the application name in the purpose and footer.
    The public run site has additional Buoy-specific landing copy and guides in
    `src/site/` and `docs/`. The mark is in `public/brand/`.

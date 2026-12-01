@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "fb284c6aba2abec8231cacae74d06786678ef42508330da84c87770231285b9c",
+      "sha256": "eb15f673a44b88d207985f8a81eef4a27f1c0dd032a4e9f8bb85303d9d580992",
       "executable": false
     },
     "docs/outcomes.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "examples/kettle-and-crumb/README.md": {
-      "sha256": "b953ce852e1feadfb2e19f4d233123f61e89c9cdaa6fb1bbd8ca87bb08beeae1",
+      "sha256": "21200975f38d265e15b8f311ae24f0d31bb9f746f5429759e8a887626b50a2d7",
       "executable": false
     },
     "fixtures/move-in/accounts-synthetic.json": {
@@ -704,7 +704,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "e490715776dfdf968d2aaa47c1185b2bc91f9e54c20b51b46f62a8c66ecfcd71",
+      "sha256": "018f9647d597ef2c12a3d6f1eb2eb8bb7eb58820d7057bc8ae0a76ecda38c82b",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -1792,7 +1792,7 @@
       "executable": false
     },
     "src/buoy/accounts.ts": {
-      "sha256": "2eb13c1f00dd41d657d91f6e9f6671f94c655a4bd86e2b82e0e1bf56dce14a20",
+      "sha256": "e0bb6ec736a167882f57be55974c7e41127ac3360c6f73eb689b94da2fc62304",
       "executable": false
     },
     "src/buoy/activity.ts": {
@@ -2812,7 +2812,7 @@
       "executable": false
     },
     "src/buoy/ui/work.ts": {
-      "sha256": "c0f85e3581cf9c9882ce7f4b467beef515d1e62cee6ca404ff5dad8c27fadf82",
+      "sha256": "1fca72480934149d78daa8ebfc39bb691589f3a9e962d1e67a3f643ec56a4508",
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {
@@ -5388,7 +5388,7 @@
       "executable": false
     },
     "tests/field-journey.mjs": {
-      "sha256": "23ae483f0e2c0a26a22cd497602e7e124f7e8319c4b07d54bab8ec80df2bb0f5",
+      "sha256": "fbe0f892687cc9160938e098a13d7e990033a7cf148c6ed070e47a2ac2422df8",
       "executable": false
     },
     "tests/fields-browser.mjs": {

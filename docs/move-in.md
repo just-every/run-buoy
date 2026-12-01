@@ -8,6 +8,10 @@ The **Account, billing and support JSON v1** kit accepts one object with an `acc
 
 Each account requires `id`, `name`, `renewalDate`, `noticeDays`, `renewalEvidence`, `billing` and `support`. Stable, case-sensitive IDs contain 1–64 letters, digits, underscores or hyphens. Dates use real `YYYY-MM-DD` calendar dates. Notice days are a whole number from 0 to 3650.
 
+Snapshot review rejects unsupported properties, including `customFields` from
+the account creation API. Use an [installation archive](/docs/backups) to
+transfer existing Buoy custom field definitions, values and history.
+
 This is an explicitly synthetic shape example, for a deliberate trial only. Replace it with your own records for real use:
 
 ```json

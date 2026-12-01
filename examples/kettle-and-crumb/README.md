@@ -18,8 +18,9 @@ rer dev
 ```
 
 Open the private `RER_OPEN` link on the machine running Buoy and complete
-**Finish setup**. The lobby and sign-in show the bakery name and terracotta
-accent. The signed-in footer describes the wholesale workspace.
+**Finish setup**. The lobby, sign-in and signed-in app show the bakery name.
+Primary actions use terracotta. The first-use checklist and signed-in footer
+describe the wholesale workspace.
 
 ## Configure wholesale accounts
 
@@ -35,7 +36,10 @@ accent. The signed-in footer describes the wholesale workspace.
 3. Open **Accounts → Create account**. Create **Fernlight Café**, with renewal
    date **31 March 2027**, **30** days' notice and evidence reference
    `Wholesale supply agreement KC-017, clause 8`. Choose **North Shore** as the
-   delivery route. Return to **Accounts** to see the route under the café name.
+   delivery route. Include a support observation from eight days ago, with
+   reference `Dispatch issue log KC-017`, one open ticket and zero urgent tickets.
+   Return to **Accounts** to see the route under the café name, then open the
+   account to see that the support observation is stale.
 4. Open **Search** and enter `North Shore`. The result links to Fernlight Café.
    To correct its route later, open **Fields**, edit the café's manual values,
    and cite the dispatch record that confirms the change.
