@@ -12,6 +12,8 @@ import {seedTotangoArchive,assertTotangoArchiveRows,assertTotangoRestored} from 
 import assert from 'node:assert/strict'
 import {mock} from 'node:test'
 import {randomUUID,createHmac,createHash} from 'node:crypto'
+import {once} from 'node:events'
+import {createServer} from 'node:http'
 import { cp, mkdtemp, rm, symlink, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
@@ -42,6 +44,15 @@ const wallNow=Date.now.bind(Date),configurationNow=Date.now()
 mock.timers.enable({apis:['Date'],now:configurationNow})
 let running,browser,configurationClock=configurationNow
 const stripe=billingSource()
+const outboundPlaybookUrl='https://portable-webhook.example.test/playbook'
+let deliveries=0
+const receiver=createServer((request,response)=>{
+ request.resume()
+ request.on('end',()=>{deliveries++;response.writeHead(503).end()})
+})
+receiver.listen(0,'127.0.0.1')
+await once(receiver,'listening')
+const webhookReceiver={url:outboundPlaybookUrl,localUrl:`http://127.0.0.1:${receiver.address().port}/playbook`}
 const aiSelection=[{kind:'task',line:2},{kind:'risk',line:4},{kind:'expansion',line:6}]
 const providerFetch=async request=>{
  if(new URL(request.url).hostname==='api.stripe.com')return stripe.fetch(request)
@@ -56,7 +67,7 @@ const providerFetch=async request=>{
 const intake=(path,body,secret)=>running.dispatch(new Request(running.origin+path,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(body)}))
 try{
  const source=await copy('source'),destination=await copy('destination'),broken=await copy('damaged'), archive=join(parent,'buoy.rer')
- running=await startWorker({root:source,secure:true,clock:()=>configurationClock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(source,'.wrangler/state'),keepPersistence:true})
+ running=await startWorker({root:source,secure:true,clock:()=>configurationClock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340',BUOY_PLAYBOOK_WEBHOOK_URL:outboundPlaybookUrl}),webhookReceiver,providerFetch,persistenceDirectory:join(source,'.wrangler/state'),keepPersistence:true})
  const call=async(path,method='GET',body)=>{const response=await running.request('/api/buoy'+path,{method,body,cookie:running.cookie});assert.ok(response.ok,await response.clone().text());return response.json()}
  const allAudit=()=>readAudit(call)
  const fixture=JSON.parse(await readFile(join(root,'fixtures/move-in/accounts-synthetic.json'),'utf8'))
@@ -71,6 +82,16 @@ try{
  const integrationWrite=await running.dispatch(new Request(running.origin+'/api/buoy/v1/accounts/'+accountId,{method:'PUT',headers:{authorization:'Bearer '+integration.token,'content-type':'application/json','idempotency-key':'synthetic-buoy-914-portable'},body:JSON.stringify(integrationCurrent)}))
  assert.equal(integrationWrite.status,200,'API-001 a real successful write creates replay custody before export')
  const planOwner=(await call('/state')).operator.id
+ const outboundBook=await call('/playbooks','POST',{config:playConfig(planOwner,{
+  name:'Portable outbound delivery',failureThreshold:500,
+  steps:[{id:'send',kind:'webhook',title:'Notify the reviewed receiver',url:outboundPlaybookUrl}],
+ })})
+ const outboundRun=await call('/playbooks/'+outboundBook.id+'/enroll','POST',{accountId,operationKey:'portable-outbound'})
+ const outboundState=async()=>(await call('/playbooks?accountId='+accountId)).runs.find(row=>row.id===outboundRun.id)
+ const outboundBefore=await outboundState()
+ assert.equal(deliveries,1)
+ assert.equal(outboundBefore.events.at(-1).result.httpStatus,503)
+ assert.ok(outboundBefore.events.at(-1).result.deliveryId)
  const planBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable plan work',steps:[{id:'task',kind:'task',title:'Portable plan follow-up',dueDays:2}]})})
  const planRun=await call('/playbooks/'+planBook.id+'/enroll','POST',{accountId,operationKey:'synthetic-buoy-1956'})
  const planPending=(await call('/playbooks')).runs.find(r=>r.id===planRun.id);await call('/proposals/'+planPending.proposalId+'/approve','POST',{})
@@ -320,8 +341,9 @@ try{
  const damaged=join(parent,'damaged.rer');await writeFile(damaged,bytes)
  await command(broken,['import','--input',damaged,'--yes'],1)
  const bootstrapStarted=wallNow()
- running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
+ running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340',BUOY_PLAYBOOK_WEBHOOK_URL:outboundPlaybookUrl}),webhookReceiver,providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
+ assert.deepEqual(await outboundState(),outboundBefore,'Restore preserves the outbound run, endpoint, and complete attempt history')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
@@ -426,6 +448,15 @@ try{
  const destinationAuthorCookie=await running.signIn(portableAuthorEmail);
  assert.equal((await running.request('/api/buoy/accounts/'+accountId+'/plans',{cookie:destinationAuthorCookie})).status,403,'A fresh identity with the same mailbox inherits no archived plan rights');
  assert.equal((await running.request('/api/buoy/reviews?id='+capturedPlanReview.id,{cookie:destinationAuthorCookie})).status,403,'Retained review content also requires fresh local authorization');
+ await call('/playbook-runs/'+outboundRun.id+'/action','POST',{
+  revision:outboundBefore.revision,action:'retry',ownerId:after.operator.id,
+  reference:'Receiver confirmed the original delivery ID can be retried',
+ })
+ const blockedOutbound=await outboundState()
+ assert.equal(deliveries,1,'Even with the same endpoint and a new run owner, archived publisher authority never permits dispatch')
+ assert.equal(blockedOutbound.events.at(-1).result.webhookOutcome,'blocked')
+ assert.match(blockedOutbound.error,/approving installation owner/)
+ assert.deepEqual(blockedOutbound.events.slice(0,outboundBefore.events.length),outboundBefore.events)
  await running.close();running=null
  const restoredArchive=join(parent,'restored.rer');await command(destination,['export','--output',restoredArchive])
  const restoredRows=(await readFile(restoredArchive,'utf8')).trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
@@ -451,4 +482,4 @@ try{
  await assertChurnzeroRestored(running,churnzeroImage)
  await running.close();running=null
  console.log('AUDIT-001 archive journey passed: audit entries match the screen and restore exactly; HTTP data, approvals and import custody survive; credentials excluded; populated and damaged restores refused; fresh owner can continue.')
-}finally{if(browser)await browser.close();if(running)await running.close();await rm(parent,{recursive:true,force:true})}
+}finally{if(browser)await browser.close();if(running)await running.close();await new Promise((resolve,reject)=>receiver.close(error=>error?reject(error):resolve()));await rm(parent,{recursive:true,force:true})}

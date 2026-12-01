@@ -8,6 +8,7 @@ const webhookLabels:Record<string,string>={
  'http-error':'Webhook failed',
  unconfirmed:'Webhook outcome unconfirmed',
  blocked:'Webhook blocked before dispatch',
+ 'reported-delivered':'Unverified receiver report (delivered)',
 };
 export type PlayPage=Awaited<ReturnType<typeof playState>>;
 export function playbooksPanel(data:PlayPage,state:State,accountId:string,values?:Fields){
@@ -20,8 +21,10 @@ export function playbooksPanel(data:PlayPage,state:State,accountId:string,values
   const entered=mine('play-action')&&values?.runId===r.id?values:undefined;
   const pending=['approval','receipt'].includes(r.status),act=(action:string,label:string,extra='')=>form('play-run-'+action+'-'+r.id,base,hidden('action','play-action')+hidden('runId',r.id)+hidden('runAction',action)+hidden('revision',r.revision)+extra+button(label)).replace('data-draft','data-draft data-draft-group="play-run-'+r.id+'"');
   const lastEvent=r.events.at(-1),needsReceiverEvidence=lastEvent?.status==='webhook-result';
-  const retryEvidence=needsReceiverEvidence?textarea('reference','Receiver evidence confirming it is safe to retry',entered?.reference??'',true,'maxlength="1000"'):'';
-  const controls=(pending?act('review','Review current inputs'):'')+(r.status==='approval'&&!r.proposalId?act('approve','Approve this step',textarea('reference','Approval evidence',entered?.reference??'',true,'aria-label="Approval evidence"')):'')+(r.status==='receipt'?act('receipt','Record external-work result',select('outcome','External-work result',['succeeded','failed'],entered?.outcome??'','Choose result')+textarea('reference','External-work evidence reference',entered?.reference??'',true,'aria-label="External-work evidence reference"')):'')+(r.status==='failed'?act('retry','Retry failed step',personSelect('ownerId','Run owner for retry',state.people,entered?.ownerId??r.owner_id,'Choose an active owner')+retryEvidence):'');
+  const retryEvidence=needsReceiverEvidence?textarea('reference','Receiver evidence confirming it is safe to retry',entered?.runAction==='retry'?entered.reference??'':'',true,'maxlength="1000"'):'';
+  const resolveDelivery=r.status==='failed'&&needsReceiverEvidence
+   ?act('confirm-delivery','Record delivery reported by receiver',textarea('reference','Receiver evidence confirming delivery',entered?.runAction==='confirm-delivery'?entered.reference??'':'',true,'maxlength="1000"')):'';
+  const controls=(pending?act('review','Review current inputs'):'')+(r.status==='approval'&&!r.proposalId?act('approve','Approve this step',textarea('reference','Approval evidence',entered?.reference??'',true,'aria-label="Approval evidence"')):'')+(r.status==='receipt'?act('receipt','Record external-work result',select('outcome','External-work result',['succeeded','failed'],entered?.outcome??'','Choose result')+textarea('reference','External-work evidence reference',entered?.reference??'',true,'aria-label="External-work evidence reference"')):'')+(r.status==='failed'?act('retry','Retry failed step',personSelect('ownerId','Run owner for retry',state.people,entered?.ownerId??r.owner_id,'Choose an active owner')+retryEvidence):'')+resolveDelivery;
   const events=r.events.map((e,i)=>{
    const step=r.config.steps[e.stepIndex],label=step?'Step '+(e.stepIndex+1)+': '+step.title:e.stepIndex<0?'Enrollment':'Run';
    const webhook=e.result.webhookOutcome,receipt=step?.kind==='external'&&e.result.recordedBy;

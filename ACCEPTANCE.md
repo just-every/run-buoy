@@ -616,7 +616,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-OPS-00
 1. Break a webhook step, run a playbook for ten accounts, cross the threshold, fix the step and retry; admins are notified once, the log shows the failures, and retry completes only the failed steps. Manual reports remain labelled unverified; uncertain external results are resolved before retry, completed effects are not duplicated, and history access follows ROLE-001 (RL-104).
 
 **Evidence.** `src/buoy/play/engine.ts`; `src/buoy/play/webhook.ts`; `src/buoy/ui/playbooks.ts`; `tests/play-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
-**Gap.** The Worker exercises ten real HTTP failures, a single threshold notice per recipient, and successful retries with stable delivery IDs and one prior task per account. Run history displays the receiver response and unverified human reports. Slack threshold delivery, unified journey/connector logs, connector retry/threshold integration and broader delegated access remain unproved.
+**Gap.** The Worker exercises ten real HTTP failures, a single threshold notice per recipient, and successful retries with stable delivery IDs and one prior task per account. History distinguishes the receiver's HTTP status from unverified human reports. A receiver report can resolve a failed or unconfirmed delivery without another send. The archive journey checks that history survives restore and the restored publisher cannot authorize dispatch. Slack threshold delivery, unified journey/connector logs, connector retry/threshold integration and broader delegated access remain unproved.
 
 #### PLAY-004 — Outcome tracking for playbooks
 

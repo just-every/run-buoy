@@ -78,9 +78,9 @@ PLAY-001 still tracks automatic email, Slack, Teams and Crank delivery, email dr
 
 ### Outbound webhook delivery
 
-Set the Worker binding `BUOY_PLAYBOOK_WEBHOOK_URL` to your installation's receiver URL. Use HTTPS with no credentials, query or fragment. Local development also accepts HTTP on loopback. In a local checkout the binding belongs in `.dev.vars`. Use a dedicated endpoint that your company operates or has approved for the identifiers it receives.
+Set `BUOY_PLAYBOOK_WEBHOOK_URL` in the owner deploy environment or in the local checkout's `.dev.vars`. Use a dedicated endpoint that your company operates or has approved for the identifiers it receives. Use HTTPS with no credentials, query or fragment. Local development also accepts HTTP on loopback.
 
-In **Publish a playbook**, an installation owner adds the step below with the exact configured URL and publishes the reviewed definition. A webhook step runs when its cursor is reached in an enabled playbook. If the runtime endpoint changes, a pinned older run cannot send to the new address.
+In **Publish a playbook**, an installation owner adds the step below with the exact configured URL and publishes the reviewed definition. A webhook step runs when its cursor is reached in an enabled playbook, the publishing owner and run owner are still active, and automation is unpaused. Setting `enabled` to false freezes existing runs even if the endpoint has changed. Restored history retains the original endpoint and attempts. A destination owner must publish a new version for future enrollments.
 
 ```json
 {"id":"notify","kind":"webhook","title":"Notify the receiver","url":"https://receiver.example.com/buoy"}
@@ -88,7 +88,7 @@ In **Publish a playbook**, an installation owner adds the step below with the ex
 
 The POST has JSON fields `deliveryId`, `playbookId`, `versionId`, `runId`, `stepId` and `accountId`. The `Idempotency-Key` header matches `deliveryId`. Have the receiver deduplicate by delivery ID and return a 2xx response for a successfully handled repeat. Buoy records the HTTP status without retaining the response body, follows no redirect, and waits up to five seconds for a response. A timeout, network error or interrupted attempt has an unconfirmed outcome.
 
-Use the delivery ID in **Multi-step playbooks** to check the receiver after a failed or unconfirmed attempt. Enter a reference confirming the receiver can safely accept that ID again, then select **Retry failed step**. The retry uses the same address, body and delivery ID. Prior task approvals and completed steps remain in the run history.
+Use the delivery ID in **Multi-step playbooks** to check the receiver after a failed or unconfirmed attempt. If the receiver can safely accept that ID again, enter an evidence reference and select **Retry failed step**. The retry uses the same address, body and delivery ID. If the receiver already applied the delivery, enter its evidence reference and select **Record delivery reported by receiver** to continue the run. Buoy labels this as an unverified report. Prior task approvals and completed steps remain in the run history.
 
 ### Server-only webhook enrollment
 

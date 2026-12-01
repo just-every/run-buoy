@@ -6,10 +6,12 @@ import {playConfig,playFixture} from './play-fixture.mjs'
 export async function playWebhookJourney(){
  const received=[]
  let receiverStatus=503
+ let beforeResponse
  const receiver=createServer(async(req,res)=>{
   const chunks=[]
   for await(const chunk of req)chunks.push(chunk)
   received.push({method:req.method,path:req.url,headers:req.headers,body:JSON.parse(Buffer.concat(chunks).toString())})
+  await beforeResponse?.()
   res.writeHead(receiverStatus,receiverStatus===307?{location:'/unexpected'}:{})
   res.end(receiverStatus===204?undefined:'Private receiver response')
  })
@@ -26,6 +28,8 @@ export async function playWebhookJourney(){
    const invite=await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email:'webhook-admin@example.test',displayName:'Webhook admin',role:'admin'}})
    assert.equal(invite.status,202)
    const admin=await app.signIn('webhook-admin@example.test')
+   assert.equal((await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email:'webhook-member@example.test',displayName:'Webhook member',role:'member'}})).status,202)
+   const member=await app.signIn('webhook-member@example.test')
    const config=playConfig(ownerId,{
     name:'Owner-approved account webhook',
     steps:[{id:'task',kind:'task',title:'Review renewal risk',dueDays:1},{id:'notify',kind:'webhook',title:'Notify the receiver',url}],
@@ -67,6 +71,8 @@ export async function playWebhookJourney(){
    assert.ok(failedPage.includes(first.deliveryId))
    assert.match(failedPage,/Receiver evidence confirming it is safe to retry/)
    const retryPath='/playbook-runs/'+first.id+'/action'
+   assert.equal((await app.request('/api/buoy/playbooks?accountId='+first.accountId,{cookie:member})).status,403)
+   assert.equal((await request(retryPath,{revision:first.revision,action:'retry',reference:'Receiver checked'},member)).status,403)
    assert.equal((await request(retryPath,{revision:first.revision,action:'retry'})).status,400)
    await app.scheduled()
    assert.equal(received.length,10,'Cron does not resend failed webhook deliveries')
@@ -107,6 +113,61 @@ export async function playWebhookJourney(){
    assert.equal(refused.events.at(-1).result.httpStatus,307)
    assert.equal(received.length,21)
    assert.ok(!app.outbound.some(target=>target.endsWith('/unexpected')))
+
+   // Pause and a disabled version stop new dispatches.
+   const single=await api('/playbooks','POST',{config:playConfig(ownerId,{
+    name:'Webhook delivery reconciliation',failureThreshold:1,
+    steps:[{id:'notify',kind:'webhook',title:'Notify the receiver',url}],
+   })})
+   await api('/agents/settings','PUT',{disabled:true})
+   const heldAccount=await create('paused-webhook-customer')
+   const held=await api('/playbooks/'+single.id+'/enroll','POST',{accountId:heldAccount,operationKey:'paused'})
+   assert.equal(received.length,21)
+   assert.equal((await run(held.id)).status,'running')
+   const disabled=await api('/playbooks','POST',{id:single.id,revision:single.revision,config:{...single.config,enabled:false}},{cookie:admin})
+   await api('/agents/settings','PUT',{disabled:false})
+   assert.equal(received.length,21)
+   const reenable={id:single.id,revision:disabled.revision,config:single.config}
+   assert.equal((await request('/playbooks',reenable,admin)).status,403)
+   receiverStatus=503
+   await api('/playbooks','POST',reenable)
+   assert.equal(received.length,22)
+   assert.equal((await run(held.id)).events.at(-1).result.httpStatus,503)
+   const episode=async cookie=>(await alerts(cookie)).filter(n=>n.body.includes(single.config.name))
+   assert.equal((await episode(app.cookie)).length,1)
+
+   // A failed retry must keep the threshold episode open even if another
+   // advance or a scheduled job checks it while the receiver is responding.
+   let entered,release
+   const waiting=new Promise(resolve=>{entered=resolve})
+   const released=new Promise(resolve=>{release=resolve})
+   beforeResponse=()=>{entered();return released}
+   const pending=action(held.id,{action:'retry',reference:'Receiver confirms this ID can be replayed'})
+   try{
+    await Promise.race([waiting,pending.then(()=>assert.fail('Retry must reach the receiver'))])
+    await app.scheduled()
+    assert.equal((await run(held.id)).status,'running')
+    assert.equal((await episode(app.cookie)).length,1)
+   }finally{beforeResponse=undefined;release();await pending}
+   assert.equal(received.length,23)
+   assert.equal((await episode(app.cookie)).length,1)
+   assert.equal((await episode(admin)).length,1)
+   const stillFailed=await run(held.id)
+
+   // A non-2xx response can follow an applied side effect. The operator can
+   // attach the receiver's report to the same ID and continue without a send.
+   const resolutionPath='/playbook-runs/'+held.id+'/action'
+   assert.equal((await request(resolutionPath,{revision:stillFailed.revision,action:'confirm-delivery'})).status,400)
+   const reconciled=await action(held.id,{action:'confirm-delivery',reference:'Receiver ledger lists this delivery ID as applied'})
+   assert.equal(reconciled.status,'completed')
+   assert.equal(received.length,23)
+   const final=await run(held.id)
+   const resolution=final.events.find(e=>e.status==='webhook-resolution')
+   assert.equal(resolution.result.webhookOutcome,'reported-delivered')
+   assert.equal(resolution.result.providerVerified,false)
+   assert.equal(resolution.result.deliveryId,received.at(-1).body.deliveryId)
+   const reconciledPage=await (await app.request('/app/accounts/'+heldAccount,{cookie:app.cookie})).text()
+   assert.match(reconciledPage,/Unverified receiver report \(delivered\)/)
   }finally{await app.close()}
  }finally{await new Promise((resolve,reject)=>receiver.close(error=>error?reject(error):resolve()))}
 }
