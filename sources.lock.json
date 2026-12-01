@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4695ea1e39049607e62b4d8c5f6b29c019049f022ad0caefd5768a0c039d1ba7",
+      "sha256": "1426c548d1f143502ea2dbdda78f35a1a1319cfa1b7cc121ddb8bdc6167dfe00",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "116ad4b8398d3c6e1d4c4a325809ea462d51fe8d3ecf4344afb606f3f2f5186f",
+      "sha256": "cafa89f524896ad9c63cae8f697775b2a057036e4dced8daed7d25311401fa02",
       "executable": false
     },
     "DEMO.md": {
@@ -5548,11 +5548,11 @@
       "executable": false
     },
     "tests/renewal-browser.mjs": {
-      "sha256": "6861a966991d6681d8556c7e31098c4db8104195c18739bf32cd7da398d01318",
+      "sha256": "df0beea4ce7a0911749a1598180464c4fde98ac71e598cde5a03f92176d47e71",
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "1521948b4305eb17591a0754284754c5586033c8864d266b74eb327120d53e8f",
+      "sha256": "279f7d8497ebac1a8068676e68d83f048b473860a73db2b3d34f3b0e66df9727",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

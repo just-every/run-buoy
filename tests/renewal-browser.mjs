@@ -21,6 +21,22 @@ export async function renewalBrowser(browser,evidence){
     const save=async(form,label)=>{await submit(page,form.getByRole('button',{name:label,exact:true}));assert.equal(await page.locator('[role=alert]').count(),0,await page.locator('#work').innerText())}
     const proof=async label=>{await scan(page,'RENEW-001 '+label+' '+width);await page.screenshot({path:join(evidence,'renewal-'+label+'-'+width+'.png'),fullPage:true});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:join(evidence,'renewal-'+label+'-viewport-'+width+'.png')});for(const [part,selector]of [["record", "#renewal-record"], ["preview", "#renewal-field-preview"], ["history", "#renewal-history"]]){const target=page.locator(selector).first();if(await target.count())await target.screenshot({path:join(evidence,'renewal-'+label+'-'+part+'-'+width+'.png')})}}
     await page.goto(url,{waitUntil:'networkidle'});assert.equal(await page.locator('#renewal-list > ul > li').count(),12);await proof('board-list')
+    await show('renewal-paperwork-editor')
+    const notice=page.locator('#renewal-paperwork-noticeDays'),noticeDays=width===1440?'30':'35'
+    await notice.getByLabel('Notice period (days)',{exact:true}).fill(noticeDays)
+    await notice.getByLabel('Notice period evidence reference',{exact:true}).fill('Reviewed order form clause 4')
+    await save(notice,'Confirm notice period')
+    await show('renewal-paperwork-editor')
+    const signature=page.locator('#renewal-paperwork-signature'),documentUrl='https://documents.example.test/order-'+width
+    await scan(page,'RENEW-005 paperwork editor '+width)
+    await signature.getByLabel('Signed document link',{exact:true}).fill(documentUrl)
+    await signature.getByLabel('Signing date',{exact:true}).fill(today)
+    await save(signature,'Save signed document')
+    const paperwork=page.locator('#renewal-paperwork')
+    assert.match(await paperwork.innerText(),new RegExp(noticeDays+' days'))
+    assert.match(await paperwork.innerText(),/Reviewed order form clause 4 · Confirmed by Harbour CS owner/)
+    assert.equal(await paperwork.getByRole('link',{name:'Open signed document'}).getAttribute('href'),documentUrl)
+    await scan(page,'RENEW-005 saved paperwork '+width)
     await show('renewal-edit-panel');let form=page.locator('#renewal-edit')
     await form.getByLabel('Renewal stage',{exact:true}).selectOption('Negotiation');await form.getByLabel('Forecast category',{exact:true}).selectOption('at-risk')
     await form.getByLabel('Risk reasons (one per line)',{exact:true}).fill('Customer procurement review '+width)
