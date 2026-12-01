@@ -63,7 +63,7 @@ function portfolioHealthPanel(report: PortfolioHealth) {
    <h4>${week.start} to ${week.end}</h4>
    ${portfolioHealthBands.map(({key, label}) => `<div>
     <span>${label} <b>${week.counts[key]}</b></span>
-    <meter min="0" max="${max}" value="${week.counts[key]}" aria-label="${label}, ${week.start} to ${week.end}">${week.counts[key]}</meter>
+    <meter data-band="${key}" min="0" max="${max}" value="${week.counts[key]}" aria-label="${label}, ${week.start} to ${week.end}">${week.counts[key]}</meter>
    </div>`).join('')}
   </li>`).join('')}</ol>
  </div>`

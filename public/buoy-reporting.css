@@ -28,6 +28,16 @@
 .portfolio-health-weeks > li { padding: 12px; border: 1px solid var(--buoy-line); border-radius: 8px; }
 .portfolio-health-weeks h4 { margin: 0 0 8px; font-size: inherit; }
 .portfolio-health-weeks span { display: flex; justify-content: space-between; gap: 8px; }
-.portfolio-health-weeks meter { display: block; width: 100%; margin-bottom: 6px; }
+.portfolio-health-weeks meter {
+ --band-color: var(--buoy-muted);
+ display: block; appearance: none; width: 100%; height: 0.4rem; margin: 4px 0 10px;
+ border: 0; border-radius: 999px; overflow: hidden; background: var(--buoy-line);
+}
+.portfolio-health-weeks meter[data-band="healthy"] { --band-color: var(--buoy-green-ink); }
+.portfolio-health-weeks meter[data-band="watch"] { --band-color: var(--buoy-amber-ink); }
+.portfolio-health-weeks meter[data-band="at-risk"] { --band-color: var(--buoy-red-ink); }
+.portfolio-health-weeks meter::-webkit-meter-bar { background: var(--buoy-line); border: 0; }
+.portfolio-health-weeks meter::-webkit-meter-optimum-value { background: var(--band-color); }
+.portfolio-health-weeks meter::-moz-meter-bar { background: var(--band-color); }
 #portfolio-health table { width: 100%; border-collapse: collapse; }
 #portfolio-health :is(th, td) { padding: 6px 8px; text-align: left; white-space: nowrap; }

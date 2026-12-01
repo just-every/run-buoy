@@ -315,8 +315,12 @@ export async function portfolioHealthJourney({browser} = {}) {
     assert.deepEqual(await table.locator('thead th').allTextContents(), headers)
     assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.textContent.trim()))), expectedRows(expected))
     const chart = page.getByRole('region', {name: 'Weekly health chart'})
-    assert.deepEqual(await chart.locator('meter').evaluateAll(meters => meters.map(meter => [meter.getAttribute('aria-label'), meter.value])),
-     dates.flatMap(([start, end], week) => labels.map((label, index) => [label + ', ' + start + ' to ' + end, expected[week][index]])))
+    const palette = await chart.evaluate((element, tokens) => tokens.map(token => getComputedStyle(element).getPropertyValue(token).trim()),
+     ['--buoy-green-ink', '--buoy-amber-ink', '--buoy-red-ink', '--buoy-muted', '--buoy-muted'])
+    assert.ok(palette.every(Boolean) && new Set(palette).size === 4, 'Buoy provides distinct health-band colors')
+    assert.deepEqual(await chart.locator('meter').evaluateAll(meters => meters.map(meter => [
+     meter.getAttribute('aria-label'), meter.value, getComputedStyle(meter).getPropertyValue('--band-color').trim(),
+    ])), dates.flatMap(([start, end], week) => labels.map((label, index) => [label + ', ' + start + ' to ' + end, expected[week][index], palette[index]])))
     const downloadLink = page.getByRole('link', {name: 'Export portfolio health to CSV', exact: true})
     await focused(page, downloadLink, 'Portfolio CSV keyboard focus')
     const download = page.waitForEvent('download')
