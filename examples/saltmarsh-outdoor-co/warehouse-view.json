@@ -1,0 +1,8 @@
+{
+  "name": "Partner fulfillment roster",
+  "kind": "account",
+  "shared": false,
+  "rules": { "match": "all", "conditions": [] },
+  "columns": ["custom.fulfillment_program", "renewalDate"],
+  "sort": { "field": "name", "direction": "asc" }
+}

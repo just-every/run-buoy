@@ -56,6 +56,9 @@ export async function workspaceJourney(){
   assert.equal((await api('/workspace?view='+saved.id,'GET',undefined,{cookie:people.b.cookie})).records.length,3)
   assert.equal((await request(exportPath,'GET',undefined,{cookie:people.b.cookie})).status,403,'Sharing a view does not grant export authority')
   await checkExport({})
+  const {entries}=await api('/audit?action=data.exported&subject=workspace-view:'+saved.id)
+  assert.equal(entries.length,2,'Only successful downloads leave a view export audit entry')
+  assert.ok(entries.every(entry=>entry.detail===''),'Export audit entries omit field and record values')
   assert.equal((await request('/workspace/views','POST',{id:saved.id,revision:data.selected.revision,view:{...view,shared:true}},{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/views','POST',{id:saved.id,revision:data.selected.revision,view},{cookie:people.a.cookie})).status,409)
   // Bulk operations are reviewed once, applied atomically and replayed without effects.

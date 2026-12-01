@@ -43,9 +43,8 @@ function workspaceCsvCell(value:unknown){
  return '"'+(protect?"'":'')+content.replaceAll('"','""')+'"'
 }
 async function exportView(db:D1Database,actor:Actor,key:string){
- requirePerson(actor)
+ insist(actor.kind==='person'&&['owner','admin'].includes(actor.role),'Only an owner or administrator can export Workspace views.',403)
  const access=await roleAccess(db,actor)
- insist(!access.restricted&&!access.stale,'Workspace CSV requires a current native owner or administrator.',403)
  const view=(await readableViews(db,actor)).find(candidate=>candidate.id===key)
  insist(view,'View not found.',404)
  const image=await listImage(db)

@@ -80,7 +80,7 @@ function valueForm(data: FieldsPage, account: FieldsPage['accounts'][number], va
   const v = (name: string, initial: unknown = '') => valueOf(mine, name, initial);
   return disclosure('Edit field values', 'Record manual values with a source reference.',
     form(`field-values-${account.id}`, `/app/fields?account=${pathId(account.id)}`, hidden('action', 'field-values') + hidden('accountId', account.id) + hidden('revision', v('revision', account.revision))
-      + '<p>Enter manual fields as a JSON object keyed by field key. Preserve JSON types: numbers, booleans and arrays for multi-select choices. Formula fields are read-only.</p>'
+      + '<p>Enter manual fields as a JSON object keyed by field key. Preserve JSON types: numbers, booleans and arrays for multi-select choices. Keep any existing manual keys you want to retain. Removing a key clears its value. Formula fields are read-only.</p>'
       + `<p>Manual field keys: ${manual.map(definition => `<code>${escape(definition.key)}</code> (${escape(labels[definition.type])})`).join(', ')}.</p>`
       + textarea('values', `Manual field values for ${account.name} (JSON object)`, v('values', json(current)), true, 'spellcheck="false"')
       + field('source', 'Source reference', v('source')) + button('Save field values')),
@@ -107,6 +107,6 @@ export function fieldsPage(data: FieldsPage, state: State, fields?: Fields, prev
   return section('Custom field definitions', '<p>Typed account fields keep manual evidence and calculated values together. Formula explanations show how each calculated value was derived.</p>'
     + (data.definitions.length ? `<ul class="journal">${data.definitions.map(definition => `<li class="record"><h3>${escape(definition.label)}</h3>${definitionDetails(definition)}</li>`).join('')}</ul>` : '<p>No custom fields defined yet.</p>'))
     + (manage ? definitionForm(fields) + previewForm(fields, result) + (result ? previewResult(data, result) : '') : '')
-    + section('Account field values', selection + (accountData.accounts.length ? `<ul class="journal">${accountData.accounts.map(account => `<li class="record"><h3>${accountLink(account.id, account.name, true)}</h3>${valueList(data.definitions, account)}${manage ? valueForm(data, account, fields) : ''}</li>`).join('')}</ul>` : '<p>No accessible accounts.</p>'))
+    + section('Account field values', selection + (accountData.accounts.length ? `<ul class="journal">${accountData.accounts.map(account => `<li class="record"><h3>${accountLink(account.id, account.name, true)}</h3>${valueList(data.definitions, account)}${manage ? valueForm(data, account, fields) : ''}</li>`).join('')}</ul>` : '<p>No accessible accounts.</p>'), 'account-field-values')
     + history(accountData);
 }

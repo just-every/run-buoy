@@ -212,6 +212,21 @@ the archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
+### Run a browser suite directly
+
+From the checkout root, stop dev and preview, then run:
+
+```sh
+rer build
+pnpm exec playwright install chromium
+pnpm run test:workspace-browser
+pnpm run test:fields-browser
+```
+
+The tests use the Playwright version in this checkout. If Chromium is reported
+missing after RER installed a browser, the explicit install above selects the
+revision required by this checkout's tests.
+
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
 `rer verify`, `rer reset` and data transfer. Reset removes only the
 declared local inventory: local database/storage state, owner and sessions,

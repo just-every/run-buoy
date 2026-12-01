@@ -1,0 +1,6 @@
+{
+  "key": "fulfillment_program",
+  "label": "Fulfillment program",
+  "type": "picklist",
+  "options": ["Direct to outfitter", "Retail stockist", "Warehouse pickup"]
+}

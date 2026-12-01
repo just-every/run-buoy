@@ -12,6 +12,12 @@ try{
   try{
    await context.addCookies(app.cookie.split('; ').map(pair=>{const[name,...rest]=pair.split('=');return{name,value:rest.join('='),url:app.origin}}))
    const page=await context.newPage();await page.goto(app.origin+'/app/fields',{waitUntil:'networkidle'})
+   await page.goto(app.origin+'/app/accounts/field-ui-7')
+   await page.getByRole('link',{name:'Custom field values',exact:true}).click()
+   assert.match(page.url(),/\/app\/fields\?account=field-ui-7#account-field-values$/)
+   assert.equal(await page.locator('#field-account').inputValue(),'field-ui-7')
+   await page.getByLabel('Account',{exact:true}).selectOption('field-ui-0')
+   await page.getByRole('button',{name:'Open account fields'}).click()
    const create=async(key,label,type,options='',formula='')=>{
     const panel=page.locator('#create-field');if(!await panel.evaluate(e=>e.open))await panel.locator('summary').click()
     const form=page.locator('#field-definition')

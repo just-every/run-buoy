@@ -45,6 +45,10 @@ The owner and admins manage accounts, imports, approvals and completion. Members
 
 [COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. A short-lived scoped agent credential can only use those commands. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
 
+## Adapt Buoy for your business
+
+The [Saltmarsh Outdoor Co. example](examples/saltmarsh-outdoor-co/README.md) walks through an installed brand, a custom account picklist, a live account view and CSV, and a rule that prepares review work. Use [Custom account fields](docs/fields.md) and [Segments](docs/segments.md) to configure your own records and workflow.
+
 ## Backup, restore and erasure
 
 ```sh
@@ -52,21 +56,9 @@ rer dev --stop
 rer export --output exports/buoy.rer
 ```
 
-Keep this archive private and record the release commit beside it. It includes domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. It excludes native operators, sessions, agent credentials, outbox mail and private settings. Original upload byte formatting is not retained. Evidence references are retained; files held in other systems are not copied.
+Keep the archive private and preserve the exact source commit of your edition alongside it. Use the [backup and upgrade guide](docs/backups.md) to restore into an empty checkout, test an upgrade, and recover branding, configuration and operator access. A [Workspace CSV](docs/fields.md#list-search-and-export-values) contains the current rows for a saved view.
 
-Restore into a fresh clone of the same commit (before running `dev`):
-
-```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
-rer import --input /path/to/buoy.rer --yes
-rer setup --owner-email you@example.com
-rer dev
-```
-
-The destination must be empty. Establish the new owner and confirm first-run setup; the domain records and their historical approval labels remain. Damaged archives and nonempty destinations are refused. `rer reset --yes` is destructive; export first if the data matters.
-
-On an account page the owner can type the account name and erase it. This removes its work, decisions, normalized import source and retained copies together, while keeping nonpersonal erasure receipts and replay tombstones. It does not erase copies you already exported or evidence in other systems. Keep old backups under your retention policy; restoring an old backup into a different empty installation restores its historical contents.
+On an account page the owner can type the account name and erase it. This removes its work, decisions, normalized import source and retained copies together, while keeping nonpersonal erasure receipts and replay tombstones. Keep old exports and evidence in other systems under your retention policy. See the [erasure guidance for restoring an old backup](docs/backups.md#account-deletion-and-old-backups).
 
 ## Deploy to your Cloudflare account
 
