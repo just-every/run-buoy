@@ -74,6 +74,8 @@ try{
  const draftAccount={...fixture.accounts[0],id:'portable-draft-account',name:'Portable draft customer'}
  await call('/accounts','POST',draftAccount)
  const draftContact=await call('/customer-people','POST',{kind:'contact',name:'Portable draft recipient',accountIds:[draftAccount.id],source:'Reviewed customer roster'})
+ const draftStep={id:'draft',kind:'email-draft',title:'Draft a check-in',template:{subject:'Checking in with {{account.name}}',body:'Hi {{contact.name}},'}}
+ const draftBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable email draft',steps:[draftStep]})})
  const planBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable plan work',steps:[{id:'task',kind:'task',title:'Portable plan follow-up',dueDays:2}]})})
  const planRun=await call('/playbooks/'+planBook.id+'/enroll','POST',{accountId,operationKey:'synthetic-buoy-1956'})
  const planPending=(await call('/playbooks')).runs.find(r=>r.id===planRun.id);await call('/proposals/'+planPending.proposalId+'/approve','POST',{})
@@ -254,8 +256,6 @@ try{
  assert.equal((await running.request('/api/buoy/commands',{method:'POST',token:auditAgent.token,body:{command:'renewals.list'}})).status,401)
  assert.deepEqual(await allAudit(),revokedAudit,'A revoked credential cannot add or expose an audit identity')
  const draftPath='/accounts/'+draftAccount.id+'/playbook-email-drafts'
- const draftStep={id:'draft',kind:'email-draft',title:'Draft a check-in',template:{subject:'Checking in with {{account.name}}',body:'Hi {{contact.name}},'}}
- const draftBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable email draft',steps:[draftStep]})})
  const draftRun=await call('/playbooks/'+draftBook.id+'/enroll','POST',{accountId:draftAccount.id,operationKey:'portable-email-draft'})
  const draftsBefore=await call(draftPath)
  assert.deepEqual(draftsBefore.drafts.map(draft=>[draft.id,draft.contactId,draft.content]),[[draftRun.id,draftContact.id,{subject:'Checking in with Portable draft customer',body:'Hi Portable draft recipient,'}]])
