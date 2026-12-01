@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {Problem,stmt,type Actor} from '../core'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 
@@ -19,5 +20,5 @@ export async function roleNotification(db:D1Database,personId:string,accountId:s
  if(!account)return denied
  try{await db.batch([roleFence(db,actor,access),scopeFence(db,image),stmt(db,'DELETE FROM buoy_assertions')])}
  catch(error){if(error instanceof Error&&/constraint/i.test(error.message))return denied;throw error}
- return {allowed:true,subject:'Buoy: Account update',content:account.name+'\nAn account update is available in Buoy.\n'+new URL('/app/accounts/'+encodeURIComponent(accountId),origin).href+'\n',restricted:true}
+ return {allowed:true,subject:`${branding.name}: Account update`,content:account.name+`\nAn account update is available in ${branding.name}.\n`+new URL('/app/accounts/'+encodeURIComponent(accountId),origin).href+'\n',restricted:true}
 }

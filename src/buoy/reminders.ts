@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import {roleNotification} from './roles'
 import type { Bindings } from '../auth.server'
 import { operatorMail } from '../mail.server.mjs'
@@ -43,8 +44,8 @@ async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deli
  const title = task.title.replace(/\s+/g, ' '), link = `${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(task.accountId)}#tasks`
  let subject = kind === 'due-today' ? `Due today: ${title}` : kind === 'due-soon' ? `Due ${usDay(task.dueDate)}: ${title}` : `Escalated, overdue since ${usDay(task.dueDate)}: ${title}`
  const lead = kind === 'escalated' ? `${task.ownerName ?? 'A team member'}'s task for ${task.accountName} was due ${usDay(task.dueDate)} and is still open, so it is escalated to you as their manager.` : `Your task for ${task.accountName} is due ${usDay(task.dueDate)}.`
- let html = `<p>${escape(lead)}</p><p><strong>${escape(title)}</strong></p><p><a href="${escape(link)}">Open it in Buoy</a></p>`
- let content=`${lead}\n\n${title}\n\nOpen it in Buoy: ${link}\n`
+ let html = `<p>${escape(lead)}</p><p><strong>${escape(title)}</strong></p><p><a href="${escape(link)}">Open it in ${escape(branding.name)}</a></p>`
+ let content=`${lead}\n\n${title}\n\nOpen it in ${branding.name}: ${link}\n`
  const projection=await roleNotification(env.DB,personId,task.accountId,subject,content,env.AUTH_ORIGIN)
  if(!projection.allowed)return 'scope-refused'
  subject=projection.subject;content=projection.content

@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import {configurationSignals} from './ai/configuration-signals'
 import {roleNotification} from './roles'
 import {recordAdoptionAlerts} from './adoption/consumers-alerts'
@@ -27,7 +28,7 @@ export async function flushNotifications(env: Bindings) {
   const mode = (await preferences(env.DB, row.personId)).modes[row.type]
   const claimed = await stmt(env.DB, "UPDATE buoy_inbox SET email=? WHERE id=? AND email='pending'", mode === 'immediate' ? 'reserved' : mode === 'digest' ? 'queued' : 'none', row.id).run()
   if (claimed.meta.changes !== 1 || mode !== 'immediate') continue
-  const status = await send(env, row.id, row.personId, `Buoy: ${row.title}`, `${row.title}\n${row.accountName}\n${row.body}\n${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(row.accountId)}\n`,row.accountId)
+  const status = await send(env, row.id, row.personId, `${branding.name}: ${row.title}`, `${row.title}\n${row.accountName}\n${row.body}\n${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(row.accountId)}\n`,row.accountId)
   await stmt(env.DB, 'UPDATE buoy_inbox SET email=? WHERE id=?', status, row.id).run()
  }
 }
@@ -46,8 +47,8 @@ export async function runDigests(env: Bindings, at = new Date()) {
   const reservation = stmt(db, "INSERT OR IGNORE INTO buoy_digests(id,person_id,period,frequency,created_at,email) SELECT ?,?,?,?,?,'reserved' WHERE EXISTS(SELECT 1 FROM buoy_notification_preferences WHERE person_id=? AND frequency=? AND modes=?)", digestId, personId, date, p.frequency, now(), personId, p.frequency, JSON.stringify(p.modes))
   const claimed = await db.batch([reservation, ...items.map(item => stmt(db, "UPDATE buoy_inbox SET digest_id=?,email='digest' WHERE id=? AND digest_id IS NULL AND email IN ('queued','pending') AND EXISTS(SELECT 1 FROM buoy_digests WHERE id=?)", digestId, item.id, digestId)), stmt(db, 'UPDATE buoy_notification_preferences SET book_cursor=? WHERE person_id=? AND EXISTS(SELECT 1 FROM buoy_digests WHERE id=?)', cursor, personId, digestId)])
   if (claimed[0].meta.changes !== 1) continue
-  const text = [`Your ${p.frequency} Buoy digest`, ...items.filter((_,index)=>claimed[index+1].meta.changes===1).map(item => `${item.type}: ${item.title} — ${item.accountName}\n${item.body}\n${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(item.accountId)}`), ...changes.map(row => `${row.name}: ${row.count} recorded book change(s). ${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(row.id)}`), `${env.AUTH_ORIGIN}/app/notifications`].join('\n\n')
-  await stmt(db, 'UPDATE buoy_digests SET email=? WHERE id=?', await send(env, digestId, personId, `Buoy ${p.frequency} digest`, text), digestId).run()
+  const text = [`Your ${p.frequency} ${branding.name} digest`, ...items.filter((_,index)=>claimed[index+1].meta.changes===1).map(item => `${item.type}: ${item.title} — ${item.accountName}\n${item.body}\n${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(item.accountId)}`), ...changes.map(row => `${row.name}: ${row.count} recorded book change(s). ${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(row.id)}`), `${env.AUTH_ORIGIN}/app/notifications`].join('\n\n')
+  await stmt(db, 'UPDATE buoy_digests SET email=? WHERE id=?', await send(env, digestId, personId, `${branding.name} ${p.frequency} digest`, text), digestId).run()
  }
 }
 export async function runNotifications(env: Bindings, at = new Date()) {

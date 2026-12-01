@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 (2026-12-01)
+
+- Use the installation name in the signed-in header, browser titles and staff email subjects. Long names wrap.
+- Pins @runeditrun/rer 0.2.159, which binds the Business relay (MAIL_RELAY_URL and sender) on deploy.
+
 ## 0.1.5 (2026-11-27)
 
 - The hosted demo opens its signed-in renewal runway with the sample accounts. The segment state query fits the hosted D1 function argument limit.

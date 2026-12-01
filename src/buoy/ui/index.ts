@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import {integrationPanel} from './integration';
 import type {IntegrationInventory} from '../integration';
 import {configurationPage} from './configuration';
@@ -59,7 +60,7 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   try { state = await apiCall<State>(api, request, '/api/buoy/state'); }
   catch (error) {
     if (error instanceof ApiError && error.status === 401) return new Response(null, { status: 303, headers: { location: `/signin?returnTo=${encodeURIComponent(path + url.search)}`, 'cache-control': 'no-store' } });
-    return shell({ title: 'Work unavailable', body: section('Unable to load Buoy', '<p>Your work could not be loaded. Refresh this page to try again.</p><p><a href="/app">Return to accounts</a></p>'), state: null, current: '/app', status: error instanceof ApiError ? error.status : 503 });
+    return shell({ title: 'Work unavailable', body: section(`Unable to load ${branding.name}`, '<p>Your work could not be loaded. Refresh this page to try again.</p><p><a href="/app">Return to accounts</a></p>'), state: null, current: '/app', status: error instanceof ApiError ? error.status : 503 });
   }
   if(path==='/app/ai/configuration')return configurationPage(request,api,state);
   if(['/app/ai','/app/settings/ai'].includes(path))return aiPage(request,api,state);
