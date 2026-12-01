@@ -5,6 +5,13 @@ import {billingFixtureKey,billingWebhookSecret} from './billing-fixture.mjs'
 import {scan} from './a11y-checks.mjs'
 import {startWorker} from './worker.mjs'
 
+// Renewal dates follow today, so the lead window, notice dates and billing freshness hold on any run date: cohort A
+// renews at the end of next quarter and cohort B a quarter later; the Worker generates from its own clock on writes.
+const DAY=86400000,iso=t=>new Date(t).toISOString().slice(0,10),today=new Date(),year=today.getUTCFullYear(),q0=Math.floor(today.getUTCMonth()/3)
+const quarterEnd=k=>Date.UTC(year,3*(q0+k+1),0),quarterStart=k=>Date.UTC(year,3*(q0+k),1),quarter=t=>new Date(t).getUTCFullYear()+'-Q'+(Math.floor(new Date(t).getUTCMonth()/3)+1)
+const endA=quarterEnd(1),endB=quarterEnd(2),opensA=endA-30*DAY,opensB=endB-30*DAY
+const D={endA:iso(endA),endB:iso(endB),noticeA:iso(endA-45*DAY),noticeB:iso(endB-45*DAY),qA:quarter(endA),qB:quarter(endB),startA:iso(quarterStart(1)),startB:iso(quarterStart(2)),contractStart:(year-1)+'-01-01',created:(year-2)+'-01-01',canceled:iso(Date.now()-30*DAY)}
+
 export async function renewalJourney(){
  const app=await startWorker(),cookie=app.cookie
  const request=(path,method='GET',body,options={})=>app.request('/api/buoy'+path,{cookie,method,body,...options})
@@ -17,20 +24,20 @@ export async function renewalJourney(){
   const accountRevision=async id=>(await api('/state')).accounts.find(a=>a.id===id).revision
   const accounts=[],contracts=[]
   for(let i=0;i<12;i++){
-   const id='synthetic-buoy-'+(400+i),end=i<6?'2026-12-31':'2027-03-31'
+   const id='synthetic-buoy-'+(400+i),end=i<6?D.endA:D.endB
    await api('/accounts','POST',{id,name:'Renewal customer '+i,renewalDate:end,noticeDays:45,renewalEvidence:'Customer-confirmed notice clause 4',billing:null,support:{observedAt:new Date().toISOString().slice(0,10),reference:'Customer support register',openTickets:1,urgentTickets:1}},201)
    await api('/accounts/'+id+'/owner','PUT',{ownerId:owner})
-   const contract={currency:i===11?'EUR':'USD',contractStart:'2026-01-01',contractEnd:end,lines:[{id:'synthetic-buoy-'+(420+i),product:'Reporting workspace',quantity:20,amountMinor:120000+i*1000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Confirmed contract '+i,confirmedOn:new Date().toISOString().slice(0,10)}}
+   const contract={currency:i===11?'EUR':'USD',contractStart:D.contractStart,contractEnd:end,lines:[{id:'synthetic-buoy-'+(420+i),product:'Reporting workspace',quantity:20,amountMinor:120000+i*1000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Confirmed contract '+i,confirmedOn:new Date().toISOString().slice(0,10)}}
    await api('/accounts/'+id+'/contract','POST',{revision:await accountRevision(id),contract},201);accounts.push(id);contracts.push(contract)
   }
   assert.equal((await api('/renewals')).records.length,0)
-  await app.scheduled('0 * * * *',Date.parse('2026-11-30T23:00:00Z'));assert.equal((await api('/renewals')).records.length,0,'Nothing is generated one day before the lead window')
-  await app.scheduled('0 * * * *',Date.parse('2026-12-01T00:00:00Z'));await app.scheduled('0 * * * *',Date.parse('2026-12-01T01:00:00Z'))
+  await app.scheduled('0 * * * *',opensA-3600000);assert.equal((await api('/renewals')).records.length,0,'Nothing is generated one day before the lead window')
+  await app.scheduled('0 * * * *',opensA);await app.scheduled('0 * * * *',opensA+3600000)
   let data=await api('/renewals');assert.equal(data.records.length,6);assert.equal(new Set(data.records.map(r=>r.id)).size,6)
-  for(const r of data.records){assert.equal(r.renewalDate,'2026-12-31');assert.equal(r.noticeDeadline,'2026-11-16');assert.equal(r.stage,'Planning');assert.equal(r.ownerId,owner);assert.equal(r.forecast,'likely')}
-  await app.scheduled('0 * * * *',Date.parse('2027-03-01T00:00:00Z'));await app.scheduled('0 * * * *',Date.parse('2027-03-01T01:00:00Z'))
-  data=await api('/renewals');assert.equal(data.records.length,12);assert.deepEqual(data.quarters,['2026-Q4','2027-Q1'])
-  assert.equal((await api('/renewals?quarter=2026-Q4')).records.length,6);assert.equal((await api('/renewals?quarter=2027-Q1')).records.length,6)
+  for(const r of data.records){assert.equal(r.renewalDate,D.endA);assert.equal(r.noticeDeadline,D.noticeA);assert.equal(r.stage,'Planning');assert.equal(r.ownerId,owner);assert.equal(r.forecast,'likely')}
+  await app.scheduled('0 * * * *',opensB);await app.scheduled('0 * * * *',opensB+3600000)
+  data=await api('/renewals');assert.equal(data.records.length,12);assert.deepEqual(data.quarters,[D.qA,D.qB])
+  assert.equal((await api('/renewals?quarter='+D.qA)).records.length,6);assert.equal((await api('/renewals?quarter='+D.qB)).records.length,6)
   assert.deepEqual(data.records.map(r=>r.expectedArrMinor).sort((a,b)=>a-b),contracts.map(c=>c.lines[0].amountMinor))
   const row=async id=>(await api('/renewals')).records.find(r=>r.id===id),first=data.records.find(r=>r.accountId===accounts[0]),second=data.records.find(r=>r.accountId===accounts[1])
   const edit=async(r,extra={})=>api('/renewals/'+r.id,'PUT',{revision:r.revision,stage:'Review',forecast:'at-risk',ownerId:owner,riskReasons:['Customer procurement timing'],...extra})
@@ -41,7 +48,7 @@ export async function renewalJourney(){
   // Every ACCOUNT-004 field kind and full-portfolio no-write preview before shipping opportunities.
   const definitions=[{key:'used',label:'Seats used',type:'number'},{key:'purchased',label:'Seats purchased',type:'number'},{key:'note',label:'Review note',type:'text'},{key:'start',label:'Review start',type:'date'},{key:'package',label:'Package',type:'picklist',options:['Growth','Scale']},{key:'products',label:'Products',type:'multi-select',options:['Reports','Exports']},{key:'approved',label:'Customer approved',type:'boolean'},{key:'amount',label:'Reviewed amount',type:'currency'}]
   for(const def of definitions)await api('/renewal-fields','POST',def,201)
-  for(const [i,r]of data.records.entries())await api('/renewals/'+r.id+'/fields','PUT',{revision:(await row(r.id)).revision,values:{used:r.accountId===accounts[1]?0:12,purchased:r.accountId===accounts[1]?0:20,note:'Confirmed review '+i,start:'2026-01-01',package:r.accountId===accounts[0]?'Scale':'Growth',products:['Reports','Exports'],approved:r.accountId===accounts[0],amount:{currency:r.accountId===accounts[0]?'USD':'EUR',amountMinor:240000}},source:'Reviewed customer order '+i})
+  for(const [i,r]of data.records.entries())await api('/renewals/'+r.id+'/fields','PUT',{revision:(await row(r.id)).revision,values:{used:r.accountId===accounts[1]?0:12,purchased:r.accountId===accounts[1]?0:20,note:'Confirmed review '+i,start:iso(endA-364*DAY),package:r.accountId===accounts[0]?'Scale':'Growth',products:['Reports','Exports'],approved:r.accountId===accounts[0],amount:{currency:r.accountId===accounts[0]?'USD':'EUR',amountMinor:240000}},source:'Reviewed customer order '+i})
   const ratio={key:'ratio',label:'Seat ratio',type:'formula',formula:'custom.used / custom.purchased'},beforePreview=await api('/renewals'),beforeState=await api('/state')
   const preview=await api('/renewal-fields/preview','POST',ratio)
   assert.equal(preview.totalRecords,12);assert.equal(preview.records.length,10);assert.equal(preview.totalAccounts,12);assert.equal(preview.accounts.length,10)
@@ -72,9 +79,9 @@ export async function renewalJourney(){
    await api('/proposals/'+proposal.id+'/approve','POST',{});await api('/proposals/'+proposal.id+'/approve','POST',{})
    const saved=await row(current.id);assert.equal(saved.outcome,outcome);assert.equal(saved.resultArrMinor,result);assert.equal(saved.billingReconciliation,'pending-provider-sync');assert.equal((await api('/state')).decisions.length,beforeDecisions+1)
   }
-  const linked=await row(data.records[7].id),task=await api('/proposals','POST',{accountId:linked.accountId,kind:'playbook',payload:{title:'Review renewal legal terms',dueDate:'2027-03-01',type:'renewal',renewalId:linked.id}},201)
+  const linked=await row(data.records[7].id),task=await api('/proposals','POST',{accountId:linked.accountId,kind:'playbook',payload:{title:'Review renewal legal terms',dueDate:iso(opensB),type:'renewal',renewalId:linked.id}},201)
   await api('/proposals/'+task.id+'/approve','POST',{});assert.equal((await api('/tasks')).tasks.find(t=>t.proposalId===task.id).renewalId,linked.id)
-  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);assert.match(page,/2026-Q4/);assert.match(page,/2027-Q1/)
+  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);assert.ok(page.includes(D.qA));assert.ok(page.includes(D.qB))
   await api('/accounts/'+accounts[0],'DELETE',{confirmation:'Renewal customer 0'})
   assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===accounts[0]),'Account erasure owns renewal and field history custody')
   console.log('RENEW-001 twelve confirmed periods, lead-time Cron, quarter board/list, all five approved outcomes, linked work and complete inherited field/segment carrier passed; native terms retain a pending provider reconciliation label.')
@@ -85,14 +92,14 @@ export async function renewalJourney(){
 // Twelve subscriptions at Stripe's network edge, real migrated Worker everywhere
 // else. The same public journey supplies the native reconciliation screen proof.
 export async function providerRenewalJourney({browser,evidence}={}){
- const source={calls:[],fail:false,rows:Array.from({length:12},(_,i)=>({customer:'synthetic-buoy-'+(7000+i),subscription:'synthetic-buoy-'+(7100+i),price:'synthetic-buoy-'+(7200+i),item:'synthetic-buoy-'+(7300+i),amount:10000+i*100,status:'active',start:'2026-01-01',end:i<6?'2026-12-31':'2027-03-31'}))}
+ const source={calls:[],fail:false,rows:Array.from({length:12},(_,i)=>({customer:'synthetic-buoy-'+(7000+i),subscription:'synthetic-buoy-'+(7100+i),price:'synthetic-buoy-'+(7200+i),item:'synthetic-buoy-'+(7300+i),amount:10000+i*100,status:'active',start:D.contractStart,end:i<6?D.endA:D.endB}))}
  const seconds=s=>Date.parse(s+'T00:00:00Z')/1000
  const fetch=async request=>{
   const url=new URL(request.url);source.calls.push({method:request.method,path:url.pathname});assert.equal(request.method,'GET')
   if(source.fail)return Response.json({error:'Unavailable'},{status:503})
   const list=data=>Response.json({object:'list',data,has_more:false}),customer=url.searchParams.get('customer'),row=source.rows.find(r=>r.customer===customer)
-  if(url.pathname.startsWith('/v1/customers/'))return Response.json({id:url.pathname.split('/').at(-1),object:'customer',livemode:false,created:seconds('2025-01-01')})
-  if(url.pathname==='/v1/subscriptions')return list(row?[{id:row.subscription,object:'subscription',livemode:false,customer,status:row.status,created:seconds(row.start),current_period_start:seconds(row.start),current_period_end:seconds(row.end),cancel_at_period_end:false,canceled_at:row.status==='canceled'?seconds('2026-10-01'):null,discounts:[]}]:[])
+  if(url.pathname.startsWith('/v1/customers/'))return Response.json({id:url.pathname.split('/').at(-1),object:'customer',livemode:false,created:seconds(D.created)})
+  if(url.pathname==='/v1/subscriptions')return list(row?[{id:row.subscription,object:'subscription',livemode:false,customer,status:row.status,created:seconds(row.start),current_period_start:seconds(row.start),current_period_end:seconds(row.end),cancel_at_period_end:false,canceled_at:row.status==='canceled'?seconds(D.canceled):null,discounts:[]}]:[])
   if(url.pathname==='/v1/subscription_items'){
    const r=source.rows.find(r=>r.subscription===url.searchParams.get('subscription'));assert.ok(r)
    return list([{id:r.item,object:'subscription_item',subscription:r.subscription,quantity:1,price:{id:r.price,object:'price',livemode:false,billing_scheme:'per_unit',transform_quantity:null,tiers_mode:null,product:'synthetic-buoy-7400',currency:'usd',unit_amount_decimal:String(r.amount),recurring:{interval:'month',interval_count:1,usage_type:'licensed'}}}])
@@ -112,13 +119,13 @@ export async function providerRenewalJourney({browser,evidence}={}){
   }
   for(const row of source.rows){const run=await api(base+'/sync','POST',{});assert.equal(run.status,'succeeded',run.error)}
   assert.equal((await api('/renewals')).records.length,0)
-  await app.scheduled('0 * * * *',Date.parse('2026-11-30T23:00:00Z'));assert.equal((await api('/renewals')).records.length,0)
-  await app.scheduled('0 * * * *',Date.parse('2026-12-01T00:00:00Z'));await app.scheduled('0 * * * *',Date.parse('2026-12-01T01:00:00Z'));assert.equal((await api('/renewals')).records.length,6)
-  await app.scheduled('0 * * * *',Date.parse('2027-03-01T00:00:00Z'));await app.scheduled('0 * * * *',Date.parse('2027-03-01T01:00:00Z'))
-  const pipeline=await api('/renewals');assert.equal(pipeline.records.length,12);assert.equal(new Set(pipeline.records.map(r=>r.id)).size,12);assert.deepEqual(pipeline.quarters,['2026-Q4','2027-Q1'])
+  await app.scheduled('0 * * * *',opensA-3600000);assert.equal((await api('/renewals')).records.length,0)
+  await app.scheduled('0 * * * *',opensA);await app.scheduled('0 * * * *',opensA+3600000);assert.equal((await api('/renewals')).records.length,6)
+  await app.scheduled('0 * * * *',opensB);await app.scheduled('0 * * * *',opensB+3600000)
+  const pipeline=await api('/renewals');assert.equal(pipeline.records.length,12);assert.equal(new Set(pipeline.records.map(r=>r.id)).size,12);assert.deepEqual(pipeline.quarters,[D.qA,D.qB])
   for(const [i,row]of source.rows.entries()){
    const r=pipeline.records.find(r=>r.accountId===row.accountId);row.renewalId=r.id
-   assert.equal(r.expectedArrMinor,row.amount*12);assert.equal(r.sourceSubscriptionId,row.subscription);assert.equal(r.ownerId,owner);assert.equal(r.noticeDeadline,i<6?'2026-11-16':'2027-02-14');assert.equal(r.sourceKind,'stripe-test')
+   assert.equal(r.expectedArrMinor,row.amount*12);assert.equal(r.sourceSubscriptionId,row.subscription);assert.equal(r.ownerId,owner);assert.equal(r.noticeDeadline,i<6?D.noticeA:D.noticeB);assert.equal(r.sourceKind,'stripe-test')
   }
   let eventNumber=0
   const sync=async row=>{const event={id:'synthetic-buoy-'+(7600+eventNumber++),object:'event',livemode:false,type:'customer.subscription.updated',created:Math.floor(Date.now()/1000),data:{object:{id:row.subscription,object:'subscription',customer:row.customer}}},t=Math.floor(Date.now()/1000),signature=`t=${t},v1=${createHmac('sha256',billingWebhookSecret).update(t+'.'+JSON.stringify(event)).digest('hex')}`;const response=await app.request('/api/buoy'+base+'/webhook',{method:'POST',body:event,headers:{'stripe-signature':signature}});assert.equal(response.status,200,await response.clone().text())}
@@ -143,10 +150,10 @@ export async function providerRenewalJourney({browser,evidence}={}){
    const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true})
    try{await context.addCookies(app.cookie.split('; ').map(pair=>{const[name,...rest]=pair.split('=');return{name,value:rest.join('='),url:app.origin}}));const page=await context.newPage();await page.goto(app.origin+'/app/renewals?renewal='+first.renewalId,{waitUntil:'networkidle'});assert.match(await page.locator('#renewal-record').innerText(),/Billing reconciliation: matched/);assert.match(await page.locator('#renewal-record').innerText(),/Provider actual ARR/);assert.match(await page.locator('#renewal-history').innerText(),/mismatch/);await scan(page,'RENEW-001 provider reconciliation '+width);await page.screenshot({path:join(evidence,'renewal-provider-'+width+'.png'),fullPage:true});await page.locator('#renewal-record').screenshot({path:join(evidence,'renewal-provider-record-'+width+'.png')});await page.setViewportSize({width:320,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Provider renewal screen reflows to 320');assert.equal(await page.locator('button,a').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length&&/^[+−×↗]$/.test(n.textContent.trim())).length),0,'All actions on this screen have visible text; no icon-only control needs a tooltip')}finally{await context.close()}
   }
-  const forecast=await api('/renewals/forecast?period=quarter&start=2026-10-01&on=2027-01-01')
+  const forecast=await api('/renewals/forecast?period=quarter&start='+D.startA+'&on='+D.startB)
   assert.equal(forecast.records.find(r=>r.id===first.renewalId).actualNativeMinor,0);assert.equal(forecast.records.find(r=>r.id===source.rows[1].renewalId).actualNativeMinor,60600);assert.equal(forecast.accuracy,null);assert.match(forecast.gaps.join(' '),/actual coverage is incomplete/)
   await api('/connections/'+connection.id,'DELETE',{})
-  const disconnected=await api('/renewals/forecast?period=quarter&start=2026-10-01');assert.ok(disconnected.gaps.some(g=>g.includes('Stripe source reconnect required')));assert.equal(disconnected.records.find(r=>r.id===source.rows[2].renewalId).forecastUsdMinor,null);assert.equal(disconnected.records.find(r=>r.id===first.renewalId).actualNativeMinor,0,'A reconnect gap does not rewrite an earlier verified actual')
+  const disconnected=await api('/renewals/forecast?period=quarter&start='+D.startA);assert.ok(disconnected.gaps.some(g=>g.includes('Stripe source reconnect required')));assert.equal(disconnected.records.find(r=>r.id===source.rows[2].renewalId).forecastUsdMinor,null);assert.equal(disconnected.records.find(r=>r.id===first.renewalId).actualNativeMinor,0,'A reconnect gap does not rewrite an earlier verified actual')
   assert.ok(source.calls.every(c=>c.method==='GET'),'Renewal outcomes never mutate provider billing')
   await api('/accounts/'+first.accountId,'DELETE',{confirmation:'Provider renewal 0'});assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===first.accountId));assert.ok(!JSON.stringify((await api('/renewals')).fields.history).includes(first.customer),'Erasure withdraws provider-renewal source history')
   console.log('RENEW-001 provider subscriptions: 12/two quarters, exact lead and notice dates, unique generation, stages, separate approved churn/contraction, mismatched then matched next-sync ARR, immutable prior sources, erasure and GET-only provider calls passed.')
