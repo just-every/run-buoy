@@ -12,6 +12,27 @@ Your product serves the browser renderer and authenticated server relay. Campaig
 storage in Buoy does not establish hosted delivery or prove that anyone viewed it.
 The browser snippet grants no authority and contains no Buoy credential.
 
+## Publish a lifecycle journey
+
+In **In-app**, select **Publish a lifecycle journey**. Choose the product source,
+the account segment, a configured [adoption feature](adoption.md), and a wait in
+seconds. Author the walkthrough for people who adopt the feature and the task
+for people who need help. Each reviewed person in the segment enrolls once per
+account. The wait starts when the journey is published and the person's mapped
+account is in the segment.
+
+Buoy checks the selected product for feature events observed during the wait.
+If it finds one, the next eligible relay request can reserve the walkthrough.
+The walkthrough stops after the product confirms a view. Otherwise, Buoy assigns
+one task to the account's current active CSM. The hourly schedule checks for tasks
+even when the customer stays away from the product. A handoff without an active
+CSM waits for an assignment.
+
+A lifecycle change or segment exit ends the run. Open the journey from the list
+to see the selected branch, any exit reason, assigned tasks, delivery reservations,
+and receipts. You can pause and resume the journey. The wait is measured from
+enrollment, and elapsed time continues while a journey is paused.
+
 ## Review identity before targeting
 
 First configure a source on [Usage](usage.md) and create explicit account
@@ -129,11 +150,14 @@ verified or hosted delivery.
 ## Management API
 
 Management uses the installation's owner/admin session and exact Origin for
-writes. Paths below are under `/api/buoy/inapp`:
+writes.
 
-- `GET /api/buoy/inapp`: campaign definitions, sources, segments and credential metadata.
+- `GET /api/buoy/inapp` returns campaigns, journeys, sources, segments, adoption features and credential metadata.
 - `POST /campaigns`: sourceId, segmentId, kind, title, body, steps, positive integer maxViews, windowHours (1–8760), and enabled.
 - `PUT /campaigns/:id`: `{ "enabled": true }` or `{ "enabled": false }` only.
+- `POST /journeys` publishes a journey with name, sourceId, segmentId, waitSeconds, featureKey, guideTitle, guideBody, steps and taskTitle.
+- `GET /journeys/:id` returns summary counts and the run log. Pass `after` with the previous response's `nextCursor` to page through the log.
+- `PUT /journeys/:id` pauses or resumes the journey using the same enabled flag as campaigns.
 - `POST /credentials`: sourceId and label; returns credential metadata and the secret once.
 - `DELETE /credentials/:id`: revoke that credential.
 

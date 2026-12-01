@@ -14,9 +14,11 @@ function audienceFilter(audience?: Audience): [string, string[]] {
 
 export function enrollJourneys(db: D1Database, at: string, audience?: Audience) {
  const [filter, args] = audienceFilter(audience)
- return stmt(db, `INSERT INTO buoy_inapp_journey_runs(id,campaign_id,account_id,person_id,entry_id,enrolled_at,due_at)
-  SELECT lower(hex(randomblob(16))),c.id,m.account_id,m.person_id,se.id,?,
-   strftime('%Y-%m-%dT%H:%M:%fZ',?,printf('+%d seconds',j.wait_seconds))
+ // Discovery can occur on a relay request or on Cron. Start the clock at
+ // the first instant the published journey, segment entry and mapping coexist.
+ return stmt(db, `WITH audience AS (
+  SELECT c.id AS campaignId,m.account_id AS accountId,m.person_id AS personId,se.id AS entryId,
+   max(c.created_at,se.entered_at,min(m.reviewed_at)) AS enrolledAt,j.wait_seconds AS waitSeconds
   FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id
   JOIN buoy_segment_entries se ON se.segment_id=c.segment_id AND se.exited_at IS NULL
   JOIN buoy_usage_mappings m ON m.source_id=c.source_id AND m.account_id=se.account_id AND m.user_id IS NOT NULL
@@ -25,7 +27,12 @@ export function enrollJourneys(db: D1Database, at: string, audience?: Audience) 
   WHERE c.enabled=1 AND cl.stage IS NOT 'churned' ${filter}
    AND NOT EXISTS(SELECT 1 FROM buoy_inapp_journey_runs r WHERE r.campaign_id=c.id AND r.account_id=m.account_id AND r.person_id=m.person_id)
   GROUP BY c.id,m.account_id,m.person_id,se.id
-  ON CONFLICT(campaign_id,account_id,person_id) DO NOTHING`, at, at, ...args)
+ )
+ INSERT INTO buoy_inapp_journey_runs(id,campaign_id,account_id,person_id,entry_id,enrolled_at,due_at)
+ SELECT lower(hex(randomblob(16))),campaignId,accountId,personId,entryId,enrolledAt,
+  strftime('%Y-%m-%dT%H:%M:%fZ',enrolledAt,printf('+%d seconds',waitSeconds))
+ FROM audience WHERE enrolledAt<=?
+ ON CONFLICT(campaign_id,account_id,person_id) DO NOTHING`, ...args, at)
 }
 
 const RUNS = `FROM buoy_inapp_journey_runs r

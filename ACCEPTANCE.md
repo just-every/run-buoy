@@ -751,7 +751,7 @@ Core · target · **partial** · Rules D-3
 **Acceptance.**
 1. Run an onboarding journey to 500 users with a branch on feature adoption, and change one account to churned mid-journey; branches follow behavior, the churned account exits, the report counts match the delivery log and a branch that needs a human creates a task.
 
-**Evidence.** `tests/lifecycle-journey.mjs` exercises native publication, timed adoption branches through the authenticated product relay, segment and lifecycle exit, receipt reconciliation, send audit and task idempotence.
+**Evidence.** `tests/lifecycle-journey.mjs` exercises native publication, timed adoption branches through the authenticated product relay, segment and lifecycle exit, receipt reconciliation, send audit, scheduled handoff and task idempotence. `tests/inapp-browser.mjs` publishes a journey and opens its report at 1440 and 390.
 **Gap.** The in-app journey supports one wait and one adoption branch. Email, survey branches, broader conversion reporting and the 500-user end-to-end journey remain owed.
 
 #### INAPP-001 — In-app messages and guides

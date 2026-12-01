@@ -17,7 +17,7 @@ interface Journey {
   enabled: number; sourceId: string; segmentId: string;
 }
 interface JourneyRun {
-  id: string; accountId: string; personId: string; enrolledAt: string; dueAt: string; branchAt: string | null;
+  id: string; accountId: string; personId: string; personName: string; enrolledAt: string; dueAt: string; branchAt: string | null;
   adopted: 0 | 1 | null; taskId: string | null; exitedAt: string | null; exitReason: string | null;
   reservations: number; views: number; completions: number; dismissals: number;
 }
@@ -135,7 +135,7 @@ function journeyList(data: InappPage) {
     + `<p>Wait ${escape(journey.waitSeconds)}s for ${escape(journey.featureName)} adoption. Show “${escape(journey.guideTitle)}” or assign “${escape(journey.taskTitle)}”.</p>`
     + form(`inapp-journey-toggle-${journey.id}`, '/app/inapp', hidden('action', 'inapp-journey-toggle') + hidden('id', journey.id)
       + hidden('enabled', String(!journey.enabled)) + button(`${journey.enabled ? 'Pause' : 'Resume'} ${journey.name}`))
-    + '</li>').join('')}</ul>` : '<p>No lifecycle journeys published.</p>');
+    + '</li>').join('')}</ul>` : '<p>No lifecycle journeys published.</p>', 'lifecycle-journeys');
 }
 
 function journeyRunStatus(run: JourneyRun) {
@@ -156,8 +156,9 @@ function journeyLog(report: JourneyReport, state: State) {
     + (report.runs.length ? `<ul class="journal">${report.runs.map(run => {
       const accountName = state.accounts.find(account => account.id === run.accountId)?.name ?? run.accountId;
       return `<li class="record"><h3><a href="/app/accounts/${pathId(run.accountId)}">${escape(accountName)}</a></h3>`
-        + `<p><a href="/app/customer-people?person=${pathId(run.personId)}">Customer timeline</a> · ${escape(journeyRunStatus(run))}</p>`
+        + `<p><a href="/app/customer-people?person=${pathId(run.personId)}">${escape(run.personName)}</a> · ${escape(journeyRunStatus(run))}</p>`
         + `<p>Enrolled ${timestamp(run.enrolledAt)} · Due ${timestamp(run.dueAt)}</p>`
+        + (run.taskId ? `<p><a href="/app/accounts/${pathId(run.accountId)}#tasks">Open account tasks</a></p>` : '')
         + (run.branchAt ? `<p>${run.adopted ? 'Adoption recorded' : 'No adoption recorded'} · ${timestamp(run.branchAt)}</p>` : '')
         + `<p>Reservations ${run.reservations} · Views ${run.views} · Completions ${run.completions} · Dismissals ${run.dismissals}</p></li>`;
     }).join('')}</ul>` : '<p>No runs on this page.</p>')

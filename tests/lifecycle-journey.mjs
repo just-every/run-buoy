@@ -13,8 +13,8 @@ export async function lifecycleJourney() {
   const feature = await api('/adoption/definitions','POST',{kind:'feature',key:'reports',name:'Report builder',events:['Report saved']})
   const staff = await api('/state')
   const owner = staff.people.find(person => person.role === 'owner')
+  await api('/accounts/'+accounts[0].id+'/owner','PUT',{ownerId:owner.id})
   for (const account of accounts) {
-   await api('/accounts/'+account.id+'/owner','PUT',{ownerId:owner.id})
    await api('/accounts/'+account.id+'/classification','PUT',{tier:'digital',stage:'onboarding'})
   }
   const segmentConfig = {name:'Journey cohort',mode:'static',rules:{match:'all',conditions:[]},tier:null,stage:null,playbook:null}
@@ -121,5 +121,18 @@ export async function lifecycleJourney() {
   const html=await page.text()
   assert.match(html,/Reporting onboarding run log/)
   assert.match(html,/CSM task assigned/)
+  const pendingHandoff = await addPerson('Scheduled CSM handoff',1)
+  clock += 61000
+  await app.scheduled('0 * * * *',clock)
+  assert.equal((await report()).counts.needsCsm,1,'Cron advances a new audience member without a product visit')
+  await api('/accounts/'+accounts[1].id+'/owner','PUT',{ownerId:owner.id})
+  await app.scheduled('0 * * * *',clock)
+  await app.scheduled('0 * * * *',clock)
+  const scheduledRun=(await report()).runs.find(run=>run.personId===pendingHandoff.person.id)
+  assert.equal(scheduledRun.adopted,0)
+  assert.ok(scheduledRun.taskId)
+  assert.equal((await tasks()).filter(task=>task.id===scheduledRun.taskId && task.ownerId===owner.id).length,1)
+  assert.equal((await report()).counts.needsCsm,0)
+  assert.equal((await tasks()).length,2)
  } finally { await app.close() }
 }

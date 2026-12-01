@@ -60,11 +60,11 @@ const RUN_LOG = `WITH deliveries AS (
   sum(coalesce(p.kind='dismissal',0)) AS dismissals
  FROM deliveries d LEFT JOIN buoy_inapp_receipts p ON p.delivery_id=d.id GROUP BY d.runId
 ), log AS (
- SELECT r.id,r.account_id AS accountId,r.person_id AS personId,r.enrolled_at AS enrolledAt,r.due_at AS dueAt,
+ SELECT r.id,r.account_id AS accountId,r.person_id AS personId,person.name AS personName,r.enrolled_at AS enrolledAt,r.due_at AS dueAt,
   r.branch_at AS branchAt,r.adopted,r.task_at AS taskAt,CASE WHEN r.task_at IS NOT NULL THEN r.id END AS taskId,
   r.exited_at AS exitedAt,r.exit_reason AS exitReason,coalesce(p.reservations,0) AS reservations,
   coalesce(p.views,0) AS views,coalesce(p.completions,0) AS completions,coalesce(p.dismissals,0) AS dismissals
- FROM buoy_inapp_journey_runs r LEFT JOIN receipts p ON p.runId=r.id WHERE r.campaign_id=?
+ FROM buoy_inapp_journey_runs r JOIN buoy_customer_people person ON person.id=r.person_id LEFT JOIN receipts p ON p.runId=r.id WHERE r.campaign_id=?
 )`
 
 export async function journeyReport(db: D1Database, actor: Actor, journeyId: string, after: string | undefined) {
