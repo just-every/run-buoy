@@ -80,6 +80,13 @@ export async function aiRenewalSponsorJourney() {
   assert.doesNotMatch(html, /Other portfolio renewal|Private stakeholder name/)
   for (const citation of answer.claims[0].citations) assert.ok(html.includes(`href="${citation.citation}"`))
 
+  await configure({enabled: false})
+  assert.equal((await call('/ai/questions', 'POST', input, cookie)).status, 403)
+  for (const citation of answer.claims[0].citations) {
+   assert.equal((await app.request(citation.citation, {cookie})).status, 403, citation.field + ' evidence respects AI disablement')
+  }
+  await configure({provider: 'compatible', classes: []})
+
   const priorStakeholders = answer.claims[0].citations[1].citation
   await assignRole('first', 'executive-sponsor')
   assert.equal((await app.request(priorStakeholders, {cookie})).status, 409)

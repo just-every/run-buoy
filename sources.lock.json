@@ -1852,7 +1852,7 @@
       "executable": false
     },
     "src/buoy/ai/answers.ts": {
-      "sha256": "799fed3895e7b1d7353a4bb7be53aedd3cf211e3fab083aa80a24c51c0ddd9f0",
+      "sha256": "8f83ba8577fc443eba4cc4f5c0b866f6339769e499e20fff9003b32c869ab6ca",
       "executable": false
     },
     "src/buoy/ai/communication-health.ts": {
@@ -5244,7 +5244,7 @@
       "executable": false
     },
     "tests/ai-browser.mjs": {
-      "sha256": "9b01f6ed1a9f14bcaca5f564c8fdb8e4c7fbb40ecbc53f6e7ff270bfe2a1c04c",
+      "sha256": "6b0c49c77e57b25649c076d7cbc34ac37d62d58ebaae536bb5e58c49c2776c43",
       "executable": false
     },
     "tests/ai-journey.mjs": {
@@ -5260,7 +5260,7 @@
       "executable": false
     },
     "tests/ai-renewal-sponsors.mjs": {
-      "sha256": "699827e5ced73fba2a1132ec70b66232b837383f529e7c3dff4ab7c47cc169ed",
+      "sha256": "01da3c4c69c259ed0993e46047c8bd74a5191321311bc2ae612d7b343f9371f9",
       "executable": false
     },
     "tests/audit-view.mjs": {

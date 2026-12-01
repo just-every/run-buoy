@@ -39,6 +39,27 @@ try{
    q=page.locator('#ai-question');await q.getByLabel('Question',{exact:true}).fill('Prepare a generated meeting brief');await q.getByLabel('Generate an answer with supporting records',{exact:true}).check();await q.getByLabel('Send the selected permitted evidence for this request',{exact:true}).check();await submit(page,q.getByRole('button',{name:'Ask with citations',exact:true}));assert.equal(await page.getByRole('alert').count(),role==='sales'?1:0);assert.equal(await page.getByRole('link',{name:'Visible Harbour: identity',exact:true}).count(),role==='sales'?0:1);assert.doesNotMatch(await page.locator('main').innerText(),/Outside Coastal/);assert.doesNotMatch(JSON.stringify(sent.at(-1)),/Outside Coastal|8003/);await proof(role+'-generated-answer')
   }
   await configure({requestsPerMinute:100,budgetMinor:10000});await scriptedQuestionBrowser({fixture,page,person,api,proof})
+  const callsBeforeSponsorQuestion=sent.length
+  await page.goto(app.origin+'/app/ai',{waitUntil:'networkidle'})
+  await submit(page,page.getByRole('button',{name:'Which renewals next quarter have no executive sponsor?',exact:true}))
+  const sponsorResult=page.locator('section').filter({has:page.getByRole('heading',{name:'Executive sponsors for 2027-Q1 renewals',exact:true})})
+  assert.match(await sponsorResult.innerText(),/Stakeholder evidence unavailable[\s\S]*Selected Harbour/)
+  assert.equal(sent.length,callsBeforeSponsorQuestion)
+  await proof('renewal-sponsor-answer')
+  for(const [label,field,value] of [
+   ['Renewal date evidence','renewal',{renewalDate:'2027-02-15'}],
+   ['Stakeholder role evidence','stakeholders',{executiveSponsor:'unavailable'}],
+  ]){
+   const link=sponsorResult.getByRole('link',{name:label+' for Selected Harbour',exact:true})
+   const href=await link.getAttribute('href')
+   const [tab]=await Promise.all([context.waitForEvent('page'),link.click({button:'middle'})])
+   try{
+    await tab.waitForURL(new URL(href,app.origin).href,{waitUntil:'networkidle'})
+    const {source}=JSON.parse(await tab.locator('body').innerText())
+    assert.equal(source.field,field)
+    assert.deepEqual(source.value,value)
+   }finally{await tab.close()}
+  }
   assert.equal(await page.locator('button').filter({hasText:/^[+−×]$/}).count(),0,'AI screens introduce no icon-only controls');console.log('AI browser proof passed',width)
  }finally{await context.close();await app.close()}
  }
