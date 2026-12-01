@@ -2,8 +2,9 @@ import type {Bindings} from '../../auth.server'
 import {normalizeEmail} from '../../modules/operator-auth/index.mjs'
 import {digest} from '../access'
 import {accountAudit} from '../audit-records'
-import {authority,guard,id,insist,Problem,requirePerson,stmt,text,type Actor} from '../core'
+import {guard,id,insist,Problem,requirePerson,stmt,text,type Actor} from '../core'
 import {advance,surveyFollowupPlan} from '../play/engine'
+import {nativePerson} from '../roles/access'
 import {recalculateScorecards} from '../scorecards'
 import type {SurveyResponse} from './types'
 import {responseWrites} from './write'
@@ -15,6 +16,7 @@ const surveyName='Relationship survey'
 const contactMembership=`SELECT 1 FROM buoy_customer_memberships m
  JOIN buoy_customer_people p ON p.id=m.person_id WHERE m.person_id=? AND m.account_id=? AND p.kind='contact'`
 const recentSend='SELECT 1 FROM buoy_nps_invitations WHERE person_id=? AND sent_at>?'
+const currentIssuer="SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='active' AND role IN ('owner','admin')"
 const alreadyInvited='An NPS invitation was already sent to this contact within 90 days.'
 export const localNps=(env:Bindings)=>env.AUTH_LOCAL==='true'&&env.MAIL_PROVIDER==='development'
 export const npsPath=/^\/survey\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/
@@ -28,11 +30,13 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
  let email:string
  try{email=normalizeEmail(input.email)}catch{throw new Problem(400,'Enter a valid recipient email address.')}
  const {DB:db}=env
+ const issuer=await nativePerson(db,actor)
  const at=Date.now(),cutoff=at-sendInterval
  insist(await stmt(db,contactMembership,personId,accountId).first(),'Choose a contact currently linked to this account.',409)
  insist(!await stmt(db,recentSend,personId,cutoff).first(),alreadyInvited,409)
- const enabledBook='SELECT 1 FROM buoy_playbooks WHERE id=? AND enabled=1'
- insist(await stmt(db,enabledBook,playbookId).first(),'Choose an enabled detractor playbook.',409)
+ const enabledBook='SELECT revision FROM buoy_playbooks WHERE id=? AND enabled=1'
+ const book=await stmt(db,enabledBook,playbookId).first<{revision:string}>()
+ insist(book,'Choose an enabled detractor playbook.',409)
 
  const invitationId=id(),token=id(),tokenHash=await invitationHash(env,token)
  const url=new URL('/survey/'+token,env.AUTH_ORIGIN).href
@@ -40,11 +44,12 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
  try{
   // Keep the throttle, audit and local mail capture in one D1 transaction.
   await db.batch([
-   authority(db,actor,true),
+   guard(db,`EXISTS(${currentIssuer})`,issuer.id,issuer.version),
    guard(db,`EXISTS(${contactMembership})`,personId,accountId),
    guard(db,`NOT EXISTS(${recentSend})`,personId,cutoff),
-   guard(db,`EXISTS(${enabledBook})`,playbookId),
-   stmt(db,'INSERT INTO buoy_nps_invitations(id,account_id,person_id,playbook_id,token_hash,sent_at) VALUES(?,?,?,?,?,?)',invitationId,accountId,personId,playbookId,tokenHash,at),
+   guard(db,`EXISTS(${enabledBook} AND revision=?)`,playbookId,book.revision),
+   stmt(db,'INSERT INTO buoy_nps_invitations(id,account_id,person_id,playbook_id,playbook_revision,sent_at) VALUES(?,?,?,?,?,?)',invitationId,accountId,personId,playbookId,book.revision,at),
+   stmt(db,'INSERT INTO buoy_nps_reply_keys(invitation_id,token_hash,issued_by,issuer_version) VALUES(?,?,?,?)',invitationId,tokenHash,issuer.id,issuer.version),
    stmt(db,'INSERT INTO rer_mail_development_outbox(id,created_at,message) VALUES(?,?,?)',invitationId,at,JSON.stringify(message)),
    stmt(db,'DELETE FROM rer_mail_development_outbox WHERE created_at<=?',at-linkLifetime),
    stmt(db,'DELETE FROM rer_mail_development_outbox WHERE sequence NOT IN (SELECT sequence FROM rer_mail_development_outbox ORDER BY created_at DESC,sequence DESC LIMIT 100)'),
@@ -80,13 +85,14 @@ export async function invitationOutbox(env:Bindings,actor:Actor,accountId:string
  }
 }
 
-const liveInvitation=`SELECT i.id,i.account_id AS accountId,i.person_id AS personId,i.playbook_id AS playbookId,a.revision,r.id AS answered
- FROM buoy_nps_invitations i JOIN buoy_accounts a ON a.id=i.account_id
+const liveInvitation=`SELECT i.id,i.account_id AS accountId,i.person_id AS personId,i.playbook_id AS playbookId,i.playbook_revision AS playbookRevision,
+ k.issued_by AS issuedBy,k.issuer_version AS issuerVersion,a.revision,r.id AS answered
+ FROM buoy_nps_invitations i JOIN buoy_nps_reply_keys k ON k.invitation_id=i.id JOIN buoy_accounts a ON a.id=i.account_id
  JOIN buoy_customer_memberships m ON m.person_id=i.person_id AND m.account_id=i.account_id
  JOIN buoy_customer_people p ON p.id=i.person_id AND p.kind='contact'
  LEFT JOIN buoy_survey_responses r ON r.id=i.id
- WHERE i.token_hash=? AND i.sent_at>?`
-type Invitation={id:string;accountId:string;personId:string;playbookId:string;revision:string;answered:string|null}
+ WHERE k.token_hash=? AND i.sent_at>?`
+type Invitation={id:string;accountId:string;personId:string;playbookId:string;playbookRevision:string|null;issuedBy:string|null;issuerVersion:number|null;revision:string;answered:string|null}
 export const findInvitation=(db:D1Database,hash:string,at=Date.now())=>stmt(db,liveInvitation,hash,at-linkLifetime).first<Invitation>()
 
 export async function answerInvitation(db:D1Database,hash:string,value:number){
@@ -94,7 +100,7 @@ export async function answerInvitation(db:D1Database,hash:string,value:number){
   const at=new Date(),stamp=at.toISOString(),invitation=await findInvitation(db,hash,at.getTime())
   insist(invitation,'This survey link is unavailable or has expired.',404)
   if(invitation.answered)return {replayed:true}
-  const {accountId,personId}=invitation
+  const {accountId,personId,playbookId,playbookRevision,issuedBy,issuerVersion}=invitation
   const respondent={kind:'person' as const,id:'customer:'+personId}
   const response:SurveyResponse={
    id:invitation.id,accountId,personId,surveyName,kind:'nps',value,observedAt:stamp,
@@ -103,10 +109,11 @@ export async function answerInvitation(db:D1Database,hash:string,value:number){
   }
   let plan:Awaited<ReturnType<typeof surveyFollowupPlan>>
   try{
-   plan=await surveyFollowupPlan(db,invitation.playbookId,response,at)
+   const issuerCurrent=playbookRevision&&issuedBy&&await stmt(db,currentIssuer,issuedBy,issuerVersion).first()
+   plan=issuerCurrent&&playbookRevision?await surveyFollowupPlan(db,playbookId,playbookRevision,response,at):null
    await db.batch([
     guard(db,`EXISTS(SELECT 1 FROM (${liveInvitation}) WHERE answered IS NULL AND revision=?)`,hash,at.getTime()-linkLifetime,invitation.revision),
-    ...(plan?.guards??[]),
+    ...(plan?[guard(db,`EXISTS(${currentIssuer})`,issuedBy,issuerVersion),...plan.guards]:[]),
     ...responseWrites(db,response),
     ...accountAudit(db,respondent,accountId,'survey.response-recorded'),
     ...(plan?.statements??[stmt(db,'DELETE FROM buoy_assertions')]),

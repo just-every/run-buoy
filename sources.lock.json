@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "89ddd87fe9ffed6e33158bd94b25cfb4446c8ad54595e3bf52d26b20183a6f12",
+      "sha256": "20f57324962f7c2620df834b42ce8bf22235ae786568c0cbf4879f542ed69731",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0b0147b016b51e5baf5717bb1ead0cff815006ac916e645a1f1b4b0d44aafcd4",
+      "sha256": "3ebb9131d0df370cf671559587831bcfe5136783cceab47493ed533f189af2b9",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "ad2696de6296952807a8a96617668be06da5d8ba60361cd6d6fb71e0ce0489c9",
+      "sha256": "44d0922c4c5888910cb194c02d60623b0e417b7d83a915839f4060d22766e658",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -687,6 +687,10 @@
       "sha256": "9de34e3805a2a2c4cccf8d27f0ab5b04cafd06891a9ce31b246211bf2f5a3a4a",
       "executable": false
     },
+    "migrations/core/0083_buoy_nps_reply_authority.sql": {
+      "sha256": "6448c74e13ee1975efe58df1e1b1b3dfd2aa0e23fbb8815414af09d2c283c18b",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -700,7 +704,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a16bf6d576a26bfe9854d852778b92e29e4a30c92e7c3f857b3abec6abb56113",
+      "sha256": "5c6e88e544caf3ccdbb3d9f51feb8180bf19653cd674d8b422d42ec06703e7b7",
       "executable": false
     },
     "packaging.json": {
@@ -1564,7 +1568,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "23a694a03e2198b6b0694875b71cc6f65aaccc03313ca52362557aa3178493a1",
+      "sha256": "dfe4c815d7698b67b1c14c26068ca17ce44681fa4165b5ade3a5cb0152487be7",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1584,7 +1588,7 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "919708a8b8e39993901c59abb62dc3ea0000adbb4c5c53aed4158d6cb966ad93",
+      "sha256": "e014efaa19637eb34b0eb7df9e9bc549b78fd62716400f5f2833c2c5176d20f9",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
@@ -2220,7 +2224,7 @@
       "executable": false
     },
     "src/buoy/play/engine.ts": {
-      "sha256": "4bf2832ceab1b2d62e98bd1f574e4f20f4dfbe640d0a8fcef5ce934b3b14c0d3",
+      "sha256": "19ebd29f67961a1562e670acd143f6ea5399d0e451a2684512b17403fbd4e18b",
       "executable": false
     },
     "src/buoy/play/fields.ts": {
@@ -2244,7 +2248,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "31bd068324b4977e4b4e67c82114fe6df8415d7302c3f38634923d620b62f5d4",
+      "sha256": "1564df51b5560c31259a7c2964e4ef2fa2300cdc4d21f93351b5f0a545b92cf0",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -2508,7 +2512,7 @@
       "executable": false
     },
     "src/buoy/surveys/invitations.ts": {
-      "sha256": "ac33f66896d9964ea60e0b203fa4fbb192ee18f01074d97778e954fc0d3344d2",
+      "sha256": "7697b7555cc7cdfbe337d817003675861a5af4a057be2ea0ea0574889407c993",
       "executable": false
     },
     "src/buoy/surveys/model.ts": {
@@ -2776,7 +2780,7 @@
       "executable": false
     },
     "src/buoy/ui/surveys.ts": {
-      "sha256": "16950c18c36313af2682647d7eb885c24aa65a0abfc146e2e227a0ca5a23d95e",
+      "sha256": "9ae8079d71551918ebd9939e79caa2fe1ff2e5c41e81063f6dbde92b0cd322eb",
       "executable": false
     },
     "src/buoy/ui/team-actions.ts": {
@@ -5475,8 +5479,16 @@
       "sha256": "c8c966be1228bf518218067c9c566adfed006ef4c3465199773f9da7084be628",
       "executable": false
     },
+    "tests/nps-invitation-browser.mjs": {
+      "sha256": "db6b45f7a735d7c36ce2b0fafbac0e13ba418684cd86328b0af8423110eec165",
+      "executable": false
+    },
     "tests/nps-invitation-journey.mjs": {
-      "sha256": "a19d55175525e71171ed27def599cdd69f6bcdcb3a39a863c383b14d12c49d22",
+      "sha256": "40874aec943a5e8f54fe9eefb0d27fd548454ee9333685f172e23d1775ff2fb1",
+      "executable": false
+    },
+    "tests/nps-invitation-portability.mjs": {
+      "sha256": "6e21f6e594c135050aa153889c66475d3bec390fd60bbd2b8be62b02c89e1212",
       "executable": false
     },
     "tests/outcome-journey.mjs": {

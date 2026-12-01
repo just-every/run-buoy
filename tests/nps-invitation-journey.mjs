@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import {condition,playConfig,playFixture} from './play-fixture.mjs'
 
 export async function npsInvitationJourney(){
@@ -72,6 +73,7 @@ export async function npsInvitationJourney(){
   const runs=(await state(accountId)).runs
   assert.equal(runs.length,1,'A detractor response and its replays start exactly one run')
   assert.equal(runs[0].playbook_id,book.id)
+  assert.equal(runs[0].version_id,book.revision)
   assert.equal(runs[0].status,'approval','The normal runner prepares the first step')
   const enrolled=runs[0].events.filter(event=>event.status==='enrolled')
   assert.equal(enrolled.length,1)
@@ -91,6 +93,17 @@ export async function npsInvitationJourney(){
   const [message]=(await api('/accounts/'+accountId+'/nps-invitations')).messages
   assert.ok(message.answered)
   assert.equal(message.path,null)
+  const privacy='/customer-people/'+contact.id+'/privacy/'
+  const person=(await api('/customer-people')).records.find(p=>p.id===contact.id)
+  const privacyRequest={revision:person.revision,confirmation:person.name,request:{
+   verificationMethod:'verified-offline',receivedDate:new Date(start).toISOString().slice(0,10),requesterReference:randomUUID(),
+  }}
+  const exported=await api(privacy+'export','POST',privacyRequest)
+  assert.equal(exported.records.npsInvitations.length,1)
+  assert.equal(exported.records.npsInvitations[0].recipient,input.email)
+  assert.equal(exported.records.npsInvitations[0].playbook_revision,book.revision)
+  assert.ok(!JSON.stringify(exported).includes(path))
+  assert.ok(!Object.hasOwn(exported.records.npsInvitations[0],'token_hash'))
 
   const promoter=await api('/customer-people','POST',{kind:'contact',name:'Promoter contact',accountIds:[otherId],source:'Confirmed contact directory'})
   const promoterBook=await api('/playbooks','POST',{config:playConfig(ownerId)})
@@ -102,6 +115,15 @@ export async function npsInvitationJourney(){
   await status(form(promoterOutbox[0].path,'score=9'),200)
   assert.deepEqual((await state(otherId)).runs,[],'Promoters do not start detractor follow-up')
 
+  const laterContact=await api('/customer-people','POST',{kind:'contact',name:'Later contact',accountIds:[otherId],source:'Confirmed contact directory'})
+  await status(send(otherId,{personId:laterContact.id,email:'later@example.test',playbookId:promoterBook.id}),201)
+  const laterPath=(await api('/accounts/'+otherId+'/nps-invitations')).messages.find(m=>m.email==='later@example.test').path
+  await api('/playbooks','POST',{id:promoterBook.id,revision:promoterBook.revision,config:playConfig(ownerId,{name:'Republished follow-up'})})
+  await status(form(laterPath,'score=3'),200)
+  assert.deepEqual((await state(otherId)).runs,[],'An earlier invitation cannot start a republished playbook')
+  const laterTimeline=await api('/accounts/'+otherId+'/activity?kind=survey-response')
+  assert.ok(laterTimeline.records.some(r=>r.personId===laterContact.id&&r.title==='Relationship survey nps 3'))
+
   clock=start+7*day
   await status(request(path),404)
   clock=start
@@ -111,6 +133,22 @@ export async function npsInvitationJourney(){
   await status(send(otherId),409)
   await ageSend(start-90*day)
   await status(send(otherId),201)
+  const freshPath=(await api('/accounts/'+otherId+'/nps-invitations')).messages.find(m=>m.email===input.email).path
+  const preview=await api(privacy+'preview','POST',{revision:person.revision,emails:[]})
+  const erased=await api(privacy+'erase','POST',{...privacyRequest,fingerprint:preview.fingerprint,emails:[],redactions:[]})
+  assert.equal(erased.receipt.counts.npsInvitations,2)
+  await status(request(freshPath),404)
+  assert.equal((await api('/accounts/'+otherId+'/nps-invitations')).messages.some(m=>m.email===input.email),false)
+  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM rer_mail_development_outbox WHERE json_extract(message,'$.to[0]')=?").bind(input.email).first('n'),0)
+
+  const revokedContact=await api('/customer-people','POST',{kind:'contact',name:'Revoked sender contact',accountIds:[otherId],source:'Confirmed contact directory'})
+  await status(send(otherId,{personId:revokedContact.id,email:'revoked@example.test',playbookId:book.id}),201)
+  const revokedPath=(await api('/accounts/'+otherId+'/nps-invitations')).messages.find(m=>m.email==='revoked@example.test').path
+  // Model a native authority change independently of the anonymous reply.
+  await app.db.prepare('UPDATE oa_operators SET version=version+1 WHERE id=?').bind(ownerId).run()
+  await status(form(revokedPath,'score=3'),200)
+  assert.equal(await app.db.prepare('SELECT count(*) AS n FROM buoy_playbook_runs WHERE account_id=?').bind(otherId).first('n'),0)
+  assert.equal(await app.db.prepare('SELECT value FROM buoy_survey_responses WHERE person_id=?').bind(revokedContact.id).first('value'),3)
   assert.deepEqual(app.outbound,[],'The invitations were captured locally without contacting a provider')
  }finally{await app.close()}
 }

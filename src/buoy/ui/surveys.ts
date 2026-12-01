@@ -20,7 +20,7 @@ function npsInvitationPanel(outbox:NonNullable<NpsOutbox>,data:SurveyPage,accoun
    +button('Send NPS invitation')).replace(' data-draft','')
   :'<p>Link a contact to this account and publish an enabled playbook to send an invitation.</p>'
  const messages=outbox.messages.map(m=>`<li class="record"><h3>${escape(m.contact)}</h3><p>To ${escape(m.email)}</p>${m.answered?'<p>Response received.</p>':m.path?`<p><a href="${escape(m.path)}" rel="noreferrer">Open survey form</a></p>`:''}</li>`)
- return disclosure('Invite a contact to an NPS survey','Invitations go to the local outbox. Send one per contact every 90 days. Scores of 0–6 trigger the selected playbook when it is eligible.',invite,'nps-invitation',!!draft)
+ return disclosure('Invite a contact to an NPS survey','Invitations go to the local outbox. Send one per contact every 90 days. Scores of 0–6 can start the selected playbook while its current version is still the one selected at send time.',invite,'nps-invitation',!!draft)
   +section('Local survey outbox',messages.length?'<ul class="records">'+messages.join('')+'</ul>':'<p>No recent survey invitations for this account.</p>','nps-outbox')
 }
 

@@ -9,7 +9,7 @@ import {discover} from './privacy/discovery'
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
 // One transactionally fenced export image, using fixed table/filter names and
 // schema-owned column names. No user text is interpolated into SQL.
-const stores=[
+const stores:readonly (readonly [key:string,table:string,filter:string,extra?:string])[]=[
  ['hold','buoy_privacy_holds','person_id=?'],
  ['heldVersions','buoy_privacy_hold_versions','person_id=?'],
  ['person','buoy_customer_people','id=?'],['subject','buoy_customer_subjects','person_id=?'],
@@ -19,6 +19,7 @@ const stores=[
  ['businessReviews','buoy_reviews','id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['reviewMeetings','buoy_review_meetings','review_id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['surveyResponses','buoy_survey_responses','person_id=?'],
+ ['npsInvitations','buoy_nps_invitations','person_id=?',`'recipient',(SELECT json_extract(o.message,'$.to[0]') FROM rer_mail_development_outbox o WHERE o.id=t.id)`],
  ['portalEvents','buoy_portal_events','person_id=?'],
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],
@@ -38,7 +39,11 @@ const stores=[
 ] as const
 async function image(db:D1Database,personId:string){
  const columns=await db.batch(stores.map(([,table])=>db.prepare(`PRAGMA table_info(${table})`)))
- const parts=stores.map(([key,table,filter],i)=>{const names=columns[i].results.map(c=>String((c as {name:string}).name));return `'${key}',json((SELECT json_group_array(json(row)) FROM(SELECT json_object(${names.map(n=>`'${n}',t."${n}"`).join(',')}) AS row FROM ${table} t WHERE ${filter} ORDER BY ${names.map(n=>`t."${n}"`).join(',')})))`})
+ const parts=stores.map(([key,table,filter,extra],i)=>{
+  const names=columns[i].results.map(c=>String((c as {name:string}).name))
+  const fields=names.map(n=>`'${n}',t."${n}"`).concat(extra??[]).join(',')
+  return `'${key}',json((SELECT json_group_array(json(row)) FROM(SELECT json_object(${fields}) AS row FROM ${table} t WHERE ${filter} ORDER BY ${names.map(n=>`t."${n}"`).join(',')})))`
+ })
  const sql=`SELECT json_object(${parts.join(',')})`,params=stores.map(()=>personId)
  const row=await stmt(db,sql+' AS snapshot',...params).first<{snapshot:string}>()
  insist(row,'Customer privacy data unavailable.',503)

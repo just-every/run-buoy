@@ -59,10 +59,10 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  const statements=[stmt(db,"INSERT INTO buoy_playbook_runs(id,playbook_id,version_id,account_id,entry_key,owner_id,status,revision,account_revision,started_at,updated_at) VALUES(?,?,?,?,?,?,'running',?,?,?,?)",runId,bookId,selected.id,accountId,key,d.ownerId,revision,a.account.revision,at.toISOString(),at.toISOString()),stmt(db,"INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,-1,1,'enrolled',?,?,?,0)",id(),runId,JSON.stringify({accountRevision:a.account.revision,trigger:recordedTrigger??d.trigger.kind}),JSON.stringify({actor:actor?'person:'+actor.id:'automation',version:selected.id}),at.toISOString()),...accountAudit(db,actor??{kind:'agent',id:'playbook:'+runId},accountId,'playbook.enrolled'),stmt(db,'DELETE FROM buoy_assertions')]
  return {id:runId,replayed:false,versionId:selected.id,guards,statements}
 }
-export async function surveyFollowupPlan(db:D1Database,bookId:string,response:SurveyResponse,at:Date){
+export async function surveyFollowupPlan(db:D1Database,bookId:string,versionId:string,response:SurveyResponse,at:Date){
  if(response.sourceKind!=='local-invitation'||response.kind!=='nps'||response.value>6)return null
  const book=await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
- if(!book?.enabled)return null
+ if(!book?.enabled||book.revision!==versionId)return null
  const d=JSON.parse(book.document) as Definition
  const {accountId}=response
  if(!await stmt(db,"SELECT 1 FROM oa_operators WHERE id=? AND status='active'",d.ownerId).first())return null
