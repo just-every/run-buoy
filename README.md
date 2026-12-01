@@ -39,11 +39,13 @@ Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private se
 
 The first release accepts at most 500 accounts, 50 per import and 256 KB per API request. Amounts are integer minor units of an ISO 4217 currency at its exponent. Billing and support are human-supplied snapshots, with references to evidence held in your existing systems. Buoy does not fetch those references or move money.
 
-The owner and admins manage accounts, imports, approvals and completion. Members read and prepare proposals. Only the owner erases accounts or creates/revokes agent credentials. Native operator invitations and roles use Base's authenticated `/auth/invite`, `/auth/operators`, `/auth/operator/role` and `/auth/operator/status` endpoints; see [the auth guide](src/modules/operator-auth/README.md). API requests cannot bypass these rules. One installation is one team, with all team members able to read its accounts.
+The owner and admins manage accounts, imports, approvals and completion. Members read and prepare proposals. Only the owner erases accounts or creates/revokes agent credentials. Native operator invitations and roles use Base's authenticated `/auth/invite`, `/auth/operators`, `/auth/operator/role` and `/auth/operator/status` endpoints; see [the auth guide](src/modules/operator-auth/README.md). API requests cannot bypass these rules. An unassigned member can read all accounts. Assign a [scoped staff profile](docs/roles.md#add-a-narrower-staff-member) before a restricted member signs in.
 
 ## Running a business adaptation
 
-See [Track and upgrade a Buoy adaptation](UPGRADING.md) for reviewing an incoming seed release against your business changes.
+The [Brightpath Physio example](examples/brightpath-physio/README.md) adapts
+Buoy for a four-clinic group. See [Track and upgrade a Buoy adaptation](UPGRADING.md)
+for reviewing an incoming seed release against your business changes.
 
 ## Agents
 
@@ -51,24 +53,8 @@ See [Track and upgrade a Buoy adaptation](UPGRADING.md) for reviewing an incomin
 
 ## Backup, restore and erasure
 
-```sh
-rer dev --stop
-rer export --output exports/buoy.rer
-```
-
-Keep this archive private and record the release commit beside it. It includes domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. It excludes native operators, sessions, agent credentials, outbox mail and private settings. Original upload byte formatting is not retained. Evidence references are retained; files held in other systems are not copied.
-
-Restore into a fresh clone of the same commit (before running `dev`):
-
-```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
-rer import --input /path/to/buoy.rer --yes
-rer setup --owner-email you@example.com
-rer dev
-```
-
-The destination must be empty. Establish the new owner and confirm first-run setup; the domain records and their historical approval labels remain. Damaged archives and nonempty destinations are refused. `rer reset --yes` is destructive; export first if the data matters.
+[Backup and restore](docs/backups.md) covers the domain archive, its inventory
+and exclusions, and restoring into an empty checkout at your business commit.
 
 On an account page the owner can type the account name and erase it. This removes its work, decisions, normalized import source and retained copies together, while keeping nonpersonal erasure receipts and replay tombstones. It does not erase copies you already exported or evidence in other systems. Keep old backups under your retention policy; restoring an old backup into a different empty installation restores its historical contents.
 

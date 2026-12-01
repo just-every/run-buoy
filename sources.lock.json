@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "e123b925d4ab9ef298b8bfeac96baae84056602f3d253f7c6de939d139866194",
+      "sha256": "83bb319cabb206cc37b477ec40bea1d4c0e35aef559d869a494c1e8ea6eb4436",
       "executable": false
     },
     "docs/books.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/index.md": {
-      "sha256": "1f219be606ff5b28d67daefc7393755ee24d4d1f7d256e7abea6e5d8e20ecc4e",
+      "sha256": "a098af6d4d2715cfd6a64ef70164e9c9ce7c395cd7566b13296a35f64053a9c0",
       "executable": false
     },
     "docs/integration-api.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/roles.md": {
-      "sha256": "5e9a2ec8ba4ed64bfa72f792331ee899af20d35eecdf3e77faab5f7fb14fafd2",
+      "sha256": "721985abd507844853c2173a0d326c8c1904b40a1c2c1821acd16a9afb0340d9",
       "executable": false
     },
     "docs/scale.md": {
@@ -293,6 +293,18 @@
     },
     "edition.json": {
       "sha256": "7d97eabfb19f53605d1033189cb994ed1eb3fbbe19707ef1aa4c92ab05584fb9",
+      "executable": false
+    },
+    "examples/brightpath-physio/clinic-configuration.json": {
+      "sha256": "8d40587eacc432558f8dad66fb7c36bceb6ded49acc844eb9278edc50f727f0e",
+      "executable": false
+    },
+    "examples/brightpath-physio/installation.patch": {
+      "sha256": "eade3e2978baf44140cef90346b1664377c4f2a8bd7caa03341a260d08447e44",
+      "executable": false
+    },
+    "examples/brightpath-physio/README.md": {
+      "sha256": "aa5eeb5327b6a0d6365050f5a7ce388c22784f16833865351b531d36a47c91ba",
       "executable": false
     },
     "fixtures/move-in/accounts-synthetic.json": {
@@ -820,7 +832,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f119881f7e55f535c3cd6d309b820ee2be0b498def3c1791e20fdb53915ac6ff",
+      "sha256": "3fa40745cdb94c670ebce10d528fbb40069e6b267ed8b6ab5cc9762d876e0eef",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2368,7 +2380,7 @@
       "executable": false
     },
     "src/buoy/roles/config.ts": {
-      "sha256": "6c73f04643f9fbcf01a113732b867222bdf6be5f644ab768f480c99c13506682",
+      "sha256": "ca111c0d6f11b9da36645bfeba2f14ac15b1c5640a4cc909933b1b63b801bcf0",
       "executable": false
     },
     "src/buoy/roles/index.ts": {
@@ -2712,7 +2724,7 @@
       "executable": false
     },
     "src/buoy/ui/roles.ts": {
-      "sha256": "41dca1ed18192c16af0c2cc6ea800f83fb60aa16655789bb6f8b0540888d9262",
+      "sha256": "a6c2f928ebf24876d32b3c263bfba44406504ba8a84123a06b1a3988097918e8",
       "executable": false
     },
     "src/buoy/ui/runway.ts": {
@@ -5584,7 +5596,7 @@
       "executable": false
     },
     "tests/roles-journey.mjs": {
-      "sha256": "28a0041c14d80900f16cd9156db3eb4fcb9198f6f3ce6690be014115ceedbae7",
+      "sha256": "242483fcaaf60eb73fc7cca25f6a56c251459db7326d0d97b612a465accb6b45",
       "executable": false
     },
     "tests/roles-renewal-approval.mjs": {
@@ -5705,6 +5717,10 @@
     },
     "tsconfig.json": {
       "sha256": "722b028ab0c49191f72308e69f2079d3a62cd6489d0405de50f97ded2f9a4c08",
+      "executable": false
+    },
+    "UPGRADING.md": {
+      "sha256": "c61ecbcf5a5a9614951c48b17d91de72dbf36b736378253f5c16a32f4f0e6b41",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

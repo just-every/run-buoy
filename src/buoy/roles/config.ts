@@ -8,7 +8,7 @@ async function checkScope(db:D1Database,scope:Scope){if(scope.kind==='segment')i
 async function definitions(db:D1Database){return (await db.prepare('SELECT id,name,document,revision FROM buoy_role_definitions ORDER BY name,id').all<{id:string;name:string;document:string;revision:string}>()).results.map(row=>({id:row.id,name:row.name,...JSON.parse(row.document),revision:row.revision,builtin:false} as RoleDefinition&{revision:string}))}
 export async function rolesState(db:D1Database,actor:Actor){
  const access=await administrator(db,actor)
- const result=await db.batch<Record<string,unknown>>([roleFence(db,actor,access),db.prepare('SELECT person_id AS personId,native_version AS nativeVersion,document,revision FROM buoy_role_assignments ORDER BY person_id'),db.prepare("SELECT id,display_name AS displayName,role,status,version FROM oa_operators WHERE status='active' ORDER BY display_name,id"),db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_accounts ORDER BY id"),db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_segments ORDER BY id"),stmt(db,'DELETE FROM buoy_assertions')])
+ const result=await db.batch<Record<string,unknown>>([roleFence(db,actor,access),db.prepare('SELECT person_id AS personId,native_version AS nativeVersion,document,revision FROM buoy_role_assignments ORDER BY person_id'),db.prepare("SELECT id,display_name AS displayName,role,status,version FROM oa_operators WHERE status='active' OR (status='invited' AND role='member') ORDER BY display_name,id"),db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_accounts ORDER BY id"),db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_segments ORDER BY id"),stmt(db,'DELETE FROM buoy_assertions')])
  const assignments=result[1].results.map(row=>({personId:String(row.personId),nativeVersion:Number(row.nativeVersion),...JSON.parse(String(row.document)) as Assignment,revision:String(row.revision)}))
  const people=result[2].results as unknown as {id:string;displayName:string;role:string;status:string;version:number}[]
  const accounts=result[3].results as unknown as {id:string;name:string}[],segments=result[4].results as unknown as {id:string;name:string}[]
@@ -29,7 +29,10 @@ export async function assignRole(db:D1Database,actor:Actor,input:Record<string,u
  await administrator(db,actor);keys(input,['revision','personId','roleId','scope','commercial','sharedAccountIds','grants'])
  const personId=text(input.personId,'Person',100),roleId=text(input.roleId,'Role',100)
  const target=await stmt(db,'SELECT role,status,version FROM oa_operators WHERE id=?',personId).first<{role:string;status:string;version:number}>()
- insist(target?.status==='active'&&target.role==='member','Product profiles can be assigned only to active native members; owner and admin stay native.',403)
+ insist(target?.role==='member'&&['active','invited'].includes(target.status),'Choose an active or invited native member.',403)
+ // Native invitation acceptance advances the operator version once. Bind
+ // the profile to that first active version without authorizing the invite.
+ const assignedVersion=target.version+(target.status==='invited'?1:0)
  const role=DEFAULT_ROLES.find(role=>role.id===roleId)??(await definitions(db)).find(role=>role.id===roleId)
  insist(role&&!['owner','admin'].includes(roleId),'Choose a default staff profile or custom role; native owner/admin cannot be assigned here.',403)
  const scope=input.scope===undefined?role.scope:scopeInput(input.scope),commercial=input.commercial===undefined?role.commercial:commercialInput(input.commercial);await checkScope(db,scope)
@@ -38,11 +41,11 @@ export async function assignRole(db:D1Database,actor:Actor,input:Record<string,u
  const document:Assignment={roleId,scope,commercial,sharedAccountIds:[...shared].sort(),grants:input.grants===undefined?{...NO_GRANTS}:grantsInput(input.grants)}
  const definitionFence=DEFAULT_ROLES.some(role=>role.id===roleId)?[]:[guard(db,'EXISTS(SELECT 1 FROM buoy_role_definitions WHERE id=?)',roleId)]
  const scopeGuards=[...(scope.kind==='segment'?[guard(db,'EXISTS(SELECT 1 FROM buoy_segments WHERE id=?)',scope.segmentId)]:[]),...shared.map(key=>guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=?)',key))]
- return commitConfiguration(db,actor,input.revision,[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status='active' AND version=?)",personId,target.version),...definitionFence,...scopeGuards,stmt(db,'INSERT INTO buoy_role_assignments(person_id,native_version,document,revision,updated_by,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(person_id) DO UPDATE SET native_version=excluded.native_version,document=excluded.document,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at',personId,target.version,JSON.stringify(document),id(),actor.id,now())],'role.assigned','person:'+personId)
+ return commitConfiguration(db,actor,input.revision,[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status=? AND version=?)",personId,target.status,target.version),...definitionFence,...scopeGuards,stmt(db,'INSERT INTO buoy_role_assignments(person_id,native_version,document,revision,updated_by,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(person_id) DO UPDATE SET native_version=excluded.native_version,document=excluded.document,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at',personId,assignedVersion,JSON.stringify(document),id(),actor.id,now())],'role.assigned','person:'+personId)
 }
 export async function clearAssignment(db:D1Database,actor:Actor,personId:string,input:Record<string,unknown>){
  await administrator(db,actor);keys(input,['revision'])
  const target=await stmt(db,'SELECT role,status,version FROM oa_operators WHERE id=?',personId).first<{role:string;status:string;version:number}>()
- insist(target?.status==='active'&&target.role==='member','Only active native member assignments can be removed.',403)
- return commitConfiguration(db,actor,input.revision,[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status='active' AND version=?)",personId,target.version),stmt(db,'DELETE FROM buoy_role_assignments WHERE person_id=?',personId)],'role.assignment-cleared','person:'+personId)
+ insist(target?.role==='member'&&['active','invited'].includes(target.status),'Choose an active or invited native member.',403)
+ return commitConfiguration(db,actor,input.revision,[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status=? AND version=?)",personId,target.status,target.version),stmt(db,'DELETE FROM buoy_role_assignments WHERE person_id=?',personId)],'role.assignment-cleared','person:'+personId)
 }

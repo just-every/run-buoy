@@ -1,0 +1,97 @@
+# Brightpath Physio
+
+Brightpath is an invented group of 30 physiotherapists across four Leeds
+clinics. This installation tracks employer service agreements and community
+referral partnerships. Keep patient records, appointment details and clinical
+notes in the clinic's clinical system. The [sample configuration](clinic-configuration.json)
+contains four invented organisations and no patient information.
+
+## Install the example
+
+Use a separate checkout at the seed revision you are adapting. From its root,
+apply this example's source patch and start the app:
+
+```sh
+git apply --check /path/to/installation.patch
+git apply /path/to/installation.patch
+rer dev
+```
+
+Use the patch supplied with this example. Commit the application changes in
+your business repository. Open the private owner link, confirm the owner on
+**Finish setup**, and open **Accounts**. The Lobby, sign-in and signed-in
+header should show **Brightpath Physio**. The header and buttons use a teal
+accent, and the create form asks for an employer or referral partner and a
+signed service agreement reference.
+
+The native installer reads `src/branding.json`. This example also patches the
+application shell, edition wording, theme tokens and create-form copy, where
+the seed has no installation-level wording setting. The patch leaves the
+package, database and edition identifiers alone, so the existing migrations
+and archive policy still apply.
+
+## Record and use the lead clinic
+
+1. Open **Fields → Create a field**. Use key `lead_clinic`, label **Lead clinic**,
+   type **Picklist**, and the four options in the sample configuration.
+2. In **Accounts → Create account**, enter the confirmed terms for a sample
+   partnership. Open `/app/fields`, choose that partnership and save
+   `{"lead_clinic":"Headingley"}` with the agreement reference. Repeat for the
+   other three partnerships, using their matching clinics. Create and field
+   save are two native operations. After a field validation error, correct
+   the value on the existing account. Preserve any other stored manual values
+   in the same JSON object when editing an existing account.
+3. Open `/app/workspace` and expand **Filter, sort and save a view**. Name the
+   account view **Clinic partnerships**, keep filter rules
+   `{"match":"all","conditions":[]}`, use columns `name`, `custom.lead_clinic`
+   and `renewalDate` on separate lines, and sort by `name`. Preview or save
+   the view. Confirm the four clinics appear next to their partnerships.
+4. In **Search**, enter **Headingley**. The owner should find **Northbank
+   Cycle Works** by its current field value.
+5. In **Reports → Build a report**, name the report **Partnerships by clinic**.
+   Group by `custom.lead_clinic`, choose **Account count** and **Count**, clear
+   the default filter to `{"match":"all","conditions":[]}`, and save.
+   Download its CSV and check for one partnership in each clinic. The CSV is
+   a clinic summary. The installation archive retains each account's exact
+   field value and history.
+
+## Set the clinic workflow
+
+On **Accounts**, expand **Task reminders and cover** and save a reminder
+three days before the due date, escalation two days overdue and the
+`Europe/London` time zone. This gives the clinic administrators notice
+before the next weekly handover without treating a one-day delay as an
+escalation. The setting applies to existing and future open tasks.
+It uses Buoy's native reminder scheduler and changes no approval authority.
+
+## Rehearse a narrower user's first sign-in
+
+Create a dynamic segment named **Headingley partnerships** with this rule:
+
+```json
+{"match":"all","conditions":[{"field":"custom.lead_clinic","op":"eq","value":"Headingley"}]}
+```
+
+Create a custom **Headingley coordinator** profile whose only allowed
+permission is **Read accounts** set to `scope`. Set segment scope to
+**Headingley partnerships** and commercial visibility to **none**. Invite
+**Casey Reed** as a native member using `casey@brightpath.example`. Assign
+the profile, the same segment scope and **none** for visibility before Casey
+accepts. Use the [staff guide](../../docs/roles.md#add-a-narrower-staff-member)
+for the native invite and local sign-in commands.
+
+Casey should see Northbank in **Accounts** and find it by name in **Search**.
+Oakfield should be absent from the list and search, and its direct account
+URL should return 404. The custom field and commercial evidence are outside
+Casey's projection. Saving accounts, approving renewals, opening the field
+editor and exporting the owner report should be refused.
+
+## Back up, restore and upgrade
+
+Keep the archive, the applied Brightpath source commit and the private staff
+recovery record described in [Backup and restore](../../docs/backups.md).
+In a fresh restore, check the four partnerships, their lead-clinic values,
+the 3-day and 2-day workflow settings, and the Headingley profile definition.
+Recreate the invitation and assignment for Casey, then repeat the sign-in
+checks. Use [Track and upgrade a Buoy adaptation](../../UPGRADING.md)
+to review an incoming seed release against the applied patch.

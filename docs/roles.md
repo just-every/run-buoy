@@ -1,7 +1,7 @@
 # Scoped staff profiles
 
 Buoy has a bounded ROLE-001 foundation. A native owner or admin can assign an
-existing active native member a CS manager, CSM, sales, support, finance and
+active or invited native member a CS manager, CSM, sales, support, finance and
 executive, or custom product profile. Native owner and admin identities remain
 native. An unassigned member keeps the existing member behavior; the installation
 does not silently reclassify existing people. Removing a profile explicitly
@@ -16,6 +16,30 @@ exports, bulk actions, publishing, broader edits, concession approvals, connecto
 credentials and audit. Custom objects, CRM identities, AI answers and embedded
 provider surfaces do not ship. ROLE-001 remains partial; complete acceptance and
 verification are not claimed here.
+
+## Add a narrower staff member
+
+Choose the profile and scope before inviting the person. An ordinary unassigned
+member can read all accounts and prepare proposals. In **Team → Manage staff
+profiles and account scopes** (`/app/roles`), create a custom profile first if
+needed. For a location-based reader, give the definition **Read accounts**
+`scope`, select the clinic segment and set commercial visibility to **none**.
+
+Invite the person with the native **member** role. The installation's native
+invitation endpoint is `POST /auth/invite` with `email`, `displayName` and
+`role: "member"`. Use the signed-in owner or admin session and the installation
+Origin. Coordinate with the recipient to accept only after the profile is saved.
+Refresh **Assign a profile** and select the entry marked **invitation pending**.
+Choose the profile, narrow the scope and visibility as needed, and save. The
+assignment takes effect from the first accepted sign-in. If you cancel and
+reissue the invitation, save its profile again.
+
+For a local rehearsal with development mail suppressed, stop the owner dev
+session and run `rer dev --as staff@example.test` from the same checkout.
+Open the private link in a separate browser profile. Check **Accounts**,
+**Search** and a direct link to a record outside their scope. After restoring
+an archive, repeat the invitation and assignment sequence for each person
+before they sign in.
 
 ## Configure a profile
 
@@ -47,7 +71,7 @@ Assign a profile with `PUT /api/buoy/roles/assignments`:
 ```json
 {
   "revision": "the current configuration revision",
-  "personId": "an active native member ID",
+  "personId": "an active or invited native member ID",
   "roleId": "support",
   "scope": {"kind": "all"},
   "commercial": "band",

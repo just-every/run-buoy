@@ -1,0 +1,19 @@
+{
+  "field": {
+    "key": "lead_clinic",
+    "label": "Lead clinic",
+    "type": "picklist",
+    "options": ["Headingley", "Chapel Allerton", "Leeds City Centre", "Horsforth"]
+  },
+  "accounts": [
+    {"id":"brightpath-northbank","name":"Northbank Cycle Works","leadClinic":"Headingley","renewalDate":"2027-04-30","noticeDays":60,"renewalEvidence":"BP-EMP-001 signed workplace physio agreement"},
+    {"id":"brightpath-oakfield","name":"Oakfield Community Sports","leadClinic":"Chapel Allerton","renewalDate":"2027-06-30","noticeDays":30,"renewalEvidence":"BP-REF-002 signed injury referral agreement"},
+    {"id":"brightpath-aireline","name":"Aireline Office Services","leadClinic":"Leeds City Centre","renewalDate":"2027-07-31","noticeDays":60,"renewalEvidence":"BP-EMP-003 signed return-to-work agreement"},
+    {"id":"brightpath-wharfedale","name":"Wharfedale Running Club","leadClinic":"Horsforth","renewalDate":"2027-09-30","noticeDays":30,"renewalEvidence":"BP-REF-004 signed injury referral agreement"}
+  ],
+  "taskTiming": {
+    "remindDaysBefore": 3,
+    "escalateAfterDays": 2,
+    "timeZone": "Europe/London"
+  }
+}

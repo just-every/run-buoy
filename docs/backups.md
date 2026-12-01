@@ -15,23 +15,61 @@ Keep the archive private and record the release commit beside it. Store a copy o
 
 ## Know what the archive includes
 
-The archive contains domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. Evidence references are retained; documents held in other systems are not copied. Original upload byte formatting is not retained.
+The installation archive is the domain-data handoff. Use an account or report
+CSV separately when the recipient needs spreadsheet rows. CSV covers the chosen
+report and cannot restore an installation. An archive retains native records,
+settings and custom field history, decisions and their recorded actors, import
+custody (including originals still retained by Imports), undo history and
+erasure tombstones. Evidence references travel with the archive. Collect any
+referenced files you need from the systems that hold them.
 
-It excludes native operators, sessions, agent credentials, outbox mail and private settings. Restoring establishes a new owner and fresh local configuration; historical approval labels remain as part of the domain record. Recreate required agent access deliberately after restoration.
+Use this command from the checkout root to read the archive's table inventory,
+counts and excluded table names without printing any record contents:
+
+```sh
+node --input-type=module - exports/buoy.rer <<'JS'
+import { createReadStream } from 'node:fs'
+import { createInterface } from 'node:readline'
+const input = createReadStream(process.argv[2])
+const lines = createInterface({ input, crlfDelay: Infinity })
+for await (const line of lines) {
+  const archive = JSON.parse(line)
+  if (archive.kind !== 'manifest') throw new Error('Archive manifest is missing')
+  console.table(archive.tables.map(({ name, count }) => ({ name, count })))
+  console.log('Excluded tables', archive.excludedTables)
+  console.log('Required settings', archive.requiredConfiguration)
+  break
+}
+input.destroy()
+JS
+```
+
+This reads the inventory only. The restore command verifies the archive. Keep a
+private recovery record alongside it with the exact business source commit and
+local settings you will need to re-enter. List staff by mailbox with their
+product profile, scope, explicitly shared accounts and named grants so the
+fresh owner can [assign them before sign-in](https://github.com/just-every/run-buoy/blob/main/docs/roles.md#add-a-narrower-staff-member).
+Also list external connections that need fresh authorization. Native operators,
+assignments, sessions, private settings, mail and credentials are excluded.
+A new owner may need to recreate a saved view tied to a former identity.
 
 ## Restore into an empty installation
 
-Use a fresh clone of the same release commit, before starting `dev`. Put the private archive at the path you will import, then run from that fresh checkout:
+Use a fresh clone of your installation's source repository at the recorded
+business commit. Before starting `dev`, run from that checkout:
 
 ```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
+rer install
 rer import --input /path/to/buoy.rer --yes
 rer setup
 rer dev
 ```
 
-Replace `/path/to/buoy.rer` with the saved archive’s actual path. Enter the new owner mailbox in the setup prompt, or use the documented `--owner-email` flag. Open the private **RER_OPEN** link, confirm **Finish setup**, then inspect the restored accounts and historical decisions.
+Replace `/path/to/buoy.rer` with the saved archive’s actual path. Enter the new owner mailbox in the setup prompt, or use the documented `--owner-email` flag. Open the private **RER_OPEN** link, confirm **Finish setup**, then inspect the restored accounts, field values, workflow settings and
+historical decisions. Review staff scopes and external integrations before
+using the restored installation. Re-export to a new archive and compare the
+table inventory and representative records with the original; export dates,
+integrity receipts and first-run records can differ.
 
 Import validates the archive and requires an empty destination. Damaged archives and nonempty destinations are refused. Restoration does not merge the archive into an active installation. Local transfer is supported; remote transfer is unsupported and fails visibly.
 

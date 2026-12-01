@@ -28,7 +28,7 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 
 ## One installation, one team
 
-All team members can read the installation’s accounts. Owners and admins create and refresh accounts, import records, approve proposals and record task completion. Members can read and prepare proposals. The owner alone erases accounts and creates or revokes agent credentials.
+An unassigned member can read all accounts. For narrower access, [assign a scoped staff profile before first sign-in](https://github.com/just-every/run-buoy/blob/main/docs/roles.md#add-a-narrower-staff-member). Owners and admins create and refresh accounts, import records, approve proposals and record task completion. Members can read and prepare proposals. The owner alone erases accounts and creates or revokes agent credentials.
 
 Buoy stores human-supplied billing and support snapshots with references to the evidence in your existing systems. It does not fetch those references, send customer messages or move money. Health follows defined evidence rules; it is not a churn prediction.
 

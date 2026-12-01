@@ -33,6 +33,29 @@ export async function roleConfigurationJourney(){
   assert.equal((await request('/roles/assignments','PUT',bad)).status,400)
   // Native admins can configure non-owner staff; they do not gain owner erasure.
   await json(await request('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:member.id,roleId:'support'},{cookie:admin.cookie}))
+  const pendingEmail='roles-pending@example.test'
+  await f.access('/auth/invite',{email:pendingEmail,displayName:'Pending scoped member',role:'member'})
+  const pending=(await api('/roles')).people.find(p=>p.displayName==='Pending scoped member')
+  assert.equal(pending?.status,'invited')
+  await assign(pending,custom.id)
+  const firstSession=await app.signIn(pendingEmail)
+  const firstState=await f.read({cookie:firstSession})
+  assert.equal(firstState.roleAccess.roleId,custom.id,'The first active session already has the pending profile')
+  assert.deepEqual(firstState.accounts,[],'No other books are visible on the first sign-in')
+  assert.equal((await request('/fields','GET',undefined,{cookie:firstSession})).status,403)
+
+  const canceledEmail='roles-canceled@example.test'
+  const inviteCanceled=()=>f.access('/auth/invite',{email:canceledEmail,displayName:'Canceled scoped member',role:'member'})
+  await inviteCanceled()
+  const canceled=(await api('/roles')).people.find(p=>p.displayName==='Canceled scoped member')
+  await assign(canceled,custom.id)
+  await f.access('/auth/invite/cancel',{operatorId:canceled.id})
+  await inviteCanceled()
+  const reissuedSession=await app.signIn(canceledEmail)
+  assert.equal((await request('/state','GET',undefined,{cookie:reissuedSession})).status,403,'Reissuing an invitation cannot revive its old profile')
+  await assign(canceled,custom.id)
+  assert.deepEqual((await f.read({cookie:reissuedSession})).accounts,[])
+
   const audit=(await api('/audit?action=role.')).entries
   assert.ok(audit.some(row=>row.action==='role.definition-saved'&&row.subject==='role:'+custom.id))
   assert.ok(audit.some(row=>row.action==='role.assigned'&&row.subject==='person:'+member.id))
