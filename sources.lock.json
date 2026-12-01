@@ -5548,7 +5548,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "6452b7c04694a1916c9be868cdc4c3b01bd5ad9924af3a63d6fe19e02b513424",
+      "sha256": "b4bdb3cbfa7bfe49e0f6277a5d36fca138fcb0204d899f001bb0b8b6d6ddb4c3",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {
