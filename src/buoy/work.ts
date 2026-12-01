@@ -6,7 +6,9 @@ import {aggregateProof} from './adoption/proof'
 import { account } from './accounts'
 import { accountHealth } from './sentiment'
 import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
-import { PRIORITIES, TYPES } from './tasks'
+import { HANDLER, PRIORITIES, TYPES, taskToday } from './tasks'
+import { roleAccess, roleFence } from './roles/access'
+import { RISK_APPROVER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
 
 // Revision-bound drafts and guarded approval adapted from Orbit approval-repository
@@ -57,13 +59,15 @@ export async function approveWithAuthorization(db:D1Database,actor:Actor,proposa
 async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>){
  const proposal = await stmt(db, 'SELECT * FROM buoy_proposals WHERE id=?', proposalId).first<Record<string, string>>()
  insist(proposal, 'Proposal not found.', 404)
+ const payload = JSON.parse(proposal.payload)
+ insist(!payload.riskId, 'Approve this task as part of its account risk remedy.', 409)
  const authorization=authorize?await authorize(proposal):undefined
  // Replay does not duplicate the effect or overwrite the original approver.
  if (proposal.status === 'approved') {
   if(authorization)await db.batch([...authorization,stmt(db,'DELETE FROM buoy_assertions')])
   return {id: proposalId, status: 'approved'}
  }
- const current = await account(db, proposal.account_id), payload = JSON.parse(proposal.payload)
+ const current = await account(db, proposal.account_id)
  insist(current.revision === proposal.account_revision, 'Evidence changed since preparation. Prepare a new proposal.', 409)
  if (proposal.kind === 'playbook' && !payload.segmentEntry && !payload.playRun) insist((await accountHealth(db, current)).status === 'at-risk', 'This account no longer has an at-risk signal. Prepare from current evidence.', 409)
  if(payload.segmentEntry)insist(await stmt(db,'SELECT 1 FROM buoy_segment_entries e JOIN buoy_segments s ON s.id=e.segment_id WHERE e.id=? AND e.proposal_id=? AND e.exited_at IS NULL AND s.revision=?',payload.segmentEntry,proposalId,payload.segmentRevision).first(),'Segment entry or configuration changed. Review a new entry.',409)
@@ -96,15 +100,121 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  return {id: proposalId, status: 'approved'}
 }
 export async function completeTask(db: D1Database, actor: Actor, taskId: string, input: Record<string, unknown>) {
- requirePerson(actor)
- const task = await stmt(db, 'SELECT * FROM buoy_tasks WHERE id=?', taskId).first<Record<string, string>>()
+ insist(actor.kind === 'person', 'A staff session is required.', 403)
+ const manager = actor.role === 'owner' || actor.role === 'admin'
+ const on = await taskToday(db)
+ const task = await stmt(db, `SELECT t.*, ${HANDLER} AS handler_id,
+  json_extract(p.payload,'$.riskId') AS risk_id FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.id=?`,
+ on, on, taskId).first<Record<string, string>>()
+ const auth = []
+ if (!manager) {
+  insist(task?.risk_id && task.handler_id === actor.id, 'Only the assigned handler can complete this remedy task.', 403)
+  const access = await roleAccess(db, actor)
+  insist(!access.restricted, 'Staff access to the remedy is required.', 403)
+  auth.push(roleFence(db, actor, access), guard(db, `EXISTS(SELECT 1 FROM buoy_tasks t WHERE t.id=? AND ${HANDLER}=?)`, taskId, on, on, actor.id))
+ }
  insist(task, 'Task not found.', 404)
  // PLAY-002: completion records the outcome reason and its evidence.
  const outcome = text(input.outcome, 'Outcome reason', 500), evidence = text(input.evidence, 'Completion evidence')
  insist(!task.completed_at, 'Task is already complete.', 409)
  await commit(db, actor, task.account_id, 'playbook.completed', [
-  guard(db, 'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND completed_at IS NULL)', taskId),
+  ...auth, guard(db, 'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND completed_at IS NULL)', taskId),
   stmt(db, 'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?', now(), outcome, evidence, taskId),
-  stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), task.account_id)], true)
+  stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), task.account_id)], manager)
  return {id: taskId, status: 'completed'}
+}
+
+async function remedyAuthority(db: D1Database, actor: Actor, accountId: string) {
+ const access = await roleAccess(db, actor)
+ insist(!access.restricted && await stmt(db, `SELECT 1 WHERE ${RISK_APPROVER}`, actor.id, accountId).first(),
+  'Only the account CSM, owner or administrator can approve risk work.', 403)
+ return [roleFence(db, actor, access), guard(db, RISK_APPROVER, actor.id, accountId)]
+}
+
+export async function openRisk(db: D1Database, actor: Actor, accountId: string, input: Record<string, unknown>) {
+ const auth = await remedyAuthority(db, actor, accountId)
+ const current = await account(db, accountId)
+ insist(current.support, 'Record dated support evidence before opening a risk.', 409)
+ insist((await accountHealth(db, current)).status === 'at-risk', 'An at-risk signal is required to open this checklist.', 409)
+ const planId = text(input.planId, 'Customer success plan', 100), sourceId = text(input.sourceId, 'Usage source', 100)
+ const eventName = text(input.eventName, 'Feature recovery event', 200), target = input.target
+ insist(typeof target === 'number' && Number.isInteger(target) && target >= 1 && target <= 10000, 'Choose a recovery target of 1–10,000 observations.')
+ insist(Array.isArray(input.tasks) && input.tasks.length === RISK_TEAMS.length, 'Assign one remedy task per team.')
+ const tasks = input.tasks.map((raw, index) => {
+  const task = object(raw), team = RISK_TEAMS[index]
+  return {id: id(), title: text(task.title, `${team} task`, 500), dueDate: date(task.dueDate, `${team} due date`), ownerId: text(task.ownerId, `${team} owner`, 100)}
+ })
+ insist(new Set(tasks.map(task => task.ownerId)).size === RISK_TEAMS.length, 'Choose three different remedy owners.')
+ const planSql = `SELECT json_extract(p.document,'$.name') AS name ${RISK_PLAN} WHERE p.id=? AND p.account_id=?`
+ const [plan, source] = await Promise.all([
+  stmt(db, planSql, planId, accountId).first<{name:string}>(),
+  stmt(db, 'SELECT name FROM buoy_usage_sources WHERE id=?', sourceId).first<{name:string}>(),
+ ])
+ insist(plan && source, 'Choose a usage source and a success plan for this account with a current customer contact.', 409)
+ const riskId = id(), at = now(), preparedBy = `person:${actor.id}:${actor.displayName}`
+ await commit(db, actor, accountId, 'risk.opened', [
+  ...auth,
+  guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, current.revision),
+  guard(db, `(${planSql})=?`, planId, accountId, plan.name),
+  guard(db, 'EXISTS(SELECT 1 FROM buoy_usage_sources WHERE id=? AND name=?)', sourceId, source.name),
+  stmt(db, `INSERT INTO buoy_verified_risks(id,account_id,plan_id,plan_name,source_id,source_name,event_name,recovery_target,support,proposal_ids,opened_at)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?)`, riskId, accountId, planId, plan.name, sourceId, source.name, eventName, target,
+  JSON.stringify(current.support), JSON.stringify(tasks.map(task => task.id)), at),
+  ...tasks.flatMap(({id: proposalId, ...task}) => [
+   guard(db, "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=oa_operators.id OR r.email=oa_operators.email))", task.ownerId),
+   stmt(db, `INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,prepared_by,prepared_at)
+    VALUES(?,?,'playbook',?,?,?,?,?)`, proposalId, accountId, current.revision, JSON.stringify(current), JSON.stringify({...task, riskId, type: 'risk', priority: 'high'}), preparedBy, at),
+  ]),
+ ])
+ return {id: riskId, status: 'open'}
+}
+
+export async function approveRiskRemedy(db: D1Database, actor: Actor, accountId: string, riskId: string) {
+ const auth = await remedyAuthority(db, actor, accountId)
+ const risk = await riskRecord(db, accountId, riskId)
+ insist(risk, 'Risk checklist not found.', 404)
+ if (risk.approvedAt) return {id: riskId, approvedAt: risk.approvedAt}
+ const {results: tasks} = await remedyTasks(db, risk)
+ insist(tasks.length === RISK_TEAMS.length, 'The remedy tasks are unavailable.', 409)
+ const at = now(), label = `person:${actor.id}:${actor.displayName}`
+ await commit(db, actor, accountId, 'risk.remedy-approved', [
+  ...auth,
+  guard(db, 'EXISTS(SELECT 1 FROM buoy_verified_risks WHERE id=? AND account_id=? AND approved_at IS NULL)', riskId, accountId),
+  ...tasks.flatMap(task => [
+   guard(db, `EXISTS(SELECT 1 FROM buoy_proposals WHERE id=? AND account_id=? AND status='prepared')
+    AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')`, task.proposalId, accountId, task.ownerId),
+   stmt(db, "UPDATE buoy_proposals SET status='approved',approved_by=?,approved_at=? WHERE id=?", label, at, task.proposalId),
+   stmt(db, `INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
+    VALUES(?,?,?,?,?,?,'high','risk')`, id(), accountId, task.proposalId, task.title, task.dueDate, task.ownerId),
+  ]),
+  stmt(db, 'UPDATE buoy_verified_risks SET approved_at=? WHERE id=?', at, riskId),
+  stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), accountId),
+ ])
+ return {id: riskId, approvedAt: at}
+}
+
+/** Uses the live account and plan grant checked by the customer portal. */
+export async function confirmRisk(db: D1Database, actor: Actor, grant: {account_id:string;plan_id:string;person_id:string},
+ fence: () => D1PreparedStatement, input: Record<string, unknown>) {
+ const riskId = text(input.riskId, 'Risk', 100), statement = text(input.statement, 'Your confirmation statement', 2000)
+ const risk = await riskRecord(db, grant.account_id, riskId)
+ insist(risk?.planId === grant.plan_id && risk.approvedAt, 'Risk checklist not found on this shared plan.', 404)
+ if (risk.closedAt) return {id: risk.confirmationId, closedAt: risk.closedAt}
+ const at = now()
+ const recovery = await readyToConfirm(db, risk, at)
+ insist(recovery, 'The remedy tasks and fresh feature-usage recovery must be verified before confirmation.', 409)
+ const confirmationId = id()
+ await db.batch([
+  fence(),
+  guard(db, 'EXISTS(SELECT 1 FROM buoy_verified_risks WHERE id=? AND approved_at=? AND closed_at IS NULL)', riskId, risk.approvedAt),
+  recoveryFence(db, risk, at, recovery),
+  guard(db, `(SELECT count(*) FROM buoy_tasks t JOIN json_each(?) j ON j.value=t.proposal_id
+   WHERE t.account_id=? AND t.completed_at IS NOT NULL)=?`, risk.proposalIds, risk.accountId, RISK_TEAMS.length),
+  stmt(db, `INSERT INTO buoy_portal_events(id,account_id,plan_id,person_id,operator_id,kind,body,recorded_at)
+   VALUES(?,?,?,?,?,'risk-confirmation',?,?)`, confirmationId, risk.accountId, grant.plan_id, grant.person_id, actor.id, statement, at),
+  stmt(db, 'UPDATE buoy_verified_risks SET closed_at=?,recovery=?,confirmation_id=? WHERE id=?', at, JSON.stringify(recovery), confirmationId, riskId),
+  ...accountAudit(db, actor, risk.accountId, 'risk.resolved'),
+  stmt(db, 'DELETE FROM buoy_assertions'),
+ ])
+ return {id: confirmationId, closedAt: at}
 }
