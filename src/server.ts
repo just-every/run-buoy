@@ -73,11 +73,11 @@ export default withDemo({
     await generateRenewals(env.DB,at)
     await snapshotForecast(env.DB,at)
     await recalculateScorecards(env.DB,at)
-    await dispatchHealthWebhooks(runtimeBindings(env),at)
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env.DB,at)
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)
+    await dispatchHealthWebhooks(runtimeBindings(env))
   },
 } satisfies ExportedHandler<Bindings>, { seed: seedDemo })

@@ -6,11 +6,13 @@ import {startWorker} from './worker.mjs'
 
 export async function healthWebhookJourney() {
  const received = [], signingSecret = randomBytes(32).toString('hex')
+ let receiverStatus
  const receiver = createServer(async (request,response)=>{
   const chunks = []
   for await (const chunk of request) chunks.push(chunk)
   received.push({method:request.method,path:request.url,body:Buffer.concat(chunks),headers:request.headers})
-  response.writeHead(received.length===1 ? 503 : 204).end()
+  const status = receiverStatus ?? (received.length===1 ? 503 : 204)
+  response.writeHead(status,status===307?{Location:'/redirected'}:{}).end()
  })
  receiver.listen(0,'127.0.0.1')
  await once(receiver,'listening')
@@ -57,6 +59,8 @@ export async function healthWebhookJourney() {
   assert.equal((await call(webhookPath,'POST',subscription,{headers:{origin:'https://elsewhere.invalid'}})).status,403)
   assert.equal((await call(webhookPath,'POST',{...subscription,endpoint:worker.origin+'/health'})).status,400)
   assert.equal((await call(webhookPath,'POST',{...subscription,endpoint:'https://192.168.1.10/webhook'})).status,400)
+  assert.equal((await call(webhookPath,'POST',{...subscription,endpoint:'https://receiver.example.com/webhook'})).status,400)
+  assert.equal((await call(webhookPath,'POST',{...subscription,endpoint:subscription.endpoint+'?'})).status,400)
   assert.equal((await call(webhookPath,'POST',{...subscription,accountIds:[]})).status,400)
   assert.equal((await call(webhookPath,'POST',{...subscription,accountIds:['missing-account']})).status,409)
   assert.deepEqual((await inventory()).subscriptions,[])
@@ -152,10 +156,37 @@ export async function healthWebhookJourney() {
   assert.deepEqual(bandChange.current,{score:85,band:'watch'})
 
   await write(selected,55)
+  receiverStatus=307
+  await cron()
+  assert.equal(received.length,4,'A redirect is recorded without contacting the new URL')
+  const exhaustedId = verify(received[3]).id
+  const lastAttempt = async () => (await inventory()).attempts.find(attempt=>attempt.eventId===exhaustedId)
+  for (const delay of [hour,2*hour,4*hour]) {
+   const retry = await lastAttempt()
+   assert.equal(retry.httpStatus,307)
+   assert.equal(retry.nextAttemptAt,instant+delay)
+   const count=received.length
+   await cron(delay-1)
+   assert.equal(received.length,count,'Retry backoff applies even near the due time')
+   await cron(1)
+   assert.equal(received.length,count+1)
+  }
+  const exhausted = received.slice(3)
+  for (const delivery of exhausted) {
+   assert.deepEqual(delivery.body,exhausted[0].body)
+   verify(delivery)
+  }
+  const last = await lastAttempt()
+  assert.equal(last.number,4)
+  assert.equal(last.nextAttemptAt,null)
+  await cron(8*hour)
+  assert.equal(received.length,7,'An exhausted delivery is no longer retried')
+
+  await write(selected,56)
   const stopped = await form({action:'health-webhook-stop',id:saved.id})
   assert.equal(stopped.status,303)
   await cron(hour)
-  assert.equal(received.length,3,'Stopping a subscription cancels queued delivery')
+  assert.equal(received.length,7,'Stopping a subscription cancels queued delivery')
   assert.equal((await inventory()).subscriptions[0].state,'stopped')
   const auditEntries = await json(await call('/api/buoy/audit?subject=health-webhook:'+saved.id))
   assert.deepEqual(auditEntries.entries.map(entry=>entry.action).sort(),[

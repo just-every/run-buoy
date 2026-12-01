@@ -1,7 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import {unseal} from '../connectors/vault'
 import {id,stmt} from '../core'
-import {webhookEndpoint} from './webhook-endpoint'
+import {localHealthWebhooks,webhookEndpoint} from './webhook-endpoint'
 import {activeWebhook} from './webhooks'
 
 const hour = 60 * 60 * 1000
@@ -35,12 +35,13 @@ async function post(env: Bindings, delivery: Delivery, lease: string): Promise<A
  }
 }
 
-async function deliver(env: Bindings, delivery: Delivery, at: number) {
+async function deliver(env: Bindings, delivery: Delivery) {
  const db = env.DB, lease = id(), number = delivery.attemptCount + 1
+ const at = Date.now(), delay = hour * 2 ** (number-1)
  const [claimed] = await db.batch([
-  stmt(db,`UPDATE buoy_health_webhook_deliveries AS d SET state='sending',attempt_count=?,lease_id=?,lease_until=?
+  stmt(db,`UPDATE buoy_health_webhook_deliveries AS d SET state='sending',attempt_count=?,next_attempt_at=?,lease_id=?,lease_until=?
    WHERE d.id=? AND d.state='pending' AND d.attempt_count=? AND d.next_attempt_at<=? AND ${subscriptionActive}`,
-   number,lease,Date.now()+120000,delivery.id,delivery.attemptCount,at),
+   number,at+delay,lease,at+120000,delivery.id,delivery.attemptCount,at),
   stmt(db,`INSERT INTO buoy_health_webhook_attempts(delivery_id,number,started_at,outcome)
    SELECT id,attempt_count,?,'sending' FROM buoy_health_webhook_deliveries WHERE id=? AND lease_id=?`,at,delivery.id,lease)
  ])
@@ -52,13 +53,13 @@ async function deliver(env: Bindings, delivery: Delivery, at: number) {
    AND EXISTS(SELECT 1 FROM buoy_health_webhook_deliveries WHERE id=? AND lease_id=?)`,
    result.outcome,result.status,delivery.id,number,delivery.id,lease),
   stmt(db,`UPDATE buoy_health_webhook_deliveries SET state=?,next_attempt_at=?,lease_id=NULL,lease_until=NULL
-   WHERE id=? AND lease_id=?`,state,at + hour * 2 ** (number-1),delivery.id,lease)
+   WHERE id=? AND lease_id=?`,state,Date.now()+delay,delivery.id,lease)
  ])
 }
 
-export async function dispatchHealthWebhooks(env: Bindings, at: Date) {
- if (env.RER_DEMO === '1') return
- const db = env.DB, due = at.getTime(), now = Date.now()
+export async function dispatchHealthWebhooks(env: Bindings) {
+ if (!localHealthWebhooks(env)) return
+ const db = env.DB, now = Date.now()
  // An invocation may end after a receiver accepted the request. Recover the
  // lease and retain the attempt; the receiver can deduplicate by event ID.
  await db.batch([
@@ -71,6 +72,6 @@ export async function dispatchHealthWebhooks(env: Bindings, at: Date) {
   json_set(d.body,'$.id',d.id) AS body,d.attempt_count AS attemptCount
   FROM buoy_health_webhook_deliveries d JOIN buoy_health_webhook_subscriptions s ON s.id=d.subscription_id
   WHERE d.state='pending' AND d.next_attempt_at<=? AND ${activeWebhook}
-  ORDER BY d.next_attempt_at,d.id LIMIT 10`,due).all<Delivery>()
- await Promise.all(results.map(delivery => deliver(env,delivery,due)))
+  ORDER BY d.next_attempt_at,d.id LIMIT 10`,now).all<Delivery>()
+ await Promise.all(results.map(delivery => deliver(env,delivery)))
 }

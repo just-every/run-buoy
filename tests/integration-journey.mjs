@@ -26,7 +26,10 @@ export async function integrationJourney(existing){
   assert.equal((await call('/health-webhooks','POST',{}, {cookie:member})).status,403)
   assert.equal((await call('/health-webhooks/unknown','DELETE',undefined,{cookie:member})).status,403)
   assert.equal((await call('/health-webhooks/dispatch','POST',{})).status,403)
-  assert.equal((await call('/health-webhooks','POST',{label:'Hosted endpoint check',endpoint:'http://127.0.0.1:8080',accountIds:[first]})).status,400)
+  assert.equal((await call('/health-webhooks','POST',{
+   label:'Hosted endpoint check',endpoint:'https://receiver.example.com/webhook',
+   signingSecret:'synthetic-fixture-signing-string-only',accountIds:[first]
+  })).status,403,'Hosted creation is held for a valid subscription to a public HTTPS hostname')
   assert.equal((await call('/tokens','POST',{scopes:['accounts.write'],accountIds:['*'],requestsPerMinute:10,expiresDays:1})).status,400)
   assert.equal((await call('/tokens','POST',{scopes:['all'],accountIds:[first],requestsPerMinute:10,expiresDays:1})).status,400)
   for(const setting of [{accountScope:'wildcard'},{accountScope:'all'},{expiresDays:0},{expiresDays:366},{requestsPerMinute:0},{requestsPerMinute:601},{label:''},{label:'x'.repeat(101)}]){
@@ -150,7 +153,10 @@ if(process.argv.includes('--browser')){
  try{
   const empty=await worker.request('/app/audit',{cookie:worker.cookie})
   assert.equal(empty.status,200)
-  assert.match(await empty.text(),/No integration credentials have been issued\./,'The native inventory has an honest empty state')
+  const emptyAudit=await empty.text()
+  assert.match(emptyAudit,/No integration credentials have been issued\./,'The native inventory has an honest empty state')
+  assert.match(emptyAudit,/Health webhook delivery is available in local development\./)
+  assert.doesNotMatch(emptyAudit,/Subscribe to health changes/)
   const {accountId}=await integrationJourney(worker)
   browser=await chromium.launch({headless:true,...(process.env.BUOY_CHROMIUM?{executablePath:process.env.BUOY_CHROMIUM}:{}),args:['--no-sandbox']})
   const directory=process.env.BUOY_API_EVIDENCE

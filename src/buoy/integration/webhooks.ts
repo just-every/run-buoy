@@ -2,7 +2,7 @@ import type {Bindings} from '../../auth.server'
 import {auditIfChanged} from '../audit-records'
 import {seal} from '../connectors/vault'
 import {guard,id,insist,now,stmt,text,type Actor} from '../core'
-import {webhookEndpoint} from './webhook-endpoint'
+import {localHealthWebhooks,webhookEndpoint} from './webhook-endpoint'
 
 export const webhookPath = '/api/buoy/v1/health-webhooks'
 export const activeWebhook = `s.revoked_at IS NULL AND s.sealed IS NOT NULL AND EXISTS (
@@ -15,6 +15,7 @@ export interface WebhookInventory {
 }
 
 export async function subscribeHealthWebhook(env: Bindings, actor: Actor, input: Record<string, unknown>) {
+ insist(localHealthWebhooks(env), 'Health webhooks are available only in local development.',403)
  insist(Object.keys(input).every(key => ['label','endpoint','accountIds','signingSecret'].includes(key)), 'Unsupported webhook setting.')
  const label = text(input.label, 'Subscription label', 100)
  const endpoint = webhookEndpoint(text(input.endpoint, 'Webhook URL', 2048), env)

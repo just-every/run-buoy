@@ -3,6 +3,7 @@ import {runtimeBindings,type Bindings} from '../../auth.server'
 import {actorFor,digest,jsonBody} from '../access'
 import {healthWebhookInventory,stopHealthWebhook,subscribeHealthWebhook,webhookPath} from './webhooks'
 import {dispatchHealthWebhooks} from './webhook-delivery'
+import {localHealthWebhooks} from './webhook-endpoint'
 import {account} from '../accounts'
 import {auditIfChanged} from '../audit-records'
 import {guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
@@ -82,8 +83,8 @@ integrationApi.post(webhookPath,async c=>{
 integrationApi.post(webhookPath+'/dispatch',async c=>{
  const env=runtimeBindings(c.env)
  await owner(c.req.raw,env)
- insist(env.AUTH_LOCAL==='true','Delivery runs on the installed schedule.',403)
- await dispatchHealthWebhooks(env,new Date())
+ insist(localHealthWebhooks(env),'Health webhooks are available only in local development.',403)
+ await dispatchHealthWebhooks(env)
  return c.json({status:'processed'})
 })
 integrationApi.delete(`${webhookPath}/:id`,async c=>{

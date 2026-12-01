@@ -45,11 +45,13 @@ export function healthWebhookPanel(inventory:WebhookInventory,state:State,local:
   return `<label class="check"><input type="checkbox" name="${escape(name)}"${fields?.[name]==='on'?' checked':''}> ${escape(account.name)} (${escape(account.id)})</label>`
  }).join('')
  // Endpoint paths and signing secrets must never enter the browser draft store.
- const create = choices ? disclosure('Add health webhook','Subscribe an endpoint to selected accounts',`
+ const create = !local ? '<p>Health webhook delivery is available in local development.</p>'
+  : choices ? disclosure('Add health webhook','Subscribe an endpoint to selected accounts',`
   <form method="post" action="/app/audit#health-webhooks">
   ${hidden('action','health-webhook-subscribe')}
   ${field('label','Subscription label',fields?.label,'text',true,'maxlength="100"')}
   ${field('endpoint','Webhook URL','','url',true,'maxlength="2048" autocomplete="off"')}
+  <p>Use an HTTP receiver on 127.0.0.1 at a different port from Buoy.</p>
   ${field('signingSecret','Signing secret','','password',true,'minlength="32" maxlength="256" autocomplete="new-password"')}
   <p>Use a secret of 32 to 256 characters with no spaces. Configure the same secret on your receiver.</p>
   <fieldset><legend>Accounts (select 1 to 50)</legend>${choices}</fieldset>
