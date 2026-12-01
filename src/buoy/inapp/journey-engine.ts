@@ -1,6 +1,7 @@
 import { branchDestination, waitReady } from '../play/flow'
 import { localTime, taskTiming } from '../settings'
 import { stmt } from '../core'
+import { DELIVERY_AUDIENCE } from '../usage/mappings'
 import type { Mapping } from './model'
 
 type Audience = { campaignId: string } | { sourceId: string; mapping: Mapping }
@@ -53,6 +54,7 @@ const ADOPTED = `EXISTS(SELECT 1 FROM buoy_usage_mappings m
  JOIN buoy_usage_events e ON e.source_id=m.source_id AND e.user_id=m.user_id AND e.group_id IS m.group_id
  WHERE m.source_id=c.source_id AND m.account_id=r.account_id AND m.person_id=r.person_id
   AND e.type IN ('track','event') AND e.event IN (SELECT value FROM json_each(j.feature_events))
+  AND ${DELIVERY_AUDIENCE}
   AND e.observed_at>=r.enrolled_at AND e.observed_at<=r.due_at AND e.received_at<=?)`
 
 export async function advanceJourneys(db: D1Database, clock: Date, audience?: Extract<Audience, { sourceId: string }>, fences: D1PreparedStatement[] = []) {

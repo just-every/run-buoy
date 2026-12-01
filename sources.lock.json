@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "72cf601270122879edf2bb5a06737b431a4c6508cc9c745b6a8d85a6079e6ff0",
+      "sha256": "38070ec7a66fa1809be6d6320b5621337280f5a736c86011b21e15375bf30de4",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ede6b03b7026853deb39560a3a969691ac3b11cc2b14f42d54d50ca3499de5b5",
+      "sha256": "9346678292b37bdf089ca26407d97243c1b84dfbc0dd9dd66c5469b442135fcf",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "f44b9f83b19468abc9893e5ce5ed0b2b1a6366cd35e02bf70c7c4e5ce851d655",
+      "sha256": "d7fd67533f2e17e985a4ecc585acddafc388d583ef2feb69fa8c4bdbc3b518b9",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -689,6 +689,10 @@
     },
     "migrations/core/0083_buoy_inapp_journey_authority.sql": {
       "sha256": "9996261460556d87413e3f4300415be7f2d048e10d488d232e27c87a727c8d5e",
+      "executable": false
+    },
+    "migrations/core/0084_buoy_pending_approval_notices.sql": {
+      "sha256": "035fab2e3d59d5e87a2aa2f9a535e12ab82818145bb577c05fd4514e4dcd95d6",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2088,7 +2092,7 @@
       "executable": false
     },
     "src/buoy/inapp/admin.ts": {
-      "sha256": "ad3c7c062cbe13a2e8db71dc527d0ea3ba223500ef01e0e44cf99adeabc82560",
+      "sha256": "990b37ec2470a7c2848e8ee8bb951d83dbca732a230dff5f65cd63e1a8aa0fc2",
       "executable": false
     },
     "src/buoy/inapp/delivery.ts": {
@@ -2100,7 +2104,7 @@
       "executable": false
     },
     "src/buoy/inapp/journey-engine.ts": {
-      "sha256": "fc73d1d3f2b7b6a2112d20b949c4fe5679040e292ae0b892226b252beef3e604",
+      "sha256": "1e8509d3269adfec5e4e547fb3f4d9b8e63b77dfb18834bebc1a6dd7c886d7e6",
       "executable": false
     },
     "src/buoy/inapp/journeys.ts": {
@@ -2260,7 +2264,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "3bf29f897918f94d8c6752e8ec93f0ed83d9646f655ae76c4001267359239851",
+      "sha256": "b3391930a36d366801b617ca3dbfc25e093622450e60dcd8bb23e91c6d60cbdb",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -2828,7 +2832,7 @@
       "executable": false
     },
     "src/buoy/usage/mappings.ts": {
-      "sha256": "00b0e35ef2959835a2a1f2c1a56eefda0f94dafbd49ef335d760791f58f852db",
+      "sha256": "e668f817414bf1569e2ca3b403cf6ec67ca6a9df7bd1f28a32c11dbf46a4ee69",
       "executable": false
     },
     "src/buoy/usage/model.ts": {
@@ -5472,7 +5476,7 @@
       "executable": false
     },
     "tests/lifecycle-journey.mjs": {
-      "sha256": "fc64f97a8be481b99625131043372be6b24b4596c7e2458e59390168eb50ed8e",
+      "sha256": "a6bed6a950de2b74b4571742ece9abd12d58f1600f66a97000e3975f7dde3cb7",
       "executable": false
     },
     "tests/lifecycle-volume.mjs": {

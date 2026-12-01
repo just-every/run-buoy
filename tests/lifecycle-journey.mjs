@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { inappFixture } from './inapp-fixture.mjs'
 import { startWorker } from './worker.mjs'
 import { createInappRelay, createUsageRelay } from '../sdk/relay.mjs'
@@ -182,8 +183,21 @@ export async function lifecycleJourney() {
    await api('/usage/mappings','POST',{...claim,fingerprint:review.fingerprint})
   }
   await changeMapping(nonAdopter.person.id)
+  assert.ok(!(await api('/customer-people/'+nonAdopter.person.id+'/timeline')).events.some(event=>event.campaignTitle===config.guideTitle),
+   'Reassigning a product identity does not move the original recipient’s receipts to the new person')
   await changeMapping(people[0].id)
   const removedRun=(await api('/inapp/journeys/'+removed.id)).runs.find(run=>run.personId===people[0].id)
   assert.equal(removedRun.exitReason,'Product identity mapping removed')
+  await changeMapping(nonAdopter.person.id)
+  const originalPerson=(await api('/customer-people')).records.find(person=>person.id===people[0].id)
+  const path='/customer-people/'+originalPerson.id+'/privacy'
+  const privacy={revision:originalPerson.revision,confirmation:originalPerson.name,
+   request:{verificationMethod:'verified-offline',receivedDate:new Date(clock).toISOString().slice(0,10),requesterReference:randomUUID()}}
+  const exported=await api(path+'/export','POST',privacy)
+  assert.equal(exported.records.inappReceipts.length,2,'Both receipt records remain in the original recipient’s privacy export')
+  const preview=await api(path+'/preview','POST',{revision:privacy.revision,emails:[]})
+  await api(path+'/erase','POST',{...privacy,fingerprint:preview.fingerprint,emails:[],redactions:[]})
+  const receiptIds=new Set(exported.records.inappReceipts.map(row=>row.event_id))
+  assert.ok(!(await api('/usage/events')).events.some(event=>receiptIds.has(event.id)),'Erasure removes the underlying receipt observations after a remap')
  } finally { await app.close() }
 }
