@@ -17,7 +17,7 @@ import {refreshAccountConsumers} from './account-consumers'
 import {scopedWorkspaceHome} from './roles/workspace'
 import {refreshBillingConsumers} from './billing-consumers'
 import {billingApi,billingIngest} from './billing'
-import {roleAccess,projectState,scopedSearch,rolesState,saveRole,assignRole,clearAssignment} from './roles'
+import {roleAccess,projectState,scopedSearch,rolesState,saveRole,assignRole,clearAssignment,type RoleAccess} from './roles'
 import {retentionReport} from './revenue/retention'
 import {fxState,publishRates} from './revenue/fx'
 import {playIngest} from './play/intake'
@@ -67,7 +67,7 @@ import { COMMANDS, requireCommand, projectAccounts, type AgentCommand } from './
 import { beginRequest, checkRequest, finishRequest, refuseRequest } from './agent-policy/requests'
 import { agentState, setAgentSettings } from './agent-policy/owner'
 
-export const buoyApi = new Hono<{Bindings: Bindings; Variables: {actor: Actor}}>()
+export const buoyApi = new Hono<{Bindings: Bindings; Variables: {actor: Actor;profile: RoleAccess}}>()
 buoyApi.use('/api/buoy/billing/:id/webhook',async(c,next)=>{await next();if(c.res.ok)await refreshBillingConsumers(c.env)})
 buoyApi.route('/',integrationApi)
 buoyApi.route('/',billingIngest)
@@ -97,6 +97,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  }
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
  const profile=await roleAccess(c.env.DB,actor)
+ c.set('profile',profile)
  if(profile.restricted){
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
@@ -114,7 +115,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/state')return c.json(await projectState(c.env.DB,actor,await state(c.env.DB,actor),profile))
   if(c.req.method==='GET'&&['/api/buoy/revenue/retention','/api/buoy/revenue/retention.csv'].includes(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/workspace/home')return c.json(await scopedWorkspaceHome(c.env.DB,actor,c.req.query('person'),profile))
-  if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
+  if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return next()
   throw new Problem(403,'This door is not available to assigned profiles yet. Scoped account reads, permitted edits, home, search, reports and renewal reviews use their own permissions.')
  }
  await generateRenewals(c.env.DB)
@@ -208,7 +209,12 @@ buoyApi.put('/api/buoy/notifications/preferences', async c => c.json(await setPr
 buoyApi.post('/api/buoy/notifications/:id/dismiss',async c=>c.json(await dismissAdoptionAlert(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/notifications/:id/read', async c => {await jsonBody(c.req.raw); return c.json(await markRead(c.env.DB,c.get('actor'),c.req.param('id')))})
 buoyApi.post('/api/buoy/accounts/:id/mentions', async c => c.json(await mention(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
-buoyApi.get('/api/buoy/search',async c=>c.json(await search(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
+buoyApi.get('/api/buoy/search',async c=>{
+ const actor=c.get('actor'),profile=c.get('profile')
+ insist(actor.kind==='person','Search requires a staff session.',403)
+ const find=profile.restricted?scopedSearch:search
+ return c.json(await find(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
+})
 buoyApi.get('/api/buoy/state', async c => c.json(await state(c.env.DB, c.get('actor'))))
 buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw)), 201))
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))

@@ -22,11 +22,11 @@ export interface ProjectedState {
 }
 /** Explicit allowlists only: nested health explanations, source text, custom
  * fields, timeline and immutable proposal snapshots are unported and absent. */
-export async function projectState(db:D1Database,actor:Actor,raw:{accounts:unknown[]},provided?:RoleAccess):Promise<ProjectedState>{
+export async function projectState(db:D1Database,actor:Actor,raw:{accounts:unknown[]},provided?:RoleAccess,providedImage?:Awaited<ReturnType<typeof scopeImage>>):Promise<ProjectedState>{
  const access=provided??await roleAccess(db,actor)
  insist(access.restricted,'Scoped projection requires an assigned profile.',403)
  insist(!access.stale,'Role assignment changed with native identity. An administrator must assign it again.',403)
- const image=await scopeImage(db),visible=new Set(readableIds(image.value,actor,access)),revenue=await revenueInputs(db)
+ const image=providedImage??await scopeImage(db),visible=new Set(readableIds(image.value,actor,access)),revenue=await revenueInputs(db)
  const accounts:ProjectedAccount[]=raw.accounts.flatMap(value=>{
   const row=value as Record<string,unknown>,accountId=String(row.id);if(!visible.has(accountId))return []
   const source=image.value.accounts.find(account=>account.id===accountId)!

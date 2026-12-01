@@ -17,6 +17,7 @@ import {workspaceJourney} from './workspace-journey.mjs'
 import {forecastJourney} from './forecast-journey.mjs'
 import {renewalJourney} from './renewal-journey.mjs'
 import {eraseJourney} from './erase-journey.mjs'
+import {planSearchJourney} from './plan-search-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
 import {inappJourney} from './inapp-journey.mjs'
 import {customerPeopleJourney} from './customer-people-journey.mjs'
@@ -588,6 +589,7 @@ test('HTTP-001 IMPORT-001 operator and Business door authority, provisioning, re
 
 // Search owns a fresh public Worker so unrelated field/usage fixtures do not
 // multiply every lookup's reconciliation cost in Verify's 15-minute budget.
+test('ACCOUNT-005 success plan search, scoped pagination and direct plan links',planSearchJourney)
 test('ACCOUNT-005 native search, live custody and ordinary staff authority',async()=>searchHttpJourney())
 
 // Privacy fixtures publish a scorecard, so use an independent real installation.

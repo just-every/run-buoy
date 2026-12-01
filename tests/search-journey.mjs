@@ -123,6 +123,10 @@ export async function searchBrowser(browser,evidence){
   await api('/accounts/'+account.id+'/contract','POST',{revision:account.revision,contract:{currency:'USD',contractStart:'2026-01-01',contractEnd:'2027-01-31',lines:[],source:{reference:'synthetic-buoy-renewal-browser',confirmedOn:new Date().toISOString().slice(0,10)}}})
   await app.scheduled('0 * * * *',Date.parse('2027-01-31T00:00:00Z'))
   await api('/accounts/'+account.id+'/sentiment','POST',{rating:'red',reason:'Customer-confirmed risk for native search proof',days:30});const proposal=await api('/proposals','POST',{accountId:account.id,kind:'playbook',payload:{title:'Native search timeline proof',dueDate:'2027-01-01'}});await api('/proposals/'+proposal.id+'/approve','POST',{});const task=(await api('/state')).tasks.find(t=>t.proposalId===proposal.id);await api('/tasks/'+task.id+'/complete','POST',{outcome:'Customer evidence reviewed',evidence:'synthetic-buoy-timeline-reference'})
+  const state=await api('/state'),plan=await api('/accounts/'+account.id+'/plans','POST',{
+   accountRevision:state.accounts.find(a=>a.id===account.id).revision,name:'Coastal dispatch pilot',staffOwnerId:state.operator.id,customerOwnerId:person.id,
+   objectives:[{id:'dispatch',title:'Confirm dispatch coverage',kind:'customer-statement',dueOn:'2027-01-31'}],
+  })
   for(const width of [1440,390]){
    const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true})
    try{
@@ -135,6 +139,12 @@ export async function searchBrowser(browser,evidence){
     await page.goto(app.origin+'/app/search',{waitUntil:'networkidle'});await search('Search browser customer','10');assert.equal(await page.locator('#search-results li').count(),10);const first=await page.locator('#search-results h3 a').allTextContents();await proof('first-page');await submit(page,page.getByRole('link',{name:'Next search results',exact:true}));assert.equal(await page.locator('#search-results li').count(),3);assert.ok((await page.locator('#search-results h3 a').allTextContents()).every(v=>!first.includes(v)));await proof('next-page')
     await search('synthetic-buoy-renewal-browser');assert.match(await page.locator('#search-results').innerText(),/Renewal opportunity/);await proof('renewal');await submit(page,page.getByRole('link',{name:'Search browser customer 0 renewal',exact:true}));assert.ok(page.url().includes('/app/renewals?renewal='))
     await page.goto(app.origin+'/app/search',{waitUntil:'networkidle'});await search('synthetic-buoy-timeline-reference');const activity=page.locator('#search-results li').filter({has:page.getByText('Timeline entry',{exact:true})});assert.equal(await activity.count(),1);await proof('timeline-search');await submit(page,activity.getByRole('link',{name:'Native search timeline proof',exact:true}));assert.ok(page.url().includes('activityEntry='));assert.equal(await page.locator('#record-activity > ol > li').count(),1);assert.match(await page.locator('#record-activity').innerText(),/synthetic-buoy-timeline-reference/);await proof('timeline-entry')
+    await page.goto(app.origin+'/app/search',{waitUntil:'networkidle'});await search('dispatch coverage')
+    const planResult=page.locator('#search-results li').filter({has:page.getByText('Success plan',{exact:true})})
+    assert.match(await planResult.innerText(),/Confirm dispatch coverage/)
+    await submit(page,planResult.getByRole('link',{name:'Coastal dispatch pilot',exact:true}))
+    assert.equal(new URL(page.url()).hash,'#success-plan-'+plan.id)
+    assert.equal(await page.locator(':target h3').first().innerText(),'Coastal dispatch pilot')
     await page.goto(app.origin+'/app/search?q=coast&cursor=invalid',{waitUntil:'networkidle'});assert.equal(await page.getByRole('alert').count(),1);assert.equal(await page.getByLabel('Search customer records',{exact:true}).inputValue(),'coast');await proof('invalid-cursor');await search('not-a-customer-phrase');assert.match(await page.locator('#search-results').innerText(),/No matching current records/);assert.equal(await page.getByRole('alert').count(),0);await proof('recovered-empty')
     await search('<script>alert(1)</script>');assert.equal(await page.locator('#search-results script').count(),0);assert.match(await page.locator('#search-results').innerText(),/<script>alert/)
    }finally{await context.close()}
