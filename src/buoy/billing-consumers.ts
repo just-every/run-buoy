@@ -12,7 +12,7 @@ export async function refreshBillingConsumers(env:Bindings){
  await generateRenewals(env.DB)
  await recalculateScorecards(env.DB)
  await scheduledSegments(env.DB,new Date())
- await runPlaybooks(env.DB)
+ await runPlaybooks(env)
  await recordHealthAlerts(env.DB)
  await flushNotifications(env)
 }

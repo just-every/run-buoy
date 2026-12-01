@@ -57,7 +57,8 @@ export async function proposeExperiment(db:D1Database,actor:Actor,input:Record<s
  auditRecord(db,actor,'experiment.proposed','experiment:'+experimentId),stmt(db,'DELETE FROM buoy_assertions')])
  return experimentReport(db,experimentId)
 }
-export async function approveExperiment(db:D1Database,actor:Actor,key:string,input:Record<string,unknown>){
+export async function approveExperiment(env:Bindings,actor:Actor,key:string,input:Record<string,unknown>){
+ const db=env.DB
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['revision','reference'].includes(k)),'Approval accepts only the reviewed revision and leadership evidence.')
  const row=await get(db,key);insist(row.revision===input.revision,'Experiment changed. Review before approving.',409)
@@ -81,7 +82,7 @@ export async function approveExperiment(db:D1Database,actor:Actor,key:string,inp
  for(const {subject,plan}of plans)statements.push(...plan.guards,...plan.statements,stmt(db,'UPDATE buoy_experiment_accounts SET run_id=? WHERE experiment_id=? AND account_id=?',plan.id,key,subject.account_id),stmt(db,'UPDATE buoy_outcome_accounts SET run_id=? WHERE report_id IN(?,?) AND account_id=?',plan.id,healthId,renewalId,subject.account_id))
  statements.push(stmt(db,"UPDATE buoy_experiments SET status='approved',approved_by=?,approved_at=?,approval_reference=?,health_report_id=?,renewal_report_id=?,playbook_id=? WHERE id=?",'person:'+actor.id,at.toISOString(),reference,healthId,renewalId,bookId,key),auditRecord(db,actor,'experiment.approved','experiment:'+key),stmt(db,'DELETE FROM buoy_assertions'))
  await db.batch(statements)
- for(const {plan}of plans)await advance(db,plan.id)
+ for(const {plan}of plans)await advance(env,plan.id)
  return experimentReport(db,key)
 }
 // Newcombe's difference of Wilson score intervals stays nonzero at extreme
@@ -105,5 +106,5 @@ export async function experimentReport(db:D1Database,key:string){
 }
 export const experimentsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 experimentsApi.post('/api/buoy/experiments',async c=>c.json(await proposeExperiment(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
-experimentsApi.post('/api/buoy/experiments/:id/approve',async c=>c.json(await approveExperiment(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+experimentsApi.post('/api/buoy/experiments/:id/approve',async c=>c.json(await approveExperiment(c.env,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 experimentsApi.get('/api/buoy/experiments/:id',async c=>{requirePerson(c.get('actor'));return c.json(await experimentReport(c.env.DB,c.req.param('id')))})

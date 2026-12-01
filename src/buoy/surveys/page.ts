@@ -52,7 +52,7 @@ export async function surveyReplyPage(request:Request,env:Bindings){
   const hash=await invitationHash(env,match[1])
   if(method==='POST'){
    insist(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Open the survey link before submitting.',403)
-   const result=await answerInvitation(env.DB,hash,await submittedScore(request))
+   const result=await answerInvitation(env,hash,await submittedScore(request))
    return render('Thank you for your feedback',result.replayed?'<p>Your response was already recorded.</p>':'<p>Your response is recorded.</p>')
   }
   const invitation=await findInvitation(env.DB,hash)

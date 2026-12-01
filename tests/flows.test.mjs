@@ -14,6 +14,7 @@ import {roleConfigurationJourney,roleReadJourney,roleScopeJourney,roleIsolationJ
 import {reportingJourney} from './reporting-journey.mjs'
 import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney,playEmailDraftJourney} from './play-journey.mjs'
 import {npsInvitationJourney} from './nps-invitation-journey.mjs'
+import {playWebhookJourney} from './play-webhook-journey.mjs'
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {renewalJourney,renewalPaperworkJourney} from './renewal-journey.mjs'
@@ -674,6 +675,7 @@ test('TEAM-001 300-account rules, capacity, book handover, open work, notes and 
 test('SURVEY-001 local NPS invites, one-time replies and detractor follow-up',npsInvitationJourney)
 test('SIGNAL-001 confirmed champion departure alerts the CSM and enrolls one playbook',async()=>{const {championDepartureJourney}=await import('./champion-departure-journey.mjs');await championDepartureJourney()})
 test('PLAY-001 PLAY-003 durable multi-step work and manual external failure recovery',playJourney)
+test('PLAY-003 outbound webhook failure, threshold, and idempotent retry',playWebhookJourney)
 
 test('PLAY-001 typed enrollment triggers and observed usage recovery',playTriggerJourney)
 

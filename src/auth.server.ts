@@ -17,6 +17,7 @@ export interface Bindings {
  AI_OPENAI_API_KEY?: string
  AI_COMPATIBLE_API_KEY?: string
  AI_COMPATIBLE_URL?: string
+ BUOY_PLAYBOOK_WEBHOOK_URL?: string
  RER_IMPORT_DOOR?: string
  RER_OWNER_CLAIM_APP_ORIGIN?: string
  RER_DEMO?: string

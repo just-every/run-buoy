@@ -21,7 +21,7 @@ export async function refreshAccountConsumers(env:Bindings,actor:Actor){
  await recalculateScorecards(env.DB)
  await reconcile(env.DB,actor)
  await observeOutcomes(env.DB,actor)
- await runPlaybooks(env.DB)
+ await runPlaybooks(env)
  await alertFailures(env.DB)
  await recordAdoptionAlerts(env.DB)
  await configurationSignals(env.DB)

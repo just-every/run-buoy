@@ -3,7 +3,8 @@ import {runtimeBindings,type Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {auditIfChanged,auditRecord} from '../audit-records'
 import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
-import {enroll,advance} from './engine'
+import {enroll,advance,alertFailures} from './engine'
+import {flushNotifications} from '../notify-mail'
 const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('')
 export async function issueIntake(db:D1Database,actor:Actor,bookId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
@@ -45,7 +46,9 @@ playIngest.post('/api/buoy/playbooks/intake/:id',async(c,next)=>{
  const accountId=text(body.accountId,'Account',100);insist((JSON.parse(key.account_ids) as string[]).includes(accountId),'Account is outside this credential grant.',403)
  const fence=guard(db,`EXISTS(SELECT 1 FROM buoy_playbook_credentials k JOIN buoy_playbooks p ON p.id=k.playbook_id JOIN oa_operators o ON o.id=k.created_by WHERE ${predicate} AND EXISTS(SELECT 1 FROM json_each(k.account_ids) WHERE value=?))`,hash,bookId,accountId)
  const run=await enroll(db,undefined,bookId,{accountId,operationKey:'webhook:'+text(body.operationKey,'Source operation key',80)},new Date(),[fence])
- await advance(db,run.id)
+ await advance(env,run.id)
+ await alertFailures(db)
+ await flushNotifications(env)
  await stmt(db,'DELETE FROM buoy_playbook_intake_limits WHERE minute<?',minute-1440).run()
  return c.json({id:run.id,replayed:run.replayed,accepted:true,authority:'Enrollment only; no read or approval grant'},202)
 })

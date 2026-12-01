@@ -39,6 +39,11 @@
       "optional": true
     },
     {
+      "binding": "BUOY_PLAYBOOK_WEBHOOK_URL",
+      "environment": "BUOY_PLAYBOOK_WEBHOOK_URL",
+      "optional": true
+    },
+    {
       "binding": "OWNER_EMAIL",
       "environment": "OWNER_EMAIL"
     },

@@ -96,7 +96,8 @@ const liveInvitation=`SELECT i.id,i.account_id AS accountId,i.person_id AS perso
 type Invitation={id:string;accountId:string;personId:string;playbookId:string;playbookRevision:string|null;issuedBy:string|null;issuerVersion:number|null;revision:string;answered:string|null}
 export const findInvitation=(db:D1Database,hash:string,at=Date.now())=>stmt(db,liveInvitation,hash,at-linkLifetime).first<Invitation>()
 
-export async function answerInvitation(db:D1Database,hash:string,value:number){
+export async function answerInvitation(env:Bindings,hash:string,value:number){
+ const db=env.DB
  for(let attempt=0;attempt<2;attempt++){
   const at=new Date(),stamp=at.toISOString(),invitation=await findInvitation(db,hash,at.getTime())
   insist(invitation,'This survey link is unavailable or has expired.',404)
@@ -130,7 +131,7 @@ export async function answerInvitation(db:D1Database,hash:string,value:number){
   // stored run if this request is interrupted or the account changes again.
   try{
    await recalculateScorecards(db,at)
-   if(plan)await advance(db,plan.id,at)
+   if(plan)await advance(env,plan.id,at)
   }catch(error){console.error('NPS follow-up refresh failed',error instanceof Error?error.name:'Error')}
   return {replayed:false}
  }
