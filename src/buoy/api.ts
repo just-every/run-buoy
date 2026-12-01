@@ -27,6 +27,7 @@ import {accountActivity} from './activity'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
+import {meetingsApi} from './meetings'
 import {renewalsApi,generateRenewals} from './renewals'
 import {refreshRenewalFields} from './renewals/fields'
 import {privacyApi} from './privacy'
@@ -154,6 +155,7 @@ buoyApi.route('/',reportsApi)
 buoyApi.route('/',forecastApi)
 buoyApi.route('/',renewalsApi)
 buoyApi.route('/',workspaceApi)
+buoyApi.route('/',meetingsApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)
 buoyApi.route('/',usageAdmin)

@@ -1,0 +1,117 @@
+import {Hono} from 'hono'
+import type {Bindings} from '../auth.server'
+import {digest,jsonBody} from './access'
+import {auditIfChanged} from './audit-records'
+import {date,guard,id,insist,now,stmt,text,type Actor} from './core'
+import {roleAccess,roleFence} from './roles/access'
+
+const contactMembership = `SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id
+ WHERE m.account_id=? AND p.id=? AND p.kind='contact'`
+
+// Owners and admins can manage any account. A named same-team manager can
+// read meetings in a direct report's book, using the same rule as CSM home.
+export const meetingScope = `SELECT a.id, o.owner_id=? AS assigned,
+ EXISTS(SELECT 1 FROM buoy_people p,buoy_team_settings s,json_each(s.document,'$.teams') t
+   JOIN oa_operators staff ON staff.id=p.person_id AND staff.status='active'
+   WHERE p.person_id=o.owner_id AND p.manager_id=?
+   AND ? IN (SELECT value FROM json_each(t.value,'$.personIds'))
+   AND p.person_id IN (SELECT value FROM json_each(t.value,'$.personIds'))) AS managed
+ FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id WHERE a.id=?`
+
+async function meetingAccess(db:D1Database,actor:Actor,accountId:string,write=false){
+ const role=await roleAccess(db,actor)
+ insist(!role.restricted,'Native meetings require workspace access.',403)
+ const manageAll=['owner','admin'].includes(actor.role)
+ const args=[actor.id,actor.id,actor.id,accountId]
+ const scope=await stmt(db,meetingScope,...args).first<{assigned:number|null;managed:number}>()
+ insist(scope,'Account not found.',404)
+ const canManage=manageAll||scope.assigned===1
+ insist(canManage||(!write&&scope.managed===1),'This meeting is outside your assigned book.',403)
+ const fence=guard(db,`EXISTS(SELECT 1 FROM (${meetingScope}) WHERE ? OR assigned=1 OR (? AND managed=1))`,...args,manageAll?1:0,write?0:1)
+ return {canManage,fences:[roleFence(db,actor,role),fence]}
+}
+
+type Meeting = {id:string;accountId:string;contactId:string;contactName:string;title:string;startsAt:string;status:'scheduled'|'logged';notes:string}
+
+export async function accountMeetings(db:D1Database,actor:Actor,accountId:string,selectedId?:string){
+ const {canManage,fences}=await meetingAccess(db,actor,accountId)
+ const columns=`m.id,m.account_id AS accountId,m.contact_id AS contactId,p.name AS contactName,
+  m.title,m.starts_at AS startsAt,m.status,m.notes`
+ const from='FROM buoy_meetings m JOIN buoy_customer_people p ON p.id=m.contact_id WHERE m.account_id=?'
+ const rows=await db.batch([
+  ...fences,
+  stmt(db,`SELECT ${columns} ${from} ORDER BY m.starts_at DESC,m.id LIMIT 100`,accountId),
+  stmt(db,`SELECT ${columns} ${from} AND m.id=?`,accountId,selectedId??null),
+  stmt(db,`SELECT p.id,p.name FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id
+   WHERE m.account_id=? AND p.kind='contact' ORDER BY p.name,p.id`,accountId),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const selected=rows[3].results[0] as unknown as Meeting|undefined
+ insist(!selectedId||selected,'Meeting not found.',404)
+ return {canManage,records:rows[2].results as unknown as Meeting[],selected:selected??null,contacts:rows[4].results as unknown as {id:string;name:string}[]}
+}
+
+function meetingInstant(value:unknown){
+ const stamp=text(value,'Meeting start (UTC)',17)
+ insist(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\dZ$/.test(stamp),'Choose a meeting start in UTC.')
+ date(stamp.slice(0,10),'Meeting date')
+ return new Date(stamp).toISOString()
+}
+
+function meetingNotes(value:unknown){
+ if(value===undefined||value==='')return ''
+ return text(value,'Meeting notes',2000)
+}
+
+async function createMeeting(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
+ const {fences}=await meetingAccess(db,actor,accountId,true)
+ insist(Object.keys(input).every(key=>['contactId','title','startsAt','status','notes','operationKey'].includes(key)),'Unsupported meeting property.')
+ const {status}=input
+ insist(status==='scheduled'||status==='logged','Choose Schedule or Log a past meeting.')
+ const contactId=text(input.contactId,'Customer contact',100),title=text(input.title,'Meeting title',160)
+ const startsAt=meetingInstant(input.startsAt),notes=meetingNotes(input.notes),key=text(input.operationKey,'Operation key',100)
+ const hash=await digest(JSON.stringify([contactId,title,startsAt,status,notes]))
+ const priorSql='SELECT id,request_hash AS hash FROM buoy_meetings WHERE account_id=? AND operation_key=?'
+ const prior=await stmt(db,priorSql,accountId,key).first<{id:string;hash:string}>()
+ if(!prior){
+  insist(status==='scheduled'?startsAt>now():startsAt<=now(),status==='scheduled'?'Schedule a future meeting.':'Log a meeting that has already started.')
+  insist(await stmt(db,contactMembership,accountId,contactId).first(),'Choose a contact currently linked to this account.')
+ }else insist(prior.hash===hash,'This operation key already belongs to a different meeting.',409)
+ const meetingId=id()
+ const rows=await db.batch([
+  ...fences,
+  guard(db,`EXISTS(${contactMembership}) OR EXISTS(${priorSql})`,accountId,contactId,accountId,key),
+  stmt(db,`INSERT INTO buoy_meetings(id,account_id,contact_id,title,starts_at,status,notes,operation_key,request_hash)
+   VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,operation_key) DO NOTHING`,meetingId,accountId,contactId,title,startsAt,status,notes,key,hash),
+  auditIfChanged(db,actor,'meeting.'+status,'meeting:'+meetingId),
+  stmt(db,priorSql,accountId,key),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const saved=rows[5].results[0] as {id:string;hash:string}
+ insist(saved.hash===hash,'This operation key already belongs to a different meeting.',409)
+ return {id:saved.id,replayed:saved.id!==meetingId}
+}
+
+async function logMeeting(db:D1Database,actor:Actor,accountId:string,meetingId:string,input:Record<string,unknown>){
+ const {fences}=await meetingAccess(db,actor,accountId,true)
+ insist(Object.keys(input).every(key=>key==='notes'),'Unsupported meeting property.')
+ const notes=meetingNotes(input.notes),stamp=now()
+ const rows=await db.batch([
+  ...fences,
+  stmt(db,`UPDATE buoy_meetings SET status='logged',notes=?
+   WHERE account_id=? AND id=? AND status='scheduled' AND starts_at<=?`,notes,accountId,meetingId,stamp),
+  auditIfChanged(db,actor,'meeting.logged','meeting:'+meetingId),
+  stmt(db,'SELECT status,notes FROM buoy_meetings WHERE account_id=? AND id=?',accountId,meetingId),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const saved=rows[4].results[0] as Pick<Meeting,'status'|'notes'>|undefined
+ insist(saved,'Meeting not found.',404)
+ insist(saved.status==='logged','Log a meeting that has already started.')
+ insist(saved.notes===notes,'This meeting has already been logged.',409)
+ return {id:meetingId}
+}
+
+export const meetingsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
+meetingsApi.get('/api/buoy/accounts/:id/meetings',async c=>c.json(await accountMeetings(c.env.DB,c.get('actor'),c.req.param('id'),c.req.query('meeting'))))
+meetingsApi.post('/api/buoy/accounts/:id/meetings',async c=>c.json(await createMeeting(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
+meetingsApi.put('/api/buoy/accounts/:id/meetings/:meeting',async c=>c.json(await logMeeting(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('meeting'),await jsonBody(c.req.raw))))
