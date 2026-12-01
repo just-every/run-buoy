@@ -5,7 +5,7 @@ const storageKey = 'buoy:import:plan'
 let plan, busy = false, settingsLoaded = false
 let migrationSource = ''
 try { migrationSource = sessionStorage.getItem(storageKey + ':source') || '' } catch {}
-const sourceForNamespace = namespace => /^buoy-migrate-(vitally|velaris|csv|totango|churnzero)-v1$/.exec(namespace)?.[1] || ''
+const sourceForNamespace = namespace => /^buoy-migrate-(vitally|velaris|csv|totango|churnzero|gainsight)-v1$/.exec(namespace)?.[1] || ''
 const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
 function remember(id) { try { if (id) {sessionStorage.setItem(storageKey, id); sessionStorage.setItem(storageKey + ':source',migrationSource)} else sessionStorage.removeItem(storageKey) } catch {} }
 function remembered() { try { return sessionStorage.getItem(storageKey) } catch { return null } }
@@ -57,9 +57,15 @@ function showPlan(next) {
   }).join(', ') : ''}`))
   items('rejections', next.rejected?.length ? next.rejected.map(summarize) : ['No rejected records.'])
   const diagnostics = next.diagnostics || []
+  element('mapping-review').hidden = !next.fieldMappings
+  if (next.fieldMappings) {
+    items('field-mappings', Object.entries(next.fieldMappings).map(([column, field]) => `${column} → ${field}`))
+    const unmapped = [...new Set(diagnostics.filter(item => item.code === 'UNMAPPED' && item.field).map(item => item.field))]
+    items('unmapped-columns', unmapped.length ? unmapped : ['No unmapped columns reported for these changes.'])
+  }
   const credentials = diagnostics.filter(item => item.code === 'CREDENTIAL_REMOVED')
   items('credentials', credentials.length ? credentials.map(summarize) : ['No credential removals reported.'])
-  const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED')
+  const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED' && !(next.fieldMappings && item.code === 'UNMAPPED' && item.field))
   items('diagnostics', other.length ? other.map(summarize) : ['No other diagnostics reported.'])
   notice('Review the counts, differences, rejections and diagnostics. Nothing has been imported yet.')
 }
@@ -71,7 +77,7 @@ async function history() {
   for (const entry of rows) {
     const section = document.createElement('section'), title = document.createElement('h3'), caption = document.createElement('p'), open = document.createElement('button')
     section.className = 'import-history-entry'
-    const sourceName = ({churnzero:'ChurnZero',totango:'Totango',vitally:'Vitally',velaris:'Velaris',csv:'CSV'})[sourceForNamespace(entry.namespace)] || 'Buoy JSON'
+    const sourceName = ({churnzero:'ChurnZero',totango:'Totango',vitally:'Vitally',velaris:'Velaris',csv:'CSV',gainsight:'Gainsight'})[sourceForNamespace(entry.namespace)] || 'Buoy JSON'
     title.textContent = `${label(entry.state.replaceAll('_', ' '))} · ${sourceName}`
     caption.textContent = `${entry.reviewer === entry.approvalRecordId ? 'Approved via Business by' : 'Approved by'} ${entry.owner} · ${new Date(entry.approvedAt).toLocaleString()}${entry.failureCode ? ' · ' + failureMessage(entry.failureCode) : ''}`
     open.dataset.importPlan = entry.planId
@@ -160,15 +166,18 @@ element('upload').addEventListener('submit', event => {
   event.preventDefault()
   void run(async () => {
     const file = element('bundle').files[0]
-    if (!file) throw new Error('Choose an account snapshot JSON file.')
+    if (!file) throw new Error('Choose an account import file.')
     plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-    migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
-    if (migrationSource && !['csv','vitally','velaris','totango','churnzero'].includes(migrationSource)) throw new Error('Unknown migration source.')
+    if (file.name.toLowerCase().endsWith('.csv')) migrationSource = 'gainsight'
+    else {
+      const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+      migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
+      if (migrationSource && !['csv','vitally','velaris','totango','churnzero'].includes(migrationSource)) throw new Error('Unknown migration source.')
+    }
     const bundleSha256 = await hash(bytes), totalChunks = Math.ceil(bytes.length / 65536)
-    if (!totalChunks) throw new Error('Choose a nonempty account snapshot JSON file.')
+    if (!totalChunks) throw new Error('Choose a nonempty account import file.')
     let uploadId
     for (let index = 0; index < totalChunks; index++) {
       const chunk = bytes.slice(index * 65536, (index + 1) * 65536)

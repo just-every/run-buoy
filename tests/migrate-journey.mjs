@@ -28,6 +28,87 @@ const churnzeroColumns={id:'Account External ID',name:'Account Name',renewalDate
 const header='Customer,Company,Renewal,Notice,Evidence,Amount,Currency,Observed,Due,Other\r\n'
 const csvRow=(id,date='31/03/2027',currency='USD',amount='12.34')=>`${id},"Synthetic, ${id}",${date},30,synthetic-buoy-1,${amount},${currency},01/01/2026,31/01/2026,unmapped\r\n`
 
+test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays without duplicates and undoes it', async () => {
+ const app = await startWorker()
+ try {
+  const browser = await chromium.launch({headless:true,...(process.env.BUOY_CHROMIUM_PATH?{executablePath:process.env.BUOY_CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
+  try {
+   const context = await browser.newContext({viewport:{width:390,height:1000},ignoreHTTPSErrors:true})
+   await context.addCookies(app.cookie.split('; ').map(pair=>{const [name,...value]=pair.split('=');return {name,value:value.join('='),url:app.origin}}))
+   const page = await context.newPage(), before = await state(app), door = client(app,'gainsight')
+   await page.goto(app.origin+'/app/imports',{waitUntil:'networkidle'})
+   await page.waitForFunction(()=>!document.getElementById('import-settings-fields').disabled)
+
+   const header = '\uFEFFName,GSID,Renewal Evidence,Renewal Date,Notice Days,Customer Tier,Legacy Owner\r\n'
+   const bytes = Buffer.from(header+
+    '"Harbor, Inc.",000G-ABC,Order 101,2027-03-31,30,Premier,CS East\r\n'+
+    'Quay Labs,000G-abc,Order 202,2027-05-17,45,Standard,CS West\r\n'+
+    'Invalid date,000G-BAD,Order 303,2027-02-29,30,Standard,CS West\r\n'+
+    'First duplicate,000G-DUP,Order 404,2027-03-01,30,Standard,CS West\r\n'+
+    'Second duplicate,000G-DUP,Order 505,2027-03-01,30,Standard,CS West\r\n')
+   const upload = async () => {
+    await page.getByLabel('Account import file',{exact:true}).setInputFiles({name:'gainsight-companies.csv',mimeType:'text/csv',buffer:bytes})
+    const response = page.waitForResponse(r=>r.url().endsWith('/api/operator/import/plan'))
+    await page.getByRole('button',{name:'Upload and review',exact:true}).click()
+    const reviewed = await response
+    assert.equal(reviewed.status(),200,await reviewed.text())
+    await page.locator('#import-review').waitFor({state:'visible'})
+    return reviewed.json()
+   }
+   const plan = await upload()
+   assert.equal(plan.bundleSha256,createHash('sha256').update(bytes).digest('hex'),'Review binds the original CSV bytes')
+   assert.equal(plan.counts.mapped,2)
+   assert.deepEqual(plan.differences.additions.map(value=>JSON.parse(value)[1]).sort(),['000G-ABC','000G-abc'])
+   assert.deepEqual(await page.locator('#import-field-mappings li').allTextContents(),[
+    'GSID → Source company ID','Name → Account name','Renewal Date → Renewal date',
+    'Notice Days → Notice period (days)','Renewal Evidence → Renewal evidence reference',
+   ])
+   assert.deepEqual(await page.locator('#import-unmapped-columns li').allTextContents(),['Customer Tier','Legacy Owner'])
+   assert.equal(plan.rejected.length,3)
+   assert.match(await page.locator('#import-rejections').innerText(),/real date/)
+   assert.equal(plan.rejected.filter(row=>row.reason.includes('Duplicate GSID')).length,2)
+   assert.deepEqual(await state(app),before,'Preview creates no native accounts')
+   assert.equal((await door.send('apply',{planId:plan.planId,reviewedFingerprint:'0'.repeat(64)})).status,403)
+   assert.equal((await door.send('uploads',{}, {cookie:undefined})).status,401)
+   assert.equal((await client(app,'csv').send('status',{planId:plan.planId})).status,404)
+
+   await page.getByLabel('I reviewed this plan and approve the changes for this fingerprint.',{exact:true}).check()
+   await page.getByRole('button',{name:'Apply reviewed import',exact:true}).click()
+   const history = page.locator('#import-history').getByRole('heading',{name:'Completed · Gainsight',exact:true})
+   await history.waitFor()
+   const expected = [
+    {id:target('gainsight','000G-ABC'),name:'Harbor, Inc.',renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Order 101'},
+    {id:target('gainsight','000G-abc'),name:'Quay Labs',renewalDate:'2027-05-17',noticeDays:45,renewalEvidence:'Order 202'},
+   ]
+   const native = await state(app)
+   assert.equal(native.length,before.length+expected.length)
+   for (const row of expected) {
+    const account = native.find(account=>account.id===row.id)
+    assert.ok(account)
+    assert.deepEqual(Object.fromEntries(Object.keys(row).map(key=>[key,account[key]])),row)
+   }
+   const report = await door.json('reconcile',{planId:plan.planId})
+   assert.equal(report.ok,true)
+   assert.equal(report.bundleSha256,plan.bundleSha256)
+
+   const replay = await upload()
+   assert.equal(replay.planId,plan.planId)
+   assert.equal(replay.fingerprint,plan.fingerprint)
+   assert.equal(replay.created,false)
+   const applied = await door.json('status',{planId:plan.planId})
+   assert.equal((await door.apply(replay)).id,applied.job.id)
+   assert.deepEqual(await state(app),native,'Replaying the same bytes preserves the account count and revisions')
+
+   await page.reload({waitUntil:'networkidle'})
+   await history.waitFor()
+   await history.locator('..').getByRole('button',{name:'Open import',exact:true}).click()
+   await page.getByRole('button',{name:'Undo import',exact:true}).click()
+   await page.getByRole('heading',{name:'Undone · Gainsight',exact:true}).waitFor()
+   assert.deepEqual(await state(app),before,'Undo removes only the imported accounts')
+  } finally { await browser.close() }
+ } finally { await app.close() }
+})
+
 test('MIGRATE-005 versioned export account custody uses the existing reviewed door',async()=>{
  const app=await startWorker(),scratch=await mkdtemp(join(tmpdir(),'buoy-migrate-export-'))
  try {

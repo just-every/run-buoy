@@ -808,7 +808,7 @@
       "executable": false
     },
     "public/import-door.js": {
-      "sha256": "b2d171b72bed520dfc310971f6eb4bd69eb9a8fe7dffe6287d3dfb6cb30bb16b",
+      "sha256": "178d84223658e0cdf4f414ef2ba655bfe19393cc38b82016719c8eaf69161d60",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -2060,7 +2060,7 @@
       "executable": false
     },
     "src/buoy/imports/door.ts": {
-      "sha256": "abfb4e8661740e565283229b5a51287278a39f47885e9e543eb9fc6d71e760bc",
+      "sha256": "d1def1c003fb7168c34ef9d96c19297cc0a2985ddabc8fc46cc377d5eef1d2b5",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
@@ -2131,12 +2131,16 @@
       "sha256": "92baaaf62eb1c3a1e9849afb84df5a349e679f4dcff559462cba75ca12801056",
       "executable": false
     },
+    "src/buoy/migrate/gainsight.ts": {
+      "sha256": "361ee171a59fd9597890ac5027434259d38c126d7dfe8d3988538df36a104cf3",
+      "executable": false
+    },
     "src/buoy/migrate/references.ts": {
       "sha256": "64b4feacc741de05e20f174cc480420865f0a7687288d9859751d6bb6ad1a9c4",
       "executable": false
     },
     "src/buoy/migrate/source.ts": {
-      "sha256": "673f6900431a0cdaf34fbc8901f7e005f2bcd298f0dcf1642cf806591c569987",
+      "sha256": "b12dd4f3d431db79071132ad153981752d122871cd2822cb5b899873b864d20f",
       "executable": false
     },
     "src/buoy/migrate/totango-api.ts": {
@@ -2640,7 +2644,7 @@
       "executable": false
     },
     "src/buoy/ui/imports.ts": {
-      "sha256": "5eed3a63a76522ee5c6b751739f0520faf50594bd3b78c71b357792e49a3965e",
+      "sha256": "3a8571ff67e2d7f42b5fbf6c7f3599b492bad54e8e88e5733d001d870d35a94a",
       "executable": false
     },
     "src/buoy/ui/inapp.ts": {
@@ -5160,7 +5164,7 @@
       "executable": false
     },
     "tests/a11y-import.mjs": {
-      "sha256": "3666d138765d3232d5f036706f0c11790c070e67c865cab2a6c015a1c236bae6",
+      "sha256": "ae6516668a710d15a18a680d49a40940aaff04770ecc1a144f32bc218a02f44f",
       "executable": false
     },
     "tests/a11y.mjs": {
@@ -5456,7 +5460,7 @@
       "executable": false
     },
     "tests/migrate-journey.mjs": {
-      "sha256": "19e8f89a9214764e2c12375187ebbd44fb02fd82be565811fbe2318247270ad3",
+      "sha256": "e7117b39d78ad65d57646e2e4bf0314d0a689da7a408ecfd4c7e17f13fb9fb82",
       "executable": false
     },
     "tests/notifications.mjs": {
