@@ -9,7 +9,7 @@ import {discover} from './privacy/discovery'
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
 const usageOwner = (event: string) => `COALESCE(
  (SELECT d.person_id FROM buoy_inapp_receipts r JOIN buoy_inapp_deliveries d ON d.id=r.delivery_id WHERE r.event_id=${event}.id),
- (SELECT m.person_id FROM buoy_usage_mappings m WHERE m.source_id=${event}.source_id AND m.user_id IS ${event}.user_id AND m.group_id IS ${event}.group_id)
+ (SELECT m.person_id FROM buoy_usage_mappings m WHERE m.source_id=${event}.source_id AND m.user_id=${event}.user_id AND m.person_id IS NOT NULL)
 )`
 // One transactionally fenced export image, using fixed table/filter names and
 // schema-owned column names. No user text is interpolated into SQL.

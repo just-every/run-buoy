@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d7fd67533f2e17e985a4ecc585acddafc388d583ef2feb69fa8c4bdbc3b518b9",
+      "sha256": "4f609a738054b79966251736685011c57b58137c001152a954968647fbf9c2c4",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -693,6 +693,10 @@
     },
     "migrations/core/0084_buoy_pending_approval_notices.sql": {
       "sha256": "035fab2e3d59d5e87a2aa2f9a535e12ab82818145bb577c05fd4514e4dcd95d6",
+      "executable": false
+    },
+    "migrations/core/0085_buoy_inapp_delivery_custody.sql": {
+      "sha256": "f3893966699daf87bedded012e7249fcc2b069d278bf8cfcaf707f23347dc963",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2264,7 +2268,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "b3391930a36d366801b617ca3dbfc25e093622450e60dcd8bb23e91c6d60cbdb",
+      "sha256": "5265bbb65017cf89e671e79bad262bc906a1b174aa2f155daa103c8cd5980f8b",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -5476,7 +5480,7 @@
       "executable": false
     },
     "tests/lifecycle-journey.mjs": {
-      "sha256": "a6bed6a950de2b74b4571742ece9abd12d58f1600f66a97000e3975f7dde3cb7",
+      "sha256": "d371bc466587e96caa8e4149419252d84389b290f7221269b1bd524478f0a933",
       "executable": false
     },
     "tests/lifecycle-volume.mjs": {

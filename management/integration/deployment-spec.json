@@ -546,6 +546,12 @@
       "name": "0085_buoy_inapp_delivery_custody.sql",
       "sha256": "f3893966699daf87bedded012e7249fcc2b069d278bf8cfcaf707f23347dc963",
       "sql": "-- A delivery owns its receipt observations even if its product identity was\n-- subsequently reassigned. Retire those events with the delivered record.\nCREATE TRIGGER buoy_inapp_delivery_erasure BEFORE DELETE ON buoy_inapp_deliveries BEGIN\n DELETE FROM buoy_usage_events WHERE id IN (\n  SELECT event_id FROM buoy_inapp_receipts WHERE delivery_id=OLD.id\n );\nEND;\n\nDROP TRIGGER buoy_usage_account_erasure;\nCREATE TRIGGER buoy_usage_account_erasure BEFORE DELETE ON buoy_accounts BEGIN\n DELETE FROM buoy_usage_events WHERE EXISTS(\n  SELECT 1 FROM buoy_usage_mappings m WHERE m.source_id=buoy_usage_events.source_id\n   AND m.user_id IS buoy_usage_events.user_id AND m.group_id IS buoy_usage_events.group_id AND m.account_id=OLD.id\n ) AND NOT EXISTS(\n  SELECT 1 FROM buoy_inapp_receipts r WHERE r.event_id=buoy_usage_events.id AND r.delivery_id IS NOT NULL\n );\nEND;\n\nDROP TRIGGER buoy_usage_mapping_erasure;\nCREATE TRIGGER buoy_usage_mapping_erasure BEFORE DELETE ON buoy_usage_mappings BEGIN\n DELETE FROM buoy_usage_events WHERE source_id=OLD.source_id\n  AND user_id IS OLD.user_id AND group_id IS OLD.group_id\n  AND NOT EXISTS(\n   SELECT 1 FROM buoy_inapp_receipts r WHERE r.event_id=buoy_usage_events.id AND r.delivery_id IS NOT NULL\n  );\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0086_buoy_person_receipt_custody.sql",
+      "sha256": "d2c3289822ae69b985febe7a744121f69401d985a755bd1a860de8ff20fa04c0",
+      "sql": "-- Keep unreviewed group variants in native usage custody. Delivered receipts\n-- follow the original recipient through the delivery erasure trigger.\nDROP TRIGGER buoy_customer_person_custody;\nCREATE TRIGGER buoy_customer_person_custody BEFORE DELETE ON buoy_customer_people BEGIN\n DELETE FROM buoy_usage_events WHERE EXISTS (\n  SELECT 1 FROM buoy_usage_mappings m WHERE m.person_id=OLD.id\n   AND m.source_id=buoy_usage_events.source_id AND m.user_id=buoy_usage_events.user_id\n ) AND NOT EXISTS (\n  SELECT 1 FROM buoy_inapp_receipts r WHERE r.event_id=buoy_usage_events.id AND r.delivery_id IS NOT NULL\n );\n UPDATE buoy_audit SET subject=COALESCE((SELECT subject FROM buoy_customer_subjects WHERE person_id=OLD.id),lower(hex(randomblob(16)))),detail=''\n WHERE subject='customer-person:'||OLD.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

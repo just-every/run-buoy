@@ -189,15 +189,20 @@ export async function lifecycleJourney() {
   const removedRun=(await api('/inapp/journeys/'+removed.id)).runs.find(run=>run.personId===people[0].id)
   assert.equal(removedRun.exitReason,'Product identity mapping removed')
   await changeMapping(nonAdopter.person.id)
-  const originalPerson=(await api('/customer-people')).records.find(person=>person.id===people[0].id)
-  const path='/customer-people/'+originalPerson.id+'/privacy'
-  const privacy={revision:originalPerson.revision,confirmation:originalPerson.name,
-   request:{verificationMethod:'verified-offline',receivedDate:new Date(clock).toISOString().slice(0,10),requesterReference:randomUUID()}}
-  const exported=await api(path+'/export','POST',privacy)
-  assert.equal(exported.records.inappReceipts.length,2,'Both receipt records remain in the original recipient’s privacy export')
-  const preview=await api(path+'/preview','POST',{revision:privacy.revision,emails:[]})
-  await api(path+'/erase','POST',{...privacy,fingerprint:preview.fingerprint,emails:[],redactions:[]})
-  const receiptIds=new Set(exported.records.inappReceipts.map(row=>row.event_id))
+  const erase = async personId => {
+   const person=(await api('/customer-people')).records.find(record=>record.id===personId)
+   const path='/customer-people/'+person.id+'/privacy'
+   const privacy={revision:person.revision,confirmation:person.name,
+    request:{verificationMethod:'verified-offline',receivedDate:new Date(clock).toISOString().slice(0,10),requesterReference:randomUUID()}}
+   const exported=await api(path+'/export','POST',privacy)
+   const preview=await api(path+'/preview','POST',{revision:privacy.revision,emails:[]})
+   await api(path+'/erase','POST',{...privacy,fingerprint:preview.fingerprint,emails:[],redactions:[]})
+   return exported.records.inappReceipts
+  }
+  assert.deepEqual(await erase(nonAdopter.person.id),[],'The reassigned identity does not carry someone else’s receipts')
+  const originalReceipts=await erase(people[0].id)
+  assert.equal(originalReceipts.length,2,'Erasure of a different person leaves both receipt records in the original recipient’s privacy export')
+  const receiptIds=new Set(originalReceipts.map(row=>row.event_id))
   assert.ok(!(await api('/usage/events')).events.some(event=>receiptIds.has(event.id)),'Erasure removes the underlying receipt observations after a remap')
  } finally { await app.close() }
 }
