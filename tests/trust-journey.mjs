@@ -129,10 +129,11 @@ export async function trustPrivacyJourney(){
   body.revision=(await current()).revision
   // An unlinked narrative still belongs in reviewed redaction, not structural identity rewriting.
   const createdOther=await api('/customer-people','POST',{kind:'contact',name:'Synthetic narrative owner',accountIds:[f.target],source:'synthetic-buoy-7530'},201),other=(await api('/customer-people')).records.find(p=>p.id===createdOther.id)
-  const account=(await api('/state')).accounts.find(row=>row.id===f.first)
+  const readAccount=async()=>(await api('/state')).accounts.find(row=>row.id===f.first)
+  const account=await readAccount()
   const {id,name,renewalDate,noticeDays,renewalEvidence,billing,support,revision}=account
-  const saved=await api('/accounts/'+id,'PUT',{id,name,renewalDate,noticeDays,renewalEvidence,billing,revision,support:{...support,reference:'Support reviewed with '+other.name}})
-  await api('/accounts/'+id,'PUT',{id,name,renewalDate,noticeDays,renewalEvidence,billing,support,revision:saved.revision})
+  await api('/accounts/'+id,'PUT',{id,name,renewalDate,noticeDays,renewalEvidence,billing,revision,support:{...support,reference:'Support reviewed with '+other.name}})
+  await api('/accounts/'+id,'PUT',{id,name,renewalDate,noticeDays,renewalEvidence,billing,support,revision:(await readAccount()).revision})
   const activity='/accounts/'+id+'/activity?source=recorded-support'
   const earlier=(await api(activity)).records.find(row=>row.reference==='Support reviewed with '+other.name)
   assert.ok(earlier,'Superseded support evidence has its own timeline link')
