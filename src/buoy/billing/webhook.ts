@@ -28,7 +28,17 @@ export async function receiveStripeWebhook(env:Bindings,connectionId:string,requ
  const customer=type==='customer.created'||type==='customer.updated'?object(object(event.data).object):null
  const metadata=customer?.metadata as Record<string,unknown>|undefined
  const hint=typeof metadata?.buoyAccountId==='string'&&metadata.buoyAccountId.length<=200?metadata.buoyAccountId:null
- if(!prior)await env.DB.batch([guard(env.DB,'EXISTS(SELECT 1 FROM buoy_billing_webhook_credentials WHERE connection_id=? AND sealed=?)',connectionId,stored.sealed),guard(env.DB,'EXISTS(SELECT 1 FROM buoy_connections c JOIN buoy_connection_credentials k ON k.connection_id=c.id WHERE c.id=? AND c.version=? AND c.disconnected_at IS NULL)',connectionId,connection.version),stmt(env.DB,'INSERT OR IGNORE INTO buoy_billing_webhook_events(connection_id,event_id,event_type,payload_digest,received_at,customer_id,status,claimed_account_id) VALUES(?,?,?,?,?,?,?,(SELECT id FROM buoy_accounts WHERE id=?))',connectionId,eventId,type,payloadDigest,now(),customerId,binding?'pending':'ignored',hint),stmt(env.DB,'DELETE FROM buoy_assertions')])
+ if(!prior)await env.DB.batch([
+  guard(env.DB,'EXISTS(SELECT 1 FROM buoy_billing_webhook_credentials WHERE connection_id=? AND sealed=?)',connectionId,stored.sealed),
+  guard(env.DB,'EXISTS(SELECT 1 FROM buoy_connections c JOIN buoy_connection_credentials k ON k.connection_id=c.id WHERE c.id=? AND c.version=? AND c.disconnected_at IS NULL)',connectionId,connection.version),
+  stmt(env.DB,`INSERT OR IGNORE INTO buoy_billing_webhook_events(
+   connection_id,event_id,event_type,payload_digest,received_at,customer_id,status,claimed_account_id,identity_sequence,identity_connection_version)
+   VALUES(?,?,?,?,?,?,?,(SELECT id FROM buoy_accounts WHERE id=?),
+    (SELECT COALESCE(MAX(identity_sequence),0)+1 FROM buoy_billing_webhook_events
+     WHERE connection_id=? AND customer_id=? AND identity_sequence IS NOT NULL),?)`,
+   connectionId,eventId,type,payloadDigest,now(),customerId,binding?'pending':'ignored',hint,connectionId,customerId,connection.version),
+  stmt(env.DB,'DELETE FROM buoy_assertions')
+ ])
  if(!binding)return {received:true,ignored:true}
  // Re-fetch the customer's present provider state: duplicate, late and unordered
  // payloads never overwrite a newer subscription with the payload's old state.

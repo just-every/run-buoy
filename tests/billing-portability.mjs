@@ -47,7 +47,17 @@ export async function seedBillingPortability(call,request,cookie,source,connecti
  await call('/roles/assignments','PUT',{revision:(await call('/roles')).revision,personId:person.id,roleId:role.id,sharedAccountIds:[accountId],grants:{concessionLimitMinor:25000,renewalOutcome:true}})
  const roles=await call('/roles'),assignment=roles.assignments.find(a=>a.personId===person.id)
  assert.equal(assignment.roleId,role.id);assert.equal(assignment.grants.concessionLimitMinor,25000);assert.equal(assignment.grants.renewalOutcome,true)
- return {accountId,connectionId,renewalId:renewal.id,roleId:role.id,personId:person.id,on}
+ const identityCustomer='synthetic-buoy-102',identityEvents=['synthetic-buoy-2299','synthetic-buoy-2298']
+ for(const [index,id] of identityEvents.entries()){
+  const receipt={...event,id,type:'customer.updated',data:{object:{id:identityCustomer,object:'customer',metadata:index?{buoyAccountId:accountId}:{}}}}
+  const stamp=Math.floor(Date.now()/1000)
+  const signature=`t=${stamp},v1=${createHmac('sha256',billingWebhookSecret).update(stamp+'.'+JSON.stringify(receipt)).digest('hex')}`
+  const response=await request('/api/buoy'+base+'/webhook',{method:'POST',body:receipt,headers:{'stripe-signature':signature}})
+  assert.equal(response.status,200)
+ }
+ const identity=(await call('/trust')).stripeReview.find(row=>row.customerId===identityCustomer)
+ assert.equal(identity.eventId,identityEvents[1]);assert.equal(identity.claimedAccountId,accountId)
+ return {accountId,connectionId,renewalId:renewal.id,roleId:role.id,personId:person.id,on,identity,identityEvents}
 }
 const retainedObservation=({freshness,confidence,...observation})=>observation
 export async function billingPortabilityImage(call,ids){
@@ -64,6 +74,10 @@ export function assertBillingArchiveRows(rows,image){
  assert.ok(rows.some(row=>row.table==='buoy_billing_current'&&row.row.account_id===image.accountId&&row.row.snapshot_id===image.billing.observations.find(o=>o.accountId===image.accountId).id),'Real archive retains the current source pointer')
  assert.ok(rows.some(row=>row.table==='buoy_billing_bindings'&&row.row.account_id===image.accountId),'Real archive retains the explicit reviewed binding')
  assert.ok(rows.some(row=>row.table==='buoy_billing_changes'&&row.row.account_id===image.accountId),'Real archive retains the before/after plan history')
+ const receipts=rows.filter(row=>row.table==='buoy_billing_webhook_events'&&row.row.customer_id===image.identity.customerId).map(row=>row.row)
+ assert.deepEqual(receipts.sort((a,b)=>a.identity_sequence-b.identity_sequence).map(row=>[row.event_id,row.identity_sequence,row.identity_connection_version,row.claimed_account_id]),
+  image.identityEvents.map((eventId,index)=>[eventId,index+1,image.identity.connectionVersion,index?image.accountId:null]),
+  'Archive retains the signed receipt order, source revision and account hint')
  assert.ok(rows.some(row=>row.table==='buoy_renewals'&&row.row.id===image.renewalId&&JSON.parse(row.row.document).billingReconciliation==='matched'),'Real archive retains matched provider renewal separately from its original source')
  assert.ok(rows.some(row=>row.table==='buoy_renewal_history'&&row.row.record_id===image.renewalId&&row.row.field_key==='billing-reconciliation'&&JSON.parse(row.row.new_value).billingReconciliation==='mismatch'),'Real archive retains an earlier mismatch')
  assert.ok(rows.some(row=>row.table==='buoy_forecast_snapshot_items'&&row.row.renewal_id===image.renewalId),'Real archive includes provider forecast inputs')
@@ -79,6 +93,8 @@ export async function assertBillingPortability(call,request,cookie,image){
  assert.deepEqual(billing.history.map(retainedObservation),before.history.map(retainedObservation),'Every immutable Stripe observation and source reference restores exactly')
  assert.deepEqual(billing.changes,before.changes,'Subscription changes and source snapshot links restore exactly')
  assert.deepEqual(billing.runs,before.runs,'Billing run counts, customer cursor and source status restore exactly')
+ assert.deepEqual((await call('/trust')).stripeReview.find(row=>row.customerId===image.identity.customerId),image.identity,
+  'The restored review queue selects the same latest signed receipt despite reversed event IDs')
  const connection=billing.connections.find(c=>c.id===image.connectionId),source=before.connections.find(c=>c.id===image.connectionId)
  assert.equal(connection.credential_present,0);assert.equal(connection.webhook_present,0);assert.equal(connection.freshness,'Reconnect required')
  assert.deepEqual({...connection,credential_present:source.credential_present,webhook_present:source.webhook_present,freshness:source.freshness},source,'Only installation-local authority and its displayed availability change')

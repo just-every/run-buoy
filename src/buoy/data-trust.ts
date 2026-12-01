@@ -12,7 +12,8 @@ import {digest,only} from './usage/model'
 interface Finding {kind:'duplicate'|'arr'|'stale'|'mapping';accountId:string;relatedAccountId:string|null;title:string;fix:string;evidence:Record<string,unknown>}
 interface Undo {at:string;by:string;reason:string}
 export interface TrustProposal extends Finding {id:string;fingerprint:string;status:string;preparedAt:string;reviewedAt:string|null;reviewedBy:string|null;reason:string|null;canUndo:boolean;undo?:Undo}
-export interface TrustPage {findings:Finding[];proposals:TrustProposal[];stripeReview:StripeClaim[]}
+interface SegmentGroup {sourceId:string;sourceName:string;groupId:string;eventCount:number}
+export interface TrustPage {findings:Finding[];proposals:TrustProposal[];stripeReview:StripeClaim[];segmentReview:SegmentGroup[];segmentReviewLimited:boolean}
 const normalized=(name:string)=>name.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US')
 async function findings(db:D1Database,actor:Actor):Promise<Finding[]>{
  const native=await state(db,actor),revenue=await revenueState(db,actor),result:Finding[]=[],names=new Map<string,typeof native.accounts[number]>()
@@ -29,11 +30,12 @@ async function findings(db:D1Database,actor:Actor):Promise<Finding[]>{
 }
 const fingerprint=(finding:Finding)=>digest(JSON.stringify(finding))
 const segmentEvidence="(type='group' OR (type='track' AND user_id IS NULL AND group_id IS NOT NULL))"
+const segmentOrder="(type='group') DESC,observed_at DESC,received_at DESC,id DESC"
 async function segmentFindings(db:D1Database,actor:Actor):Promise<Finding[]>{
  // The newest group observation can suggest an account. User attribution
  // still requires an existing reviewed person on the exact claim.
  const rows=(await db.prepare(`WITH claims AS (
-  SELECT e.*,row_number() OVER(PARTITION BY source_id,user_id,group_id ORDER BY observed_at DESC,received_at DESC,id DESC) AS ordinal
+  SELECT e.*,row_number() OVER(PARTITION BY source_id,user_id,group_id ORDER BY ${segmentOrder}) AS ordinal
   FROM buoy_usage_events e WHERE ${segmentEvidence}
  ) SELECT e.id,e.message_id,e.source_id,e.user_id,e.group_id,e.source_reference,e.observed_at,e.payload,
   a.id AS target_id,m.person_id
@@ -61,7 +63,12 @@ export async function trustState(db:D1Database,actor:Actor):Promise<TrustPage>{
   const finding=JSON.parse(String(row.evidence)) as Finding,undo=finding.evidence.undo as Undo|undefined
   return {...finding,id:row.id,fingerprint:row.fingerprint,status:undo?'undone':row.status,preparedAt:row.prepared_at,reviewedAt:row.reviewed_at,reviewedBy:row.reviewed_by,reason:row.reason,canUndo:row.status==='approved'&&!!finding.evidence.applied&&!undo,undo} as TrustProposal
  })
- return {findings:await findings(db,actor),proposals,stripeReview:await stripeIdentityQueue(db)}
+ const groups=(await db.prepare(`SELECT e.source_id AS sourceId,s.name AS sourceName,e.group_id AS groupId,count(*) AS eventCount
+  FROM buoy_usage_events e JOIN buoy_usage_sources s ON s.id=e.source_id AND s.kind='segment'
+  LEFT JOIN buoy_usage_mappings m ON m.source_id=e.source_id AND m.claim_key=json_array(NULL,e.group_id)
+  WHERE e.user_id IS NULL AND e.group_id IS NOT NULL AND m.claim_key IS NULL
+  GROUP BY e.source_id,e.group_id ORDER BY max(e.received_at) DESC,e.source_id,e.group_id LIMIT 201`).all<SegmentGroup>()).results
+ return {findings:await findings(db,actor),proposals,stripeReview:await stripeIdentityQueue(db),segmentReview:groups.slice(0,200),segmentReviewLimited:groups.length>200}
 }
 async function prepareFinding(db:D1Database,actor:Actor,finding:Finding){
  const key=await fingerprint(finding),proposalId=id(),stamp=now()
@@ -84,8 +91,12 @@ export async function proposeMappingFix(db:D1Database,actor:Actor,input:Record<s
  const {reason,...claim}=input,reference=text(reason,'Source evidence and reason',2000)
  const preview=await previewMapping(db,actor,claim)
  insist(preview.source!.kind==='segment'&&preview.groupId!==null,'Choose an exact Segment group.')
- insist(preview.previous&&preview.previous.account_id!==preview.accountId,'Choose an existing mapping and a different reviewed account.',409)
- const finding:Finding={kind:'mapping',accountId:preview.accountId,relatedAccountId:String(preview.previous.account_id),title:'Segment group correction',fix:'Apply only the exact reviewed claim; retain original observations and refresh both accounts.',evidence:{claim,reference,preview}}
+ insist(preview.previous?preview.previous.account_id!==preview.accountId:preview.userId===null&&Number(preview.claims?.eventCount)>0,
+  'Choose a retained group-only observation or an existing mapping and a different reviewed account.',409)
+ const finding:Finding={kind:'mapping',accountId:preview.accountId,relatedAccountId:preview.previous?.account_id??null,
+  title:preview.previous?'Segment group correction':'Segment group link',
+  fix:preview.previous?'Apply only the exact reviewed claim; retain original observations and refresh both accounts.':'Review the exact retained group and selected account before linking.',
+  evidence:{claim,reference,preview}}
  return prepareFinding(db,actor,finding)
 }
 async function proposeStripeLink(db:D1Database,actor:Actor,input:Record<string,unknown>){
@@ -120,7 +131,7 @@ export async function reviewTrust(env:Bindings,actor:Actor,proposalId:string,inp
   if(sourceClaim){
    insist((await segmentFindings(db,actor)).some(current=>JSON.stringify(current)===JSON.stringify(finding)),'Segment source claim changed. Scan and review again.',409)
    writes.push(guard(db,`(SELECT id FROM buoy_usage_events WHERE ${segmentEvidence} AND source_id=? AND user_id IS ? AND group_id=?
-    ORDER BY observed_at DESC,received_at DESC,id DESC LIMIT 1)=?`,preview.sourceId,preview.userId,preview.groupId,sourceClaim.id))
+    ORDER BY ${segmentOrder} LIMIT 1)=?`,preview.sourceId,preview.userId,preview.groupId,sourceClaim.id))
    writes.push(guard(db,`EXISTS(SELECT 1 FROM buoy_usage_events e WHERE e.id=? AND
     (json_extract(e.payload,'$.traits.buoyAccountId')=? OR (json_type(e.payload,'$.traits.buoyAccountId') IS NULL
      AND EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.source_id=e.source_id AND m.group_id=e.group_id AND m.account_id=?))))`,

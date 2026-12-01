@@ -228,8 +228,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Sync overlapping accounts from Salesforce, Stripe and Zendesk where one company appears under two domains; exact ID matches link automatically, the ambiguous pair waits in review, a reviewed merge combines timelines, and undo restores both; an ARR field set to billing-authoritative ignores a conflicting CRM value and shows both.
 
-**Evidence.** `tests/trust-journey.mjs`; `tests/trust-browser.mjs`
-**Gap.** Reviewed Stripe test-mode customer and exact Segment group links reuse confirmed IDs. Conflicting suggestions require admin review. Undo restores earlier attribution and preserves source observations. Wider connector matching, account merges and per-field source authority remain open.
+**Evidence.** `tests/trust-journey.mjs`; `tests/trust-browser.mjs`; `tests/billing-portability.mjs`
+**Gap.** Reviewed Stripe test-mode customer and exact Segment group links reuse confirmed IDs. Conflicts and unlinked groups await admin review. Undo restores earlier attribution and preserves source observations until erasure. Stripe review receipts retain their order through restore and fresh receipts are required after a connection change. Wider connector matching, account merges and per-field source authority remain open.
 
 #### CRM-001 — Salesforce two-way sync
 

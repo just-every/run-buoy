@@ -9,12 +9,20 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
  const draft=action==='trust-mapping'?fields:undefined
  const mapping=form('trust-mapping',base,hidden('action','trust-mapping')+field('sourceId','Segment source ID',valueOf(draft,'sourceId'))+field('groupId','Exact group ID',valueOf(draft,'groupId'))+field('userId','Exact user ID (optional)',valueOf(draft,'userId'),'text',false)+field('personId','Customer person ID (for user claims)',valueOf(draft,'personId'),'text',false)+`<label>Correct account<select aria-label="Correct account" name="accountId" required><option value="">Choose the reviewed account</option>${state.accounts.map(a=>`<option value="${escape(a.id)}"${draft?.accountId===a.id?' selected':''}>${escape(a.name)} (${escape(a.id)})</option>`).join('')}</select></label>`+textarea('reason','Source reference and correction evidence',valueOf(draft,'reason'),true,'maxlength="2000" aria-label="Source reference and correction evidence"')+button('Propose group correction'))
  const record=(label:string,value:unknown)=>`<dt>${escape(label)}</dt><dd>${escape(value)}</dd>`
+ const segment=data.segmentReview.map(claim=>{
+  const draft=action==='trust-segment'&&fields?.sourceId===claim.sourceId&&fields?.groupId===claim.groupId?fields:undefined
+  const options=state.accounts.map(a=>`<option value="${escape(a.id)}"${draft?.accountId===a.id?' selected':''}>${escape(a.name)} (${escape(a.id)})</option>`).join('')
+  const prepare=form('trust-segment-'+claim.sourceId+'-'+encodeURIComponent(claim.groupId),base,hidden('action','trust-segment')+hidden('sourceId',claim.sourceId)+hidden('groupId',claim.groupId)
+   +`<label>Account for Segment group<select name="accountId" required><option value="">Choose an account</option>${options}</select></label>`
+   +textarea('reason','Source reference and link evidence',valueOf(draft,'reason'),true,'maxlength="2000"')+button('Prepare Segment link'))
+  return `<article class="record"><h3>${escape(claim.groupId)}</h3><dl>${record('Source',claim.sourceName)+record('Retained observations',claim.eventCount)}</dl>${prepare}</article>`
+ }).join('')
  const accountName=(id:string|null)=>{
   const account=state.accounts.find(a=>a.id===id)
   return account?`${account.name} (${account.id})`:id??'Unlinked'
  }
  const stripe=data.stripeReview.map(claim=>{
-  const draft=action==='trust-stripe'&&fields?.eventId===claim.eventId?fields:undefined
+  const draft=action==='trust-stripe'&&fields?.connectionId===claim.connectionId&&fields?.eventId===claim.eventId?fields:undefined
   const picked=valueOf(draft,'accountId',claim.claimedAccountId??'')
   const facts=record('Source',claim.sourceName)+record('Stripe event',claim.eventId)+record('Received at',claim.receivedAt)
    +record('Current account',accountName(claim.currentAccountId))+record('Suggested account',accountName(claim.claimedAccountId))
@@ -36,8 +44,9 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
    facts=record('Source',claim.sourceName)+record('Stripe customer',claim.customerId)+record('Stripe event',claim.eventId)
     +record('Current account at review',accountName(claim.currentAccountId))+record('Suggested account',accountName(claim.claimedAccountId))+record('Selected account',accountName(row.accountId))
   }else if(row.kind==='mapping'){
-   const preview=source.preview as {source:{name:string;reference:string};previous:{account_id:string}|null;account:{id:string};claims:{eventCount:number}},claim=source.claim as {userId:string|null;groupId:string;personId:string|null}
+   const preview=source.preview as {source:{name:string;reference:string};previous:{account_id:string}|null;account:{id:string};claims:{eventCount:number};person:{id:string;name:string}|null},claim=source.claim as {userId:string|null;groupId:string;personId:string|null}
    facts=record('Source',preview.source.name)+record('Source reference',preview.source.reference)+record('Exact group',claim.groupId)+record('Exact user',claim.userId??'Group only')+record('Previous account',accountName(preview.previous?.account_id??null))+record('Selected account',accountName(preview.account.id))+record('Affected observations',preview.claims.eventCount)+record('Source-owner evidence',source.reference)
+   if(preview.person)facts+=record('Reviewed customer membership',`${preview.person.name} (${preview.person.id})`)
    if(source.sourceClaim){const observed=source.sourceClaim as {messageId:string;observedAt:string};facts+=`<dt>Stored group observation</dt><dd><a href="/api/buoy/usage/events?sourceId=${encodeURIComponent((source.claim as {sourceId:string}).sourceId)}&amp;messageId=${encodeURIComponent(observed.messageId)}">Open source observation</a> · ${escape(observed.observedAt)} UTC</dd>`}
   }else facts=(source.sources as {kind:string;staleAfterDays:number}[]).map(s=>record('Stale health source',`${s.kind}: older than ${s.staleAfterDays} days`)).join('')
   const evidence=`<details><summary>Review source evidence</summary><dl>${facts}</dl></details>`
@@ -47,5 +56,6 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
    ?form('trust-undo-'+row.id,base,hidden('action','trust-undo')+hidden('id',row.id)+textarea('reason','Undo reason',valueOf(undoDraft,'reason'),true,'maxlength="2000"')+button('Undo identity link')):''
   return `<article class="record" id="trust-${escape(row.id)}"><h3>${escape(row.title)}</h3><p><a href="/app/accounts/${encodeURIComponent(row.accountId)}">Open affected account</a></p><p>${escape(row.fix)}</p>${evidence}${review}${undo}</article>`
  }).join('')
- return disclosure('Data trust review','Review identity links and data quality findings.',scan+disclosure('Correct a Segment group','Use a source-owner reference.',mapping,'trust-mapping-panel',!!draft)+section('Stripe customers to review',stripe||'<p>No Stripe customers need review.</p>','trust-stripe-queue')+section('Trust proposals',rows||'<p>No data trust proposals yet.</p>','trust-proposals'),'data-trust',open||!!action?.startsWith('trust-'))
+ const segmentQueue=section('Unlinked Segment groups',`${data.segmentReviewLimited?'<p>Showing the latest 200 groups. <a href="/app/usage#usage-review">Open usage review</a> for other claims.</p>':''}${segment||'<p>No group-only Segment claims need review.</p>'}`,'trust-segment-queue')
+ return disclosure('Data trust review','Review identity links and data quality findings.',scan+disclosure('Correct a Segment group','Use a source-owner reference.',mapping,'trust-mapping-panel',!!draft)+segmentQueue+section('Stripe customers to review',stripe||'<p>No Stripe customers need review.</p>','trust-stripe-queue')+section('Trust proposals',rows||'<p>No data trust proposals yet.</p>','trust-proposals'),'data-trust',open||!!action?.startsWith('trust-'))
 }

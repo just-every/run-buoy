@@ -148,6 +148,21 @@ export async function trustIdentityJourney(){
   await api('/trust/'+initial.id+'/undo','POST',undo,200,{cookie:admin})
   assert.equal((await usage(groupOnly)).accountId,null)
 
+ const unknownGroup='synthetic-buoy-7552',unknownEvent='synthetic-buoy-7553'
+ await sdk.track({groupId:unknownGroup,messageId:unknownEvent,timestamp:'2026-10-27T11:21:00Z',event:'Workspace opened by an unlinked group'})
+ const pendingGroup=(await api('/trust')).segmentReview.find(row=>row.groupId===unknownGroup)
+ assert.equal(pendingGroup.sourceId,claim.sourceId);assert.equal(pendingGroup.eventCount,1)
+ const groupLink=await api('/trust/mappings','POST',{sourceId:claim.sourceId,userId:null,groupId:unknownGroup,personId:null,
+  accountId:second,reason:'Reviewed the group in the customer directory'},201,{cookie:admin})
+ const unlinked=await usage(unknownEvent)
+ assert.equal(unlinked.accountId,null)
+ await api('/trust/'+groupLink.id+'/review','POST',approve,200,{cookie:admin})
+ assert.equal((await usage(unknownEvent)).accountId,second)
+ assert.ok(!(await api('/trust')).segmentReview.some(row=>row.groupId===unknownGroup))
+ await api('/trust/'+groupLink.id+'/undo','POST',undo,200,{cookie:admin})
+ assert.deepEqual(await usage(unknownEvent),unlinked)
+ assert.ok((await api('/trust')).segmentReview.some(row=>row.groupId===unknownGroup))
+
   await api(billing+'/webhook-secret','PUT',{secret:billingWebhookSecret})
   await webhook('synthetic-buoy-7546',customerId,undefined)
   assert.equal((await api('/trust')).stripeReview.length,0,'Confirmed Stripe customer is reused without another review')
@@ -189,6 +204,16 @@ export async function trustIdentityJourney(){
   await api('/trust/'+newLink.id+'/undo','POST',undo,200,{cookie:admin})
   assert.ok(!(await api('/billing')).bindings.some(row=>row.customerId===newCustomer),'Undo removes a first link and returns its receipt to review')
   assert.ok((await api('/trust')).stripeReview.some(row=>row.customerId===newCustomer))
+  const beforeReconnect=await api('/trust/stripe','POST',{connectionId:connection.id,customerId,eventId:'synthetic-buoy-7549',accountId:target},201)
+  await api('/connections/'+connection.id+'/credential','PUT',{key:billingFixtureKey})
+  await api('/trust/'+beforeReconnect.id+'/review','POST',approve,409,{cookie:admin})
+  assert.deepEqual((await api('/trust')).stripeReview,[],'Receipts from a prior connection version cannot authorize review')
+  await webhook('synthetic-buoy-7554',customerId,target)
+  assert.equal((await api('/trust')).stripeReview[0].eventId,'synthetic-buoy-7554')
+  assert.equal((await api('/billing')).bindings[0].accountId,first)
+  await api('/accounts/'+second,'DELETE',{confirmation:'Synthetic duplicate'})
+  assert.equal(await usage(unknownEvent),undefined,'Account erasure still removes observations retained by an undone first link')
+  assert.equal((await usage(again)).accountId,first,'Erasure leaves other groups and their confirmed attribution intact')
  }finally{await app.close()}
 }
 
