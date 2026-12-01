@@ -42,6 +42,23 @@ in the contract’s native minor units and the notice deadline from matching
 confirmed account terms. Missing notice terms remain unknown. Stages in use cannot
 be removed until their opportunities are moved.
 
+Open a renewal to see its **Renewal readiness checklist** and **Draft customer
+timeline**. The default pipeline opens 120 UTC days before renewal. If your
+company configured another lead time, the checklist opens within those 120 days
+as soon as the opportunity exists. Owners and admins can follow the links to
+notice terms, current stakeholder roles, pending success goals, linked work and
+reviewed Stripe observations. The draft uses the recorded notice deadline and
+renewal date for discussion with the customer. A notice deadline before the
+readiness window prompts review on the opening day.
+
+For confirmed native terms, the checklist compares ARR with a unique reviewed
+Stripe subscription for the same term and currency. Open Stripe opportunities
+need those independent terms for an ARR comparison. For an approved Stripe
+opportunity, the readiness check compares the current verified snapshot with
+approved ARR. Stale or incomplete evidence leaves readiness unavailable and
+earlier reconciliations remain in history. A matching read resolves the billing
+check independently of stakeholder and goal evidence.
+
 **Define or preview a renewal field** accepts the same typed definition JSON as
 account fields. **Edit renewal custom fields** records values and a source. Formula
 previews evaluate all current opportunities and display ten real renewals and ten

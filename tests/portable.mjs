@@ -390,6 +390,8 @@ try{
  assert.deepEqual(JSON.parse(exportedImplementation.document).tasks.filter(task=>task.completedAt).map(task=>task.id),['prepare','configure'])
  assert.ok(archiveRows.some(item=>item.table==='buoy_plan_confirmations'&&item.row.plan_id===successPlan.id),'Authenticated customer evidence survives without restoring authority');
  assertBillingArchiveRows(archiveRows,billingImage);
+ const archivedRenewalSettings=archiveRows.find(item=>item.table==='buoy_renewal_settings').row;
+ assert.deepEqual({...JSON.parse(archivedRenewalSettings.document),revision:archivedRenewalSettings.revision},recordImage.renewals.settings,'The archive carries saved lead time, stages and revision');
  assert.ok(archiveRows.some(item=>item.table==='buoy_success_plans'&&item.row.id===successPlan.id),'The real archive contains the persisted success plan');
  assert.ok(archiveRows.some(item=>item.table==='buoy_success_plan_history'&&item.row.plan_id===successPlan.id),'The real archive contains success plan version history');
  const replayKey=archiveRows.find(item=>item.table==='buoy_privacy_key')?.row.secret

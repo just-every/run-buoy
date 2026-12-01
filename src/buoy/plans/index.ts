@@ -74,10 +74,16 @@ export const plansApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 plansApi.get('/api/buoy/accounts/:id/plans',async c=>c.json(await plansState(c.env.DB,c.get('actor'),c.req.param('id'))))
 plansApi.post('/api/buoy/accounts/:id/plans',async c=>c.json(await savePlan(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
 
-export async function planReadinessState(db:D1Database,actor:Actor){
+export async function planReadinessState(db:D1Database,actor:Actor,accountIds:Set<string>){
  requirePerson(actor)
- const rows=JSON.parse((await db.prepare(PLAN_SQL).first<{snapshot:string}>())!.snapshot) as PlanRow[]
- if(!rows.length)return new Map<string,ReturnType<typeof goalReadiness>>()
+ const rows=(JSON.parse((await db.prepare(PLAN_SQL).first<{snapshot:string}>())!.snapshot) as PlanRow[]).filter(p=>accountIds.has(p.accountId))
+ const evidence=new Map<string,{summary:ReturnType<typeof goalReadiness>;plans:ReturnType<typeof planProjection>[]}>()
+ if(!rows.length)return evidence
  const image=await inputImage(db,new Date())
- return new Map(image.accounts.map(a=>[a.accountId,goalReadiness(rows.filter(p=>p.accountId===a.accountId).map(p=>planProjection(p,a.inputs.values)))]))
+ for(const account of image.accounts){
+  if(!accountIds.has(account.accountId))continue
+  const plans=rows.filter(p=>p.accountId===account.accountId).map(p=>planProjection(p,account.inputs.values))
+  evidence.set(account.accountId,{summary:goalReadiness(plans),plans})
+ }
+ return evidence
 }
