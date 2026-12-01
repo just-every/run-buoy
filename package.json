@@ -34,6 +34,7 @@
     "test:teams": "node tests/teams.mjs",
     "test:notifications": "node tests/notifications.mjs",
     "test:portable": "node tests/portable.mjs",
+    "test:saltmarsh-portable": "node tests/saltmarsh-portability.mjs",
     "build:site": "rer build --site",
     "test:site": "node tests/site.mjs",
     "test:style": "node tests/style.mjs",

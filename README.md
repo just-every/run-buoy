@@ -13,7 +13,7 @@ The public website and owner guides are at [run-buoy.com](https://run-buoy.com).
 | Stores files | Yes. The import door retains original upload bytes in D1 (`ik_originals` and `ik_d1_original_chunks`); no R2 binding is configured. See [original storage](src/modules/import-kit/src/d1/originals.ts) and [bindings](wrangler.jsonc). |
 | App capture | [Renewal runway at 1440 pixels](.github/assets/release/buoy-runway-1440.png), captured with `rer dev --demo` using the shipped Tidewell account data. |
 
-## Run from a clone
+## Run locally
 
 On macOS, Linux or Windows with WSL2, run one line, the same as [run-buoy.com/run](https://run-buoy.com/run):
 
@@ -23,9 +23,9 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-buoy
 
 git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-buoy` is the alternative.
 
-To start it again later, run `cd run-buoy && rer dev`. `rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private link it prints on this computer, confirm the owner at **Finish setup**, then open **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the sign-in link private. A first run can take a few minutes; a queue wait prints its position.
+For an existing checkout, install the [RER CLI](RUN-LOCALLY.md#launch-with-one-command) if needed and run `rer dev` from that checkout. `rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private link it prints on this computer, confirm the owner at **Finish setup**, then open **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the sign-in link private. A first run can take a few minutes; a queue wait prints its position.
 
-To choose your own owner mailbox instead, run `npx -y @runeditrun/rer install just-every/run-buoy`, then `rer setup --owner-email you@example.com` and `rer dev` from the checkout. For ordinary email-link sign-in, stop with `rer dev --stop`, start with `rer dev --login`, and follow the local outbox link printed by RER. Request your saved owner email at `/signin`, open its latest message in that outbox and confirm the sign-in. Local mail never leaves the computer.
+To choose your own owner mailbox in a fresh checkout, run `rer install`, `rer setup --owner-email you@example.com`, then `rer dev`. Open the private sign-in link from the terminal running Buoy.
 
 Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private settings are in `.dev.vars`. Neither belongs in Git. Do not run build, backup or restore while serving.
 
@@ -76,7 +76,7 @@ The dry run builds and validates without provider calls. Real deploy provisions 
 
 ## Development
 
-Package mode pins `@runeditrun/rer` **0.2.70**; [SOURCES.md](SOURCES.md) identifies the Base and sibling source. The app uses Base authentication, theme, document frames, import-kit and portability. Account work uses server-rendered forms; the shared import door uses its same-origin file uploader.
+Package mode pins `@runeditrun/rer` in [package.json](package.json); [SOURCES.md](SOURCES.md) identifies the Base and sibling source. The app uses Base authentication, theme, document frames, import-kit and portability. Account work uses server-rendered forms; the shared import door uses its same-origin file uploader.
 
 ```sh
 rer dev --stop

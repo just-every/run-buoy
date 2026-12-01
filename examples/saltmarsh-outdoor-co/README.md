@@ -8,22 +8,20 @@ need a stock and shipping-capacity review before their contracts renew.
 
 ## Prepare a separate checkout
 
-From the root of a disposable checkout of this example's revision:
+From the root of a disposable checkout of this example's revision, with the
+[RER CLI installed](../../README.md#run-locally):
 
 ```sh
-git apply --check examples/saltmarsh-outdoor-co/installed-brand.patch
-git apply examples/saltmarsh-outdoor-co/installed-brand.patch
 cp examples/saltmarsh-outdoor-co/branding.json src/branding.json
+cp examples/saltmarsh-outdoor-co/customization.json src/buoy/customization.json
 rer dev
 ```
 
 Open the private local sign-in link printed by RER and confirm **Finish setup**.
 The Lobby at `/`, sign-in and signed-in pages use the pine-green accent and
 Saltmarsh name. The signed-in footer, also used in customer shared plans,
-describes the supply agreements and Maine warehouse. The Lobby uses its
-normal setup and sign-in status copy. For this seed revision, the example
-patch overrides the hard-coded shell name, footer and theme color in the
-adapted checkout.
+describes the supply agreements and Maine warehouse. The Lobby describes
+Saltmarsh’s seasonal supply agreements and warehouse follow-up.
 
 ## Record a fulfillment program and prepare warehouse reviews
 

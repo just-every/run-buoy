@@ -39,14 +39,15 @@ export async function workspaceState(db:D1Database,actor:Actor,viewId?:string){
 }
 function workspaceCsvCell(value:unknown){
  const content=value==null?'':typeof value==='object'?JSON.stringify(value):String(value)
- const protect=typeof value==='string'&&/^[\t\r\n]|^\s*[=+@-]/u.test(content)
+ const protect=typeof value==='string'&&/^[\t\r\n]|^\s*[=+@-]/u.test(content.normalize('NFKC'))
  return '"'+(protect?"'":'')+content.replaceAll('"','""')+'"'
 }
-async function exportView(db:D1Database,actor:Actor,key:string){
+async function exportView(db:D1Database,actor:Actor,key:string,headOnly:boolean){
  insist(actor.kind==='person'&&['owner','admin'].includes(actor.role),'Only an owner or administrator can export Workspace views.',403)
  const access=await roleAccess(db,actor)
  const view=(await readableViews(db,actor)).find(candidate=>candidate.id===key)
  insist(view,'View not found.',404)
+ if(headOnly)return ''
  const image=await listImage(db)
  const rows=[['Record ID','Record name',...view.columns],...list(view,image).map(record=>[record.id,record.name,...view.columns.map(column=>record.values[column])])]
  const csv=rows.map(row=>row.map(workspaceCsvCell).join(',')).join('\r\n')+'\r\n'
@@ -108,8 +109,8 @@ export async function applyBulk(db:D1Database,actor:Actor,input:Record<string,un
 async function settleBulk<T extends {runIds?:string[]}>(db:D1Database,receipt:T){for(const runId of receipt.runIds??[])await advance(db,runId);return receipt}
 export const workspaceApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 workspaceApi.get('/api/buoy/workspace',async c=>c.json(await workspaceState(c.env.DB,c.get('actor'),c.req.query('view'))))
-workspaceApi.get('/api/buoy/workspace/views/:id/export.csv',async c=>c.body(await exportView(c.env.DB,c.get('actor'),c.req.param('id')),200,{
- 'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-workspace.csv','cache-control':'no-store',
+workspaceApi.get('/api/buoy/workspace/views/:id/export.csv',async c=>c.body(await exportView(c.env.DB,c.get('actor'),c.req.param('id'),c.req.method==='HEAD'),200,{
+ 'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-workspace.csv','cache-control':'no-store','x-content-type-options':'nosniff',
 }))
 workspaceApi.get('/api/buoy/workspace/home',async c=>c.json(await csmHome(c.env.DB,c.get('actor'),c.req.query('person'))))
 workspaceApi.post('/api/buoy/workspace/lists/preview',async c=>c.json(await previewList(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
