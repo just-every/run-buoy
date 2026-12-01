@@ -4,6 +4,7 @@ import {billingSource} from './billing-journey.mjs'
 import {billingFixtureKey} from './billing-fixture.mjs'
 import {seedBillingPortability,billingPortabilityImage,assertBillingArchiveRows,assertBillingPortability,assertBillingAwareAccounts,assertBillingAwareRevenue,assertBillingAwareScorecardHistory,billingAwareRecordImage,billingAwareAccountCatalog} from './billing-portability.mjs'
 import {seedRecordPortability,recordPortabilityImage,assertRecordPortability} from './record-portability.mjs'
+import {productInstance} from './custom-objects-journey.mjs'
 import {portableConfigurationCard,seedConfigurationPortability,assertConfigurationBacktest,assertConfigurationArchive} from './configuration-portability.mjs'
 import { importClient } from './import-door-client.mjs'
 import {seedTotangoArchive,assertMigrationArchiveRows,assertTotangoRestored} from './totango-api-journey.mjs'
@@ -69,6 +70,24 @@ try{
  const releasePath=issuePath+'/'+issueId+'/release',shippedOn=new Date().toISOString().slice(0,10)
  await call(releasePath,'POST',{shippedOn})
  const issueActivityPath='/accounts/'+accountId+'/activity?kind=issue-released'
+ const objectFields=[...productInstance.fields,
+  {key:'notes',label:'Deployment notes',type:'text'},
+  {key:'annual_cost',label:'Annual cost',type:'currency'},
+  {key:'regions',label:'Regions',type:'multi-select',options:['EU','US']},
+  {key:'active',label:'Active',type:'boolean'},
+ ]
+ const objectDefinition=await call('/custom-objects','POST',{...productInstance,fields:objectFields})
+ const objectPath='/accounts/'+accountId+'/custom-objects'
+ const externalId='portable-instance-1042'
+ const objectRecord=await call(objectPath+'/'+objectDefinition.id,'PUT',{externalId,source:'Deployment confirmation',values:{
+  environment:'Production',active_seats:0,last_deploy:'2026-11-27',notes:'Original installation',
+  annual_cost:{currency:'EUR',amountMinor:316},regions:['EU','US'],active:false,
+ }})
+ await call(objectPath+'/'+objectDefinition.id,'PUT',{externalId,revision:objectRecord.revision,source:'Deployment review',values:{
+  active_seats:15,notes:null,regions:['EU'],active:true,
+ }})
+ const objectBefore=await call(objectPath)
+ assert.equal(objectBefore.objects[0].records[0].history.length,2)
  const integration=await call('/v1/tokens','POST',{scopes:['accounts.read','accounts.write'],accountIds:[accountId],requestsPerMinute:10,expiresDays:1})
  const integrationRead=()=>running.dispatch(new Request(running.origin+'/api/buoy/v1/accounts/'+accountId,{headers:{authorization:'Bearer '+integration.token}}))
  assert.equal((await integrationRead()).status,200,'API-001 scoped server token reads before export')
@@ -90,6 +109,7 @@ try{
  const erased={...fixture.accounts[0],id:'erase-before-backup',name:'Retired account'}
  const erasedImport=await door.plan({accounts:[...fixture.accounts,erased]},true)
  const erasedJob=await door.apply(erasedImport)
+ const erasedObject=await call('/accounts/'+erased.id+'/custom-objects/'+objectDefinition.id,'PUT',{externalId,source:'Retired deployment',values:{active_seats:778}})
  await call('/accounts/erase-before-backup','DELETE',{confirmation:'Retired account'})
  assert.equal((await running.request('/auth/invite',{method:'POST',cookie:running.cookie,body:{email:'analyst@example.test',displayName:'Ana Lyst',role:'member'}})).status,202)
  const analyst=(await (await running.request('/auth/operators',{cookie:running.cookie})).json()).find(p=>p.email==='analyst@example.test')
@@ -316,6 +336,11 @@ try{
  assert.equal(archiveRows.filter(item=>item.table==='buoy_inapp_journeys'&&item.row.campaign_id===portableJourney.id).length,1)
  assert.equal(archiveRows.filter(item=>item.table==='buoy_inapp_journey_runs'&&item.row.campaign_id===portableJourney.id).length,1)
  assert.ok(!archiveRows.some(item=>item.table==='buoy_inapp_journey_authority'),'Local journey approval is excluded from the archive')
+ const customObjectRows=archiveRows.filter(item=>item.table.startsWith('buoy_custom_object'))
+ assert.deepEqual(customObjectRows.map(item=>item.table).sort(),[
+  'buoy_custom_object_history','buoy_custom_object_history','buoy_custom_object_records','buoy_custom_objects',
+ ],'Archive retains the definition, active record and both revisions, and removes erased object custody')
+ assert.ok(!customObjectRows.some(item=>JSON.stringify(item.row).includes(erasedObject.id)))
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -406,6 +431,7 @@ try{
  await assertBillingPortability(call,running.request,running.cookie,billingImage)
  assert.equal(stripe.calls.length,sourceCallsBeforeRestore,'Restored native reads and rejected source/webhook attempts never call Stripe without fresh authority')
  await assertRecordPortability(call,(path,options)=>running.request(path,{...options,cookie:running.cookie}),recordIds,billingAwareRecordImage(recordImage,before.accounts,after.accounts,billingImage))
+ assert.deepEqual(await call(objectPath),objectBefore,'Custom object definitions, typed values and every history tuple round-trip exactly')
  assert.deepEqual(await call('/adoption/consumers'),consumersBefore,'ADOPT-001 configured adoption health thresholds and measured source evidence survive archive restore');
  assert.deepEqual(await call('/adoption'),adoptionBefore,'ADOPT-001 definitions, seats, current identities, metrics and gaps survive the real installation archive');
  assert.deepEqual(await call('/customer-people'),{...personState,accounts:billingAwareAccountCatalog(personState.accounts,before.accounts,after.accounts,billingImage)},'USAGE-001 ACCOUNT-004 customer records, memberships, typed fields, calculations and source history restore exactly');

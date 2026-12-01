@@ -4,6 +4,8 @@ import {importedHealth} from './imported-health';
 import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues';
 import {localTime} from '../settings';
 import type {LinkedIssue} from '../issues';
+import type {AccountCustomObjects} from '../custom-objects';
+import {customObjectPanel} from './custom-objects';
 import { accountForm } from './account-form';
 import { actorName } from './band';
 import { button, date, day, details, disclosure, escape, field, form, hidden, money, pathId, personSelect, pill, section, textarea, titleLine, valueOf } from './html';
@@ -81,7 +83,7 @@ export function riskPanel(account: {health: {status: string}}, checklist: RiskCh
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const select = (name: string, label: string, options: string[], chosen: string, prompt: string) => `<label>${escape(label)}<select name="${name}" required><option value="">${escape(prompt)}</option>${options.map(option => `<option value="${option}"${chosen === option ? ' selected' : ''}>${capital(option)}</option>`).join('')}</select></label>`;
 
-export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[], risks: RiskChecklist): View {
+export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[], risks: RiskChecklist, customObjects: AccountCustomObjects): View {
   const base = `/app/accounts/${pathId(account.id)}`;
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
   const mine = (action: string) => values?.action === action;
@@ -139,5 +141,5 @@ export function accountPage(state: State, account: Account, values: Fields | und
   ].join('');
 
   const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
-  return { head, body, style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
+  return { head, body:body+customObjectPanel(account.id,customObjects,canManage(state),values), style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
 }

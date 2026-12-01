@@ -26,6 +26,7 @@ import {lifecycleVolume} from './lifecycle-volume.mjs'
 import {customerPeopleJourney} from './customer-people-journey.mjs'
 import {usageJourney} from './usage-journey.mjs'
 import {fieldJourney} from './field-journey.mjs'
+import {customObjectsJourney,productInstance} from './custom-objects-journey.mjs'
 import { importClient } from './import-door-client.mjs'
 import { accountErasureJourney } from './import-door-journey.mjs'
 import test from 'node:test'
@@ -557,6 +558,8 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     assert.equal((await call(path, 'POST', {}, {cookie:member})).status, 403)
    }
    assert.equal((await call('/expansions/synthetic-buoy-2191','PUT',{revision:'unknown',stage:'qualified',expectedArrMinor:3600000})).status,404)
+   const customObject=await json(await call('/custom-objects','POST',productInstance),201)
+   await json(await call('/accounts/harbour/custom-objects/'+customObject.id,'PUT',{externalId:'boundary-instance',values:{active_seats:10},source:'Reviewed deployment'}))
    // Keep the central write-door inventory and denied ordinary-member boundary here.
    for(const [method,path]of [['POST','/inapp/journeys'],['PUT','/inapp/journeys/synthetic-buoy-9013'],['POST','/portal-invitations'],['POST','/portal/synthetic-buoy-1980/action'],['POST','/accounts/harbour/portal-sharing'],['DELETE','/accounts/harbour/portal-sharing/synthetic-buoy-1980'],['POST','/trust/scan'],['POST','/trust/mappings'],['POST','/trust/synthetic-buoy-7514/review'],['POST','/ai/configuration/signals/synthetic-buoy-8499/pause'],['POST','/ai/configuration'],['POST','/ai/configuration/synthetic-buoy-8499/approve'],['DELETE','/ai/configuration/synthetic-buoy-8499'],['POST','/ai/communications'],['POST','/ai/communications/score'],['POST','/ai/answers'],['POST','/ai/schedules'],['DELETE','/ai/schedules/synthetic-buoy-9903'],['PUT','/ai/settings'],['POST','/ai/conversations'],['POST','/ai/proposals/synthetic-buoy-9902/decision'],['POST','/experiments'],['POST','/experiments/synthetic-buoy-9901/approve'],['POST','/accounts/harbour/plans'],['POST','/reviews'],['PUT','/reviews/synthetic-buoy-9900'],['POST','/reviews/synthetic-buoy-9900/review'],['POST','/reviews/synthetic-buoy-9900/meetings'],['POST','/reports'],['POST','/dashboards'],['POST','/renewals/forecast/snapshots'],['POST','/renewals/synthetic-buoy-2191/forecast-override'],['PATCH','/accounts/harbour'],['POST','/roles/definitions'],['PUT','/roles/assignments'],['DELETE','/roles/assignments/synthetic-buoy-2190'],['POST','/billing/synthetic-buoy-2190/bindings/preview'],['POST','/billing/synthetic-buoy-2190/bindings'],['DELETE','/billing/bindings/synthetic-buoy-2190'],['PUT','/billing/synthetic-buoy-2190/settings'],['PUT','/billing/synthetic-buoy-2190/webhook-secret'],['POST','/billing/synthetic-buoy-2190/sync'],['POST','/playbooks'],['POST','/playbooks/synthetic-buoy-1790/enroll'],['POST','/playbook-runs/synthetic-buoy-1791/action'],['POST','/playbooks/synthetic-buoy-1790/credentials'],['DELETE','/playbooks/synthetic-buoy-1790/credentials/synthetic-buoy-1792'],['POST','/playbooks/intake/synthetic-buoy-1790'],['POST','/usage/intake/synthetic-buoy-1502'],['POST','/usage/sources'],['PUT','/usage/sources/synthetic-buoy-1500'],['POST','/usage/sources/synthetic-buoy-1500/credentials'],['DELETE','/usage/credentials/synthetic-buoy-1501'],['POST','/usage/mappings/preview'],['POST','/usage/mappings'],['PUT','/team/settings'],['POST','/team/preview'],['POST','/team/apply']])assert.equal((await call(path,method,{}, {cookie:member})).status,403,method+' '+path)
    assert.equal((await call('/billing/synthetic-buoy-2190/webhook','POST',{})).status,404,'The public signed delivery door refuses an unknown connector')
@@ -611,6 +614,7 @@ test('HTTP-001 IMPORT-001 operator and Business door authority, provisioning, re
 // multiply every lookup's reconciliation cost in Verify's 15-minute budget.
 test('ACCOUNT-005 native search, live custody and ordinary staff authority',async()=>searchHttpJourney())
 test('PRODUCT-001 linked issue impact and one release follow-up per account',issuesJourney)
+test('ACCOUNT-006 typed records, external-ID updates, history and account scope',customObjectsJourney)
 
 // Privacy fixtures publish a scorecard, so use an independent real installation.
 test('ERASE-002 owner customer export and erasure, source replay, aggregates and opaque audit',async()=>{
