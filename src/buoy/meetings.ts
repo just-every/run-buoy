@@ -8,6 +8,11 @@ import {localTime} from './settings'
 
 const contactMembership = `SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id
  WHERE m.account_id=? AND p.id=? AND p.kind='contact'`
+// Keep the historical meeting with its account after unlinking a contact.
+// Only show the contact's current name to accounts they still belong to.
+const currentContact = `LEFT JOIN buoy_customer_people p ON p.id=m.contact_id AND p.kind='contact'
+ AND EXISTS(SELECT 1 FROM buoy_customer_memberships cm WHERE cm.person_id=p.id AND cm.account_id=m.account_id)`
+const contactName = "COALESCE(p.name,'Former account contact') AS contactName"
 
 // Owners and admins can manage any account. A named same-team manager can
 // read meetings in a direct report's book, using the same rule as CSM home.
@@ -52,9 +57,9 @@ export async function meetingsToday(db:D1Database,actor:Actor,ownerId:string,on:
  const [,rows]=await db.batch<HomeMeeting>([
   roleFence(db,actor,role),
   stmt(db,`SELECT m.id,m.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,
-   p.name AS contactName,m.title,m.starts_at AS startsAt,m.status
+   ${contactName},m.title,m.starts_at AS startsAt,m.status
    FROM buoy_meetings m JOIN buoy_accounts a ON a.id=m.account_id
-   JOIN buoy_account_owners o ON o.account_id=a.id JOIN buoy_customer_people p ON p.id=m.contact_id
+   JOIN buoy_account_owners o ON o.account_id=a.id ${currentContact}
    WHERE o.owner_id=? AND m.starts_at>=? AND m.starts_at<? AND (? OR o.owner_id=? OR ${managedBy})
    ORDER BY m.starts_at,m.id`,ownerId,lower,upper,managesAll(actor)?1:0,actor.id,actor.id,actor.id),
   stmt(db,'DELETE FROM buoy_assertions'),
@@ -64,9 +69,9 @@ export async function meetingsToday(db:D1Database,actor:Actor,ownerId:string,on:
 
 export async function accountMeetings(db:D1Database,actor:Actor,accountId:string,selectedId?:string){
  const {canManage,fences}=await meetingAccess(db,actor,accountId)
- const columns=`m.id,m.account_id AS accountId,m.contact_id AS contactId,p.name AS contactName,
+ const columns=`m.id,m.account_id AS accountId,m.contact_id AS contactId,${contactName},
   m.title,m.starts_at AS startsAt,m.status,m.notes`
- const from='FROM buoy_meetings m JOIN buoy_customer_people p ON p.id=m.contact_id WHERE m.account_id=?'
+ const from=`FROM buoy_meetings m ${currentContact} WHERE m.account_id=?`
  const rows=await db.batch([
   ...fences,
   stmt(db,`SELECT ${columns} ${from} ORDER BY m.starts_at DESC,m.id LIMIT 100`,accountId),
@@ -124,10 +129,10 @@ async function createMeeting(db:D1Database,actor:Actor,accountId:string,input:Re
 async function logMeeting(db:D1Database,actor:Actor,accountId:string,meetingId:string,input:Record<string,unknown>){
  const {fences}=await meetingAccess(db,actor,accountId,true)
  insist(Object.keys(input).every(key=>key==='notes'),'Unsupported meeting property.')
- const notes=meetingNotes(input.notes),stamp=now()
+ const notes=input.notes===undefined?null:meetingNotes(input.notes),stamp=now()
  const rows=await db.batch([
   ...fences,
-  stmt(db,`UPDATE buoy_meetings SET status='logged',notes=?
+  stmt(db,`UPDATE buoy_meetings SET status='logged',notes=COALESCE(?,notes)
    WHERE account_id=? AND id=? AND status='scheduled' AND starts_at<=?`,notes,accountId,meetingId,stamp),
   auditIfChanged(db,actor,'meeting.logged','meeting:'+meetingId),
   stmt(db,'SELECT status,notes FROM buoy_meetings WHERE account_id=? AND id=?',accountId,meetingId),
@@ -136,7 +141,7 @@ async function logMeeting(db:D1Database,actor:Actor,accountId:string,meetingId:s
  const saved=rows[4].results[0] as Pick<Meeting,'status'|'notes'>|undefined
  insist(saved,'Meeting not found.',404)
  insist(saved.status==='logged','Log a meeting that has already started.')
- insist(saved.notes===notes,'This meeting has already been logged.',409)
+ insist(notes===null||saved.notes===notes,'This meeting has already been logged.',409)
  return {id:meetingId}
 }
 

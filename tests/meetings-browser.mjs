@@ -75,6 +75,8 @@ export async function meetingsBrowser(browser,evidence){
    const today=await saveMeeting('Today customer planning',at(5),'scheduled')
    await saveMeeting('Tomorrow customer planning',at(16),'scheduled')
    assert.equal((await app.request('/api/buoy'+meetingPath+'/'+today.id,{method:'PUT',body:{notes:'Too early'},cookie:csm.cookie})).status,400)
+   assert.equal((await app.request('/api/buoy'+meetingPath,{method:'POST',body:invalid,cookie:csm.cookie,headers:{origin:'https://foreign.invalid'}})).status,403)
+   assert.equal((await app.request('/api/buoy/accounts/'+otherId+'/meetings?meeting='+today.id,{cookie:peer.cookie})).status,404)
 
    await page.goto(url+'?activityKind=meeting&activityPerson='+contact.id+'#record-activity')
    const activity=page.locator('#record-activity')
@@ -136,6 +138,18 @@ export async function meetingsBrowser(browser,evidence){
    assert.match(await page.locator('#meeting-brief').innerText(),/Confirmed follow-up and dates/)
    const logged=(await api(account+'/activity?kind=meeting','GET',undefined,csm.cookie)).records
    assert.deepEqual(logged.map(row=>row.id),['meeting:'+today.id,'meeting:'+past.id])
+   await api(meetingPath+'/'+today.id,'PUT',{},csm.cookie)
+   assert.equal((await api(meetingPath+'?meeting='+today.id,'GET',undefined,csm.cookie)).selected.notes,'Confirmed follow-up and dates.')
+   const person=(await api('/customer-people')).records.find(person=>person.id===contact.id)
+   await api('/customer-people/'+contact.id,'PUT',{kind:person.kind,name:'New account contact name',revision:person.revision,accountIds:[otherId],source:'Reviewed new affiliation'})
+   const historical=(await api(meetingPath+'?meeting='+today.id,'GET',undefined,csm.cookie)).selected
+   assert.equal(historical.contactName,'Former account contact')
+   const homeAfterMove=await api('/workspace/home','GET',undefined,csm.cookie)
+   assert.equal(homeAfterMove.meetings.records.find(meeting=>meeting.id===today.id).contactName,'Former account contact')
+   const moved=(await api('/customer-people')).records.find(person=>person.id===contact.id)
+   await api('/customer-people/'+contact.id+'/privacy/hold','POST',{revision:moved.revision,confirmation:moved.name,operation:'set',reason:'legal-obligation'})
+   assert.equal((await app.request('/api/buoy'+account,{method:'DELETE',cookie:app.cookie,body:{confirmation:'Meeting customer'}})).status,409)
+   assert.equal((await api(meetingPath+'?meeting='+today.id,'GET',undefined,csm.cookie)).selected.id,today.id)
   }finally{await context.close()}
   console.log('MEET-001 schedule, log, today in installation time, live brief links, manager reads and unrelated CSM denial passed.')
  }finally{await app.close()}

@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "cdb8f2bdddfee04e454b5aac6072cfc28d3650a92f0ed2c8b288c0cf1a37ae65",
+      "sha256": "6cf5eb46aaa6e6b785a4982f123f458bfc492da2349139371acb686805bb1bcc",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -685,6 +685,10 @@
     },
     "migrations/core/0082_buoy_meetings.sql": {
       "sha256": "c74bd4ca1353c7262982e5b7389b45a51326cc4fd6a09aa89fcfedd41e266757",
+      "executable": false
+    },
+    "migrations/core/0083_buoy_meeting_holds.sql": {
+      "sha256": "0cc888197f5e3c74ab9aff28dbe353d9356ed38b1b70678bf5e88635056f6b5d",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2112,7 +2116,7 @@
       "executable": false
     },
     "src/buoy/meetings.ts": {
-      "sha256": "5378df51140050d186e136c3fb3bad474dd726ad8fcd52aca408906a969b3d17",
+      "sha256": "a029cd2fdafcadb26f839158b5125c50723afa7b74f621c764f038ac613243b9",
       "executable": false
     },
     "src/buoy/migrate/churnzero-api.ts": {
@@ -5468,7 +5472,7 @@
       "executable": false
     },
     "tests/meetings-browser.mjs": {
-      "sha256": "811f2d34b225f8835a773208e13d123e8b11f6c35241fdd72f1ece7230e3a440",
+      "sha256": "638efaf338871a344fe9955a93c9dfbfcbb641559aacec48083eccd562793446",
       "executable": false
     },
     "tests/migrate-journey.mjs": {
@@ -5520,7 +5524,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "9b2cb30cee32bb1e1606d0700d58e8cd0309b708834e8daa6cb81fcc07362bec",
       "executable": false
     },
     "tests/portal-browser.mjs": {
