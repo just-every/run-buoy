@@ -5392,7 +5392,7 @@
       "executable": false
     },
     "tests/governance.mjs": {
-      "sha256": "bf95ea6595967d36358802300a8b7f1f1ff88b41782c24c938853fa9b338444d",
+      "sha256": "293850f9c1189097a7e91be968a837704ed1db50193af46553913b7e0c663670",
       "executable": false
     },
     "tests/health-scorecard-browser.mjs": {
