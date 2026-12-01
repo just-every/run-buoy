@@ -1,5 +1,5 @@
--- Use the table name so SQLite can resolve the trigger during archive DDL.
-DROP TRIGGER buoy_usage_unlinked_account_erasure;
+-- Unlinking a reviewed group keeps its observations pending. Erasure still
+-- removes that account's retained observations unless another link owns them.
 CREATE TRIGGER buoy_usage_unlinked_account_erasure BEFORE DELETE ON buoy_accounts BEGIN
  DELETE FROM buoy_usage_events WHERE user_id IS NULL AND group_id IS NOT NULL
   AND EXISTS(SELECT 1 FROM buoy_trust_proposals p WHERE p.account_id=OLD.id AND p.kind='mapping' AND p.status='approved'
