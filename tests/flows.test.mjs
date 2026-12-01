@@ -1,4 +1,5 @@
 import {trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
+import {onboardingJourney} from './onboarding-journey.mjs'
 import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
 import {integrationJourney} from './integration-journey.mjs'
 import {reviewJourney} from './review-journey.mjs'
@@ -675,6 +676,8 @@ test('AGENT-008 native configuration kinds and retained scorecard back-testing',
 test('AGENT-007 evidence review, admin-only correction and immediate health refresh',trustJourney)
 test('AGENT-007 person evidence export, reviewed redaction, holds and erasure',trustPrivacyJourney)
 test('AGENT-007 import undo preserves dependent trust work on either account',trustUndoJourney)
+test('AGENT-006 onboarding reminders, held dates and go-live blockers',onboardingJourney)
+
 test('PLAN-001 customer portal confirmation and isolated collaboration',portalJourney)
 
 test('PLAN-001 customer access expiry and withdrawal',portalWithdrawalJourney)

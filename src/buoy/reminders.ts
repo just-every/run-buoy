@@ -21,7 +21,9 @@ export async function runReminders(env: Bindings, at = new Date()) {
  const {results} = await stmt(db, `SELECT t.id,t.title,t.due_date AS dueDate,t.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,t.owner_id AS ownerId,
   (SELECT display_name FROM oa_operators WHERE id=t.owner_id) AS ownerName,${HANDLER} AS handlerId,
   COALESCE((SELECT m.id FROM buoy_people p JOIN oa_operators m ON m.id=p.manager_id AND m.status='active' WHERE p.person_id=t.owner_id),(SELECT id FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at LIMIT 1)) AS managerId
-  FROM buoy_tasks t JOIN buoy_accounts a ON a.id=t.account_id WHERE t.completed_at IS NULL AND t.owner_id IS NOT NULL ORDER BY t.due_date,t.id`, on, on).all<Due>()
+  FROM buoy_tasks t JOIN buoy_accounts a ON a.id=t.account_id WHERE t.completed_at IS NULL AND t.owner_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM buoy_success_plans p JOIN json_each(p.document,'$.onboarding.tasks') j
+   WHERE p.account_id=t.account_id AND t.type='onboarding' AND json_extract(j.value,'$.taskId')=t.id) ORDER BY t.due_date,t.id`, on, on).all<Due>()
  const sender = operatorMail(env), sent: string[] = []
  for (const task of results) {
   const [kind, personId] = task.dueDate === on ? ['due-today', task.handlerId]

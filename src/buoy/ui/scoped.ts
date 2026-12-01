@@ -1,3 +1,4 @@
+import {inboxItems,type InboxPage} from './notifications'
 import {plansPanel,type PlansPage} from './plans'
 import type {State} from './types'
 import {retainedReviewsPage} from './scoped-plan-reviews'
@@ -25,11 +26,21 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
- if(request.method==='POST'&&selected&&(await request.clone().formData()).get('action')==='plan-save'){
+ if(request.method==='POST'&&selected&&['plan-save','onboarding-approve'].includes(String((await request.clone().formData()).get('action')))){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
   const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans')
   return shell({title:selected.name,body:scopedAccountsPage(state,accountId)+plansPanel(plans,state as unknown as State,accountId,[],draft),state,current:'/app',status:code,error:message})
+ }
+ if(path==='/app/notifications'){
+  if(request.method==='POST')try{
+   const draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]))
+   if(draft.action!=='notification-read')throw new ApiError('This inbox action is unavailable.',403)
+   await mutate(api,request,path,draft)
+   return new Response(null,{status:303,headers:{location:path,'cache-control':'no-store'}})
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The inbox could not be updated.'}
+  const data=await apiCall<Pick<InboxPage,'items'>>(api,request,'/api/buoy/notifications')
+  return shell({title:'Notifications',body:inboxItems(data.items),state,current:path,status,error})
  }
  if(request.method==='POST'&&path==='/app/reports'){
   try{

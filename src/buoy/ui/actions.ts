@@ -83,11 +83,18 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   if(path==='/app/billing')return (await import('./billing-actions')).mutateBilling(api,request,fields);
   if(path==='/app/roles')return (await import('./role-actions')).mutateRoles(api,request,fields);
   if(path==='/app/revenue'&&action==='rates'){let rates:unknown;try{rates=JSON.parse(fields.rates)}catch{throw new ApiError('Enter valid JSON for the rate periods.')}await send('/api/buoy/revenue/rates',{revision:fields.revision||null,table:{name:fields.name,mode:fields.mode,rates}});return {redirect:path+'#rate-table-panel',message:'Reporting rates published.',saved:'rate-table-editor'}}
+  if(accountId&&action==='onboarding-approve'){
+    await send(accountPath+'/plans/'+encodeURIComponent(fields.planId)+'/onboarding-approval',{proposalId:fields.proposalId});
+    return {redirect:path+'#success-plan-'+encodeURIComponent(fields.planId),message:'Onboarding dates approved.'};
+  }
   if(accountId&&action==='plan-save'){
     let objectives:unknown;try{objectives=JSON.parse(fields.objectives)}catch{throw new ApiError('Enter valid JSON for the objectives.')}
     const taskIds=Object.keys(fields).filter(k=>k.startsWith('linkTask:')&&fields[k]==='on').map(k=>k.slice('linkTask:'.length))
     const milestones=Object.keys(fields).filter(k=>k.startsWith('milestoneTitle:')&&fields[k].trim()&&fields['milestoneRemove:'+k.slice('milestoneTitle:'.length)]!=='on').map(k=>{const key=k.slice('milestoneTitle:'.length);return {id:key===''?crypto.randomUUID():key,title:fields[k],objectiveId:fields['milestoneObjective:'+key],outcomeId:fields['milestoneReport:'+key]}})
-    await send(accountPath+'/plans',{...(fields.planId?{id:fields.planId,revision:fields.revision}:{}),accountRevision:fields.accountRevision,name:fields.name,staffOwnerId:fields.staffOwnerId,customerOwnerId:fields.customerOwnerId,objectives,milestones,taskIds});
+    const onboarding=fields.goLiveOn?{goLiveOn:fields.goLiveOn,tasks:Object.keys(fields)
+      .filter(k=>k.startsWith('onboardTask:')&&fields[k]==='on')
+      .map(k=>{const taskId=k.slice('onboardTask:'.length);return {taskId,customer:fields['onboardOwner:'+taskId]==='customer',dependsOn:fields['onboardPrior:'+taskId]||null}})}:null;
+    await send(accountPath+'/plans',{...(fields.goLiveOn!==undefined?{onboarding}:{}),...(fields.planId?{id:fields.planId,revision:fields.revision}:{}),accountRevision:fields.accountRevision,name:fields.name,staffOwnerId:fields.staffOwnerId,customerOwnerId:fields.customerOwnerId,objectives,milestones,taskIds});
     return {redirect:path+'#success-plans',message:'Internal success plan saved.',saved:'plan-edit-'+(fields.planId||'new')};
   }
   if(accountId&&action==='play-publish'){

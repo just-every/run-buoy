@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "2812e8283af5f24df16357c7e62f2a9f86ac0ca45ccb2808b9a232d6ab59054e",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "534d0d519a2216ed28a994844e786108d0f4cecadb58bcd50f4568903321aae1",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a9a991e995cd4de58db97e99a92ecaeee5c99545dfff8f9f157ad391c1f0b26c",
+      "sha256": "ee160df1615e93c59fc22322cb2d4f3e33f71922e0c6b1ad56736edb5d7d62b6",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7d1f3da0ddc343dd98ca62da9320de8afdf5f307785852ded37af065ff566e26",
+      "sha256": "e2a8350766301823019e6ddfa5006cb6147bce9ea9e01c923944b080ef2f7d99",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -683,6 +683,10 @@
       "sha256": "8cd6445167ef00406386f1abb70e548631b5bef4a0b12408e905277fca5bd50c",
       "executable": false
     },
+    "migrations/core/0082_buoy_onboarding_follow_through.sql": {
+      "sha256": "69711591999ee9bed0322b66fa4d6c5a03a05b5a8637ea22ed4f629325efefe6",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -696,7 +700,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e6a3501de0e328ab23d8365068bac5a479817301eed3a2a086ae41f98be808df",
+      "sha256": "712df24232d30a0d38ec3884d668a93c929ba3fccd2754fa7f088c1284a0a7b3",
       "executable": false
     },
     "packaging.json": {
@@ -1560,7 +1564,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "23a694a03e2198b6b0694875b71cc6f65aaccc03313ca52362557aa3178493a1",
+      "sha256": "dc1d827290bf951e4487af3ccdd261997b6b5ec1838676b93ee55d00a3b6422d",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1888,11 +1892,11 @@
       "executable": false
     },
     "src/buoy/api.ts": {
-      "sha256": "6944e905ec2290541b8526d52fff005854024d1d8335bbb942e11d2f8f13631e",
+      "sha256": "c4b99ab783b08abcc143f8a4c1a16603ac2244fab42fd2da705d74cbaa5bcf97",
       "executable": false
     },
     "src/buoy/audit-records.ts": {
-      "sha256": "104a8a992e1f50242d1bbe7161ac5e223175ec733df1aac30fc3b7b5dbcd963d",
+      "sha256": "7118bfa4df58d5faa42d0423a3ecbdba4b004451217758c2172e9d517a1b537f",
       "executable": false
     },
     "src/buoy/audit.ts": {
@@ -2144,11 +2148,19 @@
       "executable": false
     },
     "src/buoy/notify-mail.ts": {
-      "sha256": "df7e07d77e9706fe8aa487e5709e6dc842a1f3f701189fbc8d7c5bc736a63d04",
+      "sha256": "1b1704e7165b7f4314b02ba3cd9e196cad2526cedd7cc946b36bf74416ab097d",
       "executable": false
     },
     "src/buoy/notify.ts": {
-      "sha256": "dfd25d4d3c9c773c432ec1b93779bdee7de290130168b3ce0a5cd5494ece0cf4",
+      "sha256": "02ffb688790272e26a723d9d38f03d4962c09ce1499c86194d024b8de7c02beb",
+      "executable": false
+    },
+    "src/buoy/onboarding/index.ts": {
+      "sha256": "3f87bab07761074168f65ddf2455ec047fe91d7d84dcb92d67371fe4c9748fd8",
+      "executable": false
+    },
+    "src/buoy/onboarding/model.ts": {
+      "sha256": "734d1909479a230141e5c1ee220aae95f59a83033a5b14ee9ae2abe0a70e83c8",
       "executable": false
     },
     "src/buoy/outcomes/index.ts": {
@@ -2200,11 +2212,11 @@
       "executable": false
     },
     "src/buoy/plans/index.ts": {
-      "sha256": "d3d6038c584e5d93bd97dfb8115ea3cd4ff61a203a46ce4797e4f40c9735007c",
+      "sha256": "0f75afa7f283876669f321ecb40c55142c389fbf8ee95a7a83f1633e466a4be9",
       "executable": false
     },
     "src/buoy/plans/model.ts": {
-      "sha256": "8dfbe9724359422389f9772e37cc9c1a41a087196b1533462972513cdcfa5742",
+      "sha256": "c4e0b768af760c9099ee4f72e19310d447db1d1a3fe5ee164d6efe78912f40b4",
       "executable": false
     },
     "src/buoy/plans/outcomes.ts": {
@@ -2235,8 +2247,16 @@
       "sha256": "1e103aecced90b46046f9e28043024fc9561ba036fa25689d9b46b600d0c4e28",
       "executable": false
     },
+    "src/buoy/portal/authority.ts": {
+      "sha256": "3349672db0aa5e7d40247b9fc520feac8d24d7e8558dc4c30d7bdf2a6db2bb2f",
+      "executable": false
+    },
     "src/buoy/portal/index.ts": {
-      "sha256": "d1a43e1238fcaaa3604bee6cb7aa899e1d4d649fef21268db1210ba5abe26771",
+      "sha256": "9164b6b6f702cf8952201584dbf7fc8bda4609c109f871ee53e7d26b4fc80402",
+      "executable": false
+    },
+    "src/buoy/portal/onboarding.ts": {
+      "sha256": "c935e072370b0a35845b0dc81be47bbe8fee4be07aec73f8b5ebb0f9ec3d6838",
       "executable": false
     },
     "src/buoy/privacy.ts": {
@@ -2256,7 +2276,7 @@
       "executable": false
     },
     "src/buoy/reminders.ts": {
-      "sha256": "da6c41e914683c632ae812451f1fbd515b69106c25b63ec9403c9cb73261fcca",
+      "sha256": "83805f5f6ef06e3ff13d6616452e5330911e150b2fbeed79e58cdf267e5e5cef",
       "executable": false
     },
     "src/buoy/renewals/billing.ts": {
@@ -2548,7 +2568,7 @@
       "executable": false
     },
     "src/buoy/ui/actions.ts": {
-      "sha256": "cbede2357c7b8c1e0b7460b454f41b5786a42a12b13c5bcbf65694bbeae6bd1f",
+      "sha256": "71d86877f8a5f20f0b182c0aaae0afe438d99545fa0b03a28cc61e6e9d496316",
       "executable": false
     },
     "src/buoy/ui/adoption-consumers.ts": {
@@ -2648,7 +2668,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "68957db4db08705e4c1ee2080406b6e71f15a9af5414ae623596fd6132a2382c",
+      "sha256": "44b2f9939c69d09629ba9ea16164714adbfa22abd431f3c857432504bffad6cd",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2660,7 +2680,7 @@
       "executable": false
     },
     "src/buoy/ui/notifications.ts": {
-      "sha256": "f902886a4f07ea1752a2c3c6e88f07a5474d8ff958d777e01e8f76e43bfa62e1",
+      "sha256": "753c506e0bef8949dc8ab4be3d3d45577ceca98220081f471ae2d0e10dc67869",
       "executable": false
     },
     "src/buoy/ui/outcomes.ts": {
@@ -2668,7 +2688,7 @@
       "executable": false
     },
     "src/buoy/ui/plans.ts": {
-      "sha256": "ce8c16204aa9ee2ab00184f3a52425cb7f335fbace3fcd3440fd8dcda0de2143",
+      "sha256": "3468c331954ffe2fcd96f8ad71aff44e6cf350b4844787eaebdcbd43cd116288",
       "executable": false
     },
     "src/buoy/ui/playbooks.ts": {
@@ -2676,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/ui/portal.ts": {
-      "sha256": "9398193e017200228ea630355868b00395744d800f9c160ce4df4e5cbc367e4f",
+      "sha256": "efda60bbd7ccd368f6f1e285d610498a70513e254e213ce7111866633d6d6b32",
       "executable": false
     },
     "src/buoy/ui/privacy.ts": {
@@ -2740,7 +2760,7 @@
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
-      "sha256": "156c00a32944526524f84ab04307948d585cda6cb9b8831254f1b8adb530ca4c",
+      "sha256": "e5b060f0b4ad282dac214b3fca5d50d91344d5833ccaf8dcc38c46e871498947",
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
@@ -2756,7 +2776,7 @@
       "executable": false
     },
     "src/buoy/ui/shell.ts": {
-      "sha256": "668c8ff18851c4d59667de88eb3f5f3f0039a8261be2cf2bf150405615e3d115",
+      "sha256": "b3047646a339a55418d13ba7eb6c15727d4e31f55dad1beb0e6599e9102cfbc6",
       "executable": false
     },
     "src/buoy/ui/signal-dismissal.ts": {
@@ -4976,7 +4996,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "976a0ba169394424877a5040689098ee0de890d0c82c6910cb7d07e61802a900",
+      "sha256": "782c3d4a3a6e541b01d5f51aca485bcc0fdde5b59fa0472163211ebf9217a9f5",
       "executable": false
     },
     "src/site/assets.d.ts": {
@@ -5380,7 +5400,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "e18876ccac5a2a5aae7728f6938fd2fabdb1938bca5b3881130ea191f6e42766",
+      "sha256": "7f6687d7b22edb168f23738cc10ca532509c7224881a466f9ca8874d0190a7f1",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
@@ -5461,6 +5481,10 @@
     },
     "tests/notifications.mjs": {
       "sha256": "c8c966be1228bf518218067c9c566adfed006ef4c3465199773f9da7084be628",
+      "executable": false
+    },
+    "tests/onboarding-journey.mjs": {
+      "sha256": "f643380a370b9d549e31ab6ecb0de280c06a779409257cdc14f00e0abbfc565a",
       "executable": false
     },
     "tests/outcome-journey.mjs": {

@@ -24,6 +24,7 @@ import { identity } from './identity'
 import { buoyApi } from './buoy/api'
 import { buoyPage } from './buoy/ui/index'
 import { runNotifications } from './buoy/notify-mail'
+import {runOnboarding} from './buoy/onboarding'
 import { runReminders } from './buoy/reminders'
 
 const api = new Hono<{ Bindings: Bindings }>()
@@ -74,6 +75,7 @@ export default withDemo({
     await recalculateScorecards(env.DB,at)
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env.DB,at)
+    await runOnboarding(env.DB,at)
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)

@@ -1,3 +1,5 @@
+import {approveOnboarding,onboardingState} from '../onboarding'
+import {onboardingConfig} from '../onboarding/model'
 import {planAccess} from './access'
 import {accountAudit} from '../audit-records'
 import {sharingState} from '../portal'
@@ -15,21 +17,22 @@ export async function plansState(db:D1Database,actor:Actor,accountId:string){
  const image=await inputImage(db,new Date()),values=image.accounts.find(a=>a.accountId===accountId)!.inputs.values
  const rows=JSON.parse((await db.prepare(PLAN_SQL).first<{snapshot:string}>())!.snapshot) as PlanRow[]
  const projected=rows.filter(p=>p.accountId===accountId).map(p=>planProjection(p,values)),reports=projected.some(p=>p.milestones?.length)?(await outcomeState(db)).reports:[]
- const tasks=(await stmt(db,'SELECT id,title,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? ORDER BY id',accountId).all<{id:string;title:string;completedAt:string|null}>()).results
+ const tasks=(await stmt(db,'SELECT id,title,type,due_date AS dueDate,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? ORDER BY id',accountId).all<{id:string;title:string;type:string;dueDate:string;completedAt:string|null}>()).results
  const outcomeChoices=(await stmt(db,"SELECT r.id,json_extract(r.document,'$.name') AS name FROM buoy_outcomes r JOIN buoy_outcome_accounts a ON a.report_id=r.id WHERE a.account_id=? AND a.cohort='enrolled' ORDER BY r.id",accountId).all<{id:string;name:string}>()).results
  const plans=projected.map(p=>({...p,taskIds:p.taskIds??[],milestones:p.milestones??[],linkedTasks:(p.taskIds??[]).map(id=>tasks.find(t=>t.id===id)).filter((t):t is typeof tasks[number]=>!!t),milestoneEvidence:(p.milestones??[]).map(m=>{const report=reports.find(r=>r.id===m.outcomeId),subject=report?.enrolled.find(a=>a.accountId===accountId);return {...m,status:subject?.status??'unavailable',kind:report?.kind??null,startedAt:report?.startedAt??null,deadline:report?.deadline??null,reachedAt:subject?.reachedAt??null,elapsedHours:subject?.elapsedHours??null,rate:report?.rate??null,comparisonRate:report?.comparisonRate??null,interpretation:report?.interpretation??'Outcome evidence unavailable'}})}))
  const owners=(await stmt(db,"SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' AND (?=0 OR id=? OR id=(SELECT owner_id FROM buoy_account_owners WHERE account_id=?)) ORDER BY id",access.role.restricted?1:0,actor.id,accountId).all<{id:string;displayName:string}>()).results
  const contacts=(await stmt(db,"SELECT p.id,p.name FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE m.account_id=? AND p.kind='contact' ORDER BY p.id",accountId).all<{id:string;name:string}>()).results
+ const onboarding=await onboardingState(db,accountId,actor,access.canEdit)
  await db.batch([...access.fences(),stmt(db,'DELETE FROM buoy_assertions')])
  const segments=(await db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_segments ORDER BY id").all<{id:string;name:string}>()).results
- return {accountId,plans,editor:access.role.restricted?{owners,contacts}:null,canEdit:access.canEdit,segments:access.role.restricted?[]:segments,sharing:actor.role==='owner'?await sharingState(db,actor,accountId):null,readiness:goalReadiness(projected),tasks,outcomeChoices,fields:image.fields.filter(f=>!f.related&&f.kind!=='goal'&&(f.valueType===undefined||f.valueType==='number')),interpretation:'Current observed metric attainment can regress. Customer statements await authenticated customer confirmation. Internal drafts grant no customer access.'}
+ return {accountId,plans,onboarding,editor:access.role.restricted?{owners,contacts}:null,canEdit:access.canEdit,segments:access.role.restricted?[]:segments,sharing:actor.role==='owner'?await sharingState(db,actor,accountId):null,readiness:goalReadiness(projected),tasks,outcomeChoices,fields:image.fields.filter(f=>!f.related&&f.kind!=='goal'&&(f.valueType===undefined||f.valueType==='number')),interpretation:'Current observed metric attainment can regress. Customer statements await authenticated customer confirmation. Internal drafts grant no customer access.'}
 }
 export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
- const access=await planAccess(db,actor,accountId,true);keys(input,['id','revision','accountRevision','name','staffOwnerId','customerOwnerId','objectives','milestones','taskIds'])
+ const access=await planAccess(db,actor,accountId,true);keys(input,['id','revision','accountRevision','name','staffOwnerId','customerOwnerId','objectives','milestones','taskIds','onboarding'])
  const current=await stmt(db,'SELECT revision FROM buoy_accounts WHERE id=?',accountId).first<{revision:string}>();insist(current,'Account not found.',404)
  insist(input.accountRevision===current.revision,'Account changed. Reload before saving the plan.',409)
  const planId=input.id===undefined?id():text(input.id,'Plan id',100)
- const prior=await stmt(db,'SELECT revision FROM buoy_success_plans WHERE id=? AND account_id=?',planId,accountId).first<{revision:string}>()
+ const prior=await stmt(db,'SELECT revision,document FROM buoy_success_plans WHERE id=? AND account_id=?',planId,accountId).first<{revision:string;document:string}>()
  if(input.id!==undefined)insist(prior,'Success plan not found.',404)
  insist(prior?input.revision===prior.revision:input.revision===undefined,'Plan changed. Reload before saving.',409)
  const name=text(input.name,'Plan name',200),staffOwnerId=text(input.staffOwnerId,'Staff owner',100),customerOwnerId=text(input.customerOwnerId,'Customer owner',100)
@@ -53,13 +56,19 @@ export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:
  insist(Array.isArray(milestoneInput)&&milestoneInput.length<=20,'List at most 20 milestones.')
  const milestones:Milestone[]=milestoneInput.map(raw=>{const m=object(raw);keys(m,['id','title','objectiveId','outcomeId']);const value={id:text(m.id,'Milestone id',100),title:text(m.title,'Milestone title',500),objectiveId:text(m.objectiveId,'Objective id',100),outcomeId:text(m.outcomeId,'Outcome report id',100)};insist(objectives.some(o=>o.id===value.objectiveId),'Choose an objective in this plan.');return value})
  insist(new Set(milestones.map(m=>m.id)).size===milestones.length,'Milestone ids must be unique.')
- const revision=id(),stamp=now(),document=JSON.stringify({name,objectives,taskIds,milestones} satisfies PlanDocument)
+ const onboarding=onboardingConfig(input.onboarding===undefined&&prior?JSON.parse(prior.document).onboarding:input.onboarding,data.tasks.filter(t=>t.type==='onboarding'&&taskIds.includes(t.id)))
+ const tracked=JSON.stringify(onboarding?.tasks.map(task=>task.taskId)??[])
+ const available=`NOT EXISTS(SELECT 1 FROM buoy_success_plans p JOIN json_each(p.document,'$.onboarding.tasks') j
+  WHERE p.account_id=? AND p.id!=? AND json_extract(j.value,'$.taskId') IN (SELECT value FROM json_each(?)))`
+ if(onboarding)insist((await stmt(db,`SELECT ${available} AS ok`,accountId,planId,tracked).first<{ok:number}>())?.ok,'An onboarding task already belongs to another plan.',409)
+ const revision=id(),stamp=now(),document=JSON.stringify({name,objectives,taskIds,milestones,onboarding} satisfies PlanDocument)
  await db.batch([
   ...access.fences(),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,current.revision),
   guard(db,prior?'EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=?)',planId,...(prior?[prior.revision]:[])),
   guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",staffOwnerId),
   guard(db,"EXISTS(SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE p.id=? AND p.kind='contact' AND m.account_id=?)",customerOwnerId,accountId),
+  ...(onboarding?[guard(db,available,accountId,planId,tracked)]:[]),
   ...taskIds.map(taskId=>guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=?)',taskId,accountId)),
   ...milestones.map(m=>guard(db,"EXISTS(SELECT 1 FROM buoy_outcome_accounts WHERE report_id=? AND account_id=? AND cohort='enrolled')",m.outcomeId,accountId)),
   stmt(db,'INSERT INTO buoy_success_plans(id,account_id,revision,staff_owner_id,customer_owner_id,document,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,staff_owner_id=excluded.staff_owner_id,customer_owner_id=excluded.customer_owner_id,document=excluded.document,updated_at=excluded.updated_at',planId,accountId,revision,staffOwnerId,customerOwnerId,document,stamp,stamp),
@@ -72,6 +81,11 @@ export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:
 export const plansApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 plansApi.get('/api/buoy/accounts/:id/plans',async c=>c.json(await plansState(c.env.DB,c.get('actor'),c.req.param('id'))))
 plansApi.post('/api/buoy/accounts/:id/plans',async c=>c.json(await savePlan(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
+
+plansApi.post('/api/buoy/accounts/:id/plans/:plan/onboarding-approval',async c=>{
+ const input=await jsonBody(c.req.raw)
+ return c.json(await approveOnboarding(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('plan'),input.proposalId))
+})
 
 export async function planReadinessState(db:D1Database,actor:Actor){
  requirePerson(actor)
