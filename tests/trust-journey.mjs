@@ -8,7 +8,8 @@ import {BuoyUsage} from '../sdk/usage.mjs'
 export async function staleSourceFollowUpJourney(){
  let instant=Date.parse('2026-10-27T12:00:00Z')
  const stripe=billingSource({now:instant}),app=await startWorker({clock:()=>instant,providerFetch:stripe.fetch})
- const request=(path,options={})=>app.request(path,{cookie:app.cookie,...options})
+ let cookie=app.cookie
+ const request=(path,options={})=>app.request(path,{cookie,...options})
  const json=async(path,options={},status=200)=>{
   const response=await request(path,options)
   assert.equal(response.status,status,await response.clone().text())
@@ -113,6 +114,7 @@ export async function staleSourceFollowUpJourney(){
   await tick()
   assert.equal((await state()).tasks.length,2,'A failed provider read does not age a current observation')
   instant=Date.parse('2026-11-04T01:00:00Z')
+  cookie=await app.signIn('owner@example.test')
   await tick()
   await tick()
   current=await state()
@@ -125,6 +127,10 @@ export async function staleSourceFollowUpJourney(){
   await tick()
   assert.equal((await trust()).findings.some(row=>row.kind==='stale'),false,'Scheduled reconciliation clears the stale Stripe finding after a successful read')
   assert.equal((await state()).tasks.length,3)
+  const completion=await json('/api/buoy/tasks/'+stripeTask.id+'/complete',{method:'POST',body:{
+   outcome:'Billing refreshed',evidence:'Reviewed the successful Stripe reconciliation.',
+  }})
+  assert.equal(completion.status,'completed')
  }finally{await app.close()}
 }
 

@@ -5672,7 +5672,7 @@
       "executable": false
     },
     "tests/trust-journey.mjs": {
-      "sha256": "f92fc983317490025bc0e3309f5b602249ef2c39619eb757dc74c10da56474c1",
+      "sha256": "85aec5d1ad3be94e3c96b1dfeb2e8d519847b56b9a800ca66fcec0d0fbab1864",
       "executable": false
     },
     "tests/usage-browser.mjs": {
