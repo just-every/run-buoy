@@ -10,7 +10,7 @@ import type { Json, ParsedRecord, ImportMapping } from '../../modules/import-kit
 import { parseAccount } from '../imports/validation'
 import { KIND } from '../imports/source'
 import { minorUnitDigits } from '../currencies'
-export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero'] as const
+export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'planhat'] as const
 export type MigrationSource = typeof migrationSources[number]
 export const migrationNamespace = (source: MigrationSource) => `buoy-migrate-${source}-v1`
 export const migrationSource = (value: string | null): MigrationSource | undefined => migrationSources.find(source => source === value)
@@ -54,6 +54,8 @@ export function parseMigration(value: Json, source: MigrationSource): ParsedReco
   if (Object.keys(bundle).some(key=>!['format','source','dateOrder','columns','csv','originalSha256','data','exportText','api','references'].includes(key))) throw new Error('Unsupported migration bundle field.')
   if (bundle.format !== 'buoy-migration-v1' || bundle.source !== source) throw new Error('Choose a matching versioned migration bundle.')
   if (!['iso','day-first','month-first'].includes(String(bundle.dateOrder))) throw new Error('Choose iso, day-first or month-first date order.')
+  if (source === 'planhat' && (bundle.exportText !== undefined || !/^[a-f0-9]{64}$/.test(String(bundle.originalSha256)) ||
+      Object.keys(object(bundle.columns)).some(key => !['id','name','renewalDate'].includes(key)))) throw new Error('Prepare this Planhat Company workbook with the migration CLI.')
   if(bundle.references!==undefined&&source!=='totango')throw new Error('Reference files are supported only for Totango account bundles.')
   const references=referenceRecords(bundle.references)
   let rows: Record<string,unknown>[], columns: Record<string,unknown>, pointers: string[]
@@ -99,7 +101,8 @@ export function parseMigration(value: Json, source: MigrationSource): ParsedReco
    if(new Set(selected).size!==selected.length)throw new Error('Each export field maps to only one destination field.')
    rows = data.accounts as Record<string,unknown>[]; pointers = rows.map((_,i)=>['','data','accounts',i].join('/'))
   }
-  for (const field of ['id','name','renewalDate','noticeDays','renewalEvidence']) if (!columns[field]) throw new Error(`Map the required ${field} column.`)
+  const required = source === 'planhat' ? ['id','name','renewalDate'] : ['id','name','renewalDate','noticeDays','renewalEvidence']
+  for (const field of required) if (!columns[field]) throw new Error(`Map the required ${field} column.`)
   const ids = rows.map(row => { try { return String(object(row)[String(columns.id)] ?? '').trim() } catch { return '' } })
   const counts = new Map<string,number>(); ids.forEach(id=>counts.set(id,(counts.get(id)??0)+1))
   const records = rows.map((raw,i): ParsedRecord => {
@@ -110,9 +113,13 @@ export function parseMigration(value: Json, source: MigrationSource): ParsedReco
     if (typeof rawId !== 'string' && !(typeof rawId === 'number' && Number.isSafeInteger(rawId))) throw new Error('Source ID must be text or an exact integer.')
     if (!id || id.length > 200 || /[\u0000-\u001f]/.test(id)) throw new Error('Source ID must be nonempty text of at most 200 characters.')
     if (counts.get(id)!==1) throw new Error('Duplicate source ID; every occurrence is rejected.')
-    const get = (field: string) => row[String(columns[field])] ?? ''
+    const get = (field: string) => typeof columns[field] === 'string' ? row[columns[field]] ?? '' : ''
     const dateValue=(field:string)=>realDate(get(field),bundle.dateOrder,source==='churnzero'&&bundle.csv===undefined)
-    const notice = String(get('noticeDays')).trim()
+    if (source === 'planhat' && (!String(get('renewalDate')).trim() || /^(open|lost|canceled|cancelled)$/i.test(String(get('renewalDate')).trim()))) {
+     throw new Error('Planhat Renewal has no date. Supply a confirmed renewal date for this company.')
+    }
+    const notice = source === 'planhat' ? '0' : String(get('noticeDays')).trim()
+    const renewalEvidence = source === 'planhat' ? `Planhat Company ${id}, ${columns.renewalDate} field from Export to Excel` : get('renewalEvidence')
     if (!/^\d+$/.test(notice)) throw new Error('Notice days must be a nonnegative whole number.')
     const invoiceFields = ['invoiceTotal','invoiceCurrency','invoiceObservedAt','invoiceDueDate']
     const hasInvoice = invoiceFields.some(field => String(get(field)).trim() !== '')
@@ -121,14 +128,17 @@ export function parseMigration(value: Json, source: MigrationSource): ParsedReco
     const hasSupport = supportFields.some(field => String(get(field)).trim() !== '')
     const ticketCount = (field: string) => {const value=String(get(field)).trim();if(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value)))throw new Error('Ticket counts must be exact nonnegative whole numbers.');return Number(value)}
     const support = hasSupport ? {observedAt:dateValue('supportObservedAt'),reference:get('supportReference'),openTickets:ticketCount('openTickets'),urgentTickets:ticketCount('urgentTickets')} : null
-    const account = parseAccount({id:migrationTarget(source,id),name:get('name'),renewalDate:dateValue('renewalDate'),noticeDays:Number(notice),renewalEvidence:get('renewalEvidence'),support,
+    const account = parseAccount({id:migrationTarget(source,id),name:get('name'),renewalDate:dateValue('renewalDate'),noticeDays:Number(notice),renewalEvidence,support,
      billing:hasInvoice ? {observedAt:dateValue('invoiceObservedAt'),reference:`${source} account ${id}`,currency,totalMinor:money(get('invoiceTotal'),currency),creditsMinor:0,allocatedMinor:0,dueDate:dateValue('invoiceDueDate')} : null})
     const migrationHealth=source==='churnzero'?churnzeroHealth(row,columns,id):undefined
     const migrationJourneys=source==='churnzero'?churnzeroJourneys(row,columns.journeyDefinitions,id):undefined
     const nativeAccount={...account,...(migrationHealth?{migrationHealth}:{}),...(migrationJourneys?{migrationJourneys}:{})}
     const used = new Set(Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value]).map(String)), unmapped = Object.keys(row).filter(key=>!used.has(key))
     return {kind:KIND,sourceId:id,payload:{account:nativeAccount as unknown as Json,unmapped},pointer}
-   } catch (error) { return rejection(`row-${i+1}`,error instanceof Error ? error.message : 'Invalid migration row.',pointer) }
+   } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Invalid migration row.'
+    return rejection(`row-${i+1}`,source === 'planhat' ? `Workbook row ${i+2}: ${reason}` : reason,pointer)
+   }
   })
   if (exportData) {
    for (const [kind,items] of Object.entries(exportData!)) if (kind !== 'accounts') {
