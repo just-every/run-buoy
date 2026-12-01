@@ -376,7 +376,16 @@
       },
       "originFiles": [
         "foundation/template/ONBOARDING.md"
-      ]
+      ],
+      "adapted": {
+        "ONBOARDING.md": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "650b5d1458f6b480cea24f7e57f50972f5e76416228e6e0ea2b1a79089bcd3e4",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/delivery/base/artifact.mjs",

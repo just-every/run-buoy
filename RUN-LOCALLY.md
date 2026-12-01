@@ -72,7 +72,8 @@ setup can stall after the owner is claimed. Check for `Z` in the status column o
 retry in the same checkout with `tini -s -- rer dev --foreground` if Tini is
 available. With the npm fallback above, replace its final `rer dev` with
 `tini -s -- rer dev --foreground`. Keep the foreground launch running while
-you use the app and stop it with `rer dev --stop` from another shell.
+you use the app. From another shell, stop it with `rer dev --stop`, using
+the same npm prefix if `rer` is unavailable on your PATH.
 
 ## Install for a real owner
 
