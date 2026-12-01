@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {importClient} from './import-door-client.mjs'
 import {startWorker} from './worker.mjs'
 
 export async function issuesJourney(){
@@ -165,14 +166,17 @@ export async function issuesJourney(){
   const other=await startWorker({clock:()=>clock})
   try{
    const call=(path,method='GET',body)=>other.request('/api/buoy'+path,{method,body,cookie:other.cookie})
-   await json(await call('/accounts','POST',{id:ids[0],name:'Separate installation',renewalDate:renewals[0],
-    noticeDays:30,renewalEvidence:'Synthetic order form',billing:null,support:null}),201)
+   const door=importClient(other.request,other.cookie)
+   const plan=await door.plan({accounts:[{id:ids[0],name:'Separate installation',renewalDate:renewals[0],
+    noticeDays:30,renewalEvidence:'Synthetic order form',billing:null,support:null}]})
+   await door.apply(plan)
    assert.deepEqual(await json(await call(issuesPath(ids[0]))),[])
    const otherIssue=await json(await call(issuesPath(ids[0]),'POST',{url:issueUrl}),201)
    assert.notEqual(otherIssue.id,issue.id)
    assert.equal(otherIssue.shippedOn,null)
    assert.equal((await call(release(ids[0]),'POST',{shippedOn})).status,404)
    assert.deepEqual((await json(await call('/tasks'))).tasks,[])
+   assert.equal((await door.send('undo',{planId:plan.planId})).status,409,'An open issue link protects the imported account from undo')
   }finally{await other.close()}
  }finally{await app.close()}
 }

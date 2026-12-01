@@ -28,6 +28,11 @@ export async function providerReportingJourney(source,billingFixtureKey){
   assert.equal((await api('/revenue?on=2026-03-31')).accounts.find(a=>a.accountId===id).revenue.arrMinor,90000,'Historical revenue uses the read retained at that date')
   const revenue=(await api('/revenue?on=2026-06-30')).accounts.find(a=>a.accountId===id).revenue
   assert.equal(revenue.arrMinor,198000);assert.equal(revenue.reporting.arrMinor,237600);assert.equal(revenue.reporting.mrrMinor,19800)
+  const issuesPath='/accounts/'+id+'/issues'
+  await api(issuesPath,'POST',{url:'https://tracker.example.test/browse/CS-1900'})
+  const [issue]=await api(issuesPath)
+  assert.deepEqual(issue.totals,[{currency:'EUR',arrMinor:'198000'}],'Linked issues use reviewed provider ARR when no confirmed contract exists')
+  assert.equal(issue.reporting.arrMinor,'237600')
   const report=await api('/revenue/retention?period=quarter&end=2026-06-30'),row=report.rows.find(r=>r.accountId===id)
   assert.deepEqual([row.startMinor,row.endMinor,row.usdStartMinor,row.usdEndConstantMinor,row.usdEndMinor,row.fxMinor],[90000,198000,99000,217800,237600,19800])
   assert.deepEqual(report.usd.nrr,{numeratorMinor:217800,denominatorMinor:99000});assert.deepEqual(report.usd.grr,{numeratorMinor:99000,denominatorMinor:99000})
@@ -37,6 +42,7 @@ export async function providerReportingJourney(source,billingFixtureKey){
   const edited=ratesFixture();edited.rates.find(r=>r.currency==='EUR'&&r.from==='2026-04-01').usdPerUnit='1.25'
   await api('/revenue/rates','POST',{revision:(await api('/revenue/rates')).table.revision,table:edited})
   assert.equal((await api('/revenue?on=2026-06-30')).accounts.find(a=>a.accountId===id).revenue.reporting.arrMinor,247500)
+  assert.equal((await api(issuesPath))[0].reporting.arrMinor,'247500','Issue impact uses the current published rate')
   assert.deepEqual((await api('/billing')).observations[0].document,nativeBefore,'Rate edits preserve every native subscription, invoice and payment amount')
   const current=await api('/audit?action=revenue.rates-published');assert.equal(current.entries.length,2)
   const noRates={name:'Missing source rates',mode:'corporate',rates:[]};await api('/revenue/rates','POST',{revision:(await api('/revenue/rates')).table.revision,table:noRates})

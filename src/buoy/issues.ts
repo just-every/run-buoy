@@ -71,8 +71,8 @@ export async function linkedIssues(db:D1Database,actor:Actor,accountId:string):P
    issue.missingArrCount++
    continue
   }
-  const current=byAccount.get(accountId)?.revenue
-  const provider=current?.sourceKind==='billing'?providerSources.get(accountId):null
+  const revenueAccount=byAccount.get(accountId),current=revenueAccount?.revenue
+  const provider=!revenueAccount?.contract&&current?.sourceKind==='billing'?providerSources.get(accountId):null
   const amounts=provider?providerAmounts(provider,rateTable,on).map(row=>({
    currency:row.currency,arrMinor:row.arr.roundedMinor,usdMinor:row.reporting.arrMinor,
   })):current?.currency&&current.arrMinor!==null?[{
