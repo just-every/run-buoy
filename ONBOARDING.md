@@ -94,7 +94,8 @@ provider delivery or hosted acceptance.
    and accent. Set `purpose` for the Accounts first-use checklist, `footer` for
    the signed-in footer and `tagline` for public run-site metadata in
    `src/buoy/customization.json`.
-   `{deployment}` interpolates the application name in the purpose and footer.
+   The required `{deployment}` in `purpose` expands to the application name.
+   The footer may use the same placeholder.
    The public run site has additional Buoy-specific landing copy and guides in
    `src/site/` and `docs/`. The mark is in `public/brand/`.
 2. **Add an account category.** As owner or admin, choose **Fields → Create

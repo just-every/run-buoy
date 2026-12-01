@@ -100,7 +100,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "7cd5e1b7b4b2f09d6b818ca9e81dab9c5d72caf20dda164097be1a971bed86c3",
+      "sha256": "bc5418d0a731c0454f92217434c9e09cd602606d7cee6a5d980d9a640975a3d7",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -704,7 +704,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "018f9647d597ef2c12a3d6f1eb2eb8bb7eb58820d7057bc8ae0a76ecda38c82b",
+      "sha256": "fa89bf50159bec375c03e4cc6f410739142dc514c8ab5f1840b033c0246c4de5",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -2812,7 +2812,7 @@
       "executable": false
     },
     "src/buoy/ui/work.ts": {
-      "sha256": "1fca72480934149d78daa8ebfc39bb691589f3a9e962d1e67a3f643ec56a4508",
+      "sha256": "d1cdfba83688a1a9c5c02d2714aa39e02334098965d59a087af1de12198bdd4d",
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {

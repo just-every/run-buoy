@@ -2,7 +2,6 @@ import { accountForm } from './account-form';
 import { button, date, disclosure, escape, field, form, hidden, money, pathId, personSelect, section, titleLine, valueOf } from './html';
 import { axisFor, quarters, runway } from './runway';
 import { canManage, personName, type Account, type Fields, type State } from './types';
-import { deploymentLine } from '../../base/identity';
 import { identity } from '../../identity';
 
 export interface View { head: string; body: string; style?: string }
@@ -32,7 +31,8 @@ export function workPage(state: State, values: Fields | undefined, open: string 
     [`<a href="${href('#prepare-decision')}">Prepare a renewal decision for approval</a>`, state.decisions.length ? 'approved decision recorded' : 'still needed', state.decisions.length > 0],
   ];
   const checklist = `<ol class="checklist">${steps.map(([step, note, done]) => `<li${done ? ' class="done"' : ''}>${step}${note ? ` <span class="step-note">— ${note}</span>` : ''}</li>`).join('')}</ol>`;
-  const intro = `<section class="panel introduction" id="first-use"><div class="intro-head"><h2>First use</h2><a href="/app?intro=hidden">Hide this checklist</a></div><p>${escape(deploymentLine(identity))} Health describes the recorded evidence; it is not a churn prediction.</p>${checklist}</section>`;
+  const purpose = identity.purpose.replaceAll('{deployment}', () => identity.deployment);
+  const intro = `<section class="panel introduction" id="first-use"><div class="intro-head"><h2>First use</h2><a href="/app?intro=hidden">Hide this checklist</a></div><p>${escape(purpose)} Health describes the recorded evidence; it is not a churn prediction.</p>${checklist}</section>`;
   const empty = `<div class="rw-empty"><img src="/brand/mark.svg" alt="" width="56" height="56"><p><strong>No accounts yet.</strong> ${manage ? 'Create an account or import your existing source records to begin.' : 'Your owner or administrator adds accounts and their source records.'}</p>${manage ? '<div class="rw-actions"><a class="button" href="#create-account">Create account</a><a class="button secondary" href="/app/imports">Import accounts</a></div>' : ''}</div>`;
   const view = runway(state, state.accounts, today, open, '/app', empty);
   const create = manage
