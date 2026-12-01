@@ -7,7 +7,7 @@ const suites={
  plans:['test:plans','test:plans-browser'],
  permissions:['test:roles','test:roles-browser','test:billing'],
  http:['test:ai','test:migrate','test:site','test:flows:core','test:governance','test:connections','test:email-link'],
- records:['test:records'],
+ records:['test:records','test:fields'],
  volume:['test:volume'],
  'ai-browser':['test:ai-browser'],
  'reporting-browser':['test:reviews-browser','test:dashboards-browser'],

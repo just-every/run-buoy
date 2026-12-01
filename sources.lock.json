@@ -788,7 +788,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "d86595a335ead9fb20063d8032534b600461970f2cad7a5a396289e40c97ce2e",
+      "sha256": "c4240b8c70c7910d74fe1fe4b547bf2a70b36d56cac89b9f7bfb00b49475da9d",
       "executable": false
     },
     "public/fonts/inter/inter-latin-ext-opsz-normal.woff2": {
@@ -864,7 +864,7 @@
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "3a859efca38220b5a2b9234c8fb4b2245276aa9092e68041d7d63681ce952f97",
+      "sha256": "4d67953482fd410f11af28e5539dd3e60fbd52b6b23a3c85955f426f8c19154f",
       "executable": false
     },
     "RULINGS.md": {
@@ -1600,7 +1600,7 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "919708a8b8e39993901c59abb62dc3ea0000adbb4c5c53aed4158d6cb966ad93",
+      "sha256": "f0f71485d3d2f832f64e11525009fe8c3e1dad2d2048ced638865394f46f74c1",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
@@ -5388,7 +5388,7 @@
       "executable": false
     },
     "tests/field-journey.mjs": {
-      "sha256": "0017b66c3e3dd8ea500951e9d49939e80a593494e7e9fee9c1f7d604d21fb0df",
+      "sha256": "23ae483f0e2c0a26a22cd497602e7e124f7e8319c4b07d54bab8ec80df2bb0f5",
       "executable": false
     },
     "tests/fields-browser.mjs": {

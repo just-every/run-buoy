@@ -232,7 +232,7 @@ html.rer-themed .rer-brand::before { width: 38px; height: 38px; }
 html.rer-themed .brand { margin-bottom: 32px; }
 html.rer-themed main > p { text-align: center; color: var(--buoy-body); }
 html.rer-themed button { border-radius: 999px; font-weight: 650; }
-html.rer-themed button:hover { filter: brightness(1.12); }
+html.rer-themed button:hover { box-shadow: 0 2px 7px rgba(36, 48, 75, 0.25); }
 html.rer-themed label { font-weight: 550; color: var(--buoy-ink); font-size: 13px; }
 html.rer-themed input:not([type=checkbox]):not([type=hidden]) { min-height: 44px; border: 1px solid var(--buoy-field-line); border-radius: 10px; background: #fff; color: var(--buoy-ink); font: 400 15px/1.4 var(--buoy-font); transition: border-color .15s, box-shadow .15s; }
 html.rer-themed input:not([type=checkbox]):not([type=hidden]):hover { border-color: #bfc3cf; }

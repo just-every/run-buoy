@@ -118,7 +118,10 @@ export async function fieldJourney({call,json,request,cookie,member,account,sign
  }
  assert.deepEqual(await read(), state, 'Invalid initial values leave accounts and field history unchanged.')
  const customFields = {plan: 'Starter', seats_used: 12, seats_purchased: 24}
+ assert.equal((await request('/api/buoy/accounts', {method: 'POST', body: {...initial, customFields}})).status, 401)
  assert.equal((await call('/accounts', 'POST', {...initial, customFields}, {cookie: member})).status, 403)
+ assert.equal((await call('/accounts', 'POST', {...initial, customFields}, {headers: {origin: 'https://foreign.invalid'}})).status, 403)
+ assert.deepEqual(await read(), state, 'Refused initial values leave accounts and field history unchanged.')
  const created = await json(await call('/accounts', 'POST', {...initial, customFields}), 201)
  const fieldsAfterCreate = await read()
  const entry = fieldsAfterCreate.accounts.find(a => a.id === created.id)
@@ -129,6 +132,7 @@ export async function fieldJourney({call,json,request,cookie,member,account,sign
   && h.oldValue === null && h.newValue === 'Starter' && h.source === 'Account creation'))
  const search = await json(await call('/search?q=Starter'))
  assert.ok(search.results.some(r => r.kind === 'account' && r.id === created.id))
+ assert.equal((await call('/accounts', 'POST', {...initial, name: 'Duplicate account', customFields: {plan: 'Enterprise'}})).status, 409)
  assert.equal((await call('/accounts/' + created.id, 'PUT', {...initial, revision: created.revision, customFields})).status, 400)
  assert.deepEqual(await read(), fieldsAfterCreate)
 }
