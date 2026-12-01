@@ -41,6 +41,8 @@ jobs:
           fetch-depth: 2
       - name: Check reusable workflow permissions
         run: node scripts/verify-ci.mjs --check-workflows
+      - name: Check test budget
+        run: node scripts/verify-test-budget.mjs
       - name: Look up complete nightly marker
         id: nightly
         if: ${{ github.event_name == 'schedule' || inputs.tier == 'nightly' }}

@@ -14,3 +14,6 @@ rer verify
 ```
 
 The carried-done assertion audit is in [DONE-AUDIT.md](contract/DONE-AUDIT.md). Verify runs the product suites on the exact candidate commit; a historical receipt does not establish a later commit.
+
+Run `node scripts/verify-test-budget.mjs` to check the 200-test cap using the same counter as CI.
+It counts Node test and subtest declarations once per file, plus one journey per standalone test script invocation in the Verify plan.
