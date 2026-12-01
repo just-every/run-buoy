@@ -11,6 +11,11 @@ export async function receipt(db:D1Database,sourceId:string,userId:string,groupI
  const existing=await stmt(db,'SELECT id FROM buoy_usage_events WHERE source_id=? AND message_id=?',sourceId,messageId).first()
  const stamp=now(),eventId=id(),deliveryId=m?text(input.deliveryId,'Delivery ID',200):null
  const statements=[credentialGuard,mappingGuard,erasureGuard]
+ if(m&&campaign.journey&&existing){
+  // A replay can outlive its reservation, but still belongs to its original audience.
+  statements.push(guard(db,`EXISTS(SELECT 1 FROM buoy_inapp_deliveries WHERE id=? AND campaign_id=? AND source_id=?
+   AND claim_key=? AND person_id=? AND account_id=?)`,deliveryId,campaignId,sourceId,m.claimKey,m.personId,m.accountId))
+ }
  if(m&&!existing){
   statements.push(guard(db,`EXISTS(SELECT 1 FROM buoy_inapp_deliveries d JOIN buoy_inapp_campaigns c ON c.id=d.campaign_id JOIN buoy_segment_entries se ON se.segment_id=c.segment_id AND se.account_id=d.account_id AND se.exited_at IS NULL WHERE d.id=? AND d.campaign_id=? AND d.source_id=? AND d.claim_key=? AND d.person_id=? AND d.account_id=? AND c.enabled=1
    AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_inapp_journey_runs run JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=run.campaign_id WHERE run.campaign_id=d.campaign_id

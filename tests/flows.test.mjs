@@ -19,6 +19,7 @@ import {eraseJourney} from './erase-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
 import {inappJourney} from './inapp-journey.mjs'
 import {lifecycleJourney} from './lifecycle-journey.mjs'
+import {lifecycleVolume} from './lifecycle-volume.mjs'
 import {customerPeopleJourney} from './customer-people-journey.mjs'
 import {usageJourney} from './usage-journey.mjs'
 import {fieldJourney} from './field-journey.mjs'
@@ -35,6 +36,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 const today=new Date().toISOString().slice(0,10)
 const account=(id='harbour')=>({id,name:'Harbour Software',renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Signed order form section 4, approved by customer',billing:{observedAt:today,reference:'Nectar invoice INV-1042',currency:'AUD',totalMinor:120000,creditsMinor:10000,allocatedMinor:20000,dueDate:'2026-01-01'},support:{observedAt:today,reference:'Support case CS-42',openTickets:3,urgentTickets:1}})
 test('Buoy public JOURNEY-001 lifecycle journeys through the product relay',lifecycleJourney)
+test('Buoy public JOURNEY-001 lifecycle journey across 500 users',lifecycleVolume)
 test('Buoy public HTTP jobs and trust boundaries',async t=>{
  const worker=await startWorker(), {cookie,signIn,scheduled}=worker, seen=[]
  const request=(path,options={})=>{seen.push([options.method??'GET',path.split('?')[0]]);return worker.request(path,options)}

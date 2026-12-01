@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "57ca271e3616f5edb62a7cbb369dc94ff8d3137bbd5a624f2cbf28167c1b5593",
+      "sha256": "5d7861af3c8908f33b9988072a20ad055a684ed45d7b6fa75ceb10a19be1217a",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0a723f58a10537c7215a51f8b7eac4533b41420c3fe82c9a0fdb6f4e9a9a4f34",
+      "sha256": "a33172688380449d0785da1334a5d62878a8a2662acddb3628f6e82421f72ab7",
       "executable": false
     },
     "DEMO.md": {
@@ -685,6 +685,10 @@
     },
     "migrations/core/0082_buoy_inapp_journeys.sql": {
       "sha256": "36be286b7452f122adbb74a3ed06815f8e140381be7e50e0305a01b431cbd88a",
+      "executable": false
+    },
+    "migrations/core/0083_buoy_inapp_journey_authority.sql": {
+      "sha256": "9996261460556d87413e3f4300415be7f2d048e10d488d232e27c87a727c8d5e",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2108,7 +2112,7 @@
       "executable": false
     },
     "src/buoy/inapp/receipts.ts": {
-      "sha256": "0de00c9b4517bd03fad41697c840b452fb0c2e0e48039149c75901f2ce3fa19f",
+      "sha256": "7a44f8823b986c93b3fed67e14a538523bd5f77e466603992e64c515cba87e87",
       "executable": false
     },
     "src/buoy/integration/index.ts": {
@@ -5396,7 +5400,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "d30fffee5c6d5d23239dfac9a9232f49c793a483a51bf7d29bfbfe3b69035f28",
+      "sha256": "2c41266098e494a9d581531592d6140f0706929db2b82cee97c89ece2fe66bbd",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
@@ -5468,7 +5472,7 @@
       "executable": false
     },
     "tests/lifecycle-journey.mjs": {
-      "sha256": "e8b495de1e3d25e449a0d37b8517dc547fe86054fc6e7e56828e976731e6a09d",
+      "sha256": "974114dc40103be0af167e114dcc9eba10aeaa50675d5d603b93b42501f5cd8c",
       "executable": false
     },
     "tests/mail-runtime.mjs": {
@@ -5564,7 +5568,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "6452b7c04694a1916c9be868cdc4c3b01bd5ad9924af3a63d6fe19e02b513424",
+      "sha256": "dae0260d51122a4a4f3e7a0f29ad1f9a7cbeaf567f592e52690f4a2237ee1f3b",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

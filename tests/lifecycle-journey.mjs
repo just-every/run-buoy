@@ -96,6 +96,8 @@ export async function lifecycleJourney() {
   }
   assert.equal((await post(inappRelay,'churn',{action:'receipt',campaignId:id,deliveryId:guides[0].deliveryId,kind:'view',messageId:'foreign-account-view'})).status,409)
   assert.equal((await receipt('view','journey-view')).accepted,1)
+  assert.equal((await post(inappRelay,'churn',{action:'receipt',campaignId:id,deliveryId:guides[0].deliveryId,kind:'view',messageId:'journey-view'})).status,409)
+  assert.equal((await receipt('view','journey-view')).duplicates,1)
   assert.equal((await receipt('view','journey-view-retry')).duplicates,1)
   assert.equal((await receipt('completion','journey-completion')).accepted,1)
   assert.equal((await receipt('dismissal','journey-conflicting-completion')).duplicates,1)
