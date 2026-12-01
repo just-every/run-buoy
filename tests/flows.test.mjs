@@ -652,6 +652,7 @@ test('USAGE-001 receiver credentials, relay-only intake and reviewed user/accoun
 test('TEAM-001 300-account rules, capacity, book handover, open work, notes and rebalance',async()=>isolatedJourney(teamJourney))
 
 test('SURVEY-001 local NPS invites, one-time replies and detractor follow-up',npsInvitationJourney)
+test('SIGNAL-001 confirmed champion departure alerts the CSM and enrolls one playbook',async()=>{const {championDepartureJourney}=await import('./champion-departure-journey.mjs');await championDepartureJourney()})
 test('PLAY-001 PLAY-003 durable multi-step work and manual external failure recovery',playJourney)
 
 test('PLAY-001 typed enrollment triggers and observed usage recovery',playTriggerJourney)

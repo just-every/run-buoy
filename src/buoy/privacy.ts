@@ -5,6 +5,7 @@ import {date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from
 import {auditRecord} from './audit-records'
 import {erasedIdentity,privacyFingerprint,replayKey} from './privacy/replay'
 import {discover} from './privacy/discovery'
+import {DEPARTURE_HISTORY_JOIN} from './notify'
 
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
 const usageOwner = (event: string) => `COALESCE(
@@ -41,6 +42,9 @@ const stores:readonly (readonly [key:string,table:string,filter:string,extra?:st
  ['declaredHolders','buoy_customer_holders','person_id=?'],
  ['stakeholderRoles','buoy_stakeholder_roles','person_id=?'],
  ['stakeholderHistory','buoy_hierarchy_history','id IN(SELECT history_id FROM buoy_hierarchy_history_people WHERE person_id=?)'],
+ ['championDepartureDismissals','buoy_champion_departure_dismissals',`notice_id IN(
+  SELECT n.id FROM buoy_inbox n ${DEPARTURE_HISTORY_JOIN}
+  JOIN buoy_hierarchy_history_people p ON p.history_id=h.id WHERE p.person_id=?)`],
  ['savedViews','buoy_workspace_views','id IN(SELECT view_id FROM buoy_workspace_view_people WHERE person_id=?)'],
  ['usageSources','buoy_usage_sources',`EXISTS(SELECT 1 FROM (SELECT ? AS personId) request WHERE t.id IN(
   SELECT source_id FROM buoy_usage_mappings WHERE person_id=request.personId

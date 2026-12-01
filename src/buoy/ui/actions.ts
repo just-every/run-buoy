@@ -96,6 +96,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     },'PUT');
     return {redirect:path+'#custom-object-record-'+saved.id,message:'Custom object record saved.',saved:customRecordFormId(definition.id,fields.recordId)};
   }
+  if(accountId&&action==='champion-departure'){
+    const confirmation=await send<{id:string}>(accountPath+'/champion-departures',{operationKey:fields.operationKey,revision:fields.revision,personId:fields.personId,playbookId:fields.playbookId,evidence:fields.evidence});
+    return {redirect:path+'#champion-departure-'+encodeURIComponent(confirmation.id),message:'Champion departure confirmed.',saved:'champion-departure'};
+  }
   if(path==='/app/reviews') {
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};
     let result:{id:string}|undefined;

@@ -3,8 +3,16 @@ import { authority, commit, guard, id, insist, now, stmt, text, type Actor } fro
 import { notifications } from './reminders'
 import { accountHealth } from './sentiment'
 import type { Account } from './health'
+import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './roles/access'
+import {dismissalInput} from './signal-dismissal'
 
 export const NOTICE_TYPES = ['mention', 'assignment', 'signal', 'approval'] as const
+export const DEPARTURE_HISTORY_JOIN = `JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%'
+ AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id
+ AND json_type(h.new_value,'$.championDeparture')='object'`
+export const DEPARTURE_DISMISSAL_JOIN = 'LEFT JOIN buoy_champion_departure_dismissals cd ON cd.notice_id=n.id'
+const departureDismissal = "CASE WHEN cd.notice_id IS NOT NULL THEN json_object('reason',cd.reason,'until',cd.until,'createdAt',cd.created_at) END"
+const parseDismissal = <T extends {dismissal:string|null}>(row:T) => ({...row,dismissal:row.dismissal?JSON.parse(row.dismissal) as ReturnType<typeof dismissalInput>:null})
 export type NoticeType = typeof NOTICE_TYPES[number]
 export type Preferences = {frequency: 'off' | 'daily' | 'weekly'; modes: Record<NoticeType, 'immediate' | 'digest' | 'none'>; bookCursor: number}
 export const personal = (actor: Actor) => insist(actor.kind === 'person', 'Notifications belong to the signed-in person.', 403)
@@ -23,10 +31,74 @@ export async function setPreferences(db: D1Database, actor: Actor, input: Record
 }
 export async function inbox(db: D1Database, actor: Actor) {
  personal(actor)
- const {results} = await stmt(db, `SELECT n.id,n.type,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,e.id AS expansionId,CASE WHEN d.rule_id IS NULL THEN NULL ELSE json_object('reason',d.reason,'until',d.until,'createdAt',d.created_at) END AS dismissal FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id LEFT JOIN buoy_account_owners o ON o.account_id=n.account_id LEFT JOIN buoy_expansions e ON e.notice_id=n.id AND (o.owner_id=n.person_id OR ? IN ('owner','admin')) LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id WHERE n.person_id=? ORDER BY n.created_at DESC,n.id`, actor.role, actor.id).all()
+ const {results} = await stmt(db, `SELECT n.id,n.type,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,h.id AS departureId,e.id AS expansionId,
+  COALESCE(${departureDismissal},CASE WHEN d.rule_id IS NOT NULL THEN json_object('reason',d.reason,'until',d.until,'createdAt',d.created_at) END) AS dismissal
+  FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id
+  LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
+  LEFT JOIN buoy_account_owners o ON o.account_id=n.account_id
+  LEFT JOIN buoy_expansions e ON e.notice_id=n.id AND (o.owner_id=n.person_id OR ? IN ('owner','admin'))
+  LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id
+  LEFT ${DEPARTURE_HISTORY_JOIN}
+  ${DEPARTURE_DISMISSAL_JOIN}
+  WHERE n.person_id=? AND (n.source NOT LIKE 'champion-departure:%' OR h.id IS NOT NULL) ORDER BY n.created_at DESC,n.id`, actor.role, actor.id).all<Record<string,unknown>&{dismissal:string|null}>()
  const billingSources=await billingAccountSignals(db)
  const sourceNotices=(await stmt(db,"SELECT n.id,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,c.name AS connectionName,n.connection_id AS connectionId FROM buoy_connection_notices n JOIN buoy_connections c ON c.id=n.connection_id JOIN oa_operators o ON o.id=n.person_id WHERE n.person_id=? AND o.status='active' AND o.role IN ('owner','admin') ORDER BY n.created_at DESC,n.id",actor.id).all()).results
- return {sourceNotices,items: results.map(row=>({...row,sourceConfidence:row.type==='signal'?billingSources.get(String(row.accountId))?.reason??null:null,dismissal:typeof row.dismissal==='string'?JSON.parse(row.dismissal):null})), reminders: await notifications(db, actor), preferences: await preferences(db, actor.id), digests: (await stmt(db, 'SELECT id,period,frequency,email FROM buoy_digests WHERE person_id=? ORDER BY created_at DESC', actor.id).all()).results}
+ return {sourceNotices,items: results.map(row=>({...parseDismissal(row),sourceConfidence:row.type==='signal'&&!row.departureId?billingSources.get(String(row.accountId))?.reason??null:null})), reminders: await notifications(db, actor), preferences: await preferences(db, actor.id), digests: (await stmt(db, 'SELECT id,period,frequency,email FROM buoy_digests WHERE person_id=? ORDER BY created_at DESC', actor.id).all()).results}
+}
+type DepartureNotice={id:string;departureId:string;accountId:string;accountName:string;createdAt:string;dismissal:string|null}
+export async function departureInbox(db:D1Database,actor:Actor,access:RoleAccess){
+ const scope=await scopeImage(db),ids=JSON.stringify(readableIds(scope.value,actor,access))
+ const [,,result]=await db.batch<DepartureNotice>([
+  roleFence(db,actor,access),scopeFence(db,scope),
+  stmt(db,`SELECT n.id,h.id AS departureId,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,n.created_at AS createdAt,${departureDismissal} AS dismissal
+   FROM buoy_inbox n ${DEPARTURE_HISTORY_JOIN} JOIN buoy_accounts a ON a.id=n.account_id ${DEPARTURE_DISMISSAL_JOIN}
+   WHERE n.person_id=? AND n.account_id IN(SELECT value FROM json_each(?)) ORDER BY n.created_at DESC,n.id`,actor.id,ids),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ return {items:result.results.map(parseDismissal)}
+}
+const departureNoticeIdentity = `SELECT n.account_id AS accountId
+ FROM buoy_inbox n ${DEPARTURE_HISTORY_JOIN} WHERE n.id=? AND n.person_id=?`
+export async function dismissDepartureAlert(db:D1Database,actor:Actor,noticeId:string,input:Record<string,unknown>,profile?:RoleAccess){
+ personal(actor)
+ const notice=await stmt(db,departureNoticeIdentity,noticeId,actor.id).first<{accountId:string}>()
+ if(!notice)return null
+ const access=profile??await roleAccess(db,actor),scope=await scopeImage(db)
+ insist(readableIds(scope.value,actor,access).includes(notice.accountId),'Departure alert not found.',404)
+ const dismissal=dismissalInput(input)
+ await commit(db,actor,notice.accountId,'signal.dismissed',[
+  roleFence(db,actor,access),scopeFence(db,scope),
+  guard(db,`EXISTS(${departureNoticeIdentity} AND n.account_id=?)`,noticeId,actor.id,notice.accountId),
+  stmt(db,`INSERT INTO buoy_champion_departure_dismissals(notice_id,reason,until,created_at) VALUES(?,?,?,?)
+   ON CONFLICT(notice_id) DO UPDATE SET reason=excluded.reason,until=excluded.until,created_at=excluded.created_at`,noticeId,dismissal.reason,dismissal.until,dismissal.createdAt),
+ ])
+ return {id:noticeId,dismissal}
+}
+export async function departureEvidence(db:D1Database,actor:Actor,accountId:string,departureId:string){
+ personal(actor)
+ const access=await roleAccess(db,actor),scope=await scopeImage(db)
+ insist(readableIds(scope.value,actor,access).includes(accountId),'Account not found.',404)
+ const account=scope.value.accounts.find(row=>row.id===accountId)!
+ // Free-text evidence can contain commercial information. A recipient with
+ // narrower field access can still read the confirmation and its timestamp.
+ const showEvidence=commercialFor(access,actor,account.ownerId)==='full'
+ const [,,evidence]=await db.batch<{id:string;recordedAt:string;evidence:string|null}>([
+  roleFence(db,actor,access),scopeFence(db,scope),
+  stmt(db,`SELECT h.id,h.recorded_at AS recordedAt,CASE WHEN ? THEN h.source END AS evidence
+   FROM buoy_inbox n ${DEPARTURE_HISTORY_JOIN} WHERE n.person_id=? AND n.account_id=? AND h.id=?`,
+  Number(showEvidence),actor.id,accountId,departureId),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const result=evidence.results[0]
+ insist(result,'Departure evidence not found.',404)
+ return result
+}
+export function championDepartureNotice(db:D1Database,accountId:string,csmId:string,departureId:string,at:string){
+ return [
+  guard(db,`EXISTS(SELECT 1 FROM buoy_account_owners a JOIN oa_operators o ON o.id=a.owner_id AND o.status='active' WHERE a.account_id=? AND a.owner_id=?)`,accountId,csmId),
+  stmt(db,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at,email)
+   VALUES(?,?,?,'signal',?,'Champion departure confirmed','Review the account evidence. A follow-up playbook has started.',?,'none')`,id(),csmId,accountId,'champion-departure:'+departureId,at),
+ ]
 }
 export async function markRead(db: D1Database, actor: Actor, noticeId: string) {
  personal(actor)

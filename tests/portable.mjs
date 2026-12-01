@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import {mock} from 'node:test'
 import {randomUUID,createHmac,createHash} from 'node:crypto'
 import { cp, mkdtemp, rm, symlink, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { startWorker } from './worker.mjs'
@@ -194,6 +194,19 @@ try{
  const surveyBeforeRecord=await call('/surveys/responses','POST',{accountId,personId:usagePerson.id,surveyName:'Portable relationship review',kind:'nps',value:9,observedAt:new Date(Date.now()-1000).toISOString(),reference:'Received customer survey export',sourceResponseId:'synthetic-buoy-portable-survey',accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision});
  const contractBefore=await call('/accounts/'+accountId+'/contract','POST',{revision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,contract:{currency:'USD',contractStart:'2026-01-01',contractEnd:'2027-12-31',lines:[{product:'Portable recurring workspace',quantity:20,amountMinor:6000000,frequency:'annual',entitlements:'20 reporting workspace seats'}],source:{reference:'Confirmed portable customer contract',confirmedOn:new Date().toISOString().slice(0,10)}}});
  const recordIds=await seedRecordPortability(call,fixture.accounts[0],usagePerson.id);
+ const champion=await call('/customer-people','POST',{kind:'contact',name:'Portable champion',accountIds:[accountId],source:'Portable stakeholder register'})
+ const hierarchyPath='/accounts/'+accountId+'/hierarchy',departurePath='/accounts/'+accountId+'/champion-departures'
+ const organization=await call(hierarchyPath)
+ const stakeholders=organization.stakeholders.filter(p=>p.roles.length).map(p=>({personId:p.id,roles:p.roles}))
+ await call(hierarchyPath,'PUT',{revision:organization.account.revision,parentId:organization.link.parentId,kind:organization.link.kind,
+  accountExecutiveId:organization.staff.accountExecutiveId,executiveSponsorId:organization.staff.executiveSponsorId,supportOwnerId:organization.staff.supportOwnerId,
+  stakeholders:[...stakeholders,{personId:champion.id,roles:['champion']}],source:'Portable stakeholder register'})
+ const departureBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable departure follow-up',steps:[{id:'review',kind:'approval',title:'Review successor outreach'}]})})
+ const departureEvidence='Customer confirmed departure in the portable handover'
+ const departure=await call(departurePath,'POST',{operationKey:randomUUID(),revision:(await call(hierarchyPath)).account.revision,personId:champion.id,playbookId:departureBook.id,evidence:departureEvidence})
+ const departureNotice=(await call('/notifications')).items.find(item=>item.departureId===departure.id)
+ const departureDismissal={reason:'Successor outreach is scheduled.',until:new Date(Date.now()+86400000).toISOString()}
+ await call('/notifications/'+departureNotice.id+'/dismiss','POST',departureDismissal)
  const webhookBook=await call('/playbooks','POST',{config:{name:'Portable webhook authority boundary',ownerId:(await call('/state')).operator.id,enabled:true,reentryDays:30,failureThreshold:3,trigger:{kind:'webhook'},entry:null,exit:null,steps:[{id:'review',kind:'approval',title:'Review portable webhook enrollment'}]}});
  const webhookKey=await call('/playbooks/'+webhookBook.id+'/credentials','POST',{accountIds:[accountId]});
  const webhookIntake=()=>intake('/api/buoy/playbooks/intake/'+webhookBook.id,{accountId,operationKey:'synthetic-buoy-1760'},webhookKey.secret);
@@ -344,6 +357,13 @@ try{
   'buoy_custom_object_history','buoy_custom_object_history','buoy_custom_object_records','buoy_custom_objects',
  ],'Archive retains the definition, active record and both revisions, and removes erased object custody')
  assert.ok(!customObjectRows.some(item=>JSON.stringify(item.row).includes(erasedObject.id)))
+ const departureRows=[
+  ['buoy_hierarchy_history','id',departure.id],
+  ['buoy_inbox','id',departureNotice.id],
+  ['buoy_champion_departure_dismissals','notice_id',departureNotice.id],
+  ['buoy_playbook_runs','id',departure.runId],
+ ].map(([table,key,value])=>({table,key,value,row:archiveRows.find(item=>item.table===table&&item.row[key]===value)?.row}))
+ assert.ok(departureRows.every(record=>record.row),'The archive keeps the departure, inbox receipt, dismissal and run')
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -406,6 +426,19 @@ try{
  const bytes=await readFile(archive);bytes[Math.floor(bytes.length/2)]^=1
  const damaged=join(parent,'damaged.rer');await writeFile(damaged,bytes)
  await command(broken,['import','--input',damaged,'--yes'],1)
+ // Compare the restored rows before any application requests can advance the run.
+ const departureQueries=departureRows.map(({table,key,value})=>{
+  assert.match(value,/^[a-f0-9-]{36}$/)
+  return `SELECT * FROM ${table} WHERE ${key}='${value}'`
+ }).join('; ')
+ const restoredDeparture=JSON.parse(execFileSync(process.execPath,[
+  join(root,'node_modules/wrangler/bin/wrangler.js'),'d1','execute','DB','--local',
+  '--config',join(destination,'dist/server/wrangler.json'),'--persist-to',join(destination,'.wrangler/state'),
+  '--json','--command',departureQueries,
+ ],{cwd:destination,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}}))
+ departureRows.forEach(({row,table},index)=>{
+  assert.deepEqual(restoredDeparture[index].results,[row],'Departure archive fields restore in '+table)
+ })
  const bootstrapStarted=wallNow()
  running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
@@ -479,6 +512,7 @@ try{
  assert.deepEqual(after.proposals,before.proposals)
  assert.deepEqual(after.decisions,before.decisions)
  assert.notEqual(after.operator.id,before.operator.id,'RESTORE-001 establishes a fresh owner, not the original native operator');
+ assert.equal((await running.request('/api/buoy'+departurePath+'/'+departure.id,{cookie:running.cookie})).status,404,'A restore does not grant the source recipient’s private evidence link to the fresh owner')
  assert.equal((await call('/notifications')).items.filter(i=>i.title===portableMeasure.name).length,0,'NOTIFY-001 ADOPT-001 a fresh owner cannot read the old recipient’s private inbox');
  await call('/accounts/'+accountId+'/owner','PUT',{ownerId:after.operator.id,note:'Fresh owner explicitly takes over restored adoption follow-up'});
  const freshAlerts=(await call('/notifications')).items.filter(i=>i.title===portableMeasure.name);

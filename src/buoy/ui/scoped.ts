@@ -16,7 +16,9 @@ import type {ScopedWorkspaceHome} from '../roles/workspace'
 import {scopedWorkspacePage} from './scoped-workspace'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
-import {escape,section} from './html'
+import {date,escape,pathId,section} from './html'
+import type {departureEvidence,departureInbox} from '../notify'
+import {departureInboxPage} from './notifications'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -33,9 +35,9 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
- if(path==='/app/expansions'||path==='/app/notifications'){
-  const pipeline=path==='/app/expansions',title=pipeline?'Expansion pipeline':'Notifications'
-  if(pipeline&&request.method==='POST'){
+ if(path==='/app/expansions'){
+  const title='Expansion pipeline'
+  if(request.method==='POST'){
    try{
     if(Number(request.headers.get('content-length')??0)>1_048_576)throw new ApiError('This form is too large.',413)
     fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
@@ -54,13 +56,33 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   try{
    const data=await apiCall<ExpansionState>(api,request,'/api/buoy/expansions')
    const id=fields?.expansionId??url.searchParams.get('opportunity')??undefined
-   if(status===200&&pipeline&&id&&!data.records.some(record=>record.id===id))status=404
-   body=pipeline?expansionsPage(data,true,fields,id):scopedExpansionInbox(data)
+   if(status===200&&id&&!data.records.some(record=>record.id===id))status=404
+   body=expansionsPage(data,true,fields,id)
   }catch(caught){
    status=caught instanceof ApiError?caught.status:503
    body=section('Expansion access unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload and try again.')+'</p>')
   }
-  const response=await shell({title,body,state,current:path,status,error,success:pipeline&&url.searchParams.get('success')==='1'?'Expansion opportunity saved.':undefined})
+  const response=await shell({title,body,state,current:path,status,error,success:url.searchParams.get('success')==='1'?'Expansion opportunity saved.':undefined})
+  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
+ }
+ if(path==='/app/notifications'){
+  let fields:Fields|undefined
+  try{
+   if(request.method==='POST'){
+    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
+    if(fields.action!=='notification-dismiss')throw new ApiError('This alert action is unavailable.',403)
+    const result=await mutate(api,request,path,fields)
+    return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
+   }
+   if(!['GET','HEAD'].includes(request.method))throw new ApiError('This alert action is unavailable.',403)
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The alert could not be dismissed.'}
+  try{body=departureInboxPage(await apiCall<Awaited<ReturnType<typeof departureInbox>>>(api,request,'/api/buoy/notifications'),fields)}
+  catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Departure alerts unavailable','<p>Reload the inbox to try again.</p>')}
+  if(state.accounts.some(account=>account.commercialAccess==='full')){
+   try{body+=scopedExpansionInbox(await apiCall<ExpansionState>(api,request,'/api/buoy/expansions'))}
+   catch(caught){if(!(caught instanceof ApiError&&caught.status===403))body+=section('Expansion alerts unavailable','<p>Reload the inbox to try again.</p>')}
+  }
+  const response=await shell({title:'Inbox',body,state,current:path,status,error})
   return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
  }
  const accountForm=request.method==='POST'&&selected?await request.clone().formData().catch(()=>null):null
@@ -158,6 +180,16 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   }catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
  if(selected&&['GET','HEAD'].includes(request.method)){
+  const departureId=url.searchParams.get('departure')
+  if(departureId){
+   try{
+    const record=await apiCall<Awaited<ReturnType<typeof departureEvidence>>>(api,request,'/api/buoy/accounts/'+pathId(accountId)+'/champion-departures/'+pathId(departureId))
+    body+=section('Champion departure confirmed','<p>Recorded '+date(record.recordedAt)+'</p>'+(record.evidence?'<p>Evidence: '+escape(record.evidence)+'</p>':''),'champion-departure-'+record.id)
+   }catch(caught){
+    status=caught instanceof ApiError?caught.status:503
+    body+=section('Departure evidence unavailable','<p>This confirmation is unavailable in your current account scope.</p>')
+   }
+  }
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
  if(selected&&(['GET','HEAD'].includes(request.method)||customRecordPost)){
