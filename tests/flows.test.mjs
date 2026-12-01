@@ -14,7 +14,7 @@ import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playCh
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {forecastJourney} from './forecast-journey.mjs'
-import {renewalJourney} from './renewal-journey.mjs'
+import {renewalJourney,renewalPaperworkJourney} from './renewal-journey.mjs'
 import {eraseJourney} from './erase-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
 import {inappJourney} from './inapp-journey.mjs'
@@ -602,6 +602,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 })
 
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
+test('RENEW-005 confirmed terms and signed documents stay with their renewal period',renewalPaperworkJourney)
 
 test('RENEW-004 retained forecast movement and closed-period accuracy',()=>forecastJourney())
 

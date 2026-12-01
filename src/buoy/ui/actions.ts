@@ -133,6 +133,15 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     const target=path+(fields.renewalId?'?renewal='+encodeURIComponent(fields.renewalId):'');
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}
+    if(action==='renewal-paperwork'){
+      const {revision,item,value,reference,documentUrl,signedOn}=fields;
+      const input: {revision:string;item:string;value:unknown;reference?:string}={revision,item,value,reference};
+      if(item==='noticeDays'&&value?.trim())input.value=Number(value);
+      if(item==='autoRenew'&&(value==='yes'||value==='no'))input.value=value==='yes';
+      if(item==='signature'){input.value={documentUrl,signedOn};delete input.reference;}
+      await send(record+'/paperwork',input,'PUT');
+      return {redirect:target+'#renewal-paperwork',message:'Renewal paperwork saved.'};
+    }
     if(action==='renewal-outcome'){await send('/api/buoy/proposals',{accountId:fields.accountId,kind:'renewal',payload:{renewalId:fields.renewalId,outcome:fields.outcome,resultArrMinor:Number(fields.resultArrMinor),reason:fields.reason,evidence:fields.evidence}});return {redirect:target,message:'Renewal outcome prepared.',saved:'renewal-outcome'}}
     if(action==='renewal-approve'){await send('/api/buoy/proposals/'+encodeURIComponent(fields.proposalId)+'/approve',{});return {redirect:target,message:'Renewal outcome approved.'}}
     if(action==='renewal-field'){

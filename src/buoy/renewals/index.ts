@@ -6,9 +6,10 @@ import {jsonBody} from '../access'
 import {accountAudit,auditRecord} from '../audit-records'
 import {authority,date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {annualTotals} from '../revenue/model'
-import type {ConfirmedContract} from '../revenue/types'
-import {noticeDate,type Account} from '../health'
+import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
+import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
+import {renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
 
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:'commit'|'likely'|'at-risk';riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
 export const SETTINGS_SQL='SELECT json_object(\'document\',document,\'revision\',revision) FROM buoy_renewal_settings WHERE singleton=1'
@@ -23,13 +24,13 @@ export async function saveRenewalSettings(db:D1Database,actor:Actor,input:Record
 export async function generateRenewals(db:D1Database,at=new Date()){
  const on=at.toISOString().slice(0,10),settings=await renewalSettings(db),source=await db.prepare('SELECT ('+GENERATION_SQL+') AS snapshot').first<{snapshot:string}>();insist(source,'Recurring source image unavailable.',503)
  const rows=JSON.parse(source.snapshot) as {id:string;document:string;revision:string;ownerId:string|null;versionId:string;contract:string}[]
- const existing=(await db.prepare('SELECT id,account_id AS accountId,period_key AS periodKey,document,revision FROM buoy_renewals').all<{id:string;accountId:string;periodKey:string;document:string;revision:string}>()).results
+ const existing=await renewalPeriods(db)
  const statements:D1PreparedStatement[]=[]
  for(const row of rows){
   const account=JSON.parse(row.document) as Account,contract=JSON.parse(row.contract) as ConfirmedContract,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
   const periodKey=JSON.stringify([contract.contractStart,contract.contractEnd]),prior=existing.find(r=>r.accountId===row.id&&r.periodKey===periodKey),previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
   if(!prior&&on<opensOn)continue
-  const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:account.renewalDate===contract.contractEnd?noticeDate(account):null,expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
+  const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
   if(previous?.outcome)continue
   const riskReasons=sourceData.noticeDeadline===null?['Confirmed account notice terms do not match this contract end date.']:[]
   const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:previous?.riskReasons??riskReasons,outcome:previous?.outcome??null}
@@ -44,7 +45,9 @@ export async function generateRenewals(db:D1Database,at=new Date()){
 export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearchParams()){
  insist(actor.kind==='person','Renewals require a staff session.',403)
  const quarter=query.get('quarter');insist(!quarter||/^\d{4}-Q[1-4]$/.test(quarter),'Choose a quarter such as 2027-Q1.')
- const records=(await db.prepare('SELECT id,document,revision,created_at AS createdAt FROM buoy_renewals ORDER BY json_extract(document,\'$.renewalDate\'),id').all<{id:string;document:string;revision:string;createdAt:string}>()).results.map(({document,...row})=>({...JSON.parse(document),...row})) as Renewal[]
+ const records=(await db.prepare('SELECT id,document,paperwork,revision,created_at AS createdAt FROM buoy_renewals ORDER BY json_extract(document,\'$.renewalDate\'),id')
+  .all<{id:string;document:string;paperwork:string|null;revision:string;createdAt:string}>()).results
+  .map(({document,paperwork,...row})=>({...JSON.parse(document),...row,paperwork:paperwork?JSON.parse(paperwork):{}})) as (Renewal&{paperwork:RenewalPaperwork})[]
  const readiness=records.length&&['owner','admin'].includes(actor.role)?await planReadinessState(db,actor):null
  const all=records.map(r=>({...r,...(readiness?{goalReadiness:readiness.get(r.accountId)}:{}),quarter:r.renewalDate.slice(0,4)+'-Q'+Math.ceil(Number(r.renewalDate.slice(5,7))/3)}))
  return {settings:await renewalSettings(db),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:all.filter(r=>!quarter||r.quarter===quarter),fields:await renewalFieldsState(db),interpretation:'Expected ARR is confirmed contract annualized native-currency minor units. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. A changed contract period creates its own opportunity; source revisions within the same period refresh one opportunity. Earlier periods remain as history.'}
@@ -58,6 +61,7 @@ export const renewalsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 renewalsApi.get('/api/buoy/renewals',async c=>c.json(await renewalsState(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
 renewalsApi.put('/api/buoy/renewals/settings',async c=>c.json(await saveRenewalSettings(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
 renewalsApi.put('/api/buoy/renewals/:id',async c=>c.json(await saveRenewal(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+renewalsApi.put('/api/buoy/renewals/:id/paperwork',async c=>c.json(await saveRenewalPaperwork(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 renewalsApi.post('/api/buoy/renewal-fields/preview',async c=>c.json(await previewRenewalField(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
 renewalsApi.post('/api/buoy/renewal-fields',async c=>c.json(await saveRenewalField(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
 renewalsApi.put('/api/buoy/renewals/:id/fields',async c=>c.json(await saveRenewalValues(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))

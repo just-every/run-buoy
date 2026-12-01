@@ -5,6 +5,110 @@ import {billingFixtureKey,billingWebhookSecret} from './billing-fixture.mjs'
 import {scan} from './a11y-checks.mjs'
 import {startWorker} from './worker.mjs'
 
+export async function renewalPaperworkJourney(){
+ const app=await startWorker(),cookie=app.cookie,apiPath='/api/buoy',pagePath='/app/renewals'
+ const request=(path,method='GET',body,session=cookie)=>app.request(apiPath+path,{cookie:session,method,body})
+ const api=async(path,method='GET',body,status=200,session=cookie)=>{
+  const response=await request(path,method,body,session)
+  assert.equal(response.status,status,await response.clone().text())
+  return response.json()
+ }
+ const today=Date.parse(new Date().toISOString().slice(0,10))
+ const day=offset=>new Date(today+offset*86400000).toISOString().slice(0,10)
+ try{
+  const invite=async(role,displayName)=>{
+   const email=`paperwork-${role}@example.test`
+   const response=await app.request('/auth/invite',{method:'POST',cookie,body:{email,displayName,role}})
+   assert.equal(response.status,202,await response.clone().text())
+   return app.signIn(email)
+  }
+  const admin=await invite('admin','Contract administrator'),member=await invite('member','Team member')
+  const owner=(await api('/state')).operator,adminUser=(await api('/state','GET',undefined,200,admin)).operator
+  const accountId='synthetic-buoy-510',name='Paperwork customer'
+  await api('/accounts','POST',{id:accountId,name,renewalDate:day(20),noticeDays:45,renewalEvidence:'Account notice reference',billing:null,support:null},201)
+  const contract={currency:'USD',contractStart:day(-345),contractEnd:day(20),lines:[{id:'synthetic-buoy-511',product:'Reporting workspace',quantity:20,amountMinor:120000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Original contract',confirmedOn:day(0)}}
+  const refresh=async next=>{
+   const revision=(await api('/state')).accounts.find(account=>account.id===accountId).revision
+   await api(`/accounts/${accountId}/contract`,'POST',{revision,contract:next},201)
+  }
+  await refresh(contract)
+  const initial=(await api('/renewals')).records.find(record=>record.accountId===accountId)
+  assert.deepEqual(initial.paperwork,{})
+  assert.equal(initial.noticeDeadline,day(-25))
+  const recordPath=`/renewals/${initial.id}/paperwork`,row=async()=>(await api('/renewals')).records.find(record=>record.id===initial.id)
+  const form=(data,session=admin)=>app.dispatch(new Request(app.origin+pagePath,{method:'POST',headers:{origin:app.origin,cookie:session},
+   body:new URLSearchParams({action:'renewal-paperwork',renewalId:initial.id,...data})}))
+  const saveTerm=async(item,value,reference)=>api(recordPath,'PUT',{revision:(await row()).revision,item,value,reference})
+  const notice={revision:initial.revision,item:'noticeDays',value:30,reference:'Order form clause 4'}
+  assert.equal((await request(recordPath,'PUT',notice,null)).status,401)
+  assert.equal((await request(recordPath,'PUT',notice,member)).status,403)
+  assert.equal((await request(recordPath,'PUT',{...notice,confirmedBy:'Someone else'})).status,400)
+  assert.equal((await request(recordPath,'PUT',{...notice,value:1.5})).status,400)
+  assert.equal((await request(recordPath,'PUT',{...notice,reference:''})).status,400)
+  await api(recordPath,'PUT',notice)
+  await saveTerm('priceUplift','3% annual cap','Commercial addendum section 2')
+  await saveTerm('terminationRights','Terminate for uncured breach','Master agreement section 9')
+  const auto=await form({revision:(await row()).revision,item:'autoRenew',value:'no',reference:'Order form clause 5'})
+  assert.equal(auto.status,303,await auto.clone().text())
+  assert.match(auto.headers.get('location'),new RegExp(`renewal=${initial.id}.*#renewal-paperwork$`))
+
+  const documentUrl='https://documents.example.test/signed-order?version=4&view=customer',signedOn=day(-1)
+  const attach={revision:(await row()).revision,item:'signature',value:{documentUrl,signedOn}}
+  for(const link of ['javascript:alert(1)','http://documents.example.test/order','https://user@documents.example.test/order']){
+   assert.equal((await request(recordPath,'PUT',{...attach,value:{documentUrl:link,signedOn}})).status,400)
+  }
+  for(const date of ['2026-02-30',day(1)]){
+   assert.equal((await request(recordPath,'PUT',{...attach,value:{documentUrl,signedOn:date}})).status,400)
+  }
+  const linked=await form({revision:attach.revision,item:'signature',documentUrl,signedOn})
+  assert.equal(linked.status,303,await linked.clone().text())
+  const saved=await row(),paperwork=saved.paperwork
+  assert.equal(saved.noticeDeadline,day(-10))
+  for(const [key,value,reference] of [['noticeDays',30,notice.reference],['autoRenew',false,'Order form clause 5'],['priceUplift','3% annual cap','Commercial addendum section 2'],['terminationRights','Terminate for uncured breach','Master agreement section 9']]){
+   assert.equal(paperwork[key].value,value)
+   assert.equal(paperwork[key].reference,reference)
+   assert.equal(paperwork[key].confirmedBy,'person:'+(key==='autoRenew'?adminUser.id:owner.id))
+   assert.equal(paperwork[key].confirmedAt.slice(0,10),day(0))
+  }
+  assert.deepEqual(paperwork.signature,{documentUrl,signedOn,confirmedBy:`person:${adminUser.id}`,confirmedByName:'Contract administrator',confirmedAt:paperwork.signature.confirmedAt})
+  assert.equal(paperwork.signature.confirmedAt.slice(0,10),day(0))
+  const readPage=async(id,session=cookie)=>(await app.request(`${pagePath}?renewal=${id}`,{cookie:session})).text()
+  const panel=html=>html.match(/<section[^>]+id="renewal-paperwork">([\s\S]*?)<\/section>/)?.[1]??''
+  const before=await readPage(initial.id),details=panel(before)
+  assert.match(before,/Record renewal paperwork/)
+  assert.match(details,/Order form clause 4 · Confirmed by Harbour CS owner/)
+  assert.match(details,/Order form clause 5 · Confirmed by Contract administrator/)
+  assert.match(details,/Signed .*<a href="https:\/\/documents.example.test\/signed-order\?version=4&amp;view=customer" rel="noreferrer">Open signed document<\/a><br>Confirmed by Contract administrator/)
+  assert.doesNotMatch(await readPage(initial.id,member),/id="renewal-paperwork-editor"/)
+
+  await refresh({...contract,lines:[{...contract.lines[0],amountMinor:125000}],source:{...contract.source,reference:'Amended contract source'}})
+  const amended=await row()
+  assert.equal(amended.expectedArrMinor,125000)
+  assert.equal(amended.noticeDeadline,saved.noticeDeadline)
+  assert.deepEqual(amended.paperwork,paperwork)
+  const stale=await form({revision:saved.revision,item:'autoRenew',value:'yes',reference:'Stale confirmation'})
+  assert.equal(stale.status,409)
+  assert.match(await stale.text(),/Renewal changed\. Reload before saving paperwork\./)
+  assert.deepEqual(await row(),amended)
+
+  await refresh({...contract,contractStart:day(21),contractEnd:day(55),source:{...contract.source,reference:'Next contract period'}})
+  const pipeline=await api('/renewals'),periods=pipeline.records.filter(record=>record.accountId===accountId)
+  assert.equal(periods.length,2)
+  assert.deepEqual(periods[0].paperwork,paperwork)
+  assert.deepEqual(periods[1].paperwork,{})
+  assert.match(panel(await readPage(periods[0].id)),/Open signed document/)
+  assert.match(panel(await readPage(periods[1].id)),/No signed document recorded/)
+  const changes=pipeline.fields.history.filter(entry=>entry.recordId===initial.id&&entry.key.startsWith('paperwork:'))
+  assert.equal(changes.length,5)
+  assert.deepEqual(changes.find(entry=>entry.key==='paperwork:signature').newValue,paperwork.signature)
+
+  await api(`/accounts/${accountId}`,'DELETE',{confirmation:name})
+  const erased=await api('/renewals')
+  assert.equal(erased.records.length,0)
+  assert.equal(erased.fields.history.length,0)
+ }finally{await app.close()}
+}
+
 export async function renewalJourney(){
  const app=await startWorker(),cookie=app.cookie
  const request=(path,method='GET',body,options={})=>app.request('/api/buoy'+path,{cookie,method,body,...options})

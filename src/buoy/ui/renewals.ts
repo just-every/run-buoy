@@ -1,6 +1,7 @@
 import {button,date,disclosure,escape,field,form,hidden,money,personSelect,section,textarea,valueOf} from './html'
 import {canManage,personName,type Fields,type State} from './types'
-interface Renewal {goalReadiness?:{status:string;total:number;achieved:number;unavailable:number;awaitingConfirmation:number;interpretation:string};id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:string;riskReasons:string[];outcome:string|null;billingReconciliation?:string;billingActual?:{sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};resultArrMinor?:number;sourceReference:string;revision:string;quarter:string}
+import type {PaperworkConfirmation,RenewalPaperwork,RenewalTermValues} from '../revenue/types'
+interface Renewal {goalReadiness?:{status:string;total:number;achieved:number;unavailable:number;awaitingConfirmation:number;interpretation:string};id:string;accountId:string;name:string;ownerId:string|null;contractStart:string;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:string;riskReasons:string[];outcome:string|null;billingReconciliation?:string;billingActual?:{sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};resultArrMinor?:number;sourceReference:string;revision:string;quarter:string;paperwork:RenewalPaperwork}
 interface Definition {key:string;label:string;type:string;options?:string[];formula?:string}
 interface FieldRecord {id:string;name:string;revision:string;values:Record<string,unknown>;explanations:Record<string,string>}
 export interface RenewalPage {settings:{revision:string;leadDays:number;stages:string[]};records:Renewal[];quarters:string[];fields:{definitions:Definition[];records:FieldRecord[];history:{recordId:string;key:string;oldValue:unknown;newValue:unknown;actor:string;source:string;recordedAt:string}[]};interpretation:string}
@@ -9,6 +10,48 @@ const path='/app/renewals',json=(value:unknown)=>JSON.stringify(value,null,2)
 const option=(value:string,label:string,selected:unknown)=>`<option value="${escape(value)}"${selected===value?' selected':''}>${escape(label)}</option>`
 const select=(name:string,label:string,values:string[],chosen:unknown)=>`<label>${escape(label)}<select aria-label="${escape(label)}" name="${escape(name)}">${values.map(v=>option(v,v,chosen)).join('')}</select></label>`
 function fieldValues(record:FieldRecord,definitions:Definition[]){return '<dl>'+definitions.map(d=>'<dt>'+escape(d.label)+' · '+escape(d.type)+'</dt><dd><code>'+escape(json(record.values[d.key]??null))+'</code>'+(record.explanations[d.key]?'<p>'+escape(record.explanations[d.key])+'</p>':'')+'</dd>').join('')+'</dl>'}
+
+const termLabels={noticeDays:'Notice period',autoRenew:'Auto-renewal',priceUplift:'Price uplift',terminationRights:'Termination rights'} satisfies Record<keyof RenewalTermValues,string>
+const termKeys=Object.keys(termLabels) as (keyof RenewalTermValues)[]
+const confirmation=(item:PaperworkConfirmation)=>'Confirmed by '+escape(item.confirmedByName)+' on '+date(item.confirmedAt)
+
+function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
+ const {paperwork}=renewal,signature=paperwork.signature
+ const terms=termKeys.map(key=>{
+  const term=paperwork[key]
+  if(!term)return `<dt>${termLabels[key]}</dt><dd>Awaiting confirmation</dd>`
+  const value=typeof term.value==='boolean'?(term.value?'Yes':'No'):typeof term.value==='number'?`${term.value} days`:term.value
+  return `<dt>${termLabels[key]}</dt><dd>${escape(value)}<br>${escape(term.reference)} · ${confirmation(term)}</dd>`
+ }).join('')
+ const signed=signature?`Signed ${date(signature.signedOn)} · <a href="${escape(signature.documentUrl)}" rel="noreferrer">Open signed document</a><br>${confirmation(signature)}`:'No signed document recorded'
+ let body=section('Renewal paperwork',`<p>Contract period ${date(renewal.contractStart)} to ${date(renewal.renewalDate)}</p><dl>${terms}<dt>Signature evidence</dt><dd>${signed}</dd></dl>`,'renewal-paperwork')
+ if(!manage)return body
+
+ const active=fields?.action==='renewal-paperwork'?fields:undefined
+ const submitted=(key:keyof RenewalPaperwork)=>active?.item===key?active:undefined
+ const editor=(key:keyof RenewalPaperwork,inputs:string,label:string)=>
+  form('renewal-paperwork-'+key,path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item',key)+
+   hidden('revision',valueOf(submitted(key),'revision',renewal.revision))+inputs+button(label)).replace(' data-draft','')
+ const termEditors=termKeys.map(key=>{
+  const term=paperwork[key],draft=submitted(key),label=termLabels[key],current=term?.value
+  const initial=typeof current==='boolean'?(current?'yes':'no'):current
+  const value=valueOf(draft,'value',initial)
+  let input:string
+  switch(key){
+  case 'noticeDays':input=field('value','Notice period (days)',value,'number',true,'min="0" max="3650" step="1"');break
+  case 'autoRenew':input=`<label>Auto-renewal<select name="value" required>${option('','Choose yes or no',value)}${option('yes','Yes',value)}${option('no','No',value)}</select></label>`;break
+  case 'priceUplift':input=field('value',label,value,'text',true,'maxlength="1000"');break
+  case 'terminationRights':input=textarea('value',label,value,true,'maxlength="2000"');break
+  }
+  return editor(key,input+field('reference',label+' evidence reference',valueOf(draft,'reference',term?.reference),'text',true,'maxlength="1000"'),'Confirm '+label.toLowerCase())
+ }).join('')
+ const draft=submitted('signature')
+ const signatureEditor=editor('signature',field('documentUrl','Signed document link',valueOf(draft,'documentUrl',signature?.documentUrl),'url',true,'maxlength="2000"')+
+  field('signedOn','Signing date',valueOf(draft,'signedOn',signature?.signedOn),'date'),'Save signed document')
+ body+=disclosure('Record renewal paperwork','Confirm each term against its evidence and attach the signed document for this period.',termEditors+signatureEditor,'renewal-paperwork-editor',!!active)
+ return body
+}
+
 export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview?:RenewalPreview,selectedId?:string){
  const manage=canManage(state),selected=data.records.find(r=>r.id===selectedId)??data.records[0],mine=fields?.renewalId===selected?.id?fields:undefined
  let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')
@@ -21,6 +64,7 @@ export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview
    +(manage&&!selected.outcome?disclosure('Edit renewal pipeline','Stage, forecast, owner and explicit risk reasons.',form('renewal-edit',path,hidden('action','renewal-edit')+base+select('stage','Renewal stage',data.settings.stages,v('stage',selected.stage))+select('forecast','Forecast category',['commit','likely','at-risk'],v('forecast',selected.forecast))+personSelect('ownerId','Renewal owner',state.people,v('ownerId',selected.ownerId),'No owner',false)+textarea('riskReasons','Risk reasons (one per line)',v('riskReasons',selected.riskReasons.join('\n')),false,'aria-label="Risk reasons (one per line)"')+button('Save renewal pipeline')),'renewal-edit-panel',mine?.action==='renewal-edit'):'')
    +(!selected.outcome?disclosure('Prepare a renewal outcome','A person must separately review and approve. This changes no billing terms.',form('renewal-outcome',path,hidden('action','renewal-outcome')+base+hidden('accountId',selected.accountId)+select('outcome','Renewal outcome',['renewed','renewed-with-expansion','renewed-with-contraction','churned','deferred'],v('outcome','renewed'))+field('resultArrMinor','Expected outcome ARR (native minor units)',v('resultArrMinor',selected.expectedArrMinor),'number',true,'min="0" step="1"')+field('reason','Outcome reason code',v('reason'))+textarea('evidence','Outcome evidence',v('evidence'))+button('Prepare renewal outcome')),'renewal-outcome-panel',mine?.action==='renewal-outcome'):'')
    +(record?fieldValues(record,data.fields.definitions):''),'renewal-record')
+  body+=paperworkPanel(selected,manage,mine)
   if(manage&&record){const current=Object.fromEntries(data.fields.definitions.filter(d=>d.type!=='formula').map(d=>[d.key,record.values[d.key]??null]));body+=disclosure('Edit renewal custom fields','All typed values retain their source and history.',form('renewal-values',path,hidden('action','renewal-values')+hidden('renewalId',selected.id)+hidden('revision',valueOf(mine,'revision',record.revision))+textarea('values','Renewal values (JSON object)',v('values',json(current)),true,'aria-label="Renewal values (JSON object)" spellcheck="false"')+field('source','Renewal field source reference',v('source'))+'<p>Use the same text, number, ISO currency/minor units, dates, picklist, multi-select, boolean and read-only formula types as account fields. Omitted manual keys clear. No currency conversion occurs.</p>'+button('Save renewal field values')),'renewal-values-panel',mine?.action==='renewal-values')}
   body+=section('Renewal field and source history','<ol class="journal">'+data.fields.history.filter(h=>h.recordId===selected.id).map(h=>'<li class="record"><h3>'+escape(h.key)+'</h3><p>Previous: <code>'+escape(json(h.oldValue))+'</code></p><p>New: <code>'+escape(json(h.newValue))+'</code></p><p>'+escape(h.actor)+' · '+escape(h.recordedAt)+' UTC · '+escape(h.source)+'</p></li>').join('')+'</ol>','renewal-history')
   const tasks=state.tasks.filter(t=>(t as typeof t&{renewalId?:string}).renewalId===selected.id)

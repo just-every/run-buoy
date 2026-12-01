@@ -56,7 +56,7 @@ export function health(account: Account, today = new Date().toISOString().slice(
 }
 // Adapted from Locket's confirmed-term deadline path. Calendar dates use UTC
 // arithmetic, never browser-local parsing; no billing period implies renewal.
-export function noticeDate(account: Account) {
+export function noticeDate(account: Pick<Account,'renewalDate'|'noticeDays'>) {
  return new Date(Date.parse(account.renewalDate) - account.noticeDays * 86400000).toISOString().slice(0, 10)
 }
 // The runway's health along a lane: today's band, then each day before renewal on

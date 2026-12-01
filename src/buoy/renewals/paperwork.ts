@@ -1,0 +1,47 @@
+import {accountAudit} from '../audit-records'
+import {authority,guard,id,insist,now,requirePerson,stmt,type Actor} from '../core'
+import {noticeDate,type Account} from '../health'
+import {confirmedRenewalTerm,signedRenewalDocument} from '../revenue/model'
+import type {RenewalPaperwork} from '../revenue/types'
+import type {Renewal} from './index'
+
+export async function renewalPeriods(db:D1Database){
+ const result=await db.prepare("SELECT id,account_id AS accountId,period_key AS periodKey,document,revision,json_extract(paperwork,'$.noticeDays.value') AS confirmedNoticeDays FROM buoy_renewals")
+  .all<{id:string;accountId:string;periodKey:string;document:string;revision:string;confirmedNoticeDays:number|null}>()
+ return result.results
+}
+
+export function renewalNoticeDeadline(renewalDate:string,account:Account,confirmedNoticeDays:number|null|undefined){
+ if(confirmedNoticeDays!=null)return noticeDate({renewalDate,noticeDays:confirmedNoticeDays})
+ return account.renewalDate===renewalDate?noticeDate(account):null
+}
+
+export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){
+ requirePerson(actor)
+ const item=input.item
+ insist(item==='noticeDays'||item==='autoRenew'||item==='priceUplift'||item==='terminationRights'||item==='signature','Choose a supported renewal paperwork item.')
+ const allowed=item==='signature'?['revision','item','value']:['revision','item','value','reference']
+ insist(Object.keys(input).every(key=>allowed.includes(key)),'Unsupported renewal paperwork property.')
+ const row=await stmt(db,'SELECT account_id AS accountId,revision,document,paperwork FROM buoy_renewals WHERE id=?',recordId)
+  .first<{accountId:string;revision:string;document:string;paperwork:string|null}>()
+ insist(row,'Renewal not found.',404)
+ insist(row.revision===input.revision,'Renewal changed. Reload before saving paperwork.',409)
+
+ const confirmedAt=now(),confirmedBy=`person:${actor.id}`
+ const confirmation={confirmedAt,confirmedBy,confirmedByName:actor.displayName}
+ const patch=item==='signature'
+  ?{signature:{...confirmation,...signedRenewalDocument(input.value,confirmedAt.slice(0,10))}}
+  :confirmedRenewalTerm(item,input.value,input.reference,confirmation)
+ const prior:RenewalPaperwork=row.paperwork?JSON.parse(row.paperwork):{},next={...prior,...patch}
+ const renewal=JSON.parse(row.document) as Renewal
+ if(next.noticeDays&&item==='noticeDays')renewal.noticeDeadline=noticeDate({renewalDate:renewal.renewalDate,noticeDays:next.noticeDays.value})
+
+ await db.batch([authority(db,actor,true),
+  guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',recordId,row.revision),
+  stmt(db,'UPDATE buoy_renewals SET paperwork=?,document=?,revision=? WHERE id=?',JSON.stringify(next),JSON.stringify(renewal),id(),recordId),
+  stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',
+   id(),recordId,'paperwork:'+item,JSON.stringify(prior[item]??null),JSON.stringify(next[item]),confirmedBy,'Manual renewal paperwork',confirmedAt),
+  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.accountId),
+  ...accountAudit(db,actor,row.accountId,'renewal.paperwork-confirmed'),stmt(db,'DELETE FROM buoy_assertions')])
+ return {id:recordId}
+}

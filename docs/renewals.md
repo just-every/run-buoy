@@ -38,9 +38,23 @@ source within a period refreshes that opportunity; changing the period creates
 another and keeps the earlier history.
 
 The board and list show quarter, stage, owner, forecast, risk reasons, expected ARR
-in the contract’s native minor units and the notice deadline from matching
-confirmed account terms. Missing notice terms remain unknown. Stages in use cannot
-be removed until their opportunities are moved.
+in the contract’s native minor units. The notice deadline uses confirmed notice
+days for the selected renewal, or matching account terms when the renewal has no
+confirmed notice days. Stages in use cannot be removed until their opportunities
+are moved.
+
+### Record paperwork for a renewal
+
+Open the renewal for the contract period you reviewed. In **Record renewal
+paperwork**, an owner or admin can confirm the notice period, auto-renewal, price
+uplift and termination rights. Save each term with the document or clause you
+checked. **Renewal paperwork** shows the value, reference, person and date for
+each confirmation. Use **Save signed document** to attach the signed document's
+HTTPS link and signing date, including after an outcome is approved.
+
+Source refreshes retain these confirmations and the signed document on the
+selected period. A new period starts with its own paperwork. If a renewal changes
+while you are editing, reload it and review the current evidence before saving.
 
 **Define or preview a renewal field** accepts the same typed definition JSON as
 account fields. **Edit renewal custom fields** records values and a source. Formula
