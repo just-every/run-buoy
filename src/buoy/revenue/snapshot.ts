@@ -25,9 +25,13 @@ export interface RevenueImageRow {
 }
 // Retained scorecard inputs from before reporting have the original array shape.
 export type RevenueImage=RevenueImageRow[]|{accounts:RevenueImageRow[];rateDocument:string|null;rateVersionId:string|null;billing?:StripeEvidence[]}
+export function revenueRateTable(image:RevenueImage):RateTable{
+ return !Array.isArray(image)&&image.rateDocument?{...JSON.parse(image.rateDocument),revision:image.rateVersionId}:
+  {name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}
+}
 export function parseRevenueImage(raw:string,on:string){
  const image=JSON.parse(raw) as RevenueImage,rows=Array.isArray(image)?image:image.accounts
- const table:RateTable=!Array.isArray(image)&&image.rateDocument?{...JSON.parse(image.rateDocument),revision:image.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}
+ const table=revenueRateTable(image)
  return rows.map(row=>{const source=Array.isArray(image)?undefined:image.billing?.find(b=>b.accountId===row.accountId),revenue=calculateRevenue(row.contract,on,row.sourceKind);return {...row,revenue:!row.contract&&source?providerRevenue(source,on,table):{...revenue,reporting:reportingRevenue(revenue,table,on)}}}) as RevenueAccount[]
 }
 export async function revenueInputs(db:D1Database,on=new Date().toISOString().slice(0,10)){

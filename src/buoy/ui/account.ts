@@ -1,7 +1,8 @@
 import {scorecardBreakdown} from './scorecards';
 import {importedJourneys} from './imported-journeys';
 import {importedHealth} from './imported-health';
-import {majorAmount} from '../currencies';
+import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues';
+import {localTime} from '../settings';
 import type {LinkedIssue} from '../issues';
 import { accountForm } from './account-form';
 import { actorName } from './band';
@@ -26,19 +27,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const head = titleLine(escape(account.name), facts, strong, pill(account.health.status), 'account-title');
   const view = runway(state, [account], today, open === undefined ? account.id : open, base);
 
-  const issuePanel = section('Linked issues', form('link-issue', base,
-    hidden('action', 'link-issue') + field('url', 'Issue URL', mine('link-issue') ? v('url') : '', 'url', true, 'maxlength="2000"') + button('Link issue'))
-    + (issues.length ? issues.map(issue => {
-      const totals = issue.totals.map(({currency, arrMinor}) => `${escape(currency)} ${escape(majorAmount(BigInt(arrMinor), currency))}`).join(' · ');
-      const accounts = issue.accounts.map(link => `<li><a href="/app/accounts/${pathId(link.accountId)}#issue-${pathId(issue.id)}">${escape(link.name)}</a> · Renews ${date(link.renewalDate)}</li>`).join('');
-      const release = issue.shippedOn ? `<p>Shipped ${date(issue.shippedOn)}</p>` : form(`release-issue-${issue.id}`, base,
-        hidden('action', 'release-issue') + hidden('id', issue.id)
-        + field('shippedOn', 'Release date', mine('release-issue') && values?.id === issue.id ? v('shippedOn') : today, 'date', true, `max="${today}"`)
-        + button('Record release'));
-      return `<article class="record" id="issue-${pathId(issue.id)}"><h3><a class="linked-issue-url" href="${escape(issue.url)}" rel="noreferrer">${escape(issue.url)}</a></h3>
-        <p>Combined ARR · ${totals || 'Unavailable'}${issue.missingArrCount && totals ? ` · ARR unavailable for ${issue.missingArrCount} linked ${issue.missingArrCount === 1 ? 'account' : 'accounts'}` : ''}</p>
-        <ul>${accounts}</ul>${release}</article>`;
-    }).join('') : '<p>No issues linked yet.</p>'), 'linked-issues');
+  const issuePanel = linkedIssuesPanel(base, issues, values, true, localTime(state.settings.tasks.timeZone).date);
 
   const evidence = section('Recorded evidence', `<p>Service tier: ${escape(account.tier??'Unset')} · Lifecycle stage: ${escape(account.stage??'Unset')}</p><p>Segments: ${account.segments.map(s=>`<a href="/app/segments#segment-${escape(s.id)}">${escape(s.name)}</a>`).join(', ')||'None'}</p><div class="evidence-grid"><div><h3>Renewal</h3><dl><dt>Renewal date</dt><dd>${date(account.renewalDate)}</dd><dt>Notice deadline</dt><dd>${date(account.noticeDate)}</dd><dt>Notice period</dt><dd>${escape(account.noticeDays)} days</dd><dt>Reference</dt><dd>${escape(account.renewalEvidence)}</dd></dl></div><div><h3>Billing</h3>${billing ? `<dl><dt>Observed</dt><dd>${date(billing.observedAt)}</dd><dt>Reference</dt><dd>${escape(billing.reference)}</dd><dt>Total</dt><dd>${money(billing.totalMinor, billing.currency)}</dd><dt>Credits</dt><dd>${money(billing.creditsMinor, billing.currency)}</dd><dt>Allocated payments</dt><dd>${money(billing.allocatedMinor, billing.currency)}</dd><dt>Due</dt><dd>${date(billing.dueDate)}</dd>${provenance('billing')}</dl>` : '<p>No billing observation recorded.</p>'}</div><div><h3>Support</h3>${support ? `<dl><dt>Observed</dt><dd>${date(support.observedAt)}</dd><dt>Reference</dt><dd>${escape(support.reference)}</dd><dt>Open tickets</dt><dd>${escape(support.openTickets)}</dd><dt>Urgent tickets</dt><dd>${escape(support.urgentTickets)}</dd>${provenance('support')}</dl>` : '<p>No support observation recorded.</p>'}</div></div>${importedHealth(account.migrationHealth)}${importedJourneys(account.migrationJourneys)}${details('account-source-details', 'Account source details', account)}`, 'evidence');
 
@@ -46,7 +35,8 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const judgment = sentiment ? `<div class="judgment"><h3>CSM sentiment</h3><p>A person’s judgment, not source data. ${sentiment.expired ? `Expired after ${date(sentiment.expiresOn)}; the measure is missing.` : `Counts through ${date(sentiment.expiresOn)}.`}</p><dl><dt>Rating</dt><dd>${escape(capital(sentiment.rating))}</dd><dt>Reason</dt><dd>${escape(sentiment.reason)}</dd><dt>Recorded by</dt><dd>${escape(sentiment.by)} on ${date(sentiment.recordedAt)}</dd></dl></div>` : '';
   const health = section('Health', `<p>${escape(account.health.interpretation)}</p><p>${pill(account.health.status)}</p><ul class="reasons">${account.health.reasons.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul>${judgment}${account.health.communication&&canManage(state)?`<h3>Communication sentiment</h3><p>${account.health.communication.score} of 100 · ${escape(account.health.communication.band)}</p><ul>${account.health.communication.citations.map(c=>`<li><a href="${escape(c.citation)}">Source message</a></li>`).join('')}</ul>`:''}${account.health.scorecard?scorecardBreakdown(account.health.scorecard):''}<p><a href="/app#health-scorecard">Weighted health configuration and history</a></p>`, 'health');
 
-  const proposals = state.proposals.filter(p => p.accountId === account.id);
+  const accountProposals = state.proposals.filter(p => p.accountId === account.id);
+  const proposals = accountProposals.filter(proposal => !proposal.payload.issueId);
   const proposalList = proposals.length ? proposals.map(proposal => {
     const stale = proposal.status === 'prepared' && proposal.accountRevision !== account.revision;
     const action = proposal.approvedAt ? `<p>Approved by ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
@@ -61,7 +51,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const completion = (task: Task) => task.completedAt ? `<p>Outcome: ${escape(task.outcome ?? 'Not recorded (completed before outcomes were recorded)')}</p><p>Completion evidence: ${escape(task.evidence)}</p>`
     : canManage(state) ? form(`complete-${task.id}`, base, hidden('action', 'complete') + hidden('id', task.id) + textarea('outcome', 'Outcome reason', mine('complete') && values?.id === task.id ? v('outcome') : '') + textarea('evidence', 'Completion evidence', mine('complete') && values?.id === task.id ? v('evidence') : '') + button('Record completion')) : '<p>An owner or administrator can record completion.</p>';
   const taskList = tasks.length ? tasks.map(task => {
-    const issueId = proposals.find(proposal => proposal.id === task.proposalId)?.payload.issueId;
+    const issueId = accountProposals.find(proposal => proposal.id === task.proposalId)?.payload.issueId;
     const issue = issueId ? `<p><a href="#issue-${pathId(issueId)}">View linked issue</a></p>` : '';
     return `<article class="record ${task.completedAt ? 'completed' : 'open'}"><div class="record-head"><h3>${escape(task.title)}</h3><span class="status ${task.completedAt ? 'completed' : 'open'}">${task.completedAt ? 'Completed' : 'Open'}</span></div><p class="record-meta">Due ${date(task.dueDate)} · ${escape(capital(task.priority))} priority · ${escape(capital(task.type))} · Owner ${escape(personName(state, task.ownerId))}${handling(task)}${task.completedAt ? ` · Completed ${date(task.completedAt)}` : ''}</p>${issue}${completion(task)}${details(`task-${task.id}`, 'Task audit', task)}</article>`;
   }).join('') : '<p class="empty-line">No approved tasks yet. Approving a prepared playbook creates its task.</p>';
@@ -79,5 +69,5 @@ export function accountPage(state: State, account: Account, values: Fields | und
   ].join('');
 
   const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
-  return { head, body, style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n.linked-issue-url { overflow-wrap: anywhere; }` };
+  return { head, body, style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
 }

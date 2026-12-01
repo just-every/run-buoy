@@ -521,10 +521,12 @@ Core · target · **partial**
 
 **Acceptance.**
 1. Link three accounts to one Jira issue and one to a Penny request, then move the issue to done; the issue shows the three accounts' ARR, each timeline records the status change, and each CSM receives the follow-up task once.
-2. Signed-in staff with company-wide account access link three accounts to the same issue URL from their account pages. The panel displays the linked accounts' renewal dates and combines available ARR by native currency. Record the shipped date twice and verify that each account has one release activity entry and one follow-up task for its CSM. An unassigned account's task goes to the person recording the release or linking that account after shipment.
+2. Signed-in staff link three accounts to the same issue URL from their account pages. The panel displays the linked accounts' renewal dates and combines available ARR by native currency, with USD reporting at the configured rate for mixed or non-USD amounts. Record the shipped date twice and verify that each account has one release activity entry and one follow-up task for its CSM. An unassigned account's task goes to the person recording the release or linking that account after shipment.
+3. An assigned CSM sees only readable linked accounts and sums only ARR they can read in full. The CSM can link an editable account, and can record a release when every linked account is editable. An out-of-scope release is refused without creating work. The CSM sees the follow-up on their own workspace.
+4. Export and restore a shipped issue. Verify that the issue and its links retain every field, the timeline entry survives, and release replay keeps the original follow-up.
 
-**Evidence.** `src/buoy/issues.ts`; `src/buoy/ui/account.ts`; `src/buoy/activity.ts`; `src/buoy/work.ts`; `migrations/core/0082_buoy_linked_issues.sql`; `tests/issues-journey.mjs`
-**Gap.** URL linking, linked-account ARR and renewal dates, and manual release follow-up are available. Provider status sync, support-ticket linking, and linked issues for scoped profiles remain open.
+**Evidence.** `src/buoy/issues.ts`; `src/buoy/ui/linked-issues.ts`; `src/buoy/activity.ts`; `src/buoy/work.ts`; `migrations/core/0082_buoy_linked_issues.sql`; `tests/issues-journey.mjs`; `tests/portable.mjs`
+**Gap.** URL linking, scoped account impact, and manual release follow-up are available to staff with account edit rights. Provider status sync and support-ticket linking remain open.
 
 ### Health, segments and signals
 

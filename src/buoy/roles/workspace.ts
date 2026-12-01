@@ -1,6 +1,6 @@
 import {state} from '../accounts'
 import {guard,insist,now,stmt,text,type Actor} from '../core'
-import {HANDLER} from '../tasks'
+import {HANDLER,ISSUE_FOLLOW_UP_TITLE} from '../tasks'
 import {localTime,taskTiming} from '../settings'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 import {projectState,type ProjectedAccount} from './projection'
@@ -14,7 +14,7 @@ export interface ScopedWorkspaceHome {
  meetings:{status:'unavailable';reason:string};interpretation:string
 }
 type Person={id:string;displayName:string;version:number}
-type Task={id:string;accountId:string;dueDate:string;priority:string;type:string;handlerId:string}
+type Task={id:string;accountId:string;dueDate:string;priority:string;type:string;handlerId:string;issueFollowUp:number}
 type Alert={id:string;accountId:string;createdAt:string}
 type Renewal={id:string;accountId:string;renewalDate:string}
 
@@ -40,7 +40,9 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND version=?)",targetId,person.version),
   guard(db,"(SELECT value FROM buoy_settings WHERE key='tasks') IS ?",timingRow?.value??null),
   db.prepare("SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' ORDER BY display_name,id"),
-  stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
+  stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId,
+   EXISTS(SELECT 1 FROM buoy_issue_links l WHERE l.id=t.proposal_id AND l.account_id=t.account_id) AS issueFollowUp
+   FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
   stmt(db,`SELECT n.id,n.account_id AS accountId,n.created_at AS createdAt FROM buoy_inbox n
    LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
    LEFT JOIN buoy_adoption_alert_state s ON s.rule_id=r.rule_id AND s.account_id=r.account_id AND s.person_id=r.person_id
@@ -58,10 +60,10 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
  const accountName=(accountId:string)=>book.find(account=>account.id===accountId)!.name
  const opportunities=rows[7].results as unknown as Renewal[]
  return {person:safePerson(person),people,on,readOnly:true,book,
-  tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:'Task due today'})),
+  tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:task.issueFollowUp?ISSUE_FOLLOW_UP_TITLE:'Task due today'})),
   alerts:(rows[6].results as unknown as Alert[]).map(alert=>({...alert,accountName:accountName(alert.accountId),title:'Account alert'})),
   renewals:book.filter(account=>account.renewalDate>=on&&account.renewalDate<=end).map(account=>({accountId:account.id,name:account.name,renewalDate:account.renewalDate,opportunities:opportunities.filter(row=>row.accountId===account.id&&row.renewalDate===account.renewalDate).map(row=>({id:row.id}))})),
   meetings:{status:'unavailable',reason:'Calendar capture is not connected; meeting information is unavailable.'},
-  interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
+  interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Custom task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
  }
 }

@@ -6,6 +6,7 @@ import { localTime, taskTiming } from './settings'
 // teams, the owner or an admin assigns each account's CSM, names each person's
 // manager and records a person's away period with a named cover (ct pattern 2).
 export const PRIORITIES = ['low', 'medium', 'high', 'urgent'], TYPES = ['risk', 'onboarding', 'adoption', 'renewal', 'expansion', 'general']
+export const ISSUE_FOLLOW_UP_TITLE = 'Tell your customer the fix shipped'
 const ACTIVE = "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')"
 /** Who handles a task on an installation calendar date: inside its owner's inclusive away
  * range, the named cover; otherwise the owner. Cover is computed, never copied, so
