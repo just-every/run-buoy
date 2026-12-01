@@ -75,7 +75,7 @@ function recordForm(accountId:string,object:CustomObject,draft?:Fields,record?:C
   ?hidden('externalId',record.externalId)+hidden('recordId',record.id)+hidden('revision',valueOf(values,'revision',record.revision))
   :field('externalId','External ID',valueOf(values,'externalId'),'text',true,'maxlength="200"')
  return disclosure(record?'Edit '+record.externalId:'Add '+object.name,
-  record?'Update values and record the source.':'Use the same external ID to update an existing record.',
+  record?'Update values and record the source.':'Use the same external ID to update a record on this account.',
   form(formId,'/app/accounts/'+pathId(accountId)+'#custom-objects',
    hidden('action','custom-object-save')+hidden('objectId',object.id)+externalId+
    object.fields.map(def=>valueControl(def,storedValue(record?.values,def.key),values)).join('')+

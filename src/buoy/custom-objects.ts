@@ -95,8 +95,7 @@ export async function saveCustomObjectRecord(db:D1Database,actor:Actor,accountId
   insist(field,'Unknown custom object field: '+key+'.')
   return [key,fieldValue(field,value)] as const
  })
- const current=await stmt(db,`SELECT ${recordColumns} FROM buoy_custom_object_records WHERE object_id=? AND external_id=?`,objectId,externalId).first<RecordRow>()
- insist(!current||current.accountId===accountId,'This external ID cannot be saved on this account.',409)
+ const current=await stmt(db,`SELECT ${recordColumns} FROM buoy_custom_object_records WHERE account_id=? AND object_id=? AND external_id=?`,accountId,objectId,externalId).first<RecordRow>()
  insist(input.revision===undefined||input.revision===current?.revision,'This record changed. Reload before saving.',409)
  const previous:Record<string,unknown>=current?JSON.parse(current.document):{}
  const next={...previous,...Object.fromEntries(entries)}
@@ -111,7 +110,7 @@ export async function saveCustomObjectRecord(db:D1Database,actor:Actor,accountId
   ...fences,
   current
    ?guard(db,'EXISTS(SELECT 1 FROM buoy_custom_object_records WHERE id=? AND revision=?)',recordId,current.revision)
-   :guard(db,'NOT EXISTS(SELECT 1 FROM buoy_custom_object_records WHERE object_id=? AND external_id=?)',objectId,externalId),
+   :guard(db,'NOT EXISTS(SELECT 1 FROM buoy_custom_object_records WHERE account_id=? AND object_id=? AND external_id=?)',accountId,objectId,externalId),
  ]
  if(changed){
   const action=current?'custom-object.updated':'custom-object.created'

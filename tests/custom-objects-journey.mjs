@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {importClient} from './import-door-client.mjs'
 import {startWorker} from './worker.mjs'
 
 export const productInstance = {
@@ -13,7 +14,6 @@ export const productInstance = {
 export async function customObjectFixture(app) {
  const call=(path,method='GET',body,cookie=app.cookie)=>app.request('/api/buoy'+path,{method,body,cookie})
  const json=async (response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json()}
- const account=(id,name)=>({id,name,renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Customer-confirmed contract',billing:null,support:null})
  const own='instance-csm-book',outside='instance-other-book'
  const email='instance-csm@example.test'
  assert.equal((await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Instance CSM',role:'member'}})).status,202)
@@ -26,6 +26,8 @@ export async function customObjectFixture(app) {
  await json(await call('/roles/assignments','PUT',{revision,personId,roleId:'csm'}))
  return {call,json,csm,personId,own,outside}
 }
+
+const account=(id,name)=>({id,name,renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Customer-confirmed contract',billing:null,support:null})
 
 export async function customObjectsJourney() {
  const app=await startWorker()
@@ -71,20 +73,30 @@ export async function customObjectsJourney() {
   assert.deepEqual(timeline.map(entry=>entry.kind).sort(),['custom-object-created','custom-object-updated'])
   assert.ok(timeline.every(entry=>entry.href.endsWith('#custom-object-record-'+created.id)))
 
-  const secret={...first,externalId:'outside-instance-only',source:'Outside source reference'}
-  await json(await save(outside,secret,app.cookie))
+  const secret={...first,externalId:'shared-instance-id',source:'Outside source reference',values:{active_seats:788}}
+  const outsideRecord=await json(await save(outside,secret,app.cookie))
   assert.equal((await save(outside,{...secret,values:{active_seats:55}})).status,404)
-  assert.equal((await save(own,secret)).status,409,'A record cannot be moved through a different account')
   const denied=await call(collection(outside),'GET',undefined,csm)
   assert.equal(denied.status,404)
-  assert.doesNotMatch(await denied.text(),/outside-instance-only|Outside source reference/)
+  assert.doesNotMatch(await denied.text(),/shared-instance-id|Outside source reference/)
   const page=await app.request('/app/accounts/'+outside,{cookie:csm})
   assert.equal(page.status,404)
-  assert.doesNotMatch(await page.text(),/outside-instance-only|Outside source reference/)
-  assert.doesNotMatch(JSON.stringify(await read(own)),/outside-instance-only|Outside source reference/)
+  assert.doesNotMatch(await page.text(),/shared-instance-id|Outside source reference/)
+  assert.doesNotMatch(JSON.stringify(await read(own)),/shared-instance-id|Outside source reference/)
+  const sameId=await json(await save(own,{...first,externalId:secret.externalId}))
+  assert.notEqual(sameId.id,outsideRecord.id,'Another account cannot reserve this account’s external ID')
+  assert.doesNotMatch(JSON.stringify(await read(own)),/Outside source reference|788/)
+  assert.deepEqual((await read(outside,app.cookie))[0].values,secret.values)
   await json(await call('/accounts/'+outside,'DELETE',{confirmation:'Outside account'}))
-  const afterErasure=await json(await save(own,secret))
-  assert.equal(afterErasure.revision,1,'Account erasure releases its external ID')
-  assert.equal((await read(own)).find(record=>record.id===afterErasure.id).history.length,1)
+  assert.equal((await call(collection(outside),'GET',undefined,app.cookie)).status,404)
+  assert.deepEqual(await json(await save(own,{...first,externalId:secret.externalId})),sameId)
+
+  const imported=account('custom-object-import','Imported account with custom object')
+  const door=importClient(app.request,app.cookie)
+  const plan=await door.plan({accounts:[imported]})
+  await door.apply(plan)
+  await json(await save(imported.id,first,app.cookie))
+  assert.equal((await door.send('undo',{planId:plan.planId})).status,409,'Import undo preserves dependent custom object records')
+  assert.equal((await read(imported.id,app.cookie))[0].externalId,first.externalId)
  }finally{await app.close()}
 }
