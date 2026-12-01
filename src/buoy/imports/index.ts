@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto'
 import { canonicalJson, sha256, readD1ImportJob, undoD1Import, retireD1ImportCustody, readD1ErasureJournal } from '../../modules/import-kit/src/d1/index.ts'
 import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
 import type { D1Database, ImportJob } from '../../modules/import-kit/src/d1/index.ts'
+import type { SourceRecord } from '../../modules/import-kit/src/types.ts'
 import { context, type Operator } from './context'
 import { DESTINATION, KIND } from './source'
 import { dependencyTables, sql } from './targets'
+import { GAINSIGHT_REJECTED } from '../migrate/gainsight-company'
 export { parseAccount, parseAccounts } from './validation'
 export type { ImportedAccount, BillingSnapshot, SupportSnapshot } from './validation'
 export { notErasedSql } from './targets'
@@ -47,7 +49,9 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
   // Retained source bytes, door snapshots, native rows and the restore fence commit together.
   const checkpoint = [...await invalidateTransfersStatements(db), ...await redactionStatements(db)].map(toD1Sql)
   const recordedAt = new Date().toISOString()
-  const result = await retireD1ImportCustody({target:{kind:KIND,id}}, [
+  const related = id.startsWith('migration_') ? {source: (record: SourceRecord) =>
+    record.kind === GAINSIGHT_REJECTED && (record.payload as {accountId?: string}).accountId === id} : undefined
+  const result = await retireD1ImportCustody({target:{kind:KIND,id}, related}, [
     // Record erasure and scrub prior refusals in the same kit transaction.
     sql("INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,'account.erased',subject,'',? FROM buoy_audit_subjects WHERE account_id=?", randomUUID(), `person:${operator.id}`, recordedAt, id),
     sql("UPDATE buoy_audit SET subject=(SELECT subject FROM buoy_audit_subjects WHERE account_id=?),detail='Agent request refused; subject erased.' WHERE action='agent.refused' AND (subject=? OR substr(subject,instr(subject,' ')+1)=? OR substr(subject,instr(subject,' ')+1,?)=?)", id, `account ${id}`, `/api/buoy/accounts/${encodeURIComponent(id)}`, `/api/buoy/accounts/${encodeURIComponent(id)}/`.length, `/api/buoy/accounts/${encodeURIComponent(id)}/`),

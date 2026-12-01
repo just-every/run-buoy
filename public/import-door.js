@@ -166,10 +166,12 @@ element('upload').addEventListener('submit', event => {
   void run(async () => {
     const file = element('bundle').files[0]
     if (!file?.size) throw new Error('Choose a nonempty account snapshot JSON or Gainsight Company CSV file.')
+    const gainsightCsv = /\.csv$/i.test(file.name)
+    if (gainsightCsv && file.size > 2_000_000) throw new Error('Choose a Gainsight Company CSV no larger than 2 MB.')
     plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (/\.csv$/i.test(file.name)) migrationSource = 'gainsight'
+    if (gainsightCsv) migrationSource = 'gainsight'
     else {
       const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
       migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''

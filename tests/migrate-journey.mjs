@@ -15,6 +15,7 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {startWorker} from './worker.mjs'
 import {importClient} from './import-door-client.mjs'
+import {loadPlans} from '../src/modules/import-kit/src/d1/plans.ts'
 import {scan,failures,manual} from './a11y-checks.mjs'
 const target=(source,id)=>'migration_'+createHash('sha256').update(JSON.stringify([source,id])).digest('hex').slice(0,40)
 const account=(id,extra={})=>({id,name:'Synthetic account '+id,renewalDate:'2027-03-31',noticeDays:'30',renewalEvidence:'synthetic-buoy-1',...extra})
@@ -128,6 +129,68 @@ test('MIGRATE-001 Gainsight Company CSV maps native accounts through Imports', a
  await door.undo(plan)
  assert.deepEqual(await state(app), before)
  assert.deepEqual(await state(other), otherAccounts)
+})
+
+test('MIGRATE-001 Gainsight CSV preserves safe custody and withdraws rejected copies on erasure', async t => {
+ const app = await startWorker()
+ t.after(() => app.close())
+ const door = client(app, 'gainsight')
+ const heldChunks = uploadId => app.db.prepare('SELECT count(*) AS n FROM ik_door_chunks WHERE upload_id=?').bind(uploadId).first('n')
+ const heldPlan = async jobId => {
+  const row = await app.db.prepare('SELECT * FROM ik_jobs WHERE id=?').bind(jobId).first()
+  return (await loadPlans([row], app.db)).get(jobId)
+ }
+ const companyId = target('gainsight', 'g-001')
+ const safeCsv = Buffer.from('\uFEFFGSID,Name,Renewal Date,Notes\r\ng-001,First Company,05/31/2027,"kept, verbatim"\r\ng-002,Other Company,08/31/2027,other\r\n')
+ const first = await door.plan(safeCsv)
+ const approval = {planId: first.planId, reviewedFingerprint: first.fingerprint}
+ assert.equal((await door.send('apply', approval, {cookie: ''})).status, 401)
+ assert.equal((await door.send('apply', approval, {headers: {origin: 'https://foreign.example.test'}})).status, 403)
+ assert.equal((await door.send('apply', {...approval, reviewedFingerprint: '0'.repeat(64)})).status, 403)
+ const firstJob = await door.apply(first)
+ const {source} = await heldPlan(firstJob.id)
+ assert.equal(source.artifacts[0].original.status, 'available')
+ assert.deepEqual(Buffer.from(source.artifacts[0].original.base64, 'base64'), safeCsv)
+ assert.equal(source.records.find(row => row.sourceId === 'g-001').payload.sourceFields.Notes, 'kept, verbatim')
+
+ const changed = await door.plan(Buffer.from('GSID,Name,Renewal Date\ng-001,First Company,06/30/2027\n'), true)
+ assert.equal(changed.summary.updated, 1)
+ assert.equal(changed.summary.gone, 1)
+ await door.apply(changed)
+ assert.equal((await state(app)).find(row => row.id === companyId).renewalDate, '2027-06-30')
+ assert.ok((await state(app)).some(row => row.id === target('gainsight', 'g-002')))
+ await door.undo(changed)
+ assert.equal((await state(app)).find(row => row.id === companyId).renewalDate, '2027-05-31')
+
+ const fixtureValue = 'synthetic-credential-cell-for-test'
+ const csv = Buffer.from(`GSID,Name,Renewal Date,API Key,Notes\ng-001,First Company,,${fixtureValue},rejected-copy-marker\ng-002,Other Company,08/31/2027,,other\n`)
+ const uploadId = await door.upload(csv)
+ const rejected = await door.planUpload(uploadId, true)
+ assert.equal(rejected.counts.rejected, 1)
+ assert.ok(rejected.diagnostics.some(entry => entry.code === 'CREDENTIAL_REMOVED' && entry.field.includes('API Key')))
+ assert.ok(!JSON.stringify(rejected).includes(fixtureValue), 'Preview omits the removed value')
+ assert.equal(await heldChunks(uploadId), 0)
+ const rejectedJob = await door.apply(rejected)
+ const rejectedSource = (await heldPlan(rejectedJob.id)).source
+ assert.deepEqual(rejectedSource.artifacts[0].original, {status: 'unavailable', reason: 'credentials-removed'})
+ assert.ok(!JSON.stringify(rejectedSource).includes(fixtureValue), 'Native custody omits the removed value')
+ assert.ok(JSON.stringify(rejectedSource).includes('rejected-copy-marker'))
+
+ const erase = await app.request('/api/buoy/accounts/' + companyId, {
+  method: 'DELETE', cookie: app.cookie, body: {confirmation: 'First Company'},
+ })
+ assert.equal(erase.status, 200, await erase.clone().text())
+ assert.equal((await door.send('reconcile', {planId: rejected.planId})).status, 410)
+ assert.ok(!JSON.stringify(await heldPlan(rejectedJob.id)).includes('rejected-copy-marker'), 'Erasure withdraws a rejected copy of the same company')
+ const replayUpload = await door.upload(Buffer.from('GSID,Name,Renewal Date\ng-001,First Company,\n'))
+ const replay = await door.send('plan', {uploadId: replayUpload})
+ assert.equal(replay.status, 409)
+ assert.equal((await replay.json()).error, 'source_erased')
+ assert.equal(await heldChunks(replayUpload), 0)
+
+ const malformed = await door.upload(Buffer.from('GSID,Name,Renewal Date\ng-003,"unclosed quote\n'))
+ assert.equal((await door.send('plan', {uploadId: malformed})).status, 422)
+ assert.equal(await heldChunks(malformed), 0)
 })
 
 test('MIGRATE-005 versioned export account custody uses the existing reviewed door',async()=>{

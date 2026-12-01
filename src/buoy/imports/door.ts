@@ -2,12 +2,13 @@ import { jsonBody } from '../access'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { createImportOperatorHandler, readImportDoorHistory, writeImportDoorSettings } from '../../modules/import-kit/src/door/operator.ts'
 import { createImportDoorHandler, enableDoorAtFirstClaim } from '../../modules/import-kit/src/door/index.ts'
+import type { ImportDoorRawUpload } from '../../modules/import-kit/src/door/types.ts'
 import type { D1Sql, Json, ParsedRecord } from '../../modules/import-kit/src/d1/index.ts'
 import { mapping, DESTINATION, KIND, NAMESPACE } from './source'
 import { parseAccount, parseAccounts } from './validation'
 import { accountTargets, sql } from './targets'
 import { migrationSource, migrationNamespace, migrationMapping, parseMigration } from '../migrate/source'
-import { readGainsightCompanies } from '../migrate/gainsight-company'
+import { gainsightMapping, readGainsightCompanies } from '../migrate/gainsight-company'
 
 // Stable across deployment, claim modes and archive recovery.
 export const DOOR_KEY = 'buoy:accounts'
@@ -55,7 +56,7 @@ export async function importDoorResponse(request: Request, original: Bindings): 
   if (path.startsWith('/api/operator/import/')) {
    const migration = {mapping:migrationMapping,limits:{maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}}
    const source = selected === 'gainsight'
-    ? {...migration,namespace:migrationNamespace(selected),format:'raw' as const,readRaw:readGainsightCompanies}
+    ? {...migration,namespace:migrationNamespace(selected),format:'raw' as const,mapping:gainsightMapping,readRaw: (upload: ImportDoorRawUpload) => readGainsightCompanies(upload,env.DB)}
     : selected
      ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
      : nativeSource
