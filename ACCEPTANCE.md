@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -148,19 +148,19 @@ Core · target · **partial**
 1. Connect a CRM, a billing source, a support source and an inbox in a test workspace, generate one record of each kind, and open the account timeline; every entry appears once, in order, with a working source link, and filters return only the chosen kinds.
 
 **Evidence.** `src/buoy/ui/account.ts`; `src/buoy/core.ts`; `src/buoy/usage/read.ts`; `src/buoy/inapp/`; `tests/usage-journey.mjs`; `tests/inapp-journey.mjs`; `tests/inapp-browser.mjs`; `src/buoy/activity.ts`; `tests/hierarchy-journey.mjs`
-**Gap.** Connected CRM/billing/support/inbox/calendar account/contact timelines, notes with mentions/attachments and the original multi-source acceptance remain unproved. Native source/person/kind filtering now exists for attributed current records; this is not a connected timeline.
+**Gap.** Connected CRM/billing/support/inbox/calendar account/contact timelines, notes with mentions/attachments and the original multi-source acceptance remain unproved. Native source/person/kind filtering includes logged customer meetings and their source links.
 
 #### ACCOUNT-003 — Workspaces, lists and saved views
 
 Core · target · **partial** · Cites BASE-ROLE-001
 
-**Requirement.** Each CSM has a home showing today's tasks, alerts, renewals and meetings for their book. Account and user lists support filters on any field or metric, chosen columns, sorting, bulk actions (assign, enroll in a playbook, add to segment), and personal or shared saved views. A manager can see any CSM's book. An explicitly named manager sees the same target-person projection for a direct report in one of their teams; owner/admin can inspect any book, and another ordinary CSM cannot. Calendar meetings are labelled unavailable, not empty. Views store definitions rather than copies or access grants; only their creator edits them, and explicit sharing makes the definition available to current staff. Technical calculations, custody and dependency rules are specified in [domain rules](docs/contract/domain-rules.md#account-003).
+**Requirement.** Each CSM has a home showing today's tasks, alerts, renewals and meetings for their book. Account and user lists support filters on any field or metric, chosen columns, sorting, bulk actions (assign, enroll in a playbook, add to segment), and personal or shared saved views. A manager can see any CSM's book. An explicitly named manager sees the same target-person projection for a direct report in one of their teams; owner/admin can inspect any book, and another ordinary CSM cannot. Native meetings use the installation calendar date. Calendar sync availability is shown separately. Views store definitions rather than copies or access grants; only their creator edits them, and explicit sharing makes the definition available to current staff. Technical calculations, custody and dependency rules are specified in [domain rules](docs/contract/domain-rules.md#account-003).
 
 **Acceptance.**
 1. As a CSM, open the home, then save a filtered view of at-risk accounts renewing in 90 days, share it, bulk-assign three accounts and enroll them in a playbook; the home lists exactly that CSM's tasks due today, open alerts, renewals within 90 days and today's customer meetings, a manager opening that CSM's home sees the same list, a second CSM sees the shared view, and the assignments and enrollments are recorded once each.
 
 **Evidence.** `src/buoy/workspace.ts`; `src/buoy/ui/workspace.ts`; `migrations/core/0048_buoy_workspaces.sql`; `tests/workspace-journey.mjs`; `tests/flows.test.mjs`; `tests/workspace-browser.mjs`; `tests/record-browser.mjs`; `tests/record-portability.mjs`; `tests/portable.mjs`
-**Gap.** Current native account/user filters, columns, sorting, personal/shared live definitions, reviewed idempotent assignment/one-step and multi-step enrollment/static-segment actions and CSM/manager home now ship. Calendar meetings remain unavailable under MEET-001; future ROLE-001 CSM permissions and PLAY-001 new step kinds retain their obligations.
+**Gap.** Current native account/user filters, columns, sorting, personal/shared live definitions, reviewed idempotent assignment/one-step and multi-step enrollment/static-segment actions and CSM/manager home now ship. The native home includes today’s customer meetings and source-linked briefs. Calendar sync, delegated profile meeting authority and new PLAY-001 step kinds remain outstanding.
 
 #### ACCOUNT-004 — Custom fields, calculated fields and field history
 
@@ -768,15 +768,16 @@ Core · target · **done** · Cites BASE-PUBLIC-001, BASE-PUBLIC-002, BASE-INPUT
 
 #### MEET-001 — Calendar capture
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Google Calendar and Outlook Calendar events with customer contacts log as meetings on the account timeline, upcoming meetings show on the CSM home with a preparation brief (AI-001), and CSMs can share a Dial or Calendly booking link in emails and journeys.
 
 **Acceptance.**
 1. Connect both calendars, create a past and a future meeting with a customer contact and an internal-only meeting; the customer meetings appear on the account, the future one on the home with a brief, and the internal one does not appear.
+2. In the native workspace, schedule and log meetings against an account contact as its assigned CSM. A logged meeting appears on the account timeline with a source link, and a meeting scheduled for today in the installation time zone appears on the CSM home with a prep brief linking to current health, open tasks and renewal evidence. A same-team manager can read the brief for a direct report, and an unrelated CSM is denied access.
 
-**Evidence.** None.
-**Gap.** No calendar capture or meeting briefs.
+**Evidence.** `src/buoy/meetings.ts`; `src/buoy/workspace.ts`; `src/buoy/activity.ts`; `src/buoy/ui/meetings.ts`; `migrations/core/0082_buoy_meetings.sql`; `tests/record-browser.mjs` meetings
+**Gap.** Native scheduling and logging with an account contact, the account timeline, and current evidence briefs on the assigned CSM home ship. Authorized staff can inspect the same meetings. Google and Outlook calendar capture, Dial and Calendly booking links, and assigned ROLE-001 profile meeting access remain outstanding.
 
 #### MEET-002 — Call recordings and transcripts
 

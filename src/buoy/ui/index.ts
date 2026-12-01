@@ -19,6 +19,7 @@ import {searchPage,type SearchPage} from './search';
 import {playbooksPanel,type PlayPage} from './playbooks';
 import type {accountActivity} from '../activity';
 import {hierarchyPage,type HierarchyPage} from './hierarchy';
+import {meetingsPanel,type MeetingPage} from './meetings';
 import {workspacePage,type WorkspacePage,type CsmHome,type WorkspaceListPreview,type WorkspaceBulkPreview} from './workspace';
 import {renewalsPage,type RenewalPage,type RenewalPreview} from './renewals';
 import {privacyControls,privacyReceipts,type PrivacyReceipt,type PrivacyPreview,type PrivacyHold} from './privacy';
@@ -182,6 +183,18 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
     if(canManage(state))body+=plansPanel(await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/plans'),state,account.id,(await apiCall<CustomerPeoplePage>(api,request,'/api/buoy/customer-people')).records,fields);
 
     if(canManage(state))body+=playbooksPanel(await apiCall<PlayPage>(api,request,'/api/buoy/playbooks?accountId='+encodeURIComponent(account.id)),state,account.id,fields);
+    const meetingId=url.searchParams.get('meeting');
+    try {
+      const meetingsPath='/api/buoy/accounts/'+encodeURIComponent(account.id)+'/meetings';
+      const meetings=await apiCall<MeetingPage>(api,request,meetingsPath+(meetingId?'?meeting='+encodeURIComponent(meetingId):''));
+      body+=meetingsPanel(meetings,account,state,fields);
+    } catch (caught) {
+      if(!(caught instanceof ApiError))throw caught;
+      if(meetingId||caught.status!==403){
+        status=caught.status;
+        body+=section('Meeting unavailable','<p>'+escape(caught.message)+'</p>','meeting-brief');
+      }
+    }
     const organization=await apiCall<HierarchyPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/hierarchy');
     const activityQuery=new URLSearchParams();for(const [pageKey,apiKey]of [['activityEntry','entry'],['activityCursor','cursor'],['activityKind','kind'],['activityPerson','personId'],['activitySource','source']])if(url.searchParams.get(pageKey))activityQuery.set(apiKey,url.searchParams.get(pageKey)!);
     const activity=await apiCall<Awaited<ReturnType<typeof accountActivity>>>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/activity?'+activityQuery);

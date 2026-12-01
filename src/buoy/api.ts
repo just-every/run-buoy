@@ -118,6 +118,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
   throw new Problem(403,'This door is not available to assigned profiles yet. Scoped account reads, permitted edits, home, search, reports and renewal reviews use their own permissions.')
  }
+ if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
  await generateRenewals(c.env.DB)
  await refreshPeople(c.env.DB,actor)
  await refreshFields(c.env.DB,actor)

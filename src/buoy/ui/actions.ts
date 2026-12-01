@@ -54,6 +54,16 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
 
   const accountPath = `/api/buoy/accounts/${encodeURIComponent(accountId ?? '')}`;
   const action = fields.action;
+  if(accountId&&action==='meeting-create'){
+    const result=await send<{id:string}>(accountPath+'/meetings',{contactId:fields.contactId,title:fields.title,
+      startsAt:fields.startsAt+'Z',status:fields.status,notes:fields.notes,operationKey:fields.operationKey});
+    return {redirect:path+'?meeting='+encodeURIComponent(result.id)+'#meeting-brief',
+      message:fields.status==='logged'?'Meeting logged.':'Meeting scheduled.',saved:'meeting-create'};
+  }
+  if(accountId&&action==='meeting-log'){
+    const result=await send<{id:string}>(accountPath+'/meetings/'+encodeURIComponent(fields.meetingId),{notes:fields.notes},'PUT');
+    return {redirect:path+'?meeting='+encodeURIComponent(result.id)+'#meeting-brief',message:'Meeting logged.',saved:'meeting-log'};
+  }
   if(path==='/app/reviews') {
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};
     let result:{id:string}|undefined;
