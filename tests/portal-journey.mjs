@@ -73,6 +73,70 @@ export async function portalJourney(){
  }finally{await app.close()}
 }
 
+export async function portalAttachmentJourney(){
+ const f=await portalFixture(),{app,api,accountId,other,plan,shared,recipient,outsider}=f
+ try{
+  const portal='/api/buoy/portal/'+shared.id+'/attachments',revision=(await f.read()).revision
+  const filename='Readiness résumé.html',limit=256*1024,bytes=Buffer.alloc(limit,Buffer.from([0,13,10,128,255]))
+  const upload=(content,cookie=recipient.cookie,options={})=>{
+   const form=new FormData()
+   form.set('revision',options.revision??revision)
+   form.set('file',new File([content],filename,{type:'text/html'}))
+   return app.dispatch(new Request(app.origin+portal,{method:'POST',headers:{cookie,origin:options.origin??app.origin},body:form}))
+  }
+  assert.equal((await upload('Other customer',outsider.cookie)).status,403)
+  assert.equal((await upload('Cross-origin',recipient.cookie,{origin:'https://outside.invalid'})).status,403)
+  assert.equal((await upload('Stale revision',recipient.cookie,{revision:'stale'})).status,409)
+  assert.equal((await upload('')).status,400)
+  assert.equal((await upload(Buffer.alloc(limit+1))).status,413,'The individual file limit is enforced')
+  assert.equal((await upload(Buffer.alloc(limit+32*1024))).status,413,'The multipart envelope is bounded')
+  assert.deepEqual((await f.read()).attachments,[])
+  const uploaded=await upload(bytes)
+  assert.equal(uploaded.status,201,await uploaded.clone().text())
+  const {id}=await uploaded.json(),customer=portal+'/'+id
+  const staffPath=account=>'/api/buoy/accounts/'+account+'/plans/'+plan.id+'/attachments/'+id
+  const staff=staffPath(accountId)
+  assert.deepEqual((await f.read()).attachments,[{id,planId:plan.id,filename,byteSize:limit}])
+  assert.deepEqual((await api('/accounts/'+other+'/plans')).attachments,[])
+  const verifyDownload=async response=>{
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'application/octet-stream')
+   assert.match(response.headers.get('content-disposition'),/^attachment; .*filename\*=UTF-8''Readiness%20r%C3%A9sum%C3%A9\.html$/)
+   assert.equal(response.headers.get('cache-control'),'no-store')
+   assert.equal(response.headers.get('x-content-type-options'),'nosniff')
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes)
+  }
+  await verifyDownload(await app.request(customer,{cookie:recipient.cookie}))
+  await verifyDownload(await app.request(staff,{cookie:app.cookie}))
+  const manager=await f.invited('attachment-manager@example.test','Attachment manager')
+  const assign=async kind=>api('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:manager.id,roleId:'cs-manager',scope:{kind}})
+  await assign('all')
+  await verifyDownload(await app.request(staff,{cookie:manager.cookie}))
+  await assign('team')
+  assert.equal((await app.request(staff,{cookie:manager.cookie})).status,403)
+  assert.equal((await app.request(customer)).status,401)
+  assert.equal((await app.request(customer,{cookie:outsider.cookie})).status,403)
+  assert.equal((await app.request('/api/buoy/portal/'+f.otherShared.id+'/attachments/'+id,{cookie:outsider.cookie})).status,404)
+  assert.equal((await app.request(staff,{cookie:outsider.cookie})).status,403)
+  assert.equal((await app.request(staffPath(other),{cookie:app.cookie})).status,404)
+  const attempts=await Promise.all(Array.from({length:10},()=>upload('Small attachment')))
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[...Array(9).fill(201),409],'Concurrent uploads cannot exceed the plan quota')
+  assert.equal((await f.read()).attachments.length,10)
+  const sharing='/accounts/'+accountId+'/portal-sharing',grant=(await api(sharing)).grants.find(g=>g.id===shared.id)
+  await api(sharing+'/'+shared.id,'DELETE',{revision:grant.revision})
+  assert.equal((await app.request(customer,{cookie:recipient.cookie})).status,403)
+  assert.equal((await upload('After revocation')).status,403)
+  await verifyDownload(await app.request(staff,{cookie:app.cookie}))
+  const replacement=await api(sharing,'POST',f.shareBody())
+  assert.equal((await app.request('/api/buoy/portal/'+replacement.id+'/attachments/'+id,{cookie:recipient.cookie})).status,404)
+  const person=(await api('/customer-people')).records.find(p=>p.id===f.champion.id),privacy='/customer-people/'+person.id+'/privacy/'
+  const preview=await api(privacy+'preview','POST',{revision:person.revision,emails:[]})
+  assert.equal(preview.counts.portalAttachments,10)
+  await api(privacy+'erase','POST',{revision:person.revision,confirmation:person.name,fingerprint:preview.fingerprint,emails:[],redactions:[],request:{verificationMethod:'verified-offline',receivedDate:new Date().toISOString().slice(0,10),requesterReference:crypto.randomUUID()}})
+  assert.equal((await app.request(staff,{cookie:app.cookie})).status,404,'Customer erasure removes uploaded files')
+ }finally{await app.close()}
+}
+
 export async function portalWithdrawalJourney(){
  let instant=Date.UTC(2026,9,27,12)
  const f=await portalFixture({clock:()=>instant}),{app,api,accountId,recipient}=f

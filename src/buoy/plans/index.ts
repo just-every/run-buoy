@@ -1,6 +1,7 @@
 import {planAccess} from './access'
 import {accountAudit} from '../audit-records'
 import {sharingState} from '../portal'
+import {accountAttachments,downloadAttachment} from '../portal/attachments'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
@@ -20,9 +21,10 @@ export async function plansState(db:D1Database,actor:Actor,accountId:string){
  const plans=projected.map(p=>({...p,taskIds:p.taskIds??[],milestones:p.milestones??[],linkedTasks:(p.taskIds??[]).map(id=>tasks.find(t=>t.id===id)).filter((t):t is typeof tasks[number]=>!!t),milestoneEvidence:(p.milestones??[]).map(m=>{const report=reports.find(r=>r.id===m.outcomeId),subject=report?.enrolled.find(a=>a.accountId===accountId);return {...m,status:subject?.status??'unavailable',kind:report?.kind??null,startedAt:report?.startedAt??null,deadline:report?.deadline??null,reachedAt:subject?.reachedAt??null,elapsedHours:subject?.elapsedHours??null,rate:report?.rate??null,comparisonRate:report?.comparisonRate??null,interpretation:report?.interpretation??'Outcome evidence unavailable'}})}))
  const owners=(await stmt(db,"SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' AND (?=0 OR id=? OR id=(SELECT owner_id FROM buoy_account_owners WHERE account_id=?)) ORDER BY id",access.role.restricted?1:0,actor.id,accountId).all<{id:string;displayName:string}>()).results
  const contacts=(await stmt(db,"SELECT p.id,p.name FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE m.account_id=? AND p.kind='contact' ORDER BY p.id",accountId).all<{id:string;name:string}>()).results
+ const attachments=(await accountAttachments(db,accountId)).results
  await db.batch([...access.fences(),stmt(db,'DELETE FROM buoy_assertions')])
  const segments=(await db.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_segments ORDER BY id").all<{id:string;name:string}>()).results
- return {accountId,plans,editor:access.role.restricted?{owners,contacts}:null,canEdit:access.canEdit,segments:access.role.restricted?[]:segments,sharing:actor.role==='owner'?await sharingState(db,actor,accountId):null,readiness:goalReadiness(projected),tasks,outcomeChoices,fields:image.fields.filter(f=>!f.related&&f.kind!=='goal'&&(f.valueType===undefined||f.valueType==='number')),interpretation:'Current observed metric attainment can regress. Customer statements await authenticated customer confirmation. Internal drafts grant no customer access.'}
+ return {accountId,plans,attachments,editor:access.role.restricted?{owners,contacts}:null,canEdit:access.canEdit,segments:access.role.restricted?[]:segments,sharing:actor.role==='owner'?await sharingState(db,actor,accountId):null,readiness:goalReadiness(projected),tasks,outcomeChoices,fields:image.fields.filter(f=>!f.related&&f.kind!=='goal'&&(f.valueType===undefined||f.valueType==='number')),interpretation:'Current observed metric attainment can regress. Customer statements await authenticated customer confirmation. Internal drafts grant no customer access.'}
 }
 export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
  const access=await planAccess(db,actor,accountId,true);keys(input,['id','revision','accountRevision','name','staffOwnerId','customerOwnerId','objectives','milestones','taskIds'])
@@ -72,6 +74,10 @@ export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:
 export const plansApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 plansApi.get('/api/buoy/accounts/:id/plans',async c=>c.json(await plansState(c.env.DB,c.get('actor'),c.req.param('id'))))
 plansApi.post('/api/buoy/accounts/:id/plans',async c=>c.json(await savePlan(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
+plansApi.get('/api/buoy/accounts/:id/plans/:plan/attachments/:attachment',async c=>{
+ const db=c.env.DB,accountId=c.req.param('id'),access=await planAccess(db,c.get('actor'),accountId)
+ return downloadAttachment(db,access.fences(),accountId,c.req.param('plan'),c.req.param('attachment'))
+})
 
 export async function planReadinessState(db:D1Database,actor:Actor){
  requirePerson(actor)

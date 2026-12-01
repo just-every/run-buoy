@@ -20,6 +20,7 @@ const stores=[
  ['reviewMeetings','buoy_review_meetings','review_id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['surveyResponses','buoy_survey_responses','person_id=?'],
  ['portalEvents','buoy_portal_events','person_id=?'],
+ ['portalAttachments','buoy_portal_attachments','person_id=?'],
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],
  ['successPlans','buoy_success_plans','customer_owner_id=?'],
@@ -38,7 +39,11 @@ const stores=[
 ] as const
 async function image(db:D1Database,personId:string){
  const columns=await db.batch(stores.map(([,table])=>db.prepare(`PRAGMA table_info(${table})`)))
- const parts=stores.map(([key,table,filter],i)=>{const names=columns[i].results.map(c=>String((c as {name:string}).name));return `'${key}',json((SELECT json_group_array(json(row)) FROM(SELECT json_object(${names.map(n=>`'${n}',t."${n}"`).join(',')}) AS row FROM ${table} t WHERE ${filter} ORDER BY ${names.map(n=>`t."${n}"`).join(',')})))`})
+ const parts=stores.map(([key,table,filter],i)=>{
+  // File contents are immutable and available through authorized plan downloads.
+  const names=columns[i].results.map(c=>String((c as {name:string}).name)).filter(n=>key!=='portalAttachments'||n!=='content')
+  return `'${key}',json((SELECT json_group_array(json(row)) FROM(SELECT json_object(${names.map(n=>`'${n}',t."${n}"`).join(',')}) AS row FROM ${table} t WHERE ${filter} ORDER BY ${names.map(n=>`t."${n}"`).join(',')})))`
+ })
  const sql=`SELECT json_object(${parts.join(',')})`,params=stores.map(()=>personId)
  const row=await stmt(db,sql+' AS snapshot',...params).first<{snapshot:string}>()
  insist(row,'Customer privacy data unavailable.',503)

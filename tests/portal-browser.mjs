@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {portalFixture} from './portal-journey.mjs'
 import {scan,submit,failures} from './a11y-checks.mjs'
@@ -25,6 +26,17 @@ export async function portalBrowser(browser,evidence){
    await page.goto(app.origin+'/portal/'+current.id,{waitUntil:'networkidle'})
    {assert.match(await page.locator('main').innerText(),/Achieved from data/);assert.match(await page.locator('main').innerText(),/Awaiting your confirmation/);assert.equal(await page.locator('nav').innerText(),'Your plans')}
    await capture(page,'plan')
+   const bytes=Buffer.from([0,255,13,10,128,65]),file='Customer readiness.bin'
+   await page.getByLabel('File (up to 256 KiB)').setInputFiles({name:file,mimeType:'application/octet-stream',buffer:bytes})
+   await submit(page,page.getByRole('button',{name:'Attach file'}))
+   await page.locator('#plan-attachments').getByRole('link',{name:file,exact:true}).waitFor()
+   await context.clearCookies();await context.addCookies(cookies(app.cookie))
+   await page.goto(app.origin+'/app/accounts/'+accountId+'#success-plans',{waitUntil:'networkidle'})
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#success-plan-'+f.plan.id).getByRole('link',{name:file,exact:true}).click()])
+   assert.equal(download.suggestedFilename(),file)
+   assert.deepEqual(await readFile(await download.path()),bytes)
+   await context.clearCookies();await context.addCookies(cookies(recipient.cookie))
+   await page.goto(app.origin+'/portal/'+current.id,{waitUntil:'networkidle'})
    const task=page.locator('#task-'+f.dep.taskId);await task.getByLabel('Completion evidence').fill('Customer completed the agreed setup.');await submit(page,task.getByRole('button',{name:'Complete customer task',exact:true}))
    const comment=page.locator('#portal-comment');await comment.getByLabel('Comment',{exact:true}).fill('Reviewed together with the champion.');await submit(page,comment.getByRole('button',{name:'Post comment',exact:true}))
    const confirm=page.locator('#confirm-statement');await confirm.getByLabel('Your confirmation statement').fill('The agreed result has been reached.');await submit(page,confirm.getByRole('button',{name:'Confirm outcome',exact:true}))

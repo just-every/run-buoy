@@ -22,13 +22,17 @@ export async function actorFor(request: Request, original: Bindings): Promise<Ac
  insist(url.pathname.startsWith('/api/buoy/portal/') || !await stmt(env.DB,'SELECT 1 FROM buoy_portal_recipients WHERE operator_id=? OR email=?',session.operator.id,session.operator.email).first(), 'Customer sessions cannot open internal work.',403)
  return {...session.operator, kind: 'person'}
 }
-export async function jsonBody(request: Request) {
- insist(request.headers.get('content-type')?.startsWith('application/json'), 'Send application/json.', 415)
+export async function boundedBody(request: Request, limit: number, message: string) {
  // Bound the stream itself, including requests with no Content-Length.
  const reader = request.body?.getReader(), chunks: Uint8Array[] = []; let size = 0
- if (reader) {for (;;) {const {done,value} = await reader.read(); if (done) break; size += value.byteLength; if(size > 256000) {await reader.cancel(); insist(false, 'Upload exceeds 256 KB.', 413)} chunks.push(value)}}
+ if (reader) {for (;;) {const {done,value} = await reader.read(); if (done) break; size += value.byteLength; if(size > limit) {await reader.cancel(); insist(false, message, 413)} chunks.push(value)}}
  const bytes = new Uint8Array(size); let offset = 0
  for (const chunk of chunks) {bytes.set(chunk, offset); offset += chunk.byteLength}
+ return bytes
+}
+export async function jsonBody(request: Request) {
+ insist(request.headers.get('content-type')?.startsWith('application/json'), 'Send application/json.', 415)
+ const bytes = await boundedBody(request, 256000, 'Upload exceeds 256 KB.')
  let body: unknown
  try {body = JSON.parse(new TextDecoder().decode(bytes) || '{}')} catch {insist(false, 'Invalid JSON.')}
  return object(body)

@@ -1,6 +1,6 @@
 import branding from '../src/branding.json' with { type: 'json' }
 import {trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
-import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
+import {portalAttachmentJourney,portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
 import {integrationJourney} from './integration-journey.mjs'
 import {reviewJourney} from './review-journey.mjs'
 import {dashboardJourney} from './dashboard-journey.mjs'
@@ -677,5 +677,6 @@ test('AGENT-007 evidence review, admin-only correction and immediate health refr
 test('AGENT-007 person evidence export, reviewed redaction, holds and erasure',trustPrivacyJourney)
 test('AGENT-007 import undo preserves dependent trust work on either account',trustUndoJourney)
 test('PLAN-001 customer portal confirmation and isolated collaboration',portalJourney)
+test('PLAN-001 PORTAL-001 bounded customer plan attachments and scoped downloads',portalAttachmentJourney)
 
 test('PLAN-001 customer access expiry and withdrawal',portalWithdrawalJourney)
