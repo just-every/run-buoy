@@ -5,7 +5,7 @@ import { readFileSource } from '../readers/file.ts';
 import { planD1Import } from '../d1/jobs.ts';
 import { erasedSourcePredicates } from '../d1/erasure-claims.ts';
 import type { ImportPlan, MappingResult, SourceBundle } from '../types.ts';
-import type { DoorPlanRow, DoorRecord, DoorRequest, DoorSnapshot } from './types.ts';
+import type { DoorPlanRow, DoorRecord, DoorRequest, DoorSnapshot, ImportDoorRuntime } from './types.ts';
 import { kitContext } from './authority.ts';
 import { importedTargets, recordKey } from './inventory.ts';
 import { DoorError } from './protocol.ts';
@@ -14,12 +14,13 @@ import { bundleBytes, text, uploadRow, type UploadRow } from './uploads.ts';
 import { sourceRefusal } from './refusals.ts';
 import { intakeState } from './intake-policy.ts';
 
-export function preview(snapshot: DoorSnapshot, created: boolean) {
+export function preview(snapshot: DoorSnapshot, created: boolean, options: ImportDoorRuntime) {
   const {plan,differences} = snapshot;
   return {planId:snapshot.id,fingerprint:plan.fingerprint,bundleSha256:snapshot.bundleSha256,created,
     summary:{sourceRecords:snapshot.sourceCount,created:differences.additions.length,updated:differences.replacements.length,unchanged:differences.unchanged.length,gone:differences.gone.length},
     counts:plan.counts,rejected:plan.entries.filter(e=>e.rejection).map(e=>({kind:e.source.kind,sourceId:e.source.sourceId,reason:e.rejection})),
-    diagnostics:plan.diagnostics,differences};
+    diagnostics:plan.diagnostics,differences,
+    ...(options.format==='raw' && options.describePreview ? {sourceReview:options.describePreview(plan.source)} : {})};
 }
 export async function plan(request: DoorRequest, input: Record<string, unknown>) {
   if (Object.keys(input).some(k=>!['uploadId','catchup'].includes(k)) || (input.catchup !== undefined && typeof input.catchup !== 'boolean')) throw new DoorError('invalid_plan_input',400);
@@ -76,9 +77,9 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
     if (snapshot.plan.mappingVersion !== request.options.mapping.version) throw new DoorError('snapshot_mapping_changed_use_new_namespace',409);
     if (request.access.catchup === 'bounded' && (!snapshot.standingApproval || snapshot.standingApproval.id !== request.access.approvalRecordId || snapshot.standingApproval.at !== request.access.approvedAt)) throw new DoorError('standing_approval_mismatch');
     await dropCredentialBytes(request,snapshot,upload);
-    return preview(snapshot,false);
+    return preview(snapshot,false,request.options);
   }
-  if (current.pending_id) throw new DoorError('namespace_has_pending_import',409);
+  if (current.pending_id) throw new DoorError('namespace_has_pending_import',409,request.via==='operator'?{planId:current.pending_id}:undefined);
   // An erasure withdrew the live import's snapshot, so nothing can be compared
   // with it. An owner-session plan retires it as the baseline and plans a new
   // one, once no earlier import of this source still holds a record the new one
@@ -147,7 +148,7 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
   if (retired) await retire(request,retired,snapshot.plan);
   await saveSnapshot(request,snapshot,upload,retainedFrom);
   await dropCredentialBytes(request,snapshot,upload);
-  return preview(snapshot,true);
+  return preview(snapshot,true,options);
 }
 /** Retire an erasure-withdrawn live import as the namespace's baseline. The kit
  * never lets a new import write a record another live import holds, so while an
@@ -216,7 +217,8 @@ async function retainedSource(request: DoorRequest, upload: UploadRow): Promise<
  * holding one can never be planned, so it goes too. The epoch fences a later erasure. */
 export async function refuseErased(request: DoorRequest, upload: UploadRow, plan: ImportPlan): Promise<void> {
   const db = request.options.database;
-  for (const clear of erasedSourcePredicates(plan)) if ((await statement(db, sql(`SELECT ${clear.sql} AS clear`, ...clear.params ?? [])).first())?.clear !== 1) {
+  const sourceTargets = request.options.format === 'raw' ? request.options.sourceTargets?.(plan.source.records) : undefined;
+  for (const clear of erasedSourcePredicates(plan,sourceTargets)) if ((await statement(db, sql(`SELECT ${clear.sql} AS clear`, ...clear.params ?? [])).first())?.clear !== 1) {
     await forget(request, upload);
     throw new DoorError('source_erased', 409);
   }

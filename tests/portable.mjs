@@ -6,7 +6,7 @@ import {seedBillingPortability,billingPortabilityImage,assertBillingArchiveRows,
 import {seedRecordPortability,recordPortabilityImage,assertRecordPortability} from './record-portability.mjs'
 import {portableConfigurationCard,seedConfigurationPortability,assertConfigurationBacktest,assertConfigurationArchive} from './configuration-portability.mjs'
 import { importClient } from './import-door-client.mjs'
-import {seedTotangoArchive,assertTotangoArchiveRows,assertTotangoRestored} from './totango-api-journey.mjs'
+import {seedTotangoArchive,assertMigrationArchiveRows,assertTotangoRestored} from './totango-api-journey.mjs'
 // A real D1 installation, public HTTP writes, and public rer export/import.
 // Source and destination run sequentially; only Stripe/mail network edges use synthetic provider records.
 import assert from 'node:assert/strict'
@@ -440,13 +440,30 @@ try{
  running=await startWorker({root:totangoSource,secure:true,persistenceDirectory:join(totangoSource,'.wrangler/state'),keepPersistence:true})
  const totangoImage=await seedTotangoArchive(running)
  const churnzeroImage=await seedChurnzeroArchive(running)
+ const gainsightDoor=app=>importClient((path,options)=>app.request(path,{...options,headers:{...options.headers,'x-buoy-import-source':'gainsight'}}),app.cookie)
+ const gainsightCsv=Buffer.from('\uFEFFGSID,Name,Renewal Date,Notice Days,Renewal Evidence,Tier\r\n000G-PORT,Portable Company,2027-03-31,30,Order 501,Premier\r\n')
+ const prepareGainsight=async door=>door.planUpload(await door.upload(gainsightCsv,'gainsight-companies.csv'))
+ const gainsightPlan=await prepareGainsight(gainsightDoor(running))
+ const gainsightJob=await gainsightDoor(running).apply(gainsightPlan)
+ const gainsightReconciliation=await gainsightDoor(running).json('reconcile',{planId:gainsightPlan.planId})
+ assert.equal(gainsightReconciliation.ok,true)
+ assert.equal(gainsightReconciliation.counts.nativeTargets,1)
  await running.close();running=null
  await command(totangoSource,['export','--output',totangoArchive])
  const totangoRows=(await readFile(totangoArchive,'utf8')).trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
- assertTotangoArchiveRows(totangoRows,totangoImage)
- assertTotangoArchiveRows(totangoRows,churnzeroImage)
+ assertMigrationArchiveRows(totangoRows,totangoImage)
+ assertMigrationArchiveRows(totangoRows,churnzeroImage)
+ assertMigrationArchiveRows(totangoRows,{bundle:gainsightCsv,plan:gainsightPlan,job:gainsightJob})
  await command(totangoDestination,['import','--input',totangoArchive,'--yes'])
  running=await startWorker({root:totangoDestination,secure:true,persistenceDirectory:join(totangoDestination,'.wrangler/state'),keepPersistence:true})
+ const restoredGainsight=gainsightDoor(running)
+ assert.deepEqual(await restoredGainsight.json('reconcile',{planId:gainsightPlan.planId}),gainsightReconciliation)
+ const gainsightReplay=await prepareGainsight(restoredGainsight)
+ assert.equal(gainsightReplay.fingerprint,gainsightPlan.fingerprint)
+ assert.deepEqual(gainsightReplay.sourceReview,gainsightPlan.sourceReview)
+ assert.equal((await restoredGainsight.apply(gainsightReplay)).id,gainsightJob.id)
+ assert.equal((await restoredGainsight.undo(gainsightPlan)).state,'undone')
+ assert.ok(!(await call('/state')).accounts.some(account=>account.name==='Portable Company'))
  await assertTotangoRestored(running,totangoImage)
  await assertChurnzeroRestored(running,churnzeroImage)
  await running.close();running=null

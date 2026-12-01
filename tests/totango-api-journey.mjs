@@ -24,7 +24,7 @@ export async function seedTotangoArchive(app){
  return {bundle,plan,job,reconciliation,accounts}
 }
 
-export function assertTotangoArchiveRows(rows,image){
+export function assertMigrationArchiveRows(rows,image){
  const originals=rows.filter(item=>item.table==='ik_originals'&&item.row.job_id===image.job.id&&item.row.sha256===image.plan.bundleSha256)
  assert.equal(originals.length,1,'Migration archive retains exactly one matching original artifact')
  const original=originals[0].row
@@ -33,7 +33,8 @@ export function assertTotangoArchiveRows(rows,image){
  const encoded=chunks.map((chunk,index)=>{assert.equal(chunk.ordinal,index);assert.equal(typeof chunk.bytes,'string');return chunk.bytes}).join('')
  const bytes=Buffer.from(encoded,'base64');assert.equal(bytes.toString('base64'),encoded);assert.equal(bytes.length,original.size)
  assert.equal(createHash('sha256').update(bytes).digest('hex'),image.plan.bundleSha256)
- assert.deepEqual(bytes,Buffer.from(JSON.stringify(image.bundle)),'Migration original account bytes, reference text, associations and digests survive the real archive')
+ const expected=Buffer.isBuffer(image.bundle)?image.bundle:Buffer.from(JSON.stringify(image.bundle))
+ assert.deepEqual(bytes,expected,'Migration original bytes survive the real archive')
  const approval=rows.filter(item=>item.table==='ik_door_approvals'&&item.row.plan_id===image.plan.planId)
  assert.equal(approval.length,1);assert.equal(approval[0].row.fingerprint,image.plan.fingerprint)
 }

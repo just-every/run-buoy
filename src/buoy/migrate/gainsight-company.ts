@@ -2,12 +2,36 @@ import type { ImportDoorRawUpload } from '../../modules/import-kit/src/door/type
 import { DoorError } from '../../modules/import-kit/src/door/protocol.ts'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
 import type { D1Database, ImportMapping, Json, ParsedRecord } from '../../modules/import-kit/src/d1/index.ts'
+import type { SourceBundle, SourceRecord } from '../../modules/import-kit/src/types.ts'
 import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
 import { csvRows } from './csv'
 import { migrationMapping, migrationTarget, realDate } from './source'
 
 export const GAINSIGHT_REJECTED = 'gainsight-company-rejected'
+const mappings = {
+  GSID: 'Source company ID',
+  'GS ID': 'Source company ID',
+  Name: 'Account name',
+  'Renewal Date': 'Renewal date',
+  'Notice Days': 'Notice period (days)',
+  'Renewal Evidence': 'Renewal evidence reference',
+}
+
+export function describeGainsightPreview(source: SourceBundle) {
+  const columns = new Set(source.records.flatMap(record => Object.keys((record.payload as { sourceFields: Record<string, Json> }).sourceFields)))
+  return {
+    fieldMappings: Object.fromEntries(Object.entries(mappings).filter(([field]) => columns.has(field))),
+    unmappedColumns: [...columns].filter(field => !Object.hasOwn(mappings, field)),
+  }
+}
+
+export function gainsightSourceTargets(records: readonly SourceRecord[]) {
+  return records.flatMap(record => {
+    const id = record.kind === KIND ? migrationTarget('gainsight', record.sourceId) : (record.payload as { accountId?: string }).accountId
+    return id ? [{kind: KIND, id}] : []
+  })
+}
 
 export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db: D1Database): Promise<ParsedRecord[]> {
   let header: string[], rows: string[][], identityColumn: string
@@ -19,7 +43,7 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
     header = records[0]
     rows = records.slice(1)
     const identityColumns = header.filter(name => name === 'GS ID' || name === 'GSID')
-    if (identityColumns.length !== 1 || !header.includes('Name') || !header.includes('Renewal Date')) {
+    if (identityColumns.length !== 1) {
       throw new Error('Export the Company dataset with one GS ID (or GSID) column, Name, and Renewal Date.')
     }
     identityColumn = identityColumns[0]
@@ -35,7 +59,11 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   const targets = new Map([...counts.keys()].filter(id => /^[A-Za-z0-9_-]{1,200}$/.test(id))
     .map(id => [id, migrationTarget('gainsight', id)]))
-  const unmapped = header.filter(column => ![identityColumn, 'Name', 'Renewal Date'].includes(column))
+  const unmapped = header.filter(column => !Object.hasOwn(mappings, column))
+  const missing = ['Name', 'Renewal Date'].filter(column => !header.includes(column))
+  if (header.includes('Notice Days') !== header.includes('Renewal Evidence')) {
+    missing.push(header.includes('Notice Days') ? 'Renewal Evidence' : 'Notice Days')
+  }
 
   const records = rows.map((row, index): ParsedRecord => {
     const rowNumber = index + 2
@@ -46,6 +74,7 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
     const id = ids[index]
     const accountId = targets.get(id)
     try {
+      if (missing.length) throw new Error('Missing required CSV columns: ' + missing.join(', ') + '.')
       if (row.length !== header.length) throw new Error('CSV row has a different number of fields from the header.')
       if (!accountId) throw new Error('GS ID must be a nonempty Gainsight company identifier.')
       if (counts.get(id) !== 1) throw new Error('Duplicate GS ID. Every occurrence is rejected.')
@@ -55,12 +84,14 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
       // source calendar day without any time zone conversion.
       const date = sourceFields['Renewal Date'].trim()
       const usDate = /^\d{1,2}-\d{1,2}-\d{4}$/.test(date) ? date.replaceAll('-', '/') : date
+      const noticeDays = sourceFields['Notice Days']?.trim()
+      if (noticeDays !== undefined && !/^\d+$/.test(noticeDays)) throw new Error('Notice Days must be a nonnegative whole number.')
       const account = parseAccount({
         id: accountId,
         name: sourceFields['Name'],
         renewalDate: realDate(usDate, 'month-first'),
-        noticeDays: 0,
-        renewalEvidence: `Gainsight Company ${id}. Confirm the notice period against the contract.`,
+        noticeDays: noticeDays === undefined ? 0 : Number(noticeDays),
+        renewalEvidence: sourceFields['Renewal Evidence'] ?? `Gainsight Company ${id}. Confirm the notice period against the contract.`,
         billing: null,
         support: null,
       })

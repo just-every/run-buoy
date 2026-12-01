@@ -33,6 +33,24 @@ Upload `reviewed.json` in Imports. Inspect counts, every rejected row, every unm
 
 The parser accepts up to 2,000 CSV data rows, 2,100 total source records and a 2 MB bundle. The existing installation limit is still 500 accounts. A full 2,000-valid-account migration is unproved and unsupported at that bound; split files alone does not increase installation capacity. Conflicts in a later catch-up remain protected by the existing door. Reviewer-selected replacement, deletion proposals, cutover ownership and full delta undo acceptance remain MIGRATE-006 work.
 
+## Gainsight Company CSV
+
+In **Imports**, upload a UTF-8 Company export with a `.csv` extension. Include the company ID, name, and renewal date headers in any order. Supply both optional contract columns with confirmed values when available.
+
+| CSV header | Buoy destination |
+| --- | --- |
+| `GSID` or `GS ID` | Exact company source ID, used to derive the native account ID |
+| `Name` | Account name |
+| `Renewal Date` | Renewal date in `YYYY-MM-DD` |
+| `Notice Days` (optional) | Whole notice period in days |
+| `Renewal Evidence` (optional) | Contract or order reference |
+
+The preview lists the mappings present in the file, the unmapped columns, and the rejected company records. The review rejects every occurrence of a repeated GSID and identifies the CSV row. The door retains the original export when credential screening permits it and reports removed credentials.
+
+Choose **Discard unapproved plan** to correct the file and start a new review. Approve the fingerprint to create the valid accounts. Re-uploading and applying the same bytes reuses the import. For a later export, select **Update an earlier import from the same source**. The preview still lists every unmapped column when there are no changes. Open the Gainsight entry in **Import history** to reconcile the accounts or undo the import. Strict undo protects later edits and dependent work. The CSV limit is 2 MB and 2,000 data rows. The installation supports up to 500 accounts.
+
+The browser and Worker/D1 journey uses a synthetic Company export. MIGRATE-001 remains partial pending verification with a live Gainsight export and support for the remaining object types and workflows.
+
 ## Totango account segment CSV
 
 Use Totango's **Download CSV** on an account segment. The download contains the segment's selected column headers; there is no fixed account CSV schema. Include the required account identity and contract columns, then map their exact names explicitly. Custom attributes can supply contract evidence; Buoy never invents missing renewal terms. See [Totango's export documentation](https://support.totango.com/hc/en-us/articles/10233417253652-Export-segment-data).

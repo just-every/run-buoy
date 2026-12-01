@@ -1034,7 +1034,7 @@ Core · target · **partial**
 1. Import a Gainsight sample export with 500 companies and their objects; the preview shows counts per object and unmapped fields, apply creates matching records, a sample of 20 accounts reconciles field by field, a custom object arrives with its record count and field types matching the export, scorecard history arrives as health history, a delta re-import of a changed export updates without duplicating, and undo removes the import.
 
 **Evidence.** `src/buoy/migrate/gainsight-company.ts`; `fixtures/move-in/gainsight/Company.csv`; `tests/migrate-journey.mjs`; `docs/move-in.md`
-**Gap.** Direct Gainsight NXT Data Designer Company CSV import maps company identities, names and renewal dates through the reviewed owner door. Synthetic journeys exercise row diagnostics, exact byte custody, credential removal, replay, changed-renewal catch-up, reconciliation, installation isolation, strict undo and erasure of rejected copies. The full multi-object import, live tenant evidence, health history, custom objects, API intake and cutover remain to be proved.
+**Gap.** Direct Gainsight NXT Data Designer Company CSV import maps company identities, names, renewal dates and optional confirmed notice terms through the reviewed owner door. Owners can discard an unapproved review. Synthetic journeys exercise row diagnostics, exact byte custody through archive restore, credential removal, replay, changed-renewal catch-up, reconciliation, installation isolation, strict undo and erasure of rejected copies. The full multi-object import, live tenant evidence, health history, custom objects, API intake and cutover remain to be proved.
 
 #### MIGRATE-002 — ChurnZero migration
 

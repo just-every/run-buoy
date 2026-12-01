@@ -3,6 +3,7 @@ import readWorkbook, { type CellValue } from 'read-excel-file/universal'
 import { SaxesParser } from 'saxes'
 import type { D1Database } from '../../modules/import-kit/src/d1/types'
 import { targetIdentity } from '../../modules/import-kit/src/d1/erasure-index'
+import { removeCredentials } from '../../modules/import-kit/src/provenance/credentials'
 import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import type { ImportDoorRawSource, ImportDoorRawUpload } from '../../modules/import-kit/src/door/types'
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
@@ -132,6 +133,9 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
       }
     }
   })
+  if (records.some(record => removeCredentials(record.payload).secrets.length)) {
+    throw new DoorError('source_credential', 422)
+  }
   // Rejected rows have no native effect for the Base planner to check.
   if (rejectedTargets.size && await db.prepare(`SELECT 1 FROM ik_d1_erased_targets
     WHERE destination=? AND identity IN (SELECT value FROM json_each(?)) LIMIT 1`)
