@@ -1344,8 +1344,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 **Acceptance.**
 1. Seed renewals with a departed champion, an unconfirmed goal and an uplift not yet in Stripe; the agent flags each with citations, prepares the timeline carrying standard, with commercial changes carrying money and commitment under the company’s policy and reports the Stripe mismatch until the subscription matches the approved terms.
 
-**Evidence.** `src/buoy/renewals/readiness.ts`; `src/buoy/renewals/billing.ts`; `src/buoy/ui/renewals.ts`; `migrations/core/0082_buoy_renewal_readiness.sql`; `tests/renewal-journey.mjs`; `tests/flows.test.mjs`
-**Gap.** The native renewal page provides a 120-day default checklist and draft customer timeline with account-scoped stakeholder, goal and billing citations. The public journey proves that a later matching Stripe snapshot clears the ARR mismatch independently of the missing buyer and unconfirmed goal. Dedicated agent preparation, explicit champion departure and engagement evidence, CRM verification and the full held commercial-policy scenario remain open.
+**Evidence.** `src/buoy/renewals/readiness.ts`; `src/buoy/renewals/billing.ts`; `src/buoy/ui/renewals.ts`; `migrations/core/0082_buoy_renewal_readiness.sql`; `tests/renewal-journey.mjs`; `tests/renewal-browser.mjs`; `tests/flows.test.mjs`
+**Gap.** The native renewal page provides a 120-day default checklist and draft customer timeline with account-scoped stakeholder, goal and billing citations. The public journey proves that a later matching Stripe snapshot clears the ARR mismatch independently of the missing buyer and unconfirmed goal. An open Stripe opportunity needs independent confirmed terms for an ARR check. Stale or incomplete Stripe evidence leaves current readiness unavailable and preserves prior reconciliation. Dedicated agent preparation, explicit champion departure and engagement evidence, CRM verification and the full held commercial-policy scenario remain open.
 
 #### AGENT-004 — Portfolio-wide causes of risk
 

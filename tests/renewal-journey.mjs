@@ -5,6 +5,8 @@ import {billingFixtureKey,billingWebhookSecret} from './billing-fixture.mjs'
 import {scan} from './a11y-checks.mjs'
 import {startWorker} from './worker.mjs'
 
+const billingCheck=renewal=>renewal.readiness.checklist.find(check=>check.key==='billing-arr')
+
 export async function renewalJourney(){
  const clock=Date.parse('2026-11-30T23:00:00Z'),today=new Date(clock).toISOString().slice(0,10)
  const app=await startWorker({clock}),cookie=app.cookie
@@ -91,7 +93,7 @@ function stripeFixture(source){
   if(source.fail)return Response.json({error:'Unavailable'},{status:503})
   const list=data=>Response.json({object:'list',data,has_more:false}),customer=url.searchParams.get('customer'),row=source.rows.find(r=>r.customer===customer)
   if(url.pathname.startsWith('/v1/customers/'))return Response.json({id:url.pathname.split('/').at(-1),object:'customer',livemode:false,created:seconds('2025-01-01')})
-  if(url.pathname==='/v1/subscriptions')return list(row?[{id:row.subscription,object:'subscription',livemode:false,customer,status:row.status,created:seconds(row.start),current_period_start:seconds(row.start),current_period_end:seconds(row.end),cancel_at_period_end:false,canceled_at:row.status==='canceled'?seconds('2026-10-01'):null,discounts:[]}]:[])
+  if(url.pathname==='/v1/subscriptions')return list(row&&!row.omit?[{id:row.subscription,object:'subscription',livemode:false,customer,status:row.status,created:seconds(row.start),current_period_start:seconds(row.start),current_period_end:seconds(row.end),cancel_at_period_end:false,canceled_at:row.status==='canceled'?seconds('2026-10-01'):null,discounts:[]}]:[])
   if(url.pathname==='/v1/subscription_items'){
    const r=source.rows.find(r=>r.subscription===url.searchParams.get('subscription'));assert.ok(r)
    return list([{id:r.item,object:'subscription_item',subscription:r.subscription,quantity:1,price:{id:r.price,object:'price',livemode:false,billing_scheme:'per_unit',transform_quantity:null,tiers_mode:null,product:'synthetic-buoy-7400',currency:'usd',unit_amount_decimal:String(r.amount),recurring:{interval:'month',interval_count:1,usage_type:'licensed'}}}])
@@ -131,21 +133,23 @@ export async function providerRenewalJourney({browser,evidence}={}){
   const current=async row=>(await api('/renewals')).records.find(r=>r.id===row.renewalId)
   for(const [i,row]of source.rows.slice(0,2).entries()){
    const r=await current(row),outcome=i===0?'churned':'renewed-with-contraction',result=i===0?0:r.expectedArrMinor/2
+   assert.equal(billingCheck(r).status,'unavailable')
+   assert.match(billingCheck(r).message,/Confirm renewal terms to check it independently/)
    await api('/renewals/'+r.id,'PUT',{revision:r.revision,stage:'Decision',forecast:'at-risk',riskReasons:['Customer confirmed change'],ownerId:owner})
    const p=await api('/proposals','POST',{accountId:row.accountId,kind:'renewal',payload:{renewalId:r.id,outcome,resultArrMinor:result,reason:'customer-confirmed',evidence:'Signed subscription change'}})
    assert.equal((await current(row)).outcome,null,'Preparation is not approval')
    await api('/proposals/'+p.id+'/approve','POST',{});await api('/proposals/'+p.id+'/approve','POST',{})
    const pending=await current(row)
    assert.equal(pending.billingReconciliation,'pending-provider-sync')
-   assert.equal(pending.readiness.checklist.find(check=>check.key==='billing-arr').status,'unavailable')
+   assert.equal(billingCheck(pending).status,'unavailable')
    await sync(row);const mismatch=await current(row);assert.equal(mismatch.billingReconciliation,'mismatch');assert.equal(mismatch.billingActual.arrMinor,r.expectedArrMinor);assert.equal(mismatch.billingActual.differenceMinor,r.expectedArrMinor-result)
-   assert.equal(mismatch.readiness.checklist.find(check=>check.key==='billing-arr').status,'needs-attention')
+   assert.equal(billingCheck(mismatch).status,'needs-attention')
    if(i===0)row.status='canceled';else row.amount/=2
    await sync(row);const matched=await current(row)
    assert.equal(matched.billingReconciliation,'matched');assert.equal(matched.billingActual.arrMinor,result);assert.equal(matched.billingActual.differenceMinor,0);assert.equal(matched.expectedArrMinor,r.expectedArrMinor);assert.equal(matched.sourceVersionId,r.sourceVersionId,'Approved source image remains frozen')
    const billing=(await api('/billing')).observations.find(o=>o.accountId===row.accountId)
    assert.equal(matched.billingActual.snapshotId,billing.id);assert.equal(matched.billingActual.arrMinor,billing.document.revenue[0].arr.roundedMinor)
-   assert.equal(matched.readiness.checklist.find(check=>check.key==='billing-arr').status,'ready')
+   assert.equal(billingCheck(matched).status,'ready')
    assert.ok((await api('/renewals')).fields.history.some(h=>h.recordId===r.id&&h.key==='billing-reconciliation'&&h.newValue.billingReconciliation==='mismatch'),'Earlier mismatches remain in source history')
   }
   const first=source.rows[0]
@@ -155,6 +159,20 @@ export async function providerRenewalJourney({browser,evidence}={}){
   }
   const forecast=await api('/renewals/forecast?period=quarter&start=2026-10-01&on=2027-01-01')
   assert.equal(forecast.records.find(r=>r.id===first.renewalId).actualNativeMinor,0);assert.equal(forecast.records.find(r=>r.id===source.rows[1].renewalId).actualNativeMinor,60600);assert.equal(forecast.accuracy,null);assert.match(forecast.gaps.join(' '),/actual coverage is incomplete/)
+  const lastVerified=(await current(first)).billingActual
+  first.omit=true
+  await sync(first)
+  const omitted=await current(first)
+  assert.deepEqual(omitted.billingActual,lastVerified,'An omitted subscription preserves the last verified actual')
+  assert.equal(billingCheck(omitted).status,'unavailable')
+  assert.match(billingCheck(omitted).message,/latest Stripe snapshot does not verify this renewal/)
+  assert.equal(billingCheck(omitted).evidence[1].href,'/app/billing#billing-history-record-'+lastVerified.snapshotId)
+  const second=source.rows[1]
+  clock+=31*86400000
+  const stale=await current(second)
+  assert.equal(stale.billingReconciliation,'matched','Staleness preserves recorded reconciliation')
+  assert.equal(billingCheck(stale).status,'unavailable')
+  assert.match(billingCheck(stale).message,/stale/)
   await api('/connections/'+connection.id,'DELETE',{})
   const disconnected=await api('/renewals/forecast?period=quarter&start=2026-10-01');assert.ok(disconnected.gaps.some(g=>g.includes('Stripe source reconnect required')));assert.equal(disconnected.records.find(r=>r.id===source.rows[2].renewalId).forecastUsdMinor,null);assert.equal(disconnected.records.find(r=>r.id===first.renewalId).actualNativeMinor,0,'A reconnect gap does not rewrite an earlier verified actual')
   assert.ok(source.calls.every(c=>c.method==='GET'),'Renewal outcomes never mutate provider billing')
@@ -176,7 +194,7 @@ async function readinessJourney(){
  try{
   const owner=(await api('/state')).operator.id
   const account=await api('/accounts','POST',{id:'synthetic-buoy-7804',name:'Renewal readiness customer',renewalDate:subscription.end,noticeDays:45,renewalEvidence:'Reviewed notice terms',billing:null,support:null})
-  const other=await api('/accounts','POST',{id:'synthetic-buoy-7805',name:'Separate customer',renewalDate:subscription.end,noticeDays:45,renewalEvidence:'Separate notice terms',billing:null,support:null})
+  const other=await api('/accounts','POST',{id:'synthetic-buoy-7805',name:'Separate customer',renewalDate:subscription.end,noticeDays:150,renewalEvidence:'Separate notice terms',billing:null,support:null})
   const accountPath='/accounts/'+account.id
   const revision=async id=>(await api('/state')).accounts.find(a=>a.id===id).revision
   const role=async(id,personId,roles)=>api('/accounts/'+id+'/hierarchy','PUT',{
@@ -196,6 +214,7 @@ async function readinessJourney(){
    source:{reference:'Confirmed contract',confirmedOn:'2026-11-30'},
   }
   await api(accountPath+'/contract','POST',{revision:await revision(account.id),contract})
+  await api('/accounts/'+other.id+'/contract','POST',{revision:await revision(other.id),contract})
   const connection=await api('/connections','POST',{name:'Readiness Stripe source',key:billingFixtureKey}),base='/billing/'+connection.id
   const binding=await api(base+'/bindings/preview','POST',{customerId:subscription.customer,accountId:account.id})
   await api(base+'/bindings','POST',{token:binding.token})
@@ -205,12 +224,16 @@ async function readinessJourney(){
   assert.equal(early.settings.leadDays,120)
   assert.equal(early.records.length,0,'No default renewal before the 120-day window')
   time=Date.parse('2026-12-01T00:00:00Z')
-  const renewal=async()=> (await api('/renewals')).records.find(r=>r.accountId===account.id&&!r.sourceKind)
+  const renewal=async(sourceKind)=> (await api('/renewals')).records.find(r=>r.accountId===account.id&&r.sourceKind===sourceKind)
   const current=await renewal(),{readiness}=current
   assert.equal(readiness.opensOn,'2026-12-01')
   assert.equal(readiness.timeline[0].on,'2026-12-01')
   assert.ok(readiness.timeline.some(step=>step.on==='2027-02-14'&&step.title.includes('notice deadline')))
   assert.equal(readiness.timeline.at(-1).on,subscription.end)
+  const separate=(await api('/renewals')).records.find(r=>r.accountId===other.id)
+  assert.ok(separate.noticeDeadline<separate.readiness.opensOn)
+  assert.equal(separate.readiness.timeline[0].on,separate.readiness.opensOn)
+  assert.ok(separate.readiness.timeline.some(step=>step.on===separate.readiness.opensOn&&step.title.includes(separate.noticeDeadline)))
   const check=(state,key)=>state.checklist.find(item=>item.key===key)
   const goalKey='success-goal:'+plan.id+':customer-result'
   const buyer=check(readiness,'economic-buyer'),goal=check(readiness,goalKey),mismatch=check(readiness,'billing-arr')
@@ -224,6 +247,10 @@ async function readinessJourney(){
   assert.equal(mismatch.status,'needs-attention')
   assert.equal(mismatch.amounts.actualMinor,120000)
   assert.equal(mismatch.amounts.expectedMinor,144000)
+  const provider=await renewal('stripe-test')
+  assert.deepEqual(billingCheck(provider).amounts,mismatch.amounts)
+  assert.equal(billingCheck(provider).status,'needs-attention','The Stripe-derived opportunity also checks the independent terms')
+  assert.equal(billingCheck(provider).evidence[1].href,'/app/renewals?renewal='+current.id+'#renewal-record')
   const page=async()=> (await app.request('/app/renewals?renewal='+current.id,{cookie:app.cookie})).text()
   const html=await page()
   assert.match(html,/Renewal readiness checklist/)
@@ -245,6 +272,7 @@ async function readinessJourney(){
   const matched=(await renewal()).readiness,match=check(matched,'billing-arr')
   assert.equal(match.status,'ready')
   assert.equal(match.amounts.actualMinor,144000)
+  assert.equal(billingCheck(await renewal('stripe-test')).status,'ready')
   assert.ok(match.amounts.observedAt>mismatch.amounts.observedAt)
   assert.notEqual(match.evidence[0].href,mismatch.evidence[0].href)
   assert.deepEqual(matched.checklist.filter(item=>item.key!=='billing-arr'),readiness.checklist.filter(item=>item.key!=='billing-arr'))
