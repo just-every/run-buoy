@@ -24,7 +24,7 @@ export function signals(): string {
     + `<article class="card signal juniper place" style="${at(68, 348, 720, -1.8)}"><h3 class="big-title">Juniper Labs</h3><p class="card-sub">Austin, TX ${sep} CSM Nina Castillo</p><p class="chart-title"><b>Seats used of 250</b> ${sep} weekly</p>`
     + `<div class="seats-wrap"><p class="signal-chip">Signal: utilization above 90% → Nina Castillo</p>${seatsChart({ w: 640, h: 230, t: 14.5, phone: false })}${seatsChart({ w: 340, h: 210, t: 13, phone: true })}</div>`
     + `<p class="adopt"><span class="people-icon" aria-hidden="true"></span><span><b>New team adopting:</b> Returns ${sep} 31 new users since Thu Oct 1 ${sep} Segment</span></p>`
-    + `<p class="expansion"><span class="check-disc">✓</span><span><b>96% of 250 seats used ${sep} expansion opened in Salesforce ${sep} +$36,000 ARR</b> ${sep} Wed Oct 21 ${sep} AE Chris Novak ${sep} CS-sourced</span></p>`
+    + `<p class="expansion"><span class="check-disc">✓</span><span><b>96% of 250 seats used ${sep} expansion opened in Buoy ${sep} $36,000 expected ARR</b> ${sep} Wed Oct 21 ${sep} CSM Nina Castillo ${sep} CS-sourced</span></p>`
     + `<p class="said">${initials('NC', 'plum')}<span>“Their returns team joined; they asked for 50 more seats.”</span></p></article>`
     + `<article class="card signal survey place" style="${at(813, 348, 657, 1.8)}"><h3 class="big-title">Q4 relationship survey</h3><p class="card-sub">Thu Oct 1 – Fri Oct 16</p><p class="survey-sum">Sent 1,140 ${sep} 312 responses (27%) ${sep} NPS +46</p>`
     + `<div class="nps" role="img" aria-label="183 promoters, 90 passives and 39 detractors of 312 responses">${parts.map(([k, , c]) => `<span class="${c}" style="width:${(k / total * 100).toFixed(2)}%"></span>`).join('')}</div>`

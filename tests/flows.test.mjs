@@ -15,6 +15,7 @@ import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playCh
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {renewalJourney} from './renewal-journey.mjs'
+import {expansionJourney} from './expansion-journey.mjs'
 import {eraseJourney} from './erase-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
 import {issuesJourney} from './issues-journey.mjs'
@@ -547,6 +548,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    for (const path of ['/accounts/harbour/risks', '/accounts/harbour/risks/unavailable/approve', '/accounts/harbour/risks/unavailable/discard']) {
     assert.equal((await call(path, 'POST', {}, {cookie:member})).status, 403)
    }
+   assert.equal((await call('/expansions/synthetic-buoy-2191','PUT',{revision:'unknown',stage:'qualified',expectedArrMinor:3600000})).status,404)
    // Keep the central write-door inventory and denied ordinary-member boundary here.
    for(const [method,path]of [['POST','/portal-invitations'],['POST','/portal/synthetic-buoy-1980/action'],['POST','/accounts/harbour/portal-sharing'],['DELETE','/accounts/harbour/portal-sharing/synthetic-buoy-1980'],['POST','/trust/scan'],['POST','/trust/mappings'],['POST','/trust/synthetic-buoy-7514/review'],['POST','/ai/configuration/signals/synthetic-buoy-8499/pause'],['POST','/ai/configuration'],['POST','/ai/configuration/synthetic-buoy-8499/approve'],['DELETE','/ai/configuration/synthetic-buoy-8499'],['POST','/ai/communications'],['POST','/ai/communications/score'],['POST','/ai/answers'],['POST','/ai/schedules'],['DELETE','/ai/schedules/synthetic-buoy-9903'],['PUT','/ai/settings'],['POST','/ai/conversations'],['POST','/ai/proposals/synthetic-buoy-9902/decision'],['POST','/experiments'],['POST','/experiments/synthetic-buoy-9901/approve'],['POST','/accounts/harbour/plans'],['POST','/reviews'],['PUT','/reviews/synthetic-buoy-9900'],['POST','/reviews/synthetic-buoy-9900/review'],['POST','/reviews/synthetic-buoy-9900/meetings'],['POST','/reports'],['POST','/dashboards'],['POST','/renewals/forecast/snapshots'],['POST','/renewals/synthetic-buoy-2191/forecast-override'],['PATCH','/accounts/harbour'],['POST','/roles/definitions'],['PUT','/roles/assignments'],['DELETE','/roles/assignments/synthetic-buoy-2190'],['POST','/billing/synthetic-buoy-2190/bindings/preview'],['POST','/billing/synthetic-buoy-2190/bindings'],['DELETE','/billing/bindings/synthetic-buoy-2190'],['PUT','/billing/synthetic-buoy-2190/settings'],['PUT','/billing/synthetic-buoy-2190/webhook-secret'],['POST','/billing/synthetic-buoy-2190/sync'],['POST','/playbooks'],['POST','/playbooks/synthetic-buoy-1790/enroll'],['POST','/playbook-runs/synthetic-buoy-1791/action'],['POST','/playbooks/synthetic-buoy-1790/credentials'],['DELETE','/playbooks/synthetic-buoy-1790/credentials/synthetic-buoy-1792'],['POST','/playbooks/intake/synthetic-buoy-1790'],['POST','/usage/intake/synthetic-buoy-1502'],['POST','/usage/sources'],['PUT','/usage/sources/synthetic-buoy-1500'],['POST','/usage/sources/synthetic-buoy-1500/credentials'],['DELETE','/usage/credentials/synthetic-buoy-1501'],['POST','/usage/mappings/preview'],['POST','/usage/mappings'],['PUT','/team/settings'],['POST','/team/preview'],['POST','/team/apply']])assert.equal((await call(path,method,{}, {cookie:member})).status,403)
    assert.equal((await call('/billing/synthetic-buoy-2190/webhook','POST',{})).status,404,'The public signed delivery door refuses an unknown connector')
@@ -615,6 +617,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 })
 
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
+test('RENEW-002 seat utilization opens one editable CS-sourced expansion',expansionJourney)
 
 test('ACCOUNT-003 current workspace, live views and reviewed bulk operations',workspaceJourney)
 

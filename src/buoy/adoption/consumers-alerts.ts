@@ -8,6 +8,9 @@ function explanation(measure:ConsumerEvaluation){
  const licenses=measure.personLicenses.map(license=>`${license.personId} at ${license.accountId}: manually recorded ${license.licensed?'licensed':'unlicensed'}; ${license.reference}; observed ${license.observedAt}; ${license.freshness}`).join('; ')
  return `${measure.reason}\nMeasured on ${measure.on} UTC using current reviewed mappings, memberships and definitions. Observed activity does not establish source completeness.\nInstallation source evidence: ${sources||'No recorded sources.'}\nAccount seat evidence: ${seats||'Missing.'}${licenses?`\nPerson license evidence: ${licenses}`:''}\nManual seat and license evidence remains in utilization when stale; it is not billing verification. First value starts at the first observed identify, not a verified signup.`
 }
+function seatExpansion(measure:ConsumerEvaluation){
+ return measure.scope==='account'&&measure.metric==='adoption.current.utilization'&&(measure.op==='gte'||measure.op==='gt')
+}
 /** No outbound delivery: inbox email remains pending for the existing preferences
  * and mail dispatcher. A matching episode belongs to each rule/account/owner. */
 export async function recordAdoptionAlerts(db:D1Database){
@@ -21,7 +24,7 @@ export async function recordAdoptionAlerts(db:D1Database){
  const snapshot=await consumerImage(db,undefined,true),owners=new Map(snapshot.value.owners.map(owner=>[owner.accountId,owner.personId])),episode=id(),at=now()
  const measures=[...measuredConsumers({...snapshot.value,rules:snapshot.value.rules.filter(rule=>rule.alert)},new Set(owners.keys()))].flatMap(([accountId,evaluations])=>{
   const personId=owners.get(accountId)
-  return personId?evaluations.filter(measure=>measure.alert).map(measure=>({ruleId:measure.ruleId,accountId,personId,matched:measure.matched,missing:measure.missing,title:measure.name,body:explanation(measure)})):[]
+  return personId?evaluations.filter(measure=>measure.alert).map(measure=>({ruleId:measure.ruleId,accountId,personId,matched:measure.matched,missing:measure.missing,title:measure.name,body:explanation(measure),expansion:seatExpansion(measure)})):[]
  }),payload=JSON.stringify(measures)
  await db.batch([guard(db,`(${snapshot.sql})=?`,snapshot.raw),
   // A missing metric does not prove recovery. Disablement, reassignment or a
@@ -37,5 +40,20 @@ export async function recordAdoptionAlerts(db:D1Database){
    SELECT lower(hex(randomblob(16))),s.person_id,s.account_id,'signal','adoption:'||s.rule_id||':'||s.account_id||':'||s.person_id||':'||s.episode,json_extract(j.value,'$.title'),json_extract(j.value,'$.body'),?
    FROM buoy_adoption_alert_state s JOIN json_each(?) j ON json_extract(j.value,'$.ruleId')=s.rule_id AND json_extract(j.value,'$.accountId')=s.account_id AND json_extract(j.value,'$.personId')=s.person_id
    WHERE s.active=1 AND s.episode=? AND json_extract(j.value,'$.matched')=1`,at,payload,episode),
+  // Link the opportunity to the alert just opened by this batch. Re-evaluation
+  // of an active episode leaves the human-owned stage and amount untouched.
+  stmt(db,`INSERT INTO buoy_expansions(id,account_id,notice_id,owner_id,currency,revision,created_at)
+   SELECT lower(hex(randomblob(16))),n.account_id,n.id,n.person_id,
+    COALESCE(json_extract(v.document,'$.currency'),json_extract(a.document,'$.billing.currency'),'USD'),
+    lower(hex(randomblob(16))),n.created_at
+   FROM buoy_adoption_alert_state s
+   JOIN json_each(?) j ON json_extract(j.value,'$.ruleId')=s.rule_id AND json_extract(j.value,'$.accountId')=s.account_id AND json_extract(j.value,'$.personId')=s.person_id
+   JOIN buoy_inbox n ON n.person_id=s.person_id AND n.account_id=s.account_id
+    AND n.source='adoption:'||s.rule_id||':'||s.account_id||':'||s.person_id||':'||s.episode
+   JOIN buoy_accounts a ON a.id=n.account_id
+   LEFT JOIN buoy_recurring_contract_current c ON c.account_id=a.id
+   LEFT JOIN buoy_recurring_contract_versions v ON v.id=c.version_id
+   WHERE s.active=1 AND s.episode=? AND json_extract(j.value,'$.expansion')=1 AND json_extract(j.value,'$.matched')=1
+   ON CONFLICT(notice_id) DO NOTHING`,payload,episode),
   stmt(db,'DELETE FROM buoy_assertions')])
 }

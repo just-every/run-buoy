@@ -2,6 +2,7 @@ import type {BindingPreview} from '../billing';
 import type {PrivacyPreview,PrivacyReceipt} from './privacy';
 import type {WorkspaceListPreview,WorkspaceBulkPreview} from './workspace';
 import type {RenewalPreview} from './renewals';
+import {expansionLink} from './expansions';
 import {surveyForm} from './surveys';
 import {revenueReconciliationForm} from './revenue-reconciliation';
 import {contractForm} from './revenue';
@@ -147,6 +148,16 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     }
     if(action==='workspace-bulk-apply'){await send('/api/buoy/workspace/bulk/apply',{...parse(fields.input),fingerprint:fields.fingerprint});return {redirect:path,message:'Reviewed bulk change applied.',saved:'workspace-selection'}}
     throw new ApiError('This workspace action is unavailable.');
+  }
+  if(path==='/app/expansions'){
+    if(action!=='expansion-edit'||!fields.expansionId)throw new ApiError('Choose an expansion opportunity to edit.');
+    const amount=fields.expectedArrMinor?.trim()??'';
+    if(amount&&!/^\d+$/.test(amount))throw new ApiError('Enter a nonnegative whole amount in minor units, or leave it unestimated.');
+    await send('/api/buoy/expansions/'+encodeURIComponent(fields.expansionId),{
+      revision:fields.revision,stage:fields.stage,
+      ...(Object.hasOwn(fields,'expectedArrMinor')?{expectedArrMinor:amount===''?null:Number(amount)}:{}),
+    },'PUT');
+    return {redirect:expansionLink(fields.expansionId),message:'Expansion opportunity saved.',saved:'expansion-edit-'+fields.expansionId};
   }
   if(path==='/app/renewals'){
     const record='/api/buoy/renewals/'+encodeURIComponent(fields.renewalId??'');

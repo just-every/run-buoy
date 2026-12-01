@@ -117,7 +117,7 @@ export async function providerRenewalJourney({browser,evidence}={}){
   }
   assert.ok(['/v1/customers','/v1/invoices','/v1/payment_intents','/v1/charges','/v1/credit_notes'].includes(url.pathname),url.pathname);return list([])
  }
- let clock=beforeLeadWindow
+ let clock=Date.now()
  const app=await startWorker({providerFetch:fetch,clock:()=>clock}),api=async(path,method='GET',body)=>{const r=await app.request('/api/buoy'+path,{cookie:app.cookie,method,body});assert.ok(r.ok,await r.clone().text());return r.json()}
  try{
   const owner=(await api('/state')).operator.id,settings=(await api('/renewals')).settings

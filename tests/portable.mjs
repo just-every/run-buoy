@@ -149,6 +149,13 @@ try{
  await call('/accounts/'+accountId+'/owner','PUT',{ownerId:(await call('/state')).operator.id});
  const portableMeasure=await call('/adoption/consumers','POST',{name:'Portable license adoption measure',scope:'account',metric:'adoption.current.feature.license',op:'gte',value:1,health:true,alert:true,enabled:true});
  const portableAggregate=await call('/adoption/consumers','POST',{name:'Portable segment adoption health and alert',scope:'segment',segmentId:inappSegment.id,metric:'adoption.current.feature.license',op:'gte',value:1,health:true,alert:true,enabled:true});
+ const seatAlert={name:'Portable seat expansion alert',scope:'account',metric:'adoption.current.utilization',op:'gte',value:0.05,health:false,alert:true,enabled:true}
+ const seatRule=await call('/adoption/consumers','POST',seatAlert)
+ const [opportunity]= (await call('/expansions')).records
+ assert.equal(opportunity.accountId,accountId)
+ await call('/expansions/'+opportunity.id,'PUT',{revision:opportunity.revision,stage:'qualified',expectedArrMinor:3650001})
+ const [expansionBefore]=(await call('/expansions')).records
+ await call('/adoption/consumers','POST',{...seatAlert,id:seatRule.id,revision:seatRule.revision,enabled:false})
  const portableNotice=(await call('/notifications')).items.find(i=>i.adoptionRuleId===portableMeasure.id);
  await call('/notifications/'+portableNotice.id+'/dismiss','POST',{reason:'Customer archive review is scheduled.',until:new Date(Date.now()+86400000).toISOString()});
  let consumersBefore=await call('/adoption/consumers');
@@ -290,6 +297,12 @@ try{
  const archiveRows=archiveText.trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
  const issueRows=rows=>rows.filter(item=>['buoy_issues','buoy_issue_links'].includes(item.table))
  assert.deepEqual(issueRows(archiveRows).map(item=>item.table).sort(),['buoy_issue_links','buoy_issues'])
+ const expansionRows=rows=>rows.filter(item=>item.table==='buoy_expansions')
+ assert.deepEqual(expansionRows(archiveRows).map(item=>item.row),[{
+  id:expansionBefore.id,account_id:accountId,notice_id:expansionBefore.noticeId,owner_id:expansionBefore.ownerId,
+  stage:'qualified',expected_arr_minor:3650001,currency:expansionBefore.currency,
+  revision:expansionBefore.revision,created_at:expansionBefore.createdAt,
+ }],'The archive carries every native expansion field')
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -359,6 +372,9 @@ try{
  assert.equal(restoredFollowUps[0].accountId,accountId)
  await call(releasePath,'POST',{shippedOn})
  assert.deepEqual(await followUps(),restoredFollowUps,'Replaying a restored release preserves the original follow-up')
+ assert.notEqual(after.operator.id,expansionBefore.ownerId)
+ assert.deepEqual((await call('/expansions')).records,[{...expansionBefore,ownerName:null,originalNotice:false}],
+  'Restore keeps expansion evidence and edits without making the original inbox accessible to the new owner')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
@@ -480,6 +496,7 @@ try{
  assert.equal(restoredOnboardingRows.size,exportedOnboarding.length)
  for(const row of exportedOnboarding)assert.deepEqual(restoredOnboardingRows.get(row.id),row,'ONBOARD-001 re-export preserves every project field through restoration')
  assert.deepEqual(issueRows(restoredRows),issueRows(archiveRows),'All issue and link fields re-export unchanged')
+ assert.deepEqual(expansionRows(restoredRows),expansionRows(archiveRows),'Re-export retains every stored expansion field')
  assertConfigurationArchive(restoredRows,configurationHistory)
  assert.deepEqual(restoredRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row).sort((a,b)=>a.id-b.id),supportHistoryBefore.toSorted((a,b)=>a.id-b.id),'Dated support observations survive public archive restoration exactly')
  const restoredScoreRows=new Map(restoredRows.filter(item=>item.table==='buoy_scorecard_history').map(item=>[item.row.id,item.row]))

@@ -21,7 +21,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 13 | Onboarding projects track customer and internal tasks, dependencies and go-live risk. | `ONBOARD-001` partial; `PORTAL-001` partial | partial |
 | 14 | Plain-English portfolio questions return accounts, citations and missing evidence, then draft introductions. | `AI-001` done; `AI-005` done; `EMAIL-001` missing | partial |
 | 15 | Six Q4 renewals with no executive contact can be found across the permitted portfolio. | `AI-001` done; `ACCOUNT-001` done; `RENEW-001` partial | partial |
-| 16 | Utilization growth opens an expansion; an unhappy NPS reply starts a playbook. | `ADOPT-001` done; `SIGNAL-001` partial; `RENEW-002` missing; `SURVEY-001` partial; `PLAY-001` partial | partial |
+| 16 | Utilization growth opens an expansion; an unhappy NPS reply starts a playbook. | `ADOPT-001` done; `SIGNAL-001` partial; `RENEW-002` partial; `SURVEY-001` partial; `PLAY-001` partial | partial |
 | 17 | NPS is computed by segment and detractors reach the responsible CSM. | `SURVEY-001` partial; `NOTIFY-001` done | partial |
 | 18 | A DocuSign renewal is linked to Salesforce and Stripe, with no silent mismatch. | `RENEW-005` partial; `RENEW-003` missing; `AGENT-003` partial | partial |
 | 19 | Retention figures reconcile to Stripe to the cent and expose exceptions. | `REPORT-001` done | done |

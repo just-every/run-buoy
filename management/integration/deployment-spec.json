@@ -525,6 +525,12 @@
     },
     {
       "binding": "DB",
+      "name": "0082_buoy_expansions.sql",
+      "sha256": "7c222ca59fe01299ec6101fdbf1fdf115ffe8cae6f464dc5d28637709162a3b9",
+      "sql": "-- One native seats opportunity per qualifying adoption alert.\nCREATE TABLE buoy_expansions (\n id TEXT PRIMARY KEY,\n account_id TEXT NOT NULL REFERENCES buoy_accounts(id) ON DELETE CASCADE,\n notice_id TEXT NOT NULL UNIQUE REFERENCES buoy_adoption_alert_notices(notice_id) ON DELETE CASCADE,\n owner_id TEXT NOT NULL,\n stage TEXT NOT NULL DEFAULT 'identified' CHECK(stage IN ('identified','qualified','proposal','won','lost')),\n expected_arr_minor INTEGER CHECK(expected_arr_minor BETWEEN 0 AND 9007199254740991),\n currency TEXT NOT NULL,\n revision TEXT NOT NULL,\n created_at TEXT NOT NULL\n);\nCREATE INDEX buoy_expansions_account ON buoy_expansions(account_id);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0082_buoy_linked_issues.sql",
       "sha256": "b5aac73b293cc246017c351f28e0c41129cca9528c22c09b45d5197953be6987",
       "sql": "CREATE TABLE buoy_issues (\n id TEXT PRIMARY KEY,\n url TEXT NOT NULL UNIQUE,\n shipped_on TEXT,\n recorded_at TEXT\n);\nCREATE TABLE buoy_issue_links (\n id TEXT PRIMARY KEY,\n issue_id TEXT NOT NULL REFERENCES buoy_issues(id) ON DELETE CASCADE,\n account_id TEXT NOT NULL REFERENCES buoy_accounts(id) ON DELETE CASCADE,\n UNIQUE(issue_id, account_id)\n);\nCREATE INDEX buoy_issue_links_account ON buoy_issue_links(account_id);\n\nCREATE TRIGGER buoy_issue_remove_unlinked AFTER DELETE ON buoy_issue_links\nWHEN NOT EXISTS(SELECT 1 FROM buoy_issue_links WHERE issue_id=OLD.issue_id)\nBEGIN\n DELETE FROM buoy_issues WHERE id=OLD.issue_id;\nEND;\n"

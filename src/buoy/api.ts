@@ -30,6 +30,7 @@ import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
 import {renewalsApi,generateRenewals} from './renewals'
+import {expansionsApi} from './expansions'
 import {refreshRenewalFields} from './renewals/fields'
 import {privacyApi} from './privacy'
 import {surveyState,recordResponse} from './surveys'
@@ -109,6 +110,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
    if(c.req.method==='POST'&&c.res.ok)await refreshAccountConsumers(c.env,actor)
    return
   }
+  if((c.req.method==='GET'&&c.req.path==='/api/buoy/expansions')||(c.req.method==='PUT'&&/^\/api\/buoy\/expansions\/[^/]+$/.test(c.req.path)))return next()
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -165,6 +167,7 @@ buoyApi.route('/',reviewsApi)
 buoyApi.route('/',reportsApi)
 buoyApi.route('/',forecastApi)
 buoyApi.route('/',renewalsApi)
+buoyApi.route('/',expansionsApi)
 buoyApi.route('/',workspaceApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)
