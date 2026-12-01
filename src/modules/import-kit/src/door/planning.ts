@@ -30,15 +30,23 @@ export async function plan(request: DoorRequest, input: Record<string, unknown>)
     const refused = error instanceof DoorError ? error : sourceRefusal(error);
     // An upload holding a credential the reader cannot remove, or a value it
     // cannot inspect for one, never plans, so it is not kept.
-    const unreadable = refused?.code === 'source_credential' || refused?.code === 'source_invalid_or_credential_source_data';
-    if (unreadable) await forget(request,upload);
-    if (unreadable || refused?.code === 'source_erased') throw refused;
+    const mustForget = (failure?: DoorError) => failure?.code === 'source_erased' || failure?.code === 'source_credential'
+      || failure?.code === 'source_invalid_or_credential_source_data'
+      || (request.options.format === 'raw' && failure?.code === 'source_raw_reader_failed');
+    if (mustForget(refused)) { await forget(request,upload); throw refused; }
     // Whatever refuses this plan first (a pending import, interrupted staging, a
     // withdrawn snapshot, the catch-up shape, a bound or the source itself), an
     // upload holding an erased record is refused for that instead, and goes. A
     // failing screen leaves the original refusal standing. No refused plan keeps
     // credential values the reader removes: their uploaded bytes go.
-    const withheld = await screen(request,upload).catch(screened => { if (refused && screened instanceof DoorError && screened.code === 'source_erased') throw screened; return false; });
+    const withheld = await screen(request,upload).catch(async screened => {
+      const failure = screened instanceof DoorError ? screened : sourceRefusal(screened);
+      if (mustForget(failure) && (request.options.format === 'raw' || (refused && failure?.code === 'source_erased'))) {
+        await forget(request,upload);
+        throw failure;
+      }
+      return false;
+    });
     if (withheld) await dropChunks(request,upload);
     throw refused ?? error;
   }
@@ -177,7 +185,7 @@ async function readUpload(request: DoorRequest, upload: UploadRow, planId: strin
   const bytes = await bundleBytes(request,upload);
   const limits = {...options.limits,maxBytes:Math.min(options.limits?.maxBytes ?? request.access.maxBytes,request.access.maxBytes),maxRecords:Math.min(options.limits?.maxRecords ?? request.access.maxRecords,request.access.maxRecords)};
   const source = options.format === 'raw'
-    ? await readRawSource(options,upload,bytes,kitNamespace,limits)
+    ? (await readRawSource(options,upload,bytes,kitNamespace,limits)).source
     : await readFileSource({namespace:kitNamespace,name:upload.name,bytes,format:intake ? 'ndjson' : options.format,parse:options.parse,credentials:'remove'},limits);
   if (intake) source.intake = intake;
   return {kitNamespace,source,retainedFrom:undefined};

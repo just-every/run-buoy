@@ -10,8 +10,9 @@ import type { Json, ParsedRecord, ImportMapping } from '../../modules/import-kit
 import { parseAccount } from '../imports/validation'
 import { KIND } from '../imports/source'
 import { minorUnitDigits } from '../currencies'
-export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero'] as const
+export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'gainsight'] as const
 export type MigrationSource = typeof migrationSources[number]
+type BundledMigrationSource = Exclude<MigrationSource, 'gainsight'>
 export const migrationNamespace = (source: MigrationSource) => `buoy-migrate-${source}-v1`
 export const migrationSource = (value: string | null): MigrationSource | undefined => migrationSources.find(source => source === value)
 export const migrationTarget = (source: MigrationSource, id: string) => 'migration_' + sha256(JSON.stringify([source, id])).slice(0, 40)
@@ -20,7 +21,7 @@ function object(value: unknown): Record<string, unknown> {
  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected an object.')
  return value as Record<string, unknown>
 }
-function realDate(value: unknown, order: unknown, sourceTimestamp=false): string {
+export function realDate(value: unknown, order: unknown, sourceTimestamp=false): string {
  if (typeof value !== 'string') throw new Error('Date must be text.')
  let text = value.trim()
  // ChurnZero documents renewal dates as date-time values. Keep the supplied
@@ -48,7 +49,7 @@ function money(value: unknown, currency: string): number {
 function rejection(id: string, reason: string, pointer: string): ParsedRecord {
  return {kind:'migration-rejected',sourceId:id,payload:{reason},pointer}
 }
-export function parseMigration(value: Json, source: MigrationSource): ParsedRecord[] {
+export function parseMigration(value: Json, source: BundledMigrationSource): ParsedRecord[] {
  try {
   const bundle = object(value)
   if (Object.keys(bundle).some(key=>!['format','source','dateOrder','columns','csv','originalSha256','data','exportText','api','references'].includes(key))) throw new Error('Unsupported migration bundle field.')
