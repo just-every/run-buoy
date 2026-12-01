@@ -28,11 +28,29 @@ when your application patch applies cleanly. Preserve all already-applied
 migration filenames and bytes, including business migrations. If two pending
 migrations collide, rename or rewrite only one that has never been applied.
 Resolve conflicts file by file and inspect the result against both parents
-before committing. `git merge --abort` abandons a merge still in progress.
+before committing. If `sources.lock.json` conflicts, retain one generated
+version temporarily, then regenerate it from the resolved source with
+`node scripts/edition-authoring/cli.mjs lock` and check it with
+`node scripts/edition-authoring/cli.mjs check`. Use `git merge --abort` to
+abandon a merge still in progress.
 
-Before promoting the merged source, use a private archive and compare the
-restored account data and settings, then sign in as a narrower staff identity
-and verify the precise access expected for that installation. See
+Rehearse with a copy installed from the previous business commit and its
+private archive. Stop that checkout's server, install the merged source, and
+run the following from the rehearsal checkout:
+
+```sh
+rer install
+rer setup --owner-email owner@example.test
+rer dev
+```
+
+Use that installation's saved owner and origin. Setup applies newly added
+local migrations while keeping the existing owner and data. A normal `rer dev`
+on an already configured checkout does not repeat setup. Compare the accounts,
+custom fields, workflow settings and recorded decisions with the original.
+Sign in as a narrower staff identity and check both permitted and denied
+access. Test a separate fresh restore to exercise recovery without old
+operators and sessions. See
 [backup and restore](docs/backups.md) and [scoped staff profiles](docs/roles.md).
 Keep the previous source and archive together until the upgraded installation
 passes those checks. If you have already applied newer migrations, use the

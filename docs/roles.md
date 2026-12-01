@@ -34,12 +34,18 @@ Choose the profile, narrow the scope and visibility as needed, and save. The
 assignment takes effect from the first accepted sign-in. If you cancel and
 reissue the invitation, save its profile again.
 
-For a local rehearsal with development mail suppressed, stop the owner dev
-session and run `rer dev --as staff@example.test` from the same checkout.
-Open the private link in a separate browser profile. Check **Accounts**,
-**Search** and a direct link to a record outside their scope. After restoring
-an archive, repeat the invitation and assignment sequence for each person
-before they sign in.
+For a local rehearsal with development mail suppressed, use the app's local
+picker at `/signin`. In a separate browser profile, open the owner's private
+`RER_OPEN` link to enable local sign-in. Revoke that browser's owner session
+with `POST /auth/signout` and an empty JSON object from the same origin. Open
+`/signin` and choose **Sign in as** for the invited person. Check **Accounts**,
+**Search** and a direct link to a record outside their scope. Buoy's bundled
+local sign-in accepts the owner entry link and picker. Its `rer dev --as`
+scoped link may stop at “Opening the local app” because the bundled sign-in
+expects the older link format.
+
+After restoring an archive, repeat the invitation and assignment sequence
+for each person before they sign in.
 
 ## Configure a profile
 

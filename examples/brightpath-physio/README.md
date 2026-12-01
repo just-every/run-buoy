@@ -84,7 +84,8 @@ Casey should see Northbank in **Accounts** and find it by name in **Search**.
 Oakfield should be absent from the list and search, and its direct account
 URL should return 404. The custom field and commercial evidence are outside
 Casey's projection. Saving accounts, approving renewals, opening the field
-editor and exporting the owner report should be refused.
+editor and exporting the owner report should be refused. Casey's approval
+queue should be empty.
 
 ## Back up, restore and upgrade
 
@@ -95,3 +96,28 @@ the 3-day and 2-day workflow settings, and the Headingley profile definition.
 Recreate the invitation and assignment for Casey, then repeat the sign-in
 checks. Use [Track and upgrade a Buoy adaptation](../../UPGRADING.md)
 to review an incoming seed release against the applied patch.
+
+### v0.1.4 to v0.1.5 rehearsal
+
+The Brightpath patch and generated source inventory merged cleanly into
+`v0.1.5`. The incoming release changed mail configuration and the archive
+policy and added `0081_agent_door_relay.sql`. Running `rer setup` on the
+upgraded checkout applied that one migration. The clinic values, reminder
+timing, saved list, search, clinic CSV and recorded renewal decision were
+readable after the upgrade.
+
+The v0.1.4 archive also imported directly into a fresh checkout of the newer
+source, before owner setup. The archive receipt counted 199 tables and 52
+rows. The fresh owner saw the same four clinic values and workflow settings,
+and could use the shared list and clinic CSV. The custom profile definition
+was available for a new staff assignment.
+
+On the restored installation, Casey signed in through the local picker and
+saw only Northbank Cycle Works. Oakfield's account URL returned 404.
+Direct account writes, a renewal approval attempt, the field editor and the
+owner report export were refused.
+
+A re-export matched the original rows in ten sampled business tables,
+including account and field history, settings, decisions, shared workspace
+views, reports, segments and role definitions. Its inventory recorded the
+new migration, and staff assignments and sessions remained excluded.

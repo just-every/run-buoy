@@ -11,6 +11,12 @@ rer dev --stop
 rer export --output exports/buoy.rer
 ```
 
+Wait for the command's final export receipt. If export reports that an active
+operation owns the state, stop the operation in the named checkout and retry.
+Closing the browser leaves the dev process running. For a rehearsal,
+`rer dev --foreground` keeps it in the terminal where you can stop it with
+Ctrl-C.
+
 Keep the archive private and record the release commit beside it. Store a copy outside the checkout before losing or replacing the computer. Exports belong under `exports/` in the checkout, or at an absolute path outside it; do not put an archive in a publicly served directory.
 
 ## Know what the archive includes

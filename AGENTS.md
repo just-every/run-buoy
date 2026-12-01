@@ -51,9 +51,11 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
+For a second staff member, follow the
+[local sign-in picker walkthrough](docs/roles.md#add-a-narrower-staff-member).
+`dev --login` prints the outbox instead: follow its newest ordinary sign-in
+link. Until first-run completion is stored durably, app routes send the
+signed-in owner to `/setup`;
 signed-out visitors sign in and return there. Once complete, `/setup` opens the
 app or settings. The local outbox sends no external email.
 
@@ -100,11 +102,13 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
-## Work on this foundation
+## Work on this seed
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Buoy already has a customer accounts and renewals domain in `src/buoy`,
+alongside Base operator auth and D1. The Worker runs hourly scheduled work,
+including task reminders and escalations. Use the
+[upgrade guide](UPGRADING.md) to check what a seed release changes after
+adapting an installation.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

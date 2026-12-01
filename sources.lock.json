@@ -96,7 +96,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "9a90f267dda3d19869d11ba80496567a3385cfc4f7bf67237f717233f49cb4bc",
+      "sha256": "628813ad4a28e1681df9762323c46baf245d0ad6672f69d293c91bb6bc226ad7",
       "executable": false
     },
     "base-copies.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "83bb319cabb206cc37b477ec40bea1d4c0e35aef559d869a494c1e8ea6eb4436",
+      "sha256": "ee8e85090bcb48e495ffb165cea5a3b54b7e0640948260535f5aeb95a713aa21",
       "executable": false
     },
     "docs/books.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/roles.md": {
-      "sha256": "721985abd507844853c2173a0d326c8c1904b40a1c2c1821acd16a9afb0340d9",
+      "sha256": "1a51b1d94d4da0563bb294d37f40fc1c79a20f0f8ea75f18ad722c012b944194",
       "executable": false
     },
     "docs/scale.md": {
@@ -304,7 +304,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "aa5eeb5327b6a0d6365050f5a7ce388c22784f16833865351b531d36a47c91ba",
+      "sha256": "b44ea1f3abd7388e9110fc5c7a9f4ffb79ac0eb03d3aa561aef05d5d6a7f13fc",
       "executable": false
     },
     "fixtures/move-in/accounts-synthetic.json": {
@@ -5720,7 +5720,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "c61ecbcf5a5a9614951c48b17d91de72dbf36b736378253f5c16a32f4f0e6b41",
+      "sha256": "71a3e67a8cd2f63eba76ac02c445931b0b3f31641b89024b8908db004af8e3c1",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
