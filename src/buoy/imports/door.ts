@@ -7,7 +7,7 @@ import { mapping, DESTINATION, KIND, NAMESPACE } from './source'
 import { parseAccount, parseAccounts } from './validation'
 import { accountTargets, sql } from './targets'
 import { migrationSource, migrationNamespace, migrationMapping, parseMigration } from '../migrate/source'
-import { gainsightCompanies, gainsightFieldMappings } from '../migrate/gainsight'
+import { gainsightCompanies } from '../migrate/gainsight'
 
 // Stable across deployment, claim modes and archive recovery.
 export const DOOR_KEY = 'buoy:accounts'
@@ -55,16 +55,12 @@ export async function importDoorResponse(request: Request, original: Bindings): 
  try {
   if (path.startsWith('/api/rer/import/')) {
    if (!env.RER_OWNER_CLAIM_PUBLIC_KEYS || !env.RER_OWNER_CLAIM_ISSUER || !env.RER_OWNER_CLAIM_INSTALLATION_ID) return json({error:'not_found'},404)
+   // Keep the existing Business snapshot source. The Gainsight namespace is owner-session only.
    return createImportDoorHandler({...runtime,format:snapshot.format,limits:snapshot.limits,
     source:namespace=>namespace===gainsightNamespace?null:snapshot,
     installationId:DOOR_KEY, claim:{issuer:env.RER_OWNER_CLAIM_ISSUER,installationId:env.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin:env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN, expectedEmail:env.OWNER_EMAIL,publicKeys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS)}})(request)
   }
-  if (path.startsWith('/api/operator/import/')) {
-   const response = await createImportOperatorHandler({...runtime,...source,installationId:DOOR_KEY,appOrigin:env.AUTH_ORIGIN,ownerEmail:env.OWNER_EMAIL,authorize:req => importOwner(req,env)})(request)
-   if (selected !== 'gainsight' || path !== '/api/operator/import/plan' || !response?.ok) return response
-   const preview = await response.json() as Record<string, unknown>
-   return Response.json({...preview,fieldMappings:gainsightFieldMappings},{headers:response.headers})
-  }
+  if (path.startsWith('/api/operator/import/')) return createImportOperatorHandler({...runtime,...source,installationId:DOOR_KEY,appOrigin:env.AUTH_ORIGIN,ownerEmail:env.OWNER_EMAIL,authorize:req => importOwner(req,env)})(request)
   if (!['/api/operator/import-settings','/api/operator/import-history'].includes(path)) return null
   if ((path.endsWith('history') && request.method !== 'GET') || !['GET','POST'].includes(request.method)) return json({error:'method_not_allowed'},405)
   const owner = await importOwner(request,env)

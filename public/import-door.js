@@ -57,15 +57,16 @@ function showPlan(next) {
   }).join(', ') : ''}`))
   items('rejections', next.rejected?.length ? next.rejected.map(summarize) : ['No rejected records.'])
   const diagnostics = next.diagnostics || []
-  element('mapping-review').hidden = !next.fieldMappings
-  if (next.fieldMappings) {
-    items('field-mappings', Object.entries(next.fieldMappings).map(([column, field]) => `${column} → ${field}`))
-    const unmapped = [...new Set(diagnostics.filter(item => item.code === 'UNMAPPED' && item.field).map(item => item.field))]
-    items('unmapped-columns', unmapped.length ? unmapped : ['No unmapped columns reported for these changes.'])
+  element('mapping-review').hidden = !next.sourceReview
+  if (next.sourceReview) {
+    const { fieldMappings, unmappedColumns } = next.sourceReview
+    const mappings = Object.entries(fieldMappings).map(([column, field]) => `${column} → ${field}`)
+    items('field-mappings', mappings.length ? mappings : ['No mapped columns in this file.'])
+    items('unmapped-columns', unmappedColumns.length ? unmappedColumns : ['No unmapped columns in this file.'])
   }
   const credentials = diagnostics.filter(item => item.code === 'CREDENTIAL_REMOVED')
   items('credentials', credentials.length ? credentials.map(summarize) : ['No credential removals reported.'])
-  const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED' && !(next.fieldMappings && item.code === 'UNMAPPED' && item.field))
+  const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED')
   items('diagnostics', other.length ? other.map(summarize) : ['No other diagnostics reported.'])
   notice('Review the counts, differences, rejections and diagnostics. Nothing has been imported yet.')
 }

@@ -1,54 +1,84 @@
 import type { ImportDoorRawSource } from '../../modules/import-kit/src/door/types.ts'
-import type { Json } from '../../modules/import-kit/src/types.ts'
+import type { Json, ParsedRecord } from '../../modules/import-kit/src/types.ts'
 import { KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
 import { csvRows } from './csv'
 import { migrationTarget } from './source'
 
-export const gainsightFieldMappings = {
+const fieldMappings = {
   GSID: 'Source company ID',
   Name: 'Account name',
   'Renewal Date': 'Renewal date',
   'Notice Days': 'Notice period (days)',
   'Renewal Evidence': 'Renewal evidence reference',
 }
-const headers = Object.keys(gainsightFieldMappings)
+const requiredHeaders = Object.keys(fieldMappings)
 const rejectedKind = 'migration-rejected'
+type CompanyRow = {
+  company: Record<string, string>
+  extraCells: string[]
+  reason: string
+}
 
 export const gainsightCompanies: ImportDoorRawSource = {
   format: 'raw',
   readRaw({ bytes }) {
     const [header, ...rows] = csvRows(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
-    const missing = headers.filter(field => !header.includes(field))
+    const missing = requiredHeaders.filter(field => !header.includes(field))
     const idColumn = header.indexOf('GSID')
-    const ids = rows.map(row => row[idColumn] ?? '')
-    const occurrences = new Map<string, number>()
-    for (const id of ids) occurrences.set(id, (occurrences.get(id) ?? 0) + 1)
-
-    return rows.map((row, index) => {
-      const id = ids[index]
+    const companies = new Map<string, { rows: number[]; payload: CompanyRow & { duplicates?: CompanyRow[] } }>()
+    const records: ParsedRecord[] = []
+    rows.forEach((row, index) => {
+      const line = index + 2
+      const id = row[idColumn] ?? ''
+      const validId = !!id.trim() && id.length <= 200 && !/[\u0000-\u001f\u007f]/.test(id)
       let reason = ''
       if (missing.length) reason = 'Missing required CSV columns: ' + missing.join(', ') + '.'
       else if (row.length !== header.length) reason = 'CSV row has a different number of columns from its header.'
-      else if (!id.trim() || id.length > 200 || /[\u0000-\u001f\u007f]/.test(id)) reason = 'GSID must be nonempty text of at most 200 characters without control characters.'
-      else if (occurrences.get(id)! > 1) reason = 'Duplicate GSID. Every occurrence is rejected.'
+      else if (!validId) reason = 'GSID must be nonempty text of at most 200 characters without control characters.'
       const company = Object.fromEntries(header.map((field, i) => [field, row[i] ?? '']))
-      // Pass all cells through the raw reader's credential checks, even on rejected rows.
-      return {
-        kind: reason ? rejectedKind : KIND,
-        sourceId: reason ? 'row-' + (index + 2) : id,
-        payload: { company, extraCells: row.slice(header.length), reason },
-        pointer: '/csv/rows/' + (index + 2),
+      const payload = { company, extraCells: row.slice(header.length), reason }
+      // Keep one identity per GSID so erasure can follow rejected records too.
+      // The raw reader checks all cells, including those in duplicated rows.
+      if (validId) {
+        const previous = companies.get(id)
+        if (previous) {
+          previous.rows.push(line)
+          const duplicates = previous.payload.duplicates ??= []
+          duplicates.push(payload)
+          return
+        }
+        companies.set(id, { rows: [line], payload })
       }
+      records.push({
+        kind: validId ? KIND : rejectedKind,
+        sourceId: validId ? id : 'row-' + line,
+        payload,
+        pointer: '/csv/rows/' + line,
+      })
     })
+    for (const { rows, payload } of companies.values()) {
+      if (rows.length > 1) payload.reason = `Duplicate GSID in CSV records ${rows.join(', ')}. Every occurrence is rejected.`
+    }
+    return records
+  },
+  sourceTargets(records) {
+    return records.filter(record => record.kind === KIND)
+      .map(record => ({ kind: KIND, id: migrationTarget('gainsight', record.sourceId) }))
+  },
+  describePreview(source) {
+    const { company } = source.records[0].payload as CompanyRow
+    const columns = Object.keys(company)
+    return {
+      fieldMappings: Object.fromEntries(Object.entries(fieldMappings).filter(([field]) => columns.includes(field))),
+      unmappedColumns: columns.filter(field => !Object.hasOwn(fieldMappings, field)),
+    }
   },
   mapping: {
     version: 'gainsight-companies-v1',
     map(record) {
-      const { company, reason } = record.payload as { company: Record<string, string>; reason: string }
-      const unmapped = Object.keys(company).filter(field => !headers.includes(field))
-        .map(field => ({ field, reason: 'Source column retained with the CSV; no native field mapping.' }))
-      if (record.kind === rejectedKind) return { effects: [], unmapped, rejection: reason }
+      const { company, reason } = record.payload as CompanyRow
+      if (reason) return { effects: [], rejection: reason }
       try {
         const noticeDays = company['Notice Days'].trim()
         if (!/^\d+$/.test(noticeDays)) throw new Error('Notice Days must be a nonnegative whole number.')
@@ -61,9 +91,9 @@ export const gainsightCompanies: ImportDoorRawSource = {
           billing: null,
           support: null,
         })
-        return { effects: [{ targetKind: KIND, targetId: account.id, value: account as unknown as Json }], unmapped }
+        return { effects: [{ targetKind: KIND, targetId: account.id, value: account as unknown as Json }] }
       } catch (error) {
-        return { effects: [], unmapped, rejection: error instanceof Error ? error.message : 'Invalid company row.' }
+        return { effects: [], rejection: error instanceof Error ? error.message : 'Invalid company row.' }
       }
     },
   },

@@ -28,6 +28,8 @@ const churnzeroColumns={id:'Account External ID',name:'Account Name',renewalDate
 const header='Customer,Company,Renewal,Notice,Evidence,Amount,Currency,Observed,Due,Other\r\n'
 const csvRow=(id,date='31/03/2027',currency='USD',amount='12.34')=>`${id},"Synthetic, ${id}",${date},30,synthetic-buoy-1,${amount},${currency},01/01/2026,31/01/2026,unmapped\r\n`
 
+const uploadGainsight = (door, csv) => door.upload(Buffer.from(csv),'gainsight-companies.csv')
+
 test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays without duplicates and undoes it', async () => {
  const app = await startWorker()
  try {
@@ -42,6 +44,20 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    await page.goto(app.origin+'/app/imports',{waitUntil:'networkidle'})
    await page.waitForFunction(()=>!document.getElementById('import-settings-fields').disabled)
 
+   const incomplete = await door.planUpload(await uploadGainsight(door,'GSID,Name,Status\r\n000G-NEW,Harbor,Active\r\n'))
+   assert.deepEqual(incomplete.sourceReview,{
+    fieldMappings:{GSID:'Source company ID',Name:'Account name'},unmappedColumns:['Status'],
+   })
+   assert.equal(incomplete.counts.mapped,0)
+   assert.match(incomplete.rejected[0].reason,/Missing required CSV columns: Renewal Date, Notice Days, Renewal Evidence/)
+   assert.equal((await door.json('undo',{planId:incomplete.planId})).state,'cancelled')
+
+   const malformed = await uploadGainsight(door,'GSID,Name\r\n000G-NEW,"unfinished')
+   const malformedPlan = await door.send('plan',{uploadId:malformed})
+   assert.equal(malformedPlan.status,422)
+   assert.equal((await malformedPlan.json()).error,'source_raw_reader_failed')
+   assert.equal((await door.send('uploads',{uploadId:malformed})).status,404,'Unreadable originals are withdrawn')
+
    const header = '\uFEFFName,GSID,Renewal Evidence,Renewal Date,Notice Days,Customer Tier,Legacy Owner\r\n'
    const bytes = Buffer.from(header+
     '"Harbor, Inc.",000G-ABC,Order 101,2027-03-31,30,Premier,CS East\r\n'+
@@ -49,8 +65,9 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
     'Invalid date,000G-BAD,Order 303,2027-02-29,30,Standard,CS West\r\n'+
     'First duplicate,000G-DUP,Order 404,2027-03-01,30,Standard,CS West\r\n'+
     'Second duplicate,000G-DUP,Order 505,2027-03-01,30,Standard,CS West\r\n')
-   const upload = async () => {
+   const upload = async (catchup = false) => {
     await page.getByLabel('Account import file',{exact:true}).setInputFiles({name:'gainsight-companies.csv',mimeType:'text/csv',buffer:bytes})
+    await page.getByLabel('Update an earlier import from the same source').setChecked(catchup)
     const response = page.waitForResponse(r=>r.url().endsWith('/api/operator/import/plan'))
     await page.getByRole('button',{name:'Upload and review',exact:true}).click()
     const reviewed = await response
@@ -67,9 +84,11 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
     'Notice Days → Notice period (days)','Renewal Evidence → Renewal evidence reference',
    ])
    assert.deepEqual(await page.locator('#import-unmapped-columns li').allTextContents(),['Customer Tier','Legacy Owner'])
-   assert.equal(plan.rejected.length,3)
+   assert.equal(plan.rejected.length,2)
    assert.match(await page.locator('#import-rejections').innerText(),/real date/)
-   assert.equal(plan.rejected.filter(row=>row.reason.includes('Duplicate GSID')).length,2)
+   assert.deepEqual(plan.rejected.find(row=>row.sourceId==='000G-DUP'),{
+    kind:'customer-account',sourceId:'000G-DUP',reason:'Duplicate GSID in CSV records 5, 6. Every occurrence is rejected.',
+   })
    assert.deepEqual(await state(app),before,'Preview creates no native accounts')
    assert.equal((await door.send('apply',{planId:plan.planId,reviewedFingerprint:'0'.repeat(64)})).status,403)
    assert.equal((await door.send('uploads',{}, {cookie:undefined})).status,401)
@@ -94,7 +113,7 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    assert.equal(report.ok,true)
    assert.equal(report.bundleSha256,plan.bundleSha256)
    assert.equal(report.counts.nativeTargets,2)
-   assert.deepEqual(report.sourceIds.filter(row=>row.kind==='customer-account').map(row=>row.sourceId).sort(),['000G-ABC','000G-BAD','000G-abc'])
+   assert.deepEqual(report.sourceIds.filter(row=>row.kind==='customer-account').map(row=>row.sourceId).sort(),['000G-ABC','000G-BAD','000G-DUP','000G-abc'])
 
    const replay = await upload()
    assert.equal(replay.planId,plan.planId)
@@ -104,6 +123,13 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    assert.equal((await door.apply(replay)).id,applied.job.id)
    assert.deepEqual(await state(app),native,'Replaying the same bytes preserves the account count and revisions')
 
+   const unchanged = await upload(true)
+   assert.equal(unchanged.counts.mapped,0)
+   assert.equal(unchanged.differences.unchanged.length,4)
+   assert.deepEqual(unchanged.sourceReview,plan.sourceReview)
+   assert.deepEqual(await page.locator('#import-unmapped-columns li').allTextContents(),['Customer Tier','Legacy Owner'])
+   assert.equal((await door.json('undo',{planId:unchanged.planId})).state,'cancelled')
+
    await page.reload({waitUntil:'networkidle'})
    await history.waitFor()
    await history.locator('..').getByRole('button',{name:'Open import',exact:true}).click()
@@ -111,6 +137,43 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    await page.getByRole('heading',{name:'Undone · Gainsight',exact:true}).waitFor()
    assert.deepEqual(await state(app),before,'Undo removes only the imported accounts')
   } finally { await browser.close() }
+ } finally { await app.close() }
+})
+
+test('MIGRATE-001 erasure withdraws rejected Gainsight rows and refuses their replay', async () => {
+ const app = await startWorker()
+ try {
+  const door = client(app,'gainsight')
+  const header = 'GSID,Name,Renewal Date,Notice Days,Renewal Evidence,Legacy Comment\r\n'
+  const row = '000G-ERASE,Erased Company,2027-03-31,30,Order 101,initial-note\r\n'
+  const original = await door.planUpload(await uploadGainsight(door,header+row))
+  await door.apply(original)
+
+  const duplicate = header+row+'000G-ERASE,Another Name,2027-03-31,30,Order 102,rejected-note\r\n'
+  const catchup = await door.planUpload(await uploadGainsight(door,duplicate),true)
+  assert.equal(catchup.counts.mapped,0)
+  assert.equal(catchup.rejected[0].sourceId,'000G-ERASE')
+  const job = await door.apply(catchup)
+  assert.equal((await state(app)).length,1)
+  const erased = await app.request('/api/buoy/accounts/'+target('gainsight','000G-ERASE'),{
+   method:'DELETE',cookie:app.cookie,body:{confirmation:'Erased Company'},
+  })
+  assert.equal(erased.status,200,await erased.text())
+  assert.deepEqual(await state(app),[])
+  const withdrawn = await door.send('reconcile',{planId:catchup.planId})
+  assert.equal(withdrawn.status,410)
+  assert.equal((await withdrawn.json()).error,'snapshot_withdrawn')
+  const retained = await app.request('/api/buoy/imports/'+job.id,{cookie:app.cookie})
+  assert.equal(retained.status,200)
+  assert.doesNotMatch(await retained.text(),/000G-ERASE|Erased Company|Another Name|rejected-note|initial-note/)
+
+  for (const csv of [header+row,duplicate,'GSID,Name\r\n000G-ERASE,Erased Company\r\n']) {
+   const uploadId = await uploadGainsight(door,csv)
+   const replay = await door.send('plan',{uploadId})
+   assert.equal(replay.status,409,await replay.clone().text())
+   assert.equal((await replay.json()).error,'source_erased')
+   assert.equal((await door.send('uploads',{uploadId})).status,404)
+  }
  } finally { await app.close() }
 })
 
