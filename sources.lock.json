@@ -1928,7 +1928,7 @@
       "executable": false
     },
     "src/buoy/activity.ts": {
-      "sha256": "fd0f62a1bf4ff3d252bc97aa0259e4b7453c105f7b19f5d5d961e157f9df7268",
+      "sha256": "964370fda94b4889f11a09d23e4b1239b692db49b8269c49669ee63c02d81bd4",
       "executable": false
     },
     "src/buoy/adoption/consumers-alerts.ts": {
