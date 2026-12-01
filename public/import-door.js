@@ -164,15 +164,20 @@ element('upload').addEventListener('submit', event => {
   event.preventDefault()
   void run(async () => {
     const file = element('bundle').files[0]
-    if (!file) throw new Error('Choose an account snapshot JSON file.')
+    if (!file || !file.size) throw new Error('Choose a nonempty account snapshot JSON or Planhat Company workbook.')
+    if (file.size > 2_000_000) throw new Error('Choose an import file of 2 MB or less.')
     plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-    migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
-    if (migrationSource && !Object.hasOwn(migrationNames, migrationSource)) throw new Error('Unknown migration source.')
+    if (/\.xlsx$/i.test(file.name)) {
+      migrationSource = 'planhat'
+    } else {
+      const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+      migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
+      if (migrationSource === 'planhat') throw new Error('Choose the original Planhat Company .xlsx workbook.')
+      if (migrationSource && !Object.hasOwn(migrationNames, migrationSource)) throw new Error('Unknown migration source.')
+    }
     const bundleSha256 = await hash(bytes), totalChunks = Math.ceil(bytes.length / 65536)
-    if (!totalChunks) throw new Error('Choose a nonempty account snapshot JSON file.')
     let uploadId
     for (let index = 0; index < totalChunks; index++) {
       const chunk = bytes.slice(index * 65536, (index + 1) * 65536)

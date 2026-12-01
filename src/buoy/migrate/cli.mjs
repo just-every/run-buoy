@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Prepare a migration bundle for the existing reviewed Imports screen.
+// Prepare a lossless migration bundle for the existing reviewed Imports screen.
 import {csvRows} from './csv.ts'
 import {acquireTotango} from './totango-api.ts'
 import {acquireChurnzero} from './churnzero-api.ts'
@@ -18,8 +18,7 @@ for(let i=2;i<process.argv.length;i+=2) {
 }
 const source=flags.get('--source'), input=flags.get('--input'), output=flags.get('--output'), dateOrder=flags.get('--date-order')??'iso'
 if(flags.has('--source-format')&&(source!=='churnzero'||!input||!['csv','json'].includes(flags.get('--source-format'))))throw new Error('--source-format selects csv or json for a ChurnZero input file only.')
-if(!['csv','vitally','velaris','totango','churnzero','planhat'].includes(source)||(!input&&!flags.has('--api-query'))||(input&&flags.has('--api-query'))||!output||!['iso','day-first','month-first'].includes(dateOrder))throw new Error('Choose csv, totango, churnzero, planhat, vitally or velaris, input and output files, and an explicit date order.')
-if (source === 'planhat' && (!input || flags.has('--columns'))) throw new Error('Planhat uses a Company .xlsx input with automatic column mapping.')
+if(!['csv','vitally','velaris','totango','churnzero'].includes(source)||(!input&&!flags.has('--api-query'))||(input&&flags.has('--api-query'))||!output||!['iso','day-first','month-first'].includes(dateOrder))throw new Error('Choose csv, totango, churnzero, vitally or velaris, input and output files, and an explicit date order.')
 let references
 if(flags.has('--references')){
  if(source!=='totango')throw new Error('--references requires --source totango.')
@@ -60,14 +59,6 @@ if(flags.has('--api-query')){
 if(flags.has('--region'))throw new Error('--region applies only to Totango API acquisition.')
 const bytes=await readFile(input)
 if(bytes.length>2_000_000)throw new Error('Source exceeds the 2 MB migration bundle bound.')
-if (source === 'planhat') {
- const { planhatWorkbook } = await import('./planhat-workbook.mjs')
- const encoded = JSON.stringify(await planhatWorkbook(bytes, dateOrder))
- if (Buffer.byteLength(encoded) > 2_000_000) throw new Error('Prepared Planhat bundle exceeds 2 MB. Export a smaller Company selection.')
- await writeFile(output, encoded, { mode: 0o600, flag: 'wx' })
- console.log('Planhat Company bundle prepared. Upload it in Imports and review the plan before applying.')
- process.exit(0)
-}
 const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
 const csvSource=source==='csv'||source==='totango'||source==='churnzero'&&flags.get('--source-format')!=='json'
 const header=csvSource?csvRows(text)[0]:null

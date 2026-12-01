@@ -71,14 +71,10 @@ Owner [account erasure](/docs/accounts#delete-an-account) is separate. It remove
 
 ## Planhat Company workbook
 
-In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The first worksheet must include the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
+In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The workbook must contain one worksheet with the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
 
-From your installed Buoy checkout, prepare a private bundle using its pinned Node version.
+Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2,000 rows and 256 columns. The installation limit is 500 accounts. Review the field diagnostics and rejected rows, apply the reviewed plan, then select **Reconcile native records**. Use **Update an earlier import from the same source** when reviewing a changed workbook and **Undo import** to reverse unchanged accounts.
 
-```sh
-node src/buoy/migrate/cli.mjs --source planhat --input companies.xlsx --output planhat-review.json
-```
+Buoy accepts Excel date cells, ISO calendar dates and English dates such as July 26, 2027. Convert slash dates stored as text to `YYYY-MM-DD` after confirming the day and month. Blank renewals, status-only renewals, invalid dates, missing names or IDs, and duplicate IDs are reported with worksheet row numbers.
 
-Upload `planhat-review.json` in **Imports**, review the row diagnostics, apply the reviewed plan, and reconcile. Buoy accepts Excel dates, ISO calendar dates and English dates such as July 26, 2027. For slash-date text, add `--date-order month-first` or `--date-order day-first` to match the export. Duplicate IDs, missing names and rows without valid renewal dates appear in the rejection list with worksheet row numbers.
-
-Buoy references the Planhat Company and renewal column as evidence. Verify the date against the agreement and enter its notice period. The import starts notice days at zero and leaves billing and support unknown. Other columns appear as unmapped. Keep the original workbook private. The bundle records its SHA-256 and the extracted worksheet values.
+The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports start at zero notice days and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.

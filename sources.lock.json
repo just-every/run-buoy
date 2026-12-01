@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "018cab2d3b6e4c04c64444a5e8582bb40f233a1cccac4560918e7893b51798a7",
+      "sha256": "147c122e5ef7fb4da730b5466f4dd6bf958f386d01b0691698ef964b0353a125",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ceb763d034a5a674d244c6a10ce1ba5e96070be663d9c52aa0d56b961b55dc96",
+      "sha256": "eb37e1aeac1dabb98d1a8b190ba0a2543bf568879dc5bfd28339f9f9b3fa78f7",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "027892e06d22fdf402984727c44b84506dd0d1eb4bd969e7630920aee8ec5614",
+      "sha256": "35c7bac34859e9eae1941c743ada328b332276ac65c025eac92768d87960f8be",
       "executable": false
     },
     "docs/outcomes.md": {
@@ -700,7 +700,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ca122f7750f906caf8720007e17c07168a3feec790378203a2ff296305971882",
+      "sha256": "a2d573de264c77a975232ba2460c59b469b174492e05b7803355ffe0605fefc9",
       "executable": false
     },
     "packaging.json": {
@@ -708,7 +708,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "8ac4333da4750aa1a869db97bb136b330882a016acb53dbd522d0f03bb8c6abb",
+      "sha256": "cba4f8496a683a7b4a8c67a5603e466f73bc74c82f4a0232f2f7673b94b27fcd",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -812,7 +812,7 @@
       "executable": false
     },
     "public/import-door.js": {
-      "sha256": "f113fc11bed42819a001ed410cb5b2b430e4b619502135e77f7c72a32267928c",
+      "sha256": "7a77ce3141cf4632f6f43386909f6a1f7e9dc76d735415ed4875a3fae29d4f23",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "src/buoy/imports/door.ts": {
-      "sha256": "abfb4e8661740e565283229b5a51287278a39f47885e9e543eb9fc6d71e760bc",
+      "sha256": "361cc1fa29f31bc803e122bcec631e062e200b4f6896098a72de40469ffbe12e",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
@@ -2128,15 +2128,15 @@
       "executable": false
     },
     "src/buoy/migrate/cli.mjs": {
-      "sha256": "39ddb5320b2e9ce78aa28295c564d7b1184f885107e87c50d05e12e389f92ff6",
+      "sha256": "224ee32479c4c59b9bc201a29b4d6b5136df020d2618bfefff5f56311dab643c",
       "executable": false
     },
     "src/buoy/migrate/csv.ts": {
       "sha256": "92baaaf62eb1c3a1e9849afb84df5a349e679f4dcff559462cba75ca12801056",
       "executable": false
     },
-    "src/buoy/migrate/planhat-workbook.mjs": {
-      "sha256": "4a5352f1e6ba897793b678bbfeec9c762b9e464ee39b84c6d45c6fea75875d76",
+    "src/buoy/migrate/planhat-workbook.ts": {
+      "sha256": "6ccabc808b3a1a2735a76caa89257df80241937e2f38efdbd180cb86f4c34b0e",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/buoy/migrate/source.ts": {
-      "sha256": "050ca1c8913e25d1b6539aeab1d5952802c0fdf7e9e72fb6af6b9f1a90902f3c",
+      "sha256": "cc921cdb0b051f7fa70bbbbc5b8ff747ca798d556e51c681c1a2bec15ea83b02",
       "executable": false
     },
     "src/buoy/migrate/totango-api.ts": {
@@ -2648,7 +2648,7 @@
       "executable": false
     },
     "src/buoy/ui/imports.ts": {
-      "sha256": "3d25a40fd551c17fac5c1c660b9233a488de874af68092e7b02905939a87392d",
+      "sha256": "258a4df96b1d8214abf530fab3e58ff954d9b34d4fb36352a141e683dba0fbb2",
       "executable": false
     },
     "src/buoy/ui/inapp.ts": {
@@ -5424,7 +5424,7 @@
       "executable": false
     },
     "tests/import-door-client.mjs": {
-      "sha256": "ae91dd3fae37b19e051dd40e5f8617565180d7e023bd8fdd048feb42873f71e6",
+      "sha256": "ed7d1f667e06bde60a5d6b2df7010ae2707b81f29fd343cc3fbb2d25f6a9470e",
       "executable": false
     },
     "tests/import-door-erasure.mjs": {
@@ -5500,7 +5500,7 @@
       "executable": false
     },
     "tests/planhat-import.test.mjs": {
-      "sha256": "3ded33e739c5c10556de3525edd5c96eb6cd88c911d6ac5755f734d3caf75960",
+      "sha256": "3554922715bb11492d1c36dda66c31b64ed1645c04ffbdf58d91aa33c5cb7d9f",
       "executable": false
     },
     "tests/play-browser.mjs": {
