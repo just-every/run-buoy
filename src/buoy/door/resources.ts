@@ -36,13 +36,14 @@ const canReadRenewal=(row:RenewalEvidenceRow,access:EvidenceAccess)=>access.acco
 
 export async function renewalEvidenceLinks(db:D1Database,accountIds:string[],access:EvidenceAccess){
  const links=new Map<string,{uri:string;name:string}>()
- if(!access.account||!accountIds.length)return []
+ if((!access.account&&!access.billing)||!accountIds.length)return []
  const {results}=await db.prepare(`SELECT ${renewalColumns} ${renewalSources}
   WHERE r.account_id IN (SELECT value FROM json_each(?)) ORDER BY r.id`).bind(JSON.stringify(accountIds)).all<RenewalEvidenceRow>()
  for(const row of results){
-  if(!canReadRenewal(row,access))continue
-  const uri=renewalUri(row.id)
-  links.set(uri,{uri,name:'Renewal evidence'})
+  if(canReadRenewal(row,access)){
+   const uri=renewalUri(row.id)
+   links.set(uri,{uri,name:'Renewal evidence'})
+  }
   if(access.billing)for(const id of [row.sourceObservationId,row.actualObservationId]){
    const uri=observationUri(id)
    if(uri)links.set(uri,{uri,name:'Retained Stripe billing observation'})

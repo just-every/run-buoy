@@ -39,6 +39,13 @@ async function readEvidence(mcp,uri){
  return JSON.parse(content.text)
 }
 
+async function assertUnavailableEvidence(mcp,uri){
+ const unavailable=await mcp('resources/read',{uri})
+ const missing=await mcp('resources/read',{uri:uri.slice(0,uri.lastIndexOf('/')+1)+randomUUID()})
+ assert.equal(unavailable.error?.data.code,'resource_unavailable')
+ assert.deepEqual(unavailable,missing,'Unavailable evidence has the same response as a missing record')
+}
+
 export async function renewalJourney(){
  const app=await startWorker({clock:beforeLeadWindow}),cookie=app.cookie
  const today=new Date(beforeLeadWindow).toISOString().slice(0,10)
@@ -207,11 +214,20 @@ export async function providerRenewalJourney({browser,evidence}={}){
     const restrictedLinks=await listedEvidence(restricted)
     for(const uri of [renewalUri,evidence.sourceObservationUri,evidence.reconciliationObservationUri]){
      assert.ok(!restrictedLinks.has(uri))
-     const unavailable=await restricted('resources/read',{uri})
-     const missing=await restricted('resources/read',{uri:uri.slice(0,uri.lastIndexOf('/')+1)+randomUUID()})
-     assert.deepEqual(unavailable,missing,'Evidence outside the data grant has the same response as a missing record')
-     assert.equal(unavailable.error.data.code,'resource_unavailable')
+     await assertUnavailableEvidence(restricted,uri)
     }
+    const billingOnly=await evidenceClient(app,['billing'])
+    const billingLinks=await listedEvidence(billingOnly)
+    assert.deepEqual(billingLinks,new Set([...links].filter(uri=>uri.startsWith('buoy://observations/'))),'Billing-only credentials discover the same observations without renewal links')
+    assert.equal((await readEvidence(billingOnly,evidence.sourceObservationUri)).id,r.sourceVersionId)
+    assert.equal((await readEvidence(billingOnly,evidence.reconciliationObservationUri)).id,mismatch.billingActual.snapshotId)
+    await assertUnavailableEvidence(billingOnly,renewalUri)
+    const other=await startWorker({clock:beforeLeadWindow})
+    try{
+     const otherMcp=await evidenceClient(other,['account','billing'])
+     assert.equal((await listedEvidence(otherMcp)).size,0)
+     for(const uri of [renewalUri,evidence.sourceObservationUri,evidence.reconciliationObservationUri])await assertUnavailableEvidence(otherMcp,uri)
+    }finally{await other.close()}
    }
    if(i===0)row.status='canceled';else row.amount/=2
    await sync(row);const matched=await current(row)
@@ -231,7 +247,14 @@ export async function providerRenewalJourney({browser,evidence}={}){
   await api('/connections/'+connection.id,'DELETE',{})
   const disconnected=await api('/renewals/forecast?period=quarter&start=2026-10-01');assert.ok(disconnected.gaps.some(g=>g.includes('Stripe source reconnect required')));assert.equal(disconnected.records.find(r=>r.id===source.rows[2].renewalId).forecastUsdMinor,null);assert.equal(disconnected.records.find(r=>r.id===first.renewalId).actualNativeMinor,0,'A reconnect gap does not rewrite an earlier verified actual')
   assert.ok(source.calls.every(c=>c.method==='GET'),'Renewal outcomes never mutate provider billing')
+  const erasedUri='buoy://renewals/'+first.renewalId
+  const erased=await readEvidence(mcp,erasedUri)
   await api('/accounts/'+first.accountId,'DELETE',{confirmation:'Provider renewal 0'});assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===first.accountId));assert.ok(!JSON.stringify((await api('/renewals')).fields.history).includes(first.customer),'Erasure withdraws provider-renewal source history')
+  const remaining=await listedEvidence(mcp)
+  for(const uri of [erasedUri,erased.sourceObservationUri,erased.reconciliationObservationUri]){
+   assert.ok(!remaining.has(uri),'Erasure withdraws evidence links')
+   await assertUnavailableEvidence(mcp,uri)
+  }
   console.log('RENEW-001 provider subscriptions: 12/two quarters, exact lead and notice dates, unique generation, stages, separate approved churn/contraction, mismatched then matched next-sync ARR, immutable prior sources, erasure and GET-only provider calls passed.')
   console.log('SURFACE-007 local MCP discovery, exact renewal and billing evidence read-back, variance and indistinguishable grant refusals passed.')
  }finally{await app.close()}

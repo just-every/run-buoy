@@ -55,8 +55,9 @@ while provider evidence is pending.
 original account revision, source reference and billing document. The previous
 snapshot remains readable after a later sync. Both templates use
 `renewals.list`, company policy and native staff access. Local credentials
-need the `account` data class for renewal records and the `billing` class
-for Stripe observations. Stripe-backed renewal records require both.
+need the `account` data class for confirmed-contract renewal records and the
+`billing` class for Stripe observations. A billing-only credential discovers
+the observation links. Stripe-backed renewal records require both classes.
 
 `buoy://experiments/{id}` reads the native report under `experiment.report`.
 Preparation includes this link when the current credential also grants report

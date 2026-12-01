@@ -60,8 +60,8 @@ Call `buoy.renewals.list` and follow its MCP resource links with `resources/read
   including the account revision and billing amounts captured by that sync.
 
 Both templates use scope `renewals.list` and class `standard`. For a local
-credential, the owner can grant both `account` and `billing` to let the agent
-follow Stripe-backed renewals and their comparisons.
+credential, `account` grants links to confirmed-contract renewals, and `billing`
+grants links to Stripe observations. Stripe-backed renewal records require both.
 
 The experiment preparation tool also links to `buoy://experiments/{id}` for
 agents with `experiment.report`. That resource reads the retained experiment
