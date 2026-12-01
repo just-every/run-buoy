@@ -180,7 +180,13 @@ try{
  await call(onboardingAction,'POST',{action:'complete',revision:await onboardingRevision(),taskId:'prepare'})
  const onboardingGrant=await call(onboardingAction,'POST',{action:'share',revision:await onboardingRevision(),email:['portable-champion','example.test'].join('@'),days:30})
  const onboardingRead=await running.request('/api/buoy'+onboardingGrant.path,{cookie:portalCookie});assert.equal(onboardingRead.status,200)
+ const onboardingSnapshot=await onboardingRead.json()
+ const onboardingDone=await running.request('/api/buoy'+onboardingGrant.path+'/complete',{
+  cookie:portalCookie,method:'POST',body:{revision:onboardingSnapshot.revision,taskId:'configure'},
+ })
+ assert.equal(onboardingDone.status,201)
  const onboardingProjectBefore=(await call(onboardingPath)).projects[0]
+ assert.equal(onboardingProjectBefore.percentComplete,67)
  const secondOnboarding=await call(onboardingPath,'POST',{operationKey:'portable-onboarding-rollout',templateId:'rollout',name:'Portable rollout',targetOn:'2027-03-01',staffOwnerId:planOwner,customerOwnerId:planChampion.id})
  const portableAuthorEmail=['synthetic-buoy-1997','example.test'].join('@');
  assert.equal((await running.request('/auth/invite',{method:'POST',cookie:running.cookie,body:{email:portableAuthorEmail,displayName:'Synthetic portable plan author',role:'member'}})).status,202);
@@ -314,7 +320,10 @@ try{
  assert.ok(!archiveRows.some(item=>['buoy_portal_grants','buoy_portal_recipients','buoy_onboarding_grants'].includes(item.table)),'Customer access never enters the real archive');
  const exportedOnboarding=archiveRows.filter(item=>item.table==='buoy_onboarding_projects').map(item=>item.row)
  assert.equal(exportedOnboarding.length,2)
- assert.ok(exportedOnboarding.some(row=>row.id===onboarding.id&&row.operation_key==='portable-onboarding'&&row.created_at&&JSON.parse(row.document).tasks.find(task=>task.id==='prepare').completedAt))
+ const exportedImplementation=exportedOnboarding.find(row=>row.id===onboarding.id)
+ assert.equal(exportedImplementation.operation_key,'portable-onboarding')
+ assert.ok(exportedImplementation.created_at)
+ assert.deepEqual(JSON.parse(exportedImplementation.document).tasks.filter(task=>task.completedAt).map(task=>task.id),['prepare','configure'])
  assert.ok(archiveRows.some(item=>item.table==='buoy_plan_confirmations'&&item.row.plan_id===successPlan.id),'Authenticated customer evidence survives without restoring authority');
  assertBillingArchiveRows(archiveRows,billingImage);
  assert.ok(archiveRows.some(item=>item.table==='buoy_success_plans'&&item.row.id===successPlan.id),'The real archive contains the persisted success plan');
