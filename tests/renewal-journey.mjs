@@ -97,11 +97,10 @@ export async function renewalJourney(){
   assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===accounts[0]),'Account erasure owns renewal and field history custody')
   console.log('RENEW-001 twelve confirmed periods, lead-time Cron, quarter board/list, all five approved outcomes, linked work and complete inherited field/segment carrier passed; native terms retain a pending provider reconciliation label.')
  }finally{await app.close()}
- await providerRenewalJourney()
 }
 
 // Twelve subscriptions at Stripe's network edge, real migrated Worker everywhere
-// else. The same public journey supplies the native reconciliation screen proof.
+// else. The renewal browser suite runs this journey and verifies reconciliation.
 export async function providerRenewalJourney({browser,evidence}={}){
  const {terms,hourMs,contractStart}=renewalCalendar(),[firstTerm,secondTerm]=terms
  const source={calls:[],fail:false,rows:Array.from({length:12},(_,i)=>({customer:'synthetic-buoy-'+(7000+i),subscription:'synthetic-buoy-'+(7100+i),price:'synthetic-buoy-'+(7200+i),item:'synthetic-buoy-'+(7300+i),amount:10000+i*100,status:'active',start:contractStart,end:terms[i<6?0:1].end}))}

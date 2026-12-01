@@ -288,7 +288,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "63dc2b5deb2c0067eead0d3bf37320b0fb14ee436b9fd77c84745205dfb5b6af",
+      "sha256": "8e12072671bbf4c9f4a219e986a0213c8682520eb003960bb519deef45b0752f",
       "executable": false
     },
     "edition.json": {
@@ -5144,7 +5144,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "bfe4c8812535a42cbc68c47615d96a8dc56f537d1def0562cf7a7aed94aa1bcc",
+      "sha256": "d47c9f7f28a85b26f85375857fe5d5f1ab19157a30634294a7002733f5dd138e",
       "executable": false
     },
     "tests/a11y-auth.mjs": {
@@ -5544,7 +5544,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "b21386e50aef2558bb63d9d6f83b60e302a7a304118d4cbe8b2bf8dbe9f3b809",
+      "sha256": "ccc7f438b7a67540e20c4070c454e7fcbccb929ec35dc553d33af0eaaaf1aed5",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {
