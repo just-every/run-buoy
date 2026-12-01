@@ -59,7 +59,8 @@ export async function inputImage(db:D1Database,at:Date){
     evidence=[{kind:'communications',label:score?'Cited communication sentiment':communicationNote(image.communications),freshness:score?'current':'missing',observedAt:score?score.month+'-01':null,reference:score?.requestId??null,details:{disabled:!image.communications?.enabled||!image.communications.classes.some(c=>['emails','tickets'].includes(c)),citations:score?.citations??[],themes:score?.themes??[]}}]
    }else if(field.kind==='survey'){
     const survey=surveys.find(a=>a.accountId===account.account.id)!,assessment=survey.assessments[field.key.startsWith('survey.nps')?'nps':'csat']
-    evidence=[{kind:'survey',label:'Staff-recorded '+assessment.kind.toUpperCase()+' responses',freshness:assessment.freshness,observedAt:assessment.latestDatum?.observedAt??null,reference:assessment.latestDatum?.reference??null,details:{respondentCount:assessment.respondentCount,responses:assessment.responses,windowDays:90}}]
+    const provenance=assessment.responses.some(response=>response.sourceKind==='local-invitation')?'Recorded':'Staff-recorded'
+    evidence=[{kind:'survey',label:provenance+' '+assessment.kind.toUpperCase()+' responses',freshness:assessment.freshness,observedAt:assessment.latestDatum?.observedAt??null,reference:assessment.latestDatum?.reference??null,details:{respondentCount:assessment.respondentCount,responses:assessment.responses,windowDays:90}}]
    }else if(field.key.startsWith('revenue.')){
     const row=revenues.find(r=>r.accountId===account.account.id)!,revenue=row.revenue
     evidence=[{kind:'recurring-contract',label:'Person-confirmed recurring contract',freshness:revenue.freshness,observedAt:revenue.confirmedOn,reference:revenue.reference,details:{sourceKind:revenue.sourceKind,currency:revenue.currency,status:revenue.status,versionId:row.versionId,contractRevision:row.contractRevision,recordedBy:row.recordedBy,recordedAt:row.recordedAt,contract:row.contract}}]

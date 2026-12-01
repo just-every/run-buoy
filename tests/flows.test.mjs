@@ -12,6 +12,7 @@ import {roleWorkspaceJourney} from './roles-workspace.mjs'
 import {roleConfigurationJourney,roleReadJourney,roleScopeJourney,roleIsolationJourney} from './roles-journey.mjs'
 import {reportingJourney} from './reporting-journey.mjs'
 import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney} from './play-journey.mjs'
+import {npsInvitationJourney} from './nps-invitation-journey.mjs'
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {renewalJourney} from './renewal-journey.mjs'
@@ -530,6 +531,9 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    await json(await call('/accounts/'+dismissalAccount.id,'DELETE',{confirmation:dismissalAccount.name}))
    await json(await call('/agent-tokens/'+grant.id,'DELETE'))
    assert.equal((await call('/surveys/responses','POST',{})).status,400)
+   const hostedInvite=await call('/accounts/harbour/nps-invitations','POST',{})
+   assert.equal(hostedInvite.status,409)
+   assert.match((await hostedInvite.json()).error,/local development outbox/)
    assert.equal((await call('/accounts/harbour/contract','POST',{})).status,400)
    assert.equal((await call('/accounts/harbour/revenue-reconciliation','POST',{})).status,400)
    const scorecard={name:'Recorded billing preview',measures:[{key:'allocation',name:'Recorded allocation',field:'billing.allocatedMinor',min:0,max:100000,weight:1,direction:'higher',missing:'unknown'}],bands:{riskBelow:40,healthyAt:75},segments:[]}
@@ -639,6 +643,7 @@ async function isolatedJourney(run){
 test('USAGE-001 receiver credentials, relay-only intake and reviewed user/account attribution',async()=>isolatedJourney(usageJourney))
 test('TEAM-001 300-account rules, capacity, book handover, open work, notes and rebalance',async()=>isolatedJourney(teamJourney))
 
+test('SURVEY-001 local NPS invites, one-time replies and detractor follow-up',npsInvitationJourney)
 test('PLAY-001 PLAY-003 durable multi-step work and manual external failure recovery',playJourney)
 
 test('PLAY-001 typed enrollment triggers and observed usage recovery',playTriggerJourney)

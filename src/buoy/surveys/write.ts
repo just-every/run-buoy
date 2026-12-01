@@ -8,6 +8,12 @@ function replay(prior:SurveyResponse,input:SurveyInput){
  insist((['accountId','personId','surveyName','kind','value','observedAt','reference','sourceResponseId','accountRevision'] as const).every(key=>prior[key]===input[key]),'Source response ID already has different response content.',409)
  return {response:prior,accountId:prior.accountId,revision:prior.resultRevision,replayed:true}
 }
+export function responseWrites(db:D1Database,response:SurveyResponse){
+ return [
+  stmt(db,`INSERT INTO buoy_survey_responses(id,account_id,person_id,survey_name,kind,value,observed_at,reference,source_response_id,source_kind,account_revision,result_revision,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,response.id,response.accountId,response.personId,response.surveyName,response.kind,response.value,response.observedAt,response.reference,response.sourceResponseId,response.sourceKind,response.accountRevision,response.resultRevision,response.recordedBy,response.recordedAt),
+  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',response.resultRevision,response.accountId),
+ ]
+}
 export async function recordResponse(db:D1Database,actor:Actor,input:Record<string,unknown>){
  requirePerson(actor)
  insist(await stmt(db,"SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')",actor.id).first(),'Only an active owner or admin can record survey responses.',403)
@@ -21,8 +27,7 @@ export async function recordResponse(db:D1Database,actor:Actor,input:Record<stri
  const nextRevision=id(),response:SurveyResponse={...body,id:id(),resultRevision:nextRevision,sourceKind:'staff-recorded',recordedBy:`person:${actor.id}`,recordedAt:stamp}
  try{
   await db.batch([authority(db,actor,true),guard(db,`(${image.sql.replace(/ AS snapshot\s*$/,'')})=?`,image.raw),
-   stmt(db,`INSERT INTO buoy_survey_responses(id,account_id,person_id,survey_name,kind,value,observed_at,reference,source_response_id,source_kind,account_revision,result_revision,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,response.id,body.accountId,body.personId,body.surveyName,body.kind,body.value,body.observedAt,body.reference,body.sourceResponseId,response.sourceKind,body.accountRevision,nextRevision,response.recordedBy,stamp),
-   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',nextRevision,body.accountId),
+   ...responseWrites(db,response),
    ...accountAudit(db,actor,body.accountId,'survey.response-recorded'),stmt(db,'DELETE FROM buoy_assertions')])
  }catch(error){
   // A concurrent identical intake is still an idempotent replay. All other

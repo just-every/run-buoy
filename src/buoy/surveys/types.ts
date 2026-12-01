@@ -4,7 +4,7 @@ export interface SurveyInput {
  observedAt:string;reference:string;sourceResponseId:string;accountRevision:string
 }
 export interface SurveyResponse extends SurveyInput {
- id:string;sourceKind:'staff-recorded';recordedBy:string;recordedAt:string;resultRevision:string
+ id:string;sourceKind:'staff-recorded'|'local-invitation';recordedBy:string;recordedAt:string;resultRevision:string
 }
 export interface SurveyPerson {personId:string;name:string;kind:'contact'|'user';revision:string;accountIds:string[]}
 export interface SurveyImage {
