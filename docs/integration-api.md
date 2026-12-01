@@ -85,8 +85,8 @@ Migrated account reads can include `migrationHealth`, a read-only incumbent obse
 ## Health-change webhooks
 
 In a local development installation, open **Audit → Health change webhooks** and
-add an endpoint. Select up to 50 existing
-accounts and supply a signing secret of 32–256 printable ASCII characters
+add an endpoint. Select up to 50 existing accounts and supply a signing secret
+of 32–256 printable ASCII characters
 without spaces. Use a randomly generated secret and configure the same value
 in the receiver. Use an HTTP receiver on `127.0.0.1` at a different port from
 Buoy, and enter the receiver path in the URL. Credentials, query strings,
@@ -121,8 +121,8 @@ Audit to run the same dispatch without waiting for cron. Failures are retried
 up to three times, due after 1, 2 and 4 hours respectively. Audit shows
 attempt time, outcome, HTTP status when
 available and the next retry when one is due. Stopping a subscription cancels
-future attempts. Account erasure removes the account from its subscriptions
-and removes its delivery history. Copies retained by the receiver remain in
-the receiver's custody. Installation archives exclude subscriptions, queued
-deliveries and attempts. Other event types and hosted acceptance remain open
-under API-001.
+future attempts. Account erasure clears its delivery history and account scope,
+and removes subscriptions dedicated to that account. The account deletion
+API receipt lists the origins of receivers that may retain copies. Installation
+archives exclude subscriptions, queued deliveries and attempts. Other event
+types and hosted acceptance remain open under API-001.

@@ -11,7 +11,9 @@ import {seedTotangoArchive,assertTotangoArchiveRows,assertTotangoRestored} from 
 // Source and destination run sequentially; only Stripe/mail network edges use synthetic provider records.
 import assert from 'node:assert/strict'
 import {mock} from 'node:test'
-import {randomUUID,createHmac,createHash} from 'node:crypto'
+import {randomBytes,randomUUID,createHmac,createHash} from 'node:crypto'
+import {once} from 'node:events'
+import {createServer} from 'node:http'
 import { cp, mkdtemp, rm, symlink, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
@@ -54,7 +56,59 @@ const providerFetch=async request=>{
 // Server-to-server intake carries no browser Origin header. Dispatch the exact
 // public HTTP request to the emitted Worker without a self-signed TLS transport.
 const intake=(path,body,secret)=>running.dispatch(new Request(running.origin+path,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(body)}))
-try{
+
+async function healthWebhookArchive(){
+ const source=await copy('source'), destination=await copy('destination'), archive=join(parent,'health-webhooks.rer')
+ const receiver=createServer((request,response)=>{
+  request.resume()
+  request.once('end',()=>response.writeHead(503).end())
+ })
+ receiver.listen(0,'127.0.0.1')
+ try{
+  await once(receiver,'listening')
+  const origin='http://127.0.0.1:'+receiver.address().port
+  const start=checkout=>startWorker({root:checkout,secure:false,webhookReceiver:origin,persistenceDirectory:join(checkout,'.wrangler/state'),keepPersistence:true})
+  running=await start(source)
+  const call=async(path,method='GET',body,status=200)=>{
+   const response=await running.request('/api/buoy'+path,{method,body,cookie:running.cookie})
+   assert.equal(response.status,status)
+   return response.json()
+  }
+  const accountId='portable-health-hook', endpointPath='/portable-private-receiver', signingSecret=randomBytes(32).toString('hex')
+  const path='/v1/health-webhooks'
+  await call('/accounts','POST',{id:accountId,name:'Portable health hook',renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Fixture',billing:null,
+   support:{observedAt:new Date().toISOString().slice(0,10),reference:'Fixture',openTickets:75,urgentTickets:0}},201)
+  await call(path,'POST',{label:'Portable receiver',endpoint:origin+endpointPath,signingSecret,accountIds:[accountId]},201)
+  const config={name:'Portable health',measures:[{key:'support',name:'Support',field:'support.openTickets',min:0,max:100,weight:1,direction:'higher',missing:'unknown'}],segments:[]}
+  for(const healthyAt of [70,90]){
+   const {revision}=await call('/scorecards')
+   await call('/scorecards/publish','POST',{revision,config:{...config,bands:{riskBelow:40,healthyAt}}},201)
+  }
+  await call(path+'/dispatch','POST',{})
+  const {attempts:[failure]}=await call(path)
+  assert.equal(failure.httpStatus,503)
+  assert.ok(failure.nextAttemptAt>Date.now(),'The source has a real failed attempt and a pending retry')
+  const scorecard=await call('/scorecards')
+  await running.close();running=null
+  await command(source,['export','--output',archive])
+  const text=await readFile(archive,'utf8')
+  const rows=text.trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items)
+  assert.ok(!rows.some(item=>item.kind==='row'&&item.table.startsWith('buoy_health_webhook_')),'The actual archive excludes subscriptions, scope, retries and attempts')
+  assert.ok(!text.includes(signingSecret)&&!text.includes(endpointPath),'The archive excludes the signing secret and receiver path')
+  await command(destination,['import','--input',archive,'--yes'])
+  running=await start(destination)
+  assert.deepEqual(await call(path),{subscriptions:[],attempts:[]},'The destination has no authority or attempt history from the source')
+  assert.deepEqual(await call('/scorecards'),scorecard,'The source scorecard settings, results and history survive the same archive')
+  console.log('API-001 health webhook archive and isolated restore passed.')
+ }finally{
+  if(running)await running.close()
+  await new Promise(resolve=>receiver.close(resolve))
+  await rm(parent,{recursive:true,force:true})
+ }
+}
+
+if(process.argv.includes('--health-webhooks'))await healthWebhookArchive()
+else try{
  const source=await copy('source'),destination=await copy('destination'),broken=await copy('damaged'), archive=join(parent,'buoy.rer')
  running=await startWorker({root:source,secure:true,clock:()=>configurationClock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(source,'.wrangler/state'),keepPersistence:true})
  const call=async(path,method='GET',body)=>{const response=await running.request('/api/buoy'+path,{method,body,cookie:running.cookie});assert.ok(response.ok,await response.clone().text());return response.json()}

@@ -48,6 +48,12 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
   const checkpoint = [...await invalidateTransfersStatements(db), ...await redactionStatements(db)].map(toD1Sql)
   const recordedAt = new Date().toISOString()
   const result = await retireD1ImportCustody({target:{kind:KIND,id}}, [
+    // A receiver may retain a copy even if an attempt failed or was interrupted.
+    sql(`SELECT DISTINCT s.endpoint_origin AS origin FROM buoy_health_webhook_accounts a
+      JOIN buoy_health_webhook_subscriptions s ON s.id=a.subscription_id
+      WHERE a.account_id=? AND EXISTS(SELECT 1 FROM buoy_health_webhook_deliveries d
+        WHERE d.subscription_id=a.subscription_id AND d.account_id=a.account_id AND d.attempt_count>0)
+      ORDER BY s.endpoint_origin`, id),
     // Record erasure and scrub prior refusals in the same kit transaction.
     sql("INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,'account.erased',subject,'',? FROM buoy_audit_subjects WHERE account_id=?", randomUUID(), `person:${operator.id}`, recordedAt, id),
     sql("UPDATE buoy_audit SET subject=(SELECT subject FROM buoy_audit_subjects WHERE account_id=?),detail='Agent request refused; subject erased.' WHERE action='agent.refused' AND (subject=? OR substr(subject,instr(subject,' ')+1)=? OR substr(subject,instr(subject,' ')+1,?)=?)", id, `account ${id}`, `/api/buoy/accounts/${encodeURIComponent(id)}`, `/api/buoy/accounts/${encodeURIComponent(id)}/`.length, `/api/buoy/accounts/${encodeURIComponent(id)}/`),
@@ -58,9 +64,17 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     sql("DELETE FROM buoy_billing_webhook_events WHERE (connection_id,customer_id) IN (SELECT connection_id,customer_id FROM buoy_billing_bindings WHERE account_id=?)",id),
     sql("UPDATE buoy_billing_settings SET cursor=NULL,version=version+1,lease_until=0 WHERE connection_id IN (SELECT connection_id FROM buoy_billing_bindings WHERE account_id=?)",id),
     sql("UPDATE buoy_role_assignments SET document=json_set(document,'$.sharedAccountIds',json((SELECT json_group_array(value) FROM json_each(document,'$.sharedAccountIds') WHERE value<>?))),revision=lower(hex(randomblob(16))) WHERE EXISTS(SELECT 1 FROM json_each(document,'$.sharedAccountIds') WHERE value=?)",id,id),
+    // Erasure removes credentials for subscriptions that no longer have a scope.
+    sql(`DELETE FROM buoy_health_webhook_subscriptions AS s
+      WHERE EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id=?)
+      AND NOT EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id<>?)`, id, id),
     sql('DELETE FROM buoy_accounts WHERE id=?', id),
   ], context(db, operator), checkpoint)
-  return { id: result.receiptId, state: 'erased' as const, erasedRecords: result.recordsErased, recordedAt: result.recordedAt }
+  const [webhookReceivers] = result.nativeResults as [D1Result<{origin: string}>]
+  return {
+    id: result.receiptId, state: 'erased' as const, erasedRecords: result.recordsErased, recordedAt: result.recordedAt,
+    possibleWebhookCopies: webhookReceivers.results.map(({origin}) => origin),
+  }
 }
 export async function history(db: D1Database, operator: Operator) {
   const ctx = context(db, operator)

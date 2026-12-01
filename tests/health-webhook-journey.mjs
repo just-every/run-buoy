@@ -148,8 +148,9 @@ export async function healthWebhookJourney() {
 
   await publish({...config,bands:{riskBelow:40,healthyAt:95}})
   assert.match(await audit(),/Process due deliveries/)
-  assert.equal((await form({action:'health-webhook-dispatch'})).status,303)
-  assert.equal(received.length,3)
+  const dispatches = await Promise.all(Array.from({length:2},()=>form({action:'health-webhook-dispatch'})))
+  assert.deepEqual(dispatches.map(response=>response.status),[303,303])
+  assert.equal(received.length,3,'Concurrent dispatches deliver a newly claimed event once')
   const bandChange = verify(received[2])
   assert.notEqual(bandChange.id,event.id)
   assert.deepEqual(bandChange.previous,{score:85,band:'healthy'})
@@ -192,8 +193,12 @@ export async function healthWebhookJourney() {
   assert.deepEqual(auditEntries.entries.map(entry=>entry.action).sort(),[
    'integration.health-webhook-stopped','integration.health-webhook-subscribed'
   ])
-  await json(await call('/api/buoy/accounts/'+selected,'DELETE',{confirmation:selected}))
-  assert.deepEqual((await inventory()).subscriptions[0].accountIds,[])
+  const shared = await json(await call(webhookPath,'POST',{...subscription,accountIds:[selected,outside]}),201)
+  const receipt = await json(await call('/api/buoy/accounts/'+selected,'DELETE',{confirmation:selected}))
+  assert.deepEqual(receipt.possibleWebhookCopies,[origin])
+  assert.deepEqual((await inventory()).subscriptions.map(({id,accountIds})=>({id,accountIds})),[
+   {id:shared.id,accountIds:[outside]}
+  ],'Erasure removes subscriptions used only by this account and preserves other accounts on shared subscriptions')
   assert.deepEqual((await inventory()).attempts,[],'Account erasure also erases its webhook attempts')
  } finally {
   try { await worker?.close() }

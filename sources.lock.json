@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b1c33cc16542347c29ed65a158fca73ce50e1ea58ff4f3c69abf81ca91b93e9b",
+      "sha256": "3e8996d1e87705bda3c4cc725a8cfb55e1387be86bc6f95f9bd2fcfb6c133ec0",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b51fa5ec7fe08462149509de99c1145bcdeec9c3e21e8d5bf754a53585a623da",
+      "sha256": "06a8439b7354bb15f708028ef1bff39fefbd4a9949f6cdfdb25447fd53c7b45c",
       "executable": false
     },
     "DEMO.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/integration-api.md": {
-      "sha256": "2a27f4fa73c8bab42381a4f74af8ac86535262c1b08405a6c1c398d4fc4444a5",
+      "sha256": "b48dc4e0f8c22dc73bcccbddac0b3eadffc7ffc67737a299f2103ce6f4f06ac3",
       "executable": false
     },
     "docs/migrations.md": {
@@ -240,7 +240,7 @@
       "executable": false
     },
     "docs/providers.md": {
-      "sha256": "167ecfbcff606de4b730cded25befa98f3309550bed00befb8f80644796ce850",
+      "sha256": "adff7c8c41255bc34d55d81658c2594dedf03825dbfb6171ec83bc94e0ad5a6e",
       "executable": false
     },
     "docs/renewals.md": {
@@ -2068,7 +2068,7 @@
       "executable": false
     },
     "src/buoy/imports/index.ts": {
-      "sha256": "d7cd844c549bb7450bdcbbb65bb1c40a63382f7fcbc3bb79d31b9f440b2e29f2",
+      "sha256": "85a939dc11c24933fbbf9fe902c3283707c1acccf0a023610a832a52f9090b7b",
       "executable": false
     },
     "src/buoy/imports/source.ts": {
@@ -5420,7 +5420,7 @@
       "executable": false
     },
     "tests/health-webhook-journey.mjs": {
-      "sha256": "3a070e25ad02a7d905b5d5af7c86b8b23de371d6507257c4303998f8ef6f0fe9",
+      "sha256": "d36f5f908f1e8a6e5b7435a4801f3128382cee6d34b5b6a9cfcd61b200c0b5f9",
       "executable": false
     },
     "tests/hierarchy-browser.mjs": {
@@ -5524,7 +5524,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "7b348a641c8b9df3bfee07d03bc2472e60334ad5f20e67d85e9e550fa66bc44e",
       "executable": false
     },
     "tests/portal-browser.mjs": {
@@ -5712,7 +5712,7 @@
       "executable": false
     },
     "tests/worker.mjs": {
-      "sha256": "d866333b62bb1262cdfab91cfe12516b7f36d19886d3d2a0a3adb4d9de6b8ffb",
+      "sha256": "9eed09357c6ec81581d9a7af66a614648143412fa235949c77e88878daef125a",
       "executable": false
     },
     "tests/workspace-browser.mjs": {
