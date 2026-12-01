@@ -117,7 +117,8 @@ export async function providerRenewalJourney({browser,evidence}={}){
   }
   assert.ok(['/v1/customers','/v1/invoices','/v1/payment_intents','/v1/charges','/v1/credit_notes'].includes(url.pathname),url.pathname);return list([])
  }
- const app=await startWorker({providerFetch:fetch}),api=async(path,method='GET',body)=>{const r=await app.request('/api/buoy'+path,{cookie:app.cookie,method,body});assert.ok(r.ok,await r.clone().text());return r.json()}
+ let clock=beforeLeadWindow
+ const app=await startWorker({providerFetch:fetch,clock:()=>clock}),api=async(path,method='GET',body)=>{const r=await app.request('/api/buoy'+path,{cookie:app.cookie,method,body});assert.ok(r.ok,await r.clone().text());return r.json()}
  try{
   const owner=(await api('/state')).operator.id,settings=(await api('/renewals')).settings
   await api('/renewals/settings','PUT',{revision:settings.revision,leadDays:30,stages:settings.stages})
@@ -139,7 +140,7 @@ export async function providerRenewalJourney({browser,evidence}={}){
    assert.equal(r.expectedArrMinor,row.amount*12);assert.equal(r.sourceSubscriptionId,row.subscription);assert.equal(r.ownerId,owner);assert.equal(r.noticeDeadline,terms[i<6?0:1].notice);assert.equal(r.sourceKind,'stripe-test')
   }
   let eventNumber=0
-  const sync=async row=>{const event={id:'synthetic-buoy-'+(7600+eventNumber++),object:'event',livemode:false,type:'customer.subscription.updated',created:Math.floor(Date.now()/1000),data:{object:{id:row.subscription,object:'subscription',customer:row.customer}}},t=Math.floor(Date.now()/1000),signature=`t=${t},v1=${createHmac('sha256',billingWebhookSecret).update(t+'.'+JSON.stringify(event)).digest('hex')}`;const response=await app.request('/api/buoy'+base+'/webhook',{method:'POST',body:event,headers:{'stripe-signature':signature}});assert.equal(response.status,200,await response.clone().text())}
+  const sync=async row=>{clock+=1000;const t=Math.floor(clock/1000),event={id:'synthetic-buoy-'+(7600+eventNumber++),object:'event',livemode:false,type:'customer.subscription.updated',created:t,data:{object:{id:row.subscription,object:'subscription',customer:row.customer}}},signature=`t=${t},v1=${createHmac('sha256',billingWebhookSecret).update(t+'.'+JSON.stringify(event)).digest('hex')}`;const response=await app.request('/api/buoy'+base+'/webhook',{method:'POST',body:event,headers:{'stripe-signature':signature}});assert.equal(response.status,200,await response.clone().text())}
   const current=async row=>(await api('/renewals')).records.find(r=>r.id===row.renewalId)
   for(const [i,row]of source.rows.slice(0,2).entries()){
    const r=await current(row),outcome=i===0?'churned':'renewed-with-contraction',result=i===0?0:r.expectedArrMinor/2

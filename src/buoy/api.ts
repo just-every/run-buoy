@@ -25,6 +25,7 @@ import {playIngest} from './play/intake'
 import {playApi} from './play'
 import {runPlaybooks,alertFailures} from './play/engine'
 import {accountActivity} from './activity'
+import {linkedIssues,linkIssue,releaseIssue} from './issues'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
@@ -99,6 +100,8 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
  const profile=await roleAccess(c.env.DB,actor)
  if(profile.restricted){
+  if((c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/issues$/.test(c.req.path))||
+   (c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/issues(?:\/[^/]+\/release)?$/.test(c.req.path)))return next()
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -216,6 +219,9 @@ buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB,
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/sentiment', async c => c.json(await recordSentiment(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
 buoyApi.get('/api/buoy/accounts/:id/activity',async c=>c.json(await accountActivity(c.env.DB,c.get('actor'),c.req.param('id'),new URL(c.req.url).searchParams)))
+buoyApi.get('/api/buoy/accounts/:id/issues',async c=>c.json(await linkedIssues(c.env.DB,c.get('actor'),c.req.param('id'))))
+buoyApi.post('/api/buoy/accounts/:id/issues',async c=>c.json(await linkIssue(c.env.DB,c.get('actor'),c.req.param('id'),(await jsonBody(c.req.raw)).url),201))
+buoyApi.post('/api/buoy/accounts/:id/issues/:issueId/release',async c=>c.json(await releaseIssue(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('issueId'),(await jsonBody(c.req.raw)).shippedOn)))
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.

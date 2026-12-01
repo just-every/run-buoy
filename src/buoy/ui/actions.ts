@@ -297,6 +297,14 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       await send(`${accountPath}/sentiment`, { rating: fields.rating, reason: fields.reason, days: Number(fields.days) });
       return { redirect: path, message: 'CSM sentiment recorded.', saved: 'sentiment' };
     }
+    if (action === 'link-issue') {
+      const issue = await send<{id:string}>(`${accountPath}/issues`, { url: fields.url });
+      return { redirect: `${path}#issue-${encodeURIComponent(issue.id)}`, message: 'Issue linked.', saved: 'link-issue' };
+    }
+    if (action === 'release-issue') {
+      await send(`${accountPath}/issues/${encodeURIComponent(fields.id)}/release`, { shippedOn: fields.shippedOn });
+      return { redirect: `${path}#issue-${encodeURIComponent(fields.id)}`, message: 'Release recorded.' };
+    }
     if (action === 'approve') {
       await send(`/api/buoy/proposals/${encodeURIComponent(fields.id)}/approve`, {});
       return { redirect: path, message: 'Proposal approved. Review the recorded work or decision below.', saved: `approve-${fields.id}` };

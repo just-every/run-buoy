@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 44 | 35 | 105 |
+| Core | 26 | 45 | 34 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 63 | 38 | 127 |
+| Full target | 26 | 64 | 37 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -515,15 +515,18 @@ Core · target · **done**
 
 #### PRODUCT-001 — Product issues and feature requests linked to accounts
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** CSMs link an account to engineering issues in Jira, Linear or Vector and to feature requests in Penny or Productboard, from Buoy or from the support ticket. Each issue shows the linked accounts and their combined ARR and renewal dates; status changes flow back to the account timeline, and when an issue ships the owning CSMs get a task to tell their customers.
 
 **Acceptance.**
 1. Link three accounts to one Jira issue and one to a Penny request, then move the issue to done; the issue shows the three accounts' ARR, each timeline records the status change, and each CSM receives the follow-up task once.
+2. Signed-in staff link three accounts to the same issue URL from their account pages. The panel displays the linked accounts' renewal dates and combines available ARR by native currency, with USD reporting at the configured rate for mixed or non-USD amounts. Record the shipped date twice and verify that each account has one release activity entry and one follow-up task for its CSM. An unassigned account's task goes to the person recording the release or linking that account after shipment.
+3. An assigned CSM sees only readable linked accounts and sums only ARR they can read in full. The CSM can link an editable account, and can record a release when every linked account is editable. An out-of-scope release is refused without creating work. The CSM sees the follow-up on their own workspace.
+4. Export and restore a shipped issue. Verify that the issue and its links retain every field, the timeline entry survives, and release replay keeps the original follow-up.
 
-**Evidence.** None.
-**Gap.** No issue or feature-request links.
+**Evidence.** `src/buoy/issues.ts`; `src/buoy/ui/linked-issues.ts`; `src/buoy/activity.ts`; `src/buoy/work.ts`; `migrations/core/0082_buoy_linked_issues.sql`; `tests/issues-journey.mjs`; `tests/portable.mjs`
+**Gap.** URL linking, scoped account impact, and manual release follow-up are available to staff with account edit rights. Provider status sync and support-ticket linking remain open.
 
 ### Health, segments and signals
 

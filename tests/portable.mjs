@@ -64,6 +64,11 @@ try{
  const job=await door.apply(plan)
  assert.equal(job.state,'completed')
  const accountId=fixture.accounts[0].id
+ const issuePath='/accounts/'+accountId+'/issues',issueUrl='https://tracker.example.test/browse/CS-8101'
+ const {id:issueId}=await call(issuePath,'POST',{url:issueUrl})
+ const releasePath=issuePath+'/'+issueId+'/release',shippedOn=new Date().toISOString().slice(0,10)
+ await call(releasePath,'POST',{shippedOn})
+ const issueActivityPath='/accounts/'+accountId+'/activity?kind=issue-released'
  const integration=await call('/v1/tokens','POST',{scopes:['accounts.read','accounts.write'],accountIds:[accountId],requestsPerMinute:10,expiresDays:1})
  const integrationRead=()=>running.dispatch(new Request(running.origin+'/api/buoy/v1/accounts/'+accountId,{headers:{authorization:'Bearer '+integration.token}}))
  assert.equal((await integrationRead()).status,200,'API-001 scoped server token reads before export')
@@ -265,6 +270,7 @@ try{
  const revokedAudit=await allAudit()
  assert.equal((await running.request('/api/buoy/commands',{method:'POST',token:auditAgent.token,body:{command:'renewals.list'}})).status,401)
  assert.deepEqual(await allAudit(),revokedAudit,'A revoked credential cannot add or expose an audit identity')
+ const issueBefore=await call(issuePath),issueActivityBefore=(await call(issueActivityPath)).records
  const before=await call('/state'), beforeAudit=await allAudit(),sourceCallsBeforeRestore=stripe.calls.length
  assert.ok(before.accounts.find(a=>a.id===accountId).health.adoptionMeasures.some(m=>m.ruleId===portableAggregate.id&&m.matched&&m.health),'ADOPT-001 aggregate health is effective before archive export')
  for(const kind of ['auth.signed-in','auth.invited','auth.role-changed','account.created','account.erased','renewal.prepared','renewal.approved','agent.requested','agent.refused'])assert.ok(beforeAudit.some(entry=>entry.action===kind),`AUDIT-001 archive source records ${kind}`)
@@ -282,6 +288,8 @@ try{
  // would also satisfy. No generated installation key is logged on failure.
  const archiveText=await readFile(archive,'utf8')
  const archiveRows=archiveText.trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
+ const issueRows=rows=>rows.filter(item=>['buoy_issues','buoy_issue_links'].includes(item.table))
+ assert.deepEqual(issueRows(archiveRows).map(item=>item.table).sort(),['buoy_issue_links','buoy_issues'])
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -343,6 +351,14 @@ try{
  const bootstrapStarted=wallNow()
  running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
+ assert.deepEqual(await call(issuePath),issueBefore,'Linked issue identity, URL, release date and account impact restore')
+ assert.deepEqual((await call(issueActivityPath)).records,issueActivityBefore,'The release activity survives restore')
+ const followUps=async()=>(await call('/tasks')).tasks.filter(task=>task.title==='Tell your customer the fix shipped')
+ const restoredFollowUps=await followUps()
+ assert.equal(restoredFollowUps.length,1)
+ assert.equal(restoredFollowUps[0].accountId,accountId)
+ await call(releasePath,'POST',{shippedOn})
+ assert.deepEqual(await followUps(),restoredFollowUps,'Replaying a restored release preserves the original follow-up')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
@@ -463,6 +479,7 @@ try{
  const restoredOnboardingRows=new Map(restoredRows.filter(item=>item.table==='buoy_onboarding_projects').map(item=>[item.row.id,item.row]))
  assert.equal(restoredOnboardingRows.size,exportedOnboarding.length)
  for(const row of exportedOnboarding)assert.deepEqual(restoredOnboardingRows.get(row.id),row,'ONBOARD-001 re-export preserves every project field through restoration')
+ assert.deepEqual(issueRows(restoredRows),issueRows(archiveRows),'All issue and link fields re-export unchanged')
  assertConfigurationArchive(restoredRows,configurationHistory)
  assert.deepEqual(restoredRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row).sort((a,b)=>a.id-b.id),supportHistoryBefore.toSorted((a,b)=>a.id-b.id),'Dated support observations survive public archive restoration exactly')
  const restoredScoreRows=new Map(restoredRows.filter(item=>item.table==='buoy_scorecard_history').map(item=>[item.row.id,item.row]))
