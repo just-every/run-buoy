@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -562,8 +562,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Configure a usage-drop risk and a 90% utilization upsell signal, generate both, and dismiss one with a reason; each fires once per account, reaches the owner in-app and in Slack, the dismissed one does not re-fire inside its window and the upsell signal can open an expansion opportunity.
 
-**Evidence.** `src/buoy/health.ts`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/ui/adoption-consumers.ts`; `tests/adoption-consumer-journey.mjs`; `tests/adoption-aggregate-journey.mjs`; `tests/adoption-consumer-browser.mjs`; `tests/adoption-aggregate-browser.mjs`; `src/buoy/adoption/dismissals.ts`; `src/buoy/ui/signal-dismissal.ts`; `migrations/core/0045_buoy_signal_dismissals.sql`; `tests/signal-dismissal-journey.mjs`; `tests/flows.test.mjs`; `tests/portable.mjs`
-**Gap.** Signals over all other fields/events and changes, chosen Slack/Teams channels, separate snooze controls and expansion-opportunity creation remain absent. The full usage-drop/utilization upsell acceptance is not met.
+**Evidence.** `src/buoy/health.ts`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/ui/adoption-consumers.ts`; `tests/adoption-consumer-journey.mjs`; `tests/adoption-aggregate-journey.mjs`; `tests/adoption-consumer-browser.mjs`; `tests/adoption-aggregate-browser.mjs`; `src/buoy/adoption/dismissals.ts`; `src/buoy/ui/signal-dismissal.ts`; `migrations/core/0045_buoy_signal_dismissals.sql`; `tests/signal-dismissal-journey.mjs`; `tests/flows.test.mjs`; `tests/portable.mjs`; `tests/expansion-journey.mjs`
+**Gap.** Upper-threshold account seat-utilization alerts open a native expansion opportunity. Other field and event sources, chosen Slack and Teams channels, and separate snooze controls remain open.
 
 #### SEGMENT-001 — Segments, tiers and lifecycle stages
 
@@ -842,15 +842,16 @@ Core · target · **partial**
 
 #### RENEW-002 — Expansion pipeline and CS-qualified leads
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** CSMs and signals open expansion opportunities (upsell, cross-sell, seats, new team) with expected ARR and stage. A qualified lead is handed to the sales system of record (Orbit, Salesforce or HubSpot) as an opportunity with its context, and stage and amount sync back so CS-sourced expansion is credited. Before these record kinds ship, they inherit ACCOUNT-004 in full: the same text, number, currency, date, picklist, multi-select, boolean and calculated field types; arithmetic, conditions, UTC date differences, dependencies and hierarchical or portfolio rollup formulas; no-write previews against ten real accounts and their related records over the full portfolio; per-result input and missing/error explanations; actor, UTC time, old/new value and source history with source-owned refresh and recalculation; and typed SEGMENT-001 inputs with same-person conditions. Customer-person rollups count each distinct person once across memberships. Their public HTTP and native 1440/390 journeys must assert all these points before shipping.
 
 **Acceptance.**
 1. Open an expansion from a utilization signal, hand it to Salesforce and to Orbit, then win it in each; both opportunities exist once with Buoy's context, and the closed amounts appear as CS-sourced expansion in Buoy reports.
+2. Configure an account alert at 90% current seat utilization and cross the threshold with reviewed usage. Open the CS-sourced seat opportunity from the owner’s inbox and verify that it links to the triggering measurement. Set the stage and expected ARR in the native expansion pipeline. Replay the event and alert evaluation and verify that the same opportunity retains the edits.
 
-**Evidence.** None.
-**Gap.** No expansion pipeline or lead handoff.
+**Evidence.** `migrations/core/0082_buoy_expansions.sql`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/expansions/index.ts`; `src/buoy/ui/expansions.ts`; `tests/expansion-journey.mjs`
+**Gap.** Native seat opportunities retain the alert evidence and recipient as owner, with editable stage and expected ARR. Manual creation, other expansion types, sales-system handoff and sync, CS-sourced revenue reporting, and full ACCOUNT-004 inheritance remain open.
 
 #### RENEW-003 — CRM renewal opportunity sync
 

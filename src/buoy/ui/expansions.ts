@@ -21,7 +21,7 @@ export function expansionsPage(data: ExpansionState, state: State, fields?: Fiel
  const mine = fields?.action === 'expansion-edit' && fields.expansionId === selected.id ? fields : undefined
  const edit = form('expansion-edit-' + selected.id, path + '?opportunity=' + encodeURIComponent(selected.id),
   hidden('action', 'expansion-edit') + hidden('expansionId', selected.id) + hidden('revision', valueOf(mine, 'revision', selected.revision))
-  + '<label>Stage<select name="stage" required>' + data.stages.map(stage =>
+  + '<label>Stage<select name="stage" aria-label="Stage" required>' + data.stages.map(stage =>
    `<option value="${stage}"${valueOf(mine, 'stage', selected.stage) === stage ? ' selected' : ''}>${labels[stage]}</option>`).join('') + '</select></label>'
   + field('expectedArrMinor', 'Expected ARR (' + selected.currency + ' minor units)', valueOf(mine, 'expectedArrMinor', selected.expectedArrMinor), 'number', false, 'min="0" step="1"')
   + '<p>Leave the amount blank until estimated.</p>' + button('Save opportunity'))

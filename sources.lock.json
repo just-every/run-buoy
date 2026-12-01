@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "c7f9a4ef63117c0be1598a0d183c09a017821c37c0d4239c9ab7a98d2071d793",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "b5e1e1146f06dc01acd1ae796733f5396b838d09a416b5878f859eedd1af4e30",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a9a991e995cd4de58db97e99a92ecaeee5c99545dfff8f9f157ad391c1f0b26c",
+      "sha256": "b2fdd079b63b065a5d26e0bcd5a1d1cda9264b5a1e847020c3d2c5a1ba0cf612",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -2624,7 +2624,7 @@
       "executable": false
     },
     "src/buoy/ui/expansions.ts": {
-      "sha256": "134dd8a895e76120094cd4564388c27b3a63a9df3756245f4d7a3e19109a4c5b",
+      "sha256": "2d96d5244680727a04846808b2d8b0711d3f43d2289cea1cb933890866161a6f",
       "executable": false
     },
     "src/buoy/ui/fields.ts": {
