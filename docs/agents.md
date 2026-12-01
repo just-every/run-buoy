@@ -191,7 +191,7 @@ a task approval does not merge records or select a revenue authority. Rejecting
 requires a reason and creates no task. Repeating a decision creates no extra work.
 
 Under **Hourly stale-source check**, the owner can enable automatic follow-up
-and choose active team members for billing and support. The check is off by
+and choose active team members with access to account tasks for billing and support. The check is off by
 default. Each hour Buoy applies the health freshness thresholds to recorded
 billing and support observations, including retained Stripe snapshots. It opens
 one task per stale observation and assigns it to the corresponding source
@@ -200,7 +200,8 @@ the observation’s reference and date.
 
 A successful refresh clears the current finding. The original task and its
 citation stay available for the team to review and complete. Disable the check
-from the same form to stop new automatic tasks.
+from the same form to stop new automatic tasks. An installation archive carries
+the task and citation. The destination owner must enable the check again.
 
 The schedule authorizes internal fix tasks only. Agent credentials grant no
 access to native trust reviews.

@@ -7,9 +7,9 @@ import type {Match} from './discovery'
 interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string}
 const evidenceFields=['renewalEvidence','billing.reference','support.reference']
 const stores:Store[]=[
- {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference']},
+ {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference','evidence.staleSource.reference','evidence.observations.billing.reference','evidence.observations.support.reference']},
  {kind:'trust-review',table:'buoy_trust_proposals',columns:['reason'],jsonColumn:null,fields:[]},
- {kind:'proposal',table:'buoy_proposals',columns:['payload'],jsonColumn:'payload',fields:['title','reason','evidence']},
+ {kind:'proposal',table:'buoy_proposals',columns:['payload'],jsonColumn:'payload',fields:['title','reason','evidence','staleSource.reference']},
  {kind:'task',table:'buoy_tasks',columns:['title','outcome','evidence'],jsonColumn:null,fields:[]},
  {kind:'decision',table:'buoy_decisions',columns:['reason','evidence'],jsonColumn:null,fields:[]},
  {kind:'sentiment',table:'buoy_sentiments',columns:['reason'],jsonColumn:null,fields:[]},

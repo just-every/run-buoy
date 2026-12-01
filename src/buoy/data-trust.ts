@@ -23,10 +23,16 @@ export interface StaleSource {
 }
 interface StaleFollowUp {enabled:boolean;billingOwnerId:string|null;supportOwnerId:string|null}
 interface WatchConsent extends StaleFollowUp {ownerId:string;ownerVersion:number}
-export interface TrustPage {findings:Finding[];proposals:TrustProposal[];staleFollowUp:StaleFollowUp}
-const WATCH_SETTING = "SELECT value FROM buoy_settings WHERE key='stale-source-follow-up'"
-const ACTIVE_SOURCE_OWNER = `SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
- AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)`
+export interface TrustPage {
+ findings:Finding[];proposals:TrustProposal[];staleFollowUp:StaleFollowUp
+ sourceOwners:{id:string;displayName:string}[];followUpNeedsAuthorization:boolean
+}
+const WATCH_SETTING = 'SELECT value FROM buoy_stale_follow_up WHERE singleton=1'
+const CURRENT_OWNER = "SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner' AND version=?"
+const SOURCE_OWNERS = `SELECT o.id,o.display_name AS displayName FROM oa_operators o WHERE o.status='active'
+ AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)
+ AND (o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments a WHERE a.person_id=o.id))`
+const ACTIVE_SOURCE_OWNER = SOURCE_OWNERS+' AND o.id=?'
 const SCHEDULED_TASK_ACTOR = 'system:data-trust:Hourly stale-source check'
 
 async function watchSetting(db:D1Database){
@@ -41,20 +47,19 @@ async function setStaleFollowUp(db:D1Database,actor:Actor,input:Record<string,un
  const enabled=input.enabled
  const billingOwnerId=input.billingOwnerId==null?null:text(input.billingOwnerId,'Billing source owner',200)
  const supportOwnerId=input.supportOwnerId==null?null:text(input.supportOwnerId,'Support source owner',200)
- const owner=await stmt(db,"SELECT version FROM oa_operators WHERE id=? AND role='owner' AND status='active'",actor.id).first<{version:number}>()
- insist(owner,'Current owner required.',403)
+ const {version:ownerVersion}=actor
+ insist(ownerVersion!==undefined&&await stmt(db,CURRENT_OWNER,actor.id,ownerVersion).first(),'Current owner required.',403)
  if(enabled){
   for(const [kind,personId] of [['billing',billingOwnerId],['support',supportOwnerId]] as const){
-   insist(personId&&await stmt(db,ACTIVE_SOURCE_OWNER,personId).first(),`Choose an active internal ${kind} source owner.`)
+   insist(personId&&await stmt(db,ACTIVE_SOURCE_OWNER,personId).first(),`Choose an active ${kind} source owner with access to account tasks.`)
   }
  }
  const config={enabled,billingOwnerId,supportOwnerId}
  await db.batch([
-  guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner' AND version=?)",actor.id,owner.version),
+  guard(db,`EXISTS(${CURRENT_OWNER})`,actor.id,ownerVersion),
   ...(enabled?[guard(db,`EXISTS(${ACTIVE_SOURCE_OWNER}) AND EXISTS(${ACTIVE_SOURCE_OWNER})`,billingOwnerId,supportOwnerId)]:[]),
-  stmt(db,`INSERT INTO buoy_settings(key,value,updated_by,updated_at) VALUES('stale-source-follow-up',?,?,?)
-   ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
-   JSON.stringify({...config,ownerId:actor.id,ownerVersion:owner.version}),`person:${actor.id}`,now()),
+  stmt(db,`INSERT INTO buoy_stale_follow_up(singleton,value) VALUES(1,?)
+   ON CONFLICT(singleton) DO UPDATE SET value=excluded.value`,JSON.stringify({...config,ownerId:actor.id,ownerVersion})),
   auditRecord(db,actor,enabled?'trust.follow-up-enabled':'trust.follow-up-disabled','settings:stale-source-follow-up'),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
@@ -79,8 +84,7 @@ export async function runStaleSourceFollowUp(db:D1Database,at:Date){
  const setting=await watchSetting(db)
  if(!setting?.consent.enabled)return
  const {value,consent}=setting
- const owner=await stmt(db,"SELECT display_name FROM oa_operators WHERE id=? AND status='active' AND role='owner' AND version=?",consent.ownerId,consent.ownerVersion).first<{display_name:string}>()
- if(!owner)return
+ if(!await stmt(db,CURRENT_OWNER,consent.ownerId,consent.ownerVersion).first())return
  const stamp=at.toISOString(),on=stamp.slice(0,10),timing=await taskTiming(db)
  const dueDate=new Date(Date.parse(localTime(timing.timeZone,at).date)+86400000).toISOString().slice(0,10)
  const [accounts,prior,limits,billing]=await Promise.all([
@@ -111,24 +115,30 @@ export async function runStaleSourceFollowUp(db:D1Database,at:Date){
    const label=connected?'Stripe billing':kind==='billing'?'billing':'support'
    const title=`Refresh stale ${label} evidence`,proposalId=id()
    const finding:Finding={kind:'stale',accountId:native.id,relatedAccountId:null,title,fix:'Refresh this source and review health again.',
-    evidence:{revision:native.revision,evaluatedOn:on,staleSource,...(connected?{snapshotId:stripe?.snapshotId}:{})}}
+    evidence:{revision:native.revision,evaluatedOn:on,authorizedBy:consent.ownerId,staleSource,...(connected?{snapshotId:stripe?.snapshotId}:{})}}
    const sourceIsCurrent=connected?`EXISTS(SELECT 1 FROM buoy_billing_bindings b
     JOIN buoy_billing_current p ON p.account_id=b.account_id LEFT JOIN buoy_billing_settings t ON t.connection_id=b.connection_id
     WHERE b.account_id=? AND p.snapshot_id=? AND COALESCE(t.stale_days,30)=?)`:
-    "COALESCE((SELECT json_extract(value,?) FROM buoy_settings WHERE key='staleness'),?)=?"
+    `COALESCE((SELECT json_extract(value,?) FROM buoy_settings WHERE key='staleness'),?)=?
+     AND NOT EXISTS(SELECT 1 FROM buoy_trust_proposals t JOIN buoy_proposals p ON p.id=t.id
+      WHERE t.account_id=? AND t.prepared_by=? AND json_extract(t.evidence,'$.evidence.staleSource.sourceSystem')='manual'
+       AND json_extract(t.evidence,'$.evidence.staleSource.kind')=? AND json_extract(p.snapshot,?)=?)`
+   // Reviewed privacy redaction can change a reference in both the live
+   // observation and its retained snapshot without creating a new observation.
    const sourceParams=connected?[native.id,stripe?.snapshotId,staleAfterDays]:
-    [kind==='billing'?'$.billingDays':'$.supportDays',kind==='billing'?DEFAULT_STALENESS.billingDays:DEFAULT_STALENESS.supportDays,staleAfterDays]
+    [kind==='billing'?'$.billingDays':'$.supportDays',kind==='billing'?DEFAULT_STALENESS.billingDays:DEFAULT_STALENESS.supportDays,staleAfterDays,
+     native.id,SCHEDULED_TASK_ACTOR,kind,`$.${kind}`,JSON.stringify(observation)]
    // The unique observation key and write-time conditions fence concurrent ticks,
    // account refreshes, freshness changes and revocation in the same transaction.
    writes.push(stmt(db,`INSERT INTO buoy_trust_proposals(id,account_id,kind,evidence,fingerprint,status,prepared_by,prepared_at,reviewed_by,reviewed_at,reason)
     SELECT ?,?,'stale',?,?,'approved',?,?,?,?,?
-    WHERE (${WATCH_SETTING})=? AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner' AND version=?)
+    WHERE (${WATCH_SETTING})=? AND EXISTS(${CURRENT_OWNER})
      AND EXISTS(${ACTIVE_SOURCE_OWNER}) AND EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?) AND ${sourceIsCurrent}
     ON CONFLICT(fingerprint) DO NOTHING`,
-    proposalId,native.id,JSON.stringify(finding),fingerprint,SCHEDULED_TASK_ACTOR,stamp,consent.ownerId,stamp,'Created under the owner’s hourly stale-source authorization.',
+    proposalId,native.id,JSON.stringify(finding),fingerprint,SCHEDULED_TASK_ACTOR,stamp,SCHEDULED_TASK_ACTOR,stamp,'Created under the owner’s hourly stale-source authorization.',
     value,consent.ownerId,consent.ownerVersion,ownerId,native.id,native.revision,...sourceParams),
     ...fixTaskWrites(db,native,proposalId,{title,dueDate,ownerId,preparedBy:SCHEDULED_TASK_ACTOR,preparedAt:stamp,
-     approvedBy:`person:${consent.ownerId}:${owner.display_name}`,approvedAt:stamp,staleSource}),
+     approvedBy:SCHEDULED_TASK_ACTOR,approvedAt:stamp,staleSource}),
     stmt(db,`INSERT OR IGNORE INTO buoy_audit_subjects(account_id,subject)
      SELECT account_id,lower(hex(randomblob(16))) FROM buoy_trust_proposals WHERE id=?`,proposalId),
     stmt(db,`INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at)
@@ -183,7 +193,9 @@ export async function trustState(db:D1Database,actor:Actor):Promise<TrustPage>{
  const rows=await db.batch<Record<string,unknown>>([authority(db,actor,true),db.prepare('SELECT * FROM buoy_trust_proposals ORDER BY prepared_at DESC,id'),stmt(db,'DELETE FROM buoy_assertions')])
  const consent=(await watchSetting(db))?.consent
  const staleFollowUp={enabled:consent?.enabled??false,billingOwnerId:consent?.billingOwnerId??null,supportOwnerId:consent?.supportOwnerId??null}
- return {findings:await findings(db,actor),staleFollowUp,proposals:rows[1].results.map(row=>({...JSON.parse(String(row.evidence)),id:row.id,fingerprint:row.fingerprint,status:row.status,preparedAt:row.prepared_at,reviewedAt:row.reviewed_at,reviewedBy:row.reviewed_by,reason:row.reason})) as TrustProposal[]}
+ const sourceOwners=actor.role==='owner'?(await db.prepare(SOURCE_OWNERS+' ORDER BY o.display_name,o.id').all<{id:string;displayName:string}>()).results:[]
+ const followUpNeedsAuthorization=!!consent?.enabled&&!await stmt(db,CURRENT_OWNER,consent.ownerId,consent.ownerVersion).first()
+ return {findings:await findings(db,actor),staleFollowUp,sourceOwners,followUpNeedsAuthorization,proposals:rows[1].results.map(row=>({...JSON.parse(String(row.evidence)),id:row.id,fingerprint:row.fingerprint,status:row.status,preparedAt:row.prepared_at,reviewedAt:row.reviewed_at,reviewedBy:row.reviewed_by,reason:row.reason})) as TrustProposal[]}
 }
 async function prepareFinding(db:D1Database,actor:Actor,finding:Finding){
  const key=await fingerprint(finding),proposalId=id(),stamp=now()

@@ -31,21 +31,33 @@ export async function staleSourceFollowUpJourney(){
   const supportOwnerId=people.find(person=>person.role==='owner').id
   const enabled={enabled:true,billingOwnerId,supportOwnerId}
   const save=(body,options={})=>request(settings,{method:'PUT',body,...options})
+  const scopedEmail='scoped-source-owner@example.test'
+  await json('/auth/invite',{method:'POST',body:{email:scopedEmail,displayName:'Scoped source lead',role:'member'}},202)
+  const scopedCookie=await app.signIn(scopedEmail)
+  const scopedId=(await state()).people.find(person=>person.displayName==='Scoped source lead').id
+  await json('/api/buoy/roles/assignments',{method:'PUT',body:{revision:(await json('/api/buoy/roles')).revision,personId:scopedId,roleId:'csm'}})
   assert.equal((await save(enabled,{cookie:undefined})).status,401)
   assert.equal((await save(enabled,{cookie:admin})).status,403)
+  assert.equal((await request('/api/buoy/trust',{cookie:scopedCookie})).status,403)
   assert.equal((await save(enabled,{headers:{origin:'https://foreign.invalid'}})).status,403)
   assert.equal((await save({...enabled,supportOwnerId:'unknown'})).status,400)
-  assert.equal((await trust()).staleFollowUp.enabled,false)
+  assert.equal((await save({...enabled,supportOwnerId:scopedId})).status,400)
+  const inactive=await trust()
+  assert.equal(inactive.staleFollowUp.enabled,false)
+  assert.ok(!inactive.sourceOwners.some(person=>person.id===scopedId))
   assert.doesNotMatch(await (await request('/app/audit',{cookie:admin})).text(),/Save hourly stale-source check/)
 
   const base={renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Signed order form'}
-  const billing={observedAt:'2026-10-25',reference:'Original invoice INV-007',currency:'USD',totalMinor:300,creditsMinor:0,allocatedMinor:300,dueDate:'2026-10-25'}
+  const customerName='Alex Example'
+  const billing={observedAt:'2026-10-25',reference:'Original invoice INV-007 reviewed by '+customerName,currency:'USD',totalMinor:300,creditsMinor:0,allocatedMinor:300,dueDate:'2026-10-25'}
   const support={observedAt:'2026-10-23',reference:'Original support report SUP-007',openTickets:0,urgentTickets:0}
   const account={...base,id:'trust-lighthouse',name:'Lighthouse Logistics',billing,support}
   const add=body=>json('/api/buoy/accounts',{method:'POST',body},201)
   await add(account)
   await add({...base,id:'trust-missing',name:'Missing Sources',billing:null,support:null})
+  const customer=await json('/api/buoy/customer-people',{method:'POST',body:{kind:'contact',name:customerName,accountIds:[account.id],source:'Reviewed list'}},201)
   await json('/api/buoy/settings/staleness',{method:'PUT',body:{billingDays:2,supportDays:5}})
+  await json('/api/buoy/settings/tasks',{method:'PUT',body:{timeZone:'America/Los_Angeles',remindDaysBefore:1,escalateAfterDays:1}})
   assert.match(await page('/app/audit'),/Save hourly stale-source check/)
   instant=Date.parse('2026-10-28T00:00:00Z')
   await tick()
@@ -59,20 +71,45 @@ export async function staleSourceFollowUpJourney(){
   assert.equal(new URL(saved.headers.get('location'),app.origin).hash,'#trust-stale-follow-up')
   assert.deepEqual((await trust()).staleFollowUp,enabled)
 
-  const revision=(await state()).accounts.find(row=>row.id===account.id).revision
+  const revision=async()=>(await state()).accounts.find(row=>row.id===account.id).revision
+  const beforeRevision=await revision()
   await Promise.all([tick(),tick()])
   let current=await state()
   assert.equal(current.tasks.length,1,'Concurrent checks produce one task for the stale billing observation')
   const billingTask=current.tasks[0],billingProposal=current.proposals.find(row=>row.id===billingTask.proposalId)
   assert.equal(billingTask.ownerId,billingOwnerId)
   assert.equal(billingTask.accountId,account.id)
-  assert.equal(billingTask.dueDate,'2026-10-29')
+  assert.equal(billingTask.dueDate,'2026-10-28','Due the next local day even when UTC has moved to that day')
   assert.equal(billingTask.completedAt,null)
-  assert.equal(current.accounts.find(row=>row.id===account.id).revision,revision,'Opening work preserves the recorded account')
+  assert.equal(await revision(),beforeRevision,'Opening work preserves the recorded account')
   const citation={kind:'billing',sourceSystem:'manual',staleAfterDays:2,reference:billing.reference,observedAt:billing.observedAt}
   assert.deepEqual(billingProposal.payload.staleSource,citation)
-  assert.deepEqual((await trust()).proposals.find(row=>row.id===billingProposal.payload.trustFinding).evidence.staleSource,citation)
-  assert.match(await page('/app/accounts/'+account.id),/Stale observation: Original invoice INV-007 · observed 2026-10-25/)
+  const approved=(await trust()).proposals.find(row=>row.id===billingProposal.payload.trustFinding)
+  assert.deepEqual(approved.evidence.staleSource,citation)
+  assert.equal(approved.evidence.authorizedBy,supportOwnerId)
+  assert.match(approved.reviewedBy,/^system:data-trust:/)
+  assert.match(billingProposal.approvedBy,/^system:data-trust:/)
+  const accountPath='/app/accounts/'+account.id
+  assert.match(await page(accountPath),/Stale observation: Original invoice INV-007 reviewed by Alex Example · observed 2026-10-25/)
+  assert.match(await page(accountPath),/Opened by Hourly stale-source check/)
+  const scopedState=await json('/api/buoy/state',{cookie:scopedCookie})
+  assert.deepEqual(scopedState.tasks,[])
+  assert.ok(!JSON.stringify(scopedState).includes(billing.reference))
+
+  const privacy='/api/buoy/customer-people/'+customer.id+'/privacy/'
+  const {revision:customerRevision}=(await json('/api/buoy/customer-people')).records.find(row=>row.id===customer.id)
+  const preview=await json(privacy+'preview',{method:'POST',body:{revision:customerRevision}})
+  assert.ok(preview.matches.some(match=>match.recordId===approved.id&&match.path==='evidence.staleSource.reference'))
+  assert.ok(preview.matches.some(match=>match.recordId===billingProposal.id&&match.path==='staleSource.reference'))
+  await json(privacy+'erase',{method:'POST',body:{revision:customerRevision,confirmation:customerName,fingerprint:preview.fingerprint,
+   request:{verificationMethod:'verified-offline',receivedDate:'2026-10-27',requesterReference:randomUUID()},
+   redactions:preview.matches.map(match=>match.id),
+  }})
+  await tick()
+  assert.equal((await state()).tasks.length,1,'Redacting a citation does not open a second task')
+  assert.ok(!JSON.stringify(await trust()).includes(customerName))
+  assert.match(await page(accountPath),/Stale observation: Original invoice INV-007 reviewed by \[redacted\]/)
+  assert.ok(!(await page(accountPath)).includes(customerName))
 
   instant=Date.parse('2026-10-29T01:00:00Z')
   await tick()
@@ -81,7 +118,7 @@ export async function staleSourceFollowUpJourney(){
   const supportTask=current.tasks.find(row=>row.id!==billingTask.id)
   assert.equal(supportTask.ownerId,supportOwnerId)
   assert.equal(current.proposals.find(row=>row.id===supportTask.proposalId).payload.staleSource.reference,support.reference)
-  await json('/api/buoy/accounts/'+account.id,{method:'PUT',body:{...account,revision,
+  await json('/api/buoy/accounts/'+account.id,{method:'PUT',body:{...account,revision:await revision(),
    billing:{...billing,reference:'Refreshed invoice',observedAt:'2026-10-29'},
    support:{...support,reference:'Refreshed support report',observedAt:'2026-10-29'}}})
   await tick()
@@ -102,7 +139,7 @@ export async function staleSourceFollowUpJourney(){
   await json('/auth/operator/status',{method:'POST',body:{operatorId:billingOwnerId,status:'active'}})
   const lighthouse=(await state()).accounts.find(row=>row.id===account.id)
   await json('/api/buoy/accounts/'+account.id,{method:'PUT',body:{...account,revision:lighthouse.revision,
-   billing:{...billing,observedAt:'2026-11-02'},support:{...support,observedAt:'2026-11-02'}}})
+   billing:{...billing,reference:'Reconciled invoice',observedAt:'2026-11-02'},support:{...support,observedAt:'2026-11-02'}}})
   const connection=await json('/api/buoy/connections',{method:'POST',body:{name:'Trust billing fixture',key:billingFixtureKey}},201)
   const stripePath='/api/buoy/billing/'+connection.id
   await json(stripePath+'/settings',{method:'PUT',body:{staleDays:1}})

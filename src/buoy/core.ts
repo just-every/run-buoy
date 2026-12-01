@@ -26,7 +26,7 @@ export function object(value: unknown): Record<string, unknown> {
 }
 export const stmt = (db: D1Database, sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params)
 export const guard = (db: D1Database, sql: string, ...params: unknown[]) => stmt(db, `INSERT INTO buoy_assertions(ok) VALUES(CASE WHEN (${sql}) THEN 1 ELSE 0 END)`, ...params)
-export interface Actor { id: string; role: string; displayName: string; kind: 'person' | 'agent'; tokenId?: string; agentPolicy?: AgentPolicy; agentRequest?: AgentRequest; door?: DoorActor }
+export interface Actor { id: string; role: string; displayName: string; kind: 'person' | 'agent'; version?: number; tokenId?: string; agentPolicy?: AgentPolicy; agentRequest?: AgentRequest; door?: DoorActor }
 export function requirePerson(actor: Actor, owner = false) {
  insist(actor.kind === 'person' && (owner ? actor.role === 'owner' : ['owner', 'admin'].includes(actor.role)), owner ? 'Only the owner can do this.' : 'An owner or admin must approve this action.', 403)
 }

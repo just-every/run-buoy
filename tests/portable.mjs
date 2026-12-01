@@ -38,6 +38,47 @@ async function command(cwd,args,expected=0){
  const safe=output.replace(/RER_OPEN[^\n]*/g,'RER_OPEN [private]').replace(/token=[^\s"&<>]+/g,'token=[private]')
  if(expected===0)assert.equal(code,0,safe.slice(-3000));else assert.notEqual(code,0,'Restore should refuse this destination or archive')
 }
+async function staleFollowUpPortability(){
+ const source=await copy('trust-source'),destination=await copy('trust-destination'),archive=join(parent,'trust.rer')
+ const observedAt='2026-10-01',instant=Date.parse('2026-11-15T02:00:00Z')
+ let app
+ const start=root=>startWorker({root,clock:()=>instant,persistenceDirectory:join(root,'.wrangler/state'),keepPersistence:true})
+ const call=async(path,method='GET',body)=>{
+  const response=await app.request('/api/buoy'+path,{method,body,cookie:app.cookie})
+  assert.ok(response.ok,await response.clone().text())
+  return response.json()
+ }
+ try{
+  app=await start(source)
+  const support={observedAt,reference:'Portable support observation',openTickets:0,urgentTickets:0}
+  await call('/accounts','POST',{id:'portable-trust',name:'Portable Trust',renewalDate:'2027-03-31',noticeDays:30,
+   renewalEvidence:'Reviewed renewal record',billing:null,support})
+  const owner=(await call('/state')).operator.id
+  await call('/trust/stale-follow-up','PUT',{enabled:true,billingOwnerId:owner,supportOwnerId:owner})
+  await app.scheduled('0 * * * *',instant)
+  const [finding]=(await call('/trust')).proposals
+  assert.deepEqual(finding.evidence.staleSource,{kind:'support',sourceSystem:'manual',observedAt,reference:support.reference,staleAfterDays:30})
+  const [task]=(await call('/state')).tasks
+  assert.equal(task.proposalId,finding.id)
+  await app.close();app=null
+
+  await command(source,['export','--output',archive])
+  const rows=(await readFile(archive,'utf8')).trim().split('\n').map(line=>JSON.parse(line))
+   .filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
+  assert.ok(!rows.some(item=>item.table==='buoy_stale_follow_up'),'Hourly follow-up authority is excluded from the actual archive')
+  assert.ok(rows.some(item=>item.table==='buoy_tasks'&&item.row.id===task.id))
+  await command(destination,['import','--input',archive,'--yes'])
+  app=await start(destination)
+  const restored=await call('/trust')
+  assert.deepEqual(restored.staleFollowUp,{enabled:false,billingOwnerId:null,supportOwnerId:null})
+  assert.deepEqual(restored.proposals,[finding],'The original finding and complete source citation survive the import')
+  assert.equal((await call('/state')).tasks.find(row=>row.id===task.id).proposalId,finding.id)
+  await app.scheduled('0 * * * *',instant)
+  assert.deepEqual((await call('/trust')).proposals,[finding],'Cron opens no follow-up until the new owner opts in')
+  console.log('AGENT-007 real archive preserved task and citation without the scheduled grant')
+ }finally{await app?.close()}
+}
+
 const wallNow=Date.now.bind(Date),configurationNow=Date.now()
 mock.timers.enable({apis:['Date'],now:configurationNow})
 let running,browser,configurationClock=configurationNow
@@ -55,6 +96,7 @@ const providerFetch=async request=>{
 // public HTTP request to the emitted Worker without a self-signed TLS transport.
 const intake=(path,body,secret)=>running.dispatch(new Request(running.origin+path,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(body)}))
 try{
+ await staleFollowUpPortability()
  const source=await copy('source'),destination=await copy('destination'),broken=await copy('damaged'), archive=join(parent,'buoy.rer')
  running=await startWorker({root:source,secure:true,clock:()=>configurationClock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(source,'.wrangler/state'),keepPersistence:true})
  const call=async(path,method='GET',body)=>{const response=await running.request('/api/buoy'+path,{method,body,cookie:running.cookie});assert.ok(response.ok,await response.clone().text());return response.json()}

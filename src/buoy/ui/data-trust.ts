@@ -6,12 +6,15 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
  const action=fields?.action,base='/app/audit'
  const scan=form('trust-scan',base,hidden('action','trust-scan')+'<p>Find possible duplicate names, differences between confirmed and Stripe ARR, and stale sources behind health. Preparation changes no customer data.</p>'+button('Prepare trust review'))
  const watch=data.staleFollowUp,watchDraft=action==='trust-stale-follow-up'?fields:undefined
+ const unavailable=watch.enabled&&[watch.billingOwnerId,watch.supportOwnerId].some(id=>!data.sourceOwners.some(person=>person.id===id))
  const settings=state.operator.role==='owner'?section('Hourly stale-source check',
   form('trust-stale-follow-up',base,hidden('action','trust-stale-follow-up')+
    `<label class="check"><input type="checkbox" name="enabled"${(watchDraft?watchDraft.enabled==='on':watch.enabled)?' checked':''}> Open fix tasks for stale evidence</label>`+
    '<p>Buoy checks billing and support freshness every hour and opens one fix task per stale observation. Choose who should receive tasks for each source.</p>'+
-   personSelect('billingOwnerId','Billing source owner',state.people,valueOf(watchDraft,'billingOwnerId',watch.billingOwnerId),'Choose a billing source owner',false)+
-   personSelect('supportOwnerId','Support source owner',state.people,valueOf(watchDraft,'supportOwnerId',watch.supportOwnerId),'Choose a support source owner',false)+
+   (data.followUpNeedsAuthorization?'<p>The hourly check is paused. Save these settings to authorize it again.</p>':'')+
+   (unavailable?'<p>Choose a replacement for any source owner who no longer has access to account tasks.</p>':'')+
+   personSelect('billingOwnerId','Billing source owner',data.sourceOwners,valueOf(watchDraft,'billingOwnerId',watch.billingOwnerId),'Choose a billing source owner',false)+
+   personSelect('supportOwnerId','Support source owner',data.sourceOwners,valueOf(watchDraft,'supportOwnerId',watch.supportOwnerId),'Choose a support source owner',false)+
    button('Save hourly stale-source check'))):''
  const current=data.findings.filter(item=>item.kind==='stale').map(item=>{
   const name=state.accounts.find(account=>account.id===item.accountId)?.name??item.accountId
