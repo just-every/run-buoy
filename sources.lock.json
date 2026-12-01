@@ -5472,7 +5472,7 @@
       "executable": false
     },
     "tests/plan-browser.mjs": {
-      "sha256": "fa1d56938ed7c765a6cc20a0166a73bedbc980955a5fddb70c89a2fec1331139",
+      "sha256": "7c0caddcde4d4629b5fbfc9edfc1376ffe6f824a0b890acd77316ae0f0eddda2",
       "executable": false
     },
     "tests/plan-delegated-journey.mjs": {
