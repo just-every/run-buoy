@@ -5516,7 +5516,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ca3dfb12dc062c264fde53fe79811450f745e844c6b11b0d1a7e99d411f66c5a",
+      "sha256": "3c6804029399f66589adffb801b89db9f0837b55d5c84d476dfff50cb3301a9e",
       "executable": false
     },
     "tests/portal-browser.mjs": {

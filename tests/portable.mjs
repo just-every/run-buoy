@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import {mock} from 'node:test'
 import {randomUUID,createHmac,createHash} from 'node:crypto'
 import { cp, mkdtemp, rm, symlink, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { startWorker } from './worker.mjs'
@@ -339,6 +339,19 @@ try{
  const bytes=await readFile(archive);bytes[Math.floor(bytes.length/2)]^=1
  const damaged=join(parent,'damaged.rer');await writeFile(damaged,bytes)
  await command(broken,['import','--input',damaged,'--yes'],1)
+ // Compare the restored rows before any application requests can advance the run.
+ const departureQueries=departureRows.map(({table,key,value})=>{
+  assert.match(value,/^[a-f0-9-]{36}$/)
+  return `SELECT * FROM ${table} WHERE ${key}='${value}'`
+ }).join('; ')
+ const restoredDeparture=JSON.parse(execFileSync(process.execPath,[
+  join(root,'node_modules/wrangler/bin/wrangler.js'),'d1','execute','DB','--local',
+  '--config',join(destination,'dist/server/wrangler.json'),'--persist-to',join(destination,'.wrangler/state'),
+  '--json','--command',departureQueries,
+ ],{cwd:destination,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}}))
+ departureRows.forEach(({row,table},index)=>{
+  assert.deepEqual(restoredDeparture[index].results,[row],'Departure archive fields restore in '+table)
+ })
  const bootstrapStarted=wallNow()
  running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
@@ -386,9 +399,6 @@ try{
  assert.deepEqual(after.proposals,before.proposals)
  assert.deepEqual(after.decisions,before.decisions)
  assert.notEqual(after.operator.id,before.operator.id,'RESTORE-001 establishes a fresh owner, not the original native operator');
- for(const {table,key,value,row} of departureRows){
-  assert.deepEqual(await running.db.prepare('SELECT * FROM '+table+' WHERE '+key+'=?').bind(value).first(),row,'Departure archive fields restore in '+table)
- }
  assert.equal((await running.request('/api/buoy'+departurePath+'/'+departure.id,{cookie:running.cookie})).status,404,'A restore does not grant the source recipient’s private evidence link to the fresh owner')
  assert.equal((await call('/notifications')).items.filter(i=>i.title===portableMeasure.name).length,0,'NOTIFY-001 ADOPT-001 a fresh owner cannot read the old recipient’s private inbox');
  await call('/accounts/'+accountId+'/owner','PUT',{ownerId:after.operator.id,note:'Fresh owner explicitly takes over restored adoption follow-up'});
