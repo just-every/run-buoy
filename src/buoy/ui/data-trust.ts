@@ -9,14 +9,16 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
  const draft=action==='trust-mapping'?fields:undefined
  const mapping=form('trust-mapping',base,hidden('action','trust-mapping')+field('sourceId','Segment source ID',valueOf(draft,'sourceId'))+field('groupId','Exact group ID',valueOf(draft,'groupId'))+field('userId','Exact user ID (optional)',valueOf(draft,'userId'),'text',false)+field('personId','Customer person ID (for user claims)',valueOf(draft,'personId'),'text',false)+`<label>Correct account<select aria-label="Correct account" name="accountId" required><option value="">Choose the reviewed account</option>${state.accounts.map(a=>`<option value="${escape(a.id)}"${draft?.accountId===a.id?' selected':''}>${escape(a.name)} (${escape(a.id)})</option>`).join('')}</select></label>`+textarea('reason','Source reference and correction evidence',valueOf(draft,'reason'),true,'maxlength="2000" aria-label="Source reference and correction evidence"')+button('Propose group correction'))
  const record=(label:string,value:unknown)=>`<dt>${escape(label)}</dt><dd>${escape(value)}</dd>`
- const segment=data.segmentReview.map(claim=>{
-  const draft=action==='trust-segment'&&fields?.sourceId===claim.sourceId&&fields?.groupId===claim.groupId?fields:undefined
-  const options=state.accounts.map(a=>`<option value="${escape(a.id)}"${draft?.accountId===a.id?' selected':''}>${escape(a.name)} (${escape(a.id)})</option>`).join('')
-  const prepare=form('trust-segment-'+claim.sourceId+'-'+encodeURIComponent(claim.groupId),base,hidden('action','trust-segment')+hidden('sourceId',claim.sourceId)+hidden('groupId',claim.groupId)
-   +`<label>Account for Segment group<select name="accountId" required><option value="">Choose an account</option>${options}</select></label>`
-   +textarea('reason','Source reference and link evidence',valueOf(draft,'reason'),true,'maxlength="2000"')+button('Prepare Segment link'))
-  return `<article class="record"><h3>${escape(claim.groupId)}</h3><dl>${record('Source',claim.sourceName)+record('Retained observations',claim.eventCount)}</dl>${prepare}</article>`
+ const segmentDraft=action==='trust-segment'?fields:undefined
+ const segmentGroups=data.segmentReview.map(claim=>{
+  const value=JSON.stringify([claim.sourceId,claim.groupId])
+  return `<option value="${escape(value)}"${segmentDraft?.segmentGroup===value?' selected':''}>${escape(claim.groupId)} · ${escape(claim.sourceName)} (${claim.eventCount} observations)</option>`
  }).join('')
+ const segmentOptions=state.accounts.map(a=>`<option value="${escape(a.id)}"${segmentDraft?.accountId===a.id?' selected':''}>${escape(a.name)} (${escape(a.id)})</option>`).join('')
+ const segment=segmentGroups?form('trust-segment',base,hidden('action','trust-segment')
+  +`<label>Segment group<select name="segmentGroup" aria-label="Segment group" required><option value="">Choose a group</option>${segmentGroups}</select></label>`
+  +`<label>Account for Segment group<select name="accountId" required><option value="">Choose an account</option>${segmentOptions}</select></label>`
+  +textarea('reason','Source reference and link evidence',valueOf(segmentDraft,'reason'),true,'maxlength="2000"')+button('Prepare Segment link')):''
  const accountName=(id:string|null)=>{
   const account=state.accounts.find(a=>a.id===id)
   return account?`${account.name} (${account.id})`:id??'Unlinked'

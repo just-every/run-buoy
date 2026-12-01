@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "2eba65bdaf239b4acd81da1bf59d99168ad6870b58ee4eefb39a233c58a8221a",
+      "sha256": "6bb9252c28a5d8a4e5ed24fd05929e1d9d9bbb9cbbac0a6f1eeea3f25d4f0685",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -685,6 +685,10 @@
     },
     "migrations/core/0082_buoy_identity_review.sql": {
       "sha256": "8e095e56cc8705163412ae5d0807cee522011f66ebd293ab6da5780e58a18006",
+      "executable": false
+    },
+    "migrations/core/0083_buoy_identity_custody.sql": {
+      "sha256": "a5fc23917b5b575b4391300931bf4fe6c3005416abd1720d176654a30f34a0f7",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1912,7 +1916,7 @@
       "executable": false
     },
     "src/buoy/billing/identity.ts": {
-      "sha256": "e9d6f0d8375ee14f972e8f0d44626ac4c8c244ca312d1e72964bbd2cec1fcb20",
+      "sha256": "438dc506669676323e82d7b31fe236d491c2582048b6cc918d8c4a0c425f71dd",
       "executable": false
     },
     "src/buoy/billing/index.ts": {
@@ -2556,7 +2560,7 @@
       "executable": false
     },
     "src/buoy/ui/actions.ts": {
-      "sha256": "b275218893816f235f771603972f1cf86ed4e1647f7c0f854eb8557ad2362ceb",
+      "sha256": "9e4291494cf085311da0b638949535f27c2df5ba5516830a328befa15a040cc2",
       "executable": false
     },
     "src/buoy/ui/adoption-consumers.ts": {
@@ -2620,7 +2624,7 @@
       "executable": false
     },
     "src/buoy/ui/data-trust.ts": {
-      "sha256": "5f943e59fba3e864bfabf388d89109769640b51f531d1bd7c5f2880feb3e9b39",
+      "sha256": "fd13049e3dc6c8de9b36df505c1d9dfbddb0ac500e99008daaf23a2fce6adefa",
       "executable": false
     },
     "src/buoy/ui/fields.ts": {
@@ -5676,11 +5680,11 @@
       "executable": false
     },
     "tests/trust-browser.mjs": {
-      "sha256": "a3bce20711c40bfd99d1dd3c18a62e1be289fadffcd5157fc2abafba39ed3ac0",
+      "sha256": "0b651b762f766885811345e6dce1c9c6e99a5d9df12a7869266c79a7bbf6c4e1",
       "executable": false
     },
     "tests/trust-journey.mjs": {
-      "sha256": "b1870f2c8afa3c6578ef5de9f0a4b08d8f32bed25e220067e8ccd7d15796198d",
+      "sha256": "c3f5900e159583a21ffb08d8a3b522fccd6e71a8c2e7dc7edebddcbc6ac35213",
       "executable": false
     },
     "tests/usage-browser.mjs": {

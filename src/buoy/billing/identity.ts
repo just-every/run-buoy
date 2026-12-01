@@ -38,7 +38,8 @@ export async function prepareStripeReview(db:D1Database,claim:StripeClaim,accoun
 }
 
 export interface StripeReview {claim:StripeClaim;accountRevision:string}
-export interface StripeApplied {revision:string;bindingId:string;previousSnapshotId:string|null}
+interface PreviousStripeReview {reviewedBy:string;reviewedAt:string}
+export interface StripeApplied {revision:string;bindingId:string;previousSnapshotId:string|null;previousReview?:PreviousStripeReview}
 
 function refresh(db:D1Database,actor:Actor,accountId:string,relatedAccountId:string|null,connectionId:string,action:string){
  return [
@@ -57,10 +58,11 @@ export async function approveStripeReview(env:Bindings,actor:Actor,accountId:str
  insist(current?.eventId===claim.eventId&&current.bindingRevision===bindingRevision&&current.claimedAccountId===claim.claimedAccountId,
   'Stripe evidence changed. Reload the review queue.',409)
  await stripeCustomer(connection.secret,customerId)
- const previous=await stmt(db,`SELECT b.id,c.snapshot_id AS snapshotId FROM buoy_billing_bindings b
+ const previous=await stmt(db,`SELECT b.id,b.reviewed_by AS reviewedBy,b.reviewed_at AS reviewedAt,c.snapshot_id AS snapshotId FROM buoy_billing_bindings b
   LEFT JOIN buoy_billing_current c ON c.account_id=b.account_id WHERE b.connection_id=? AND b.customer_id=?`,
-  connectionId,customerId).first<{id:string;snapshotId:string|null}>()
- const applied:StripeApplied={bindingId:previous?.id??id(),previousSnapshotId:previous?.snapshotId??null,revision:id()}
+  connectionId,customerId).first<PreviousStripeReview&{id:string;snapshotId:string|null}>()
+ const applied:StripeApplied={bindingId:previous?.id??id(),previousSnapshotId:previous?.snapshotId??null,revision:id(),
+  ...(previous?{previousReview:{reviewedBy:previous.reviewedBy,reviewedAt:previous.reviewedAt}}:{})}
  const writes=[
   guard(db,`EXISTS(SELECT 1 FROM (${reviewQueue}) WHERE connectionId=? AND customerId=? AND eventId=?
    AND claimedAccountId IS ? AND bindingRevision IS ? AND connectionVersion=?)`,connectionId,customerId,claim.eventId,claim.claimedAccountId,bindingRevision,claim.connectionVersion),
@@ -84,7 +86,8 @@ export function undoStripeReview(db:D1Database,actor:Actor,accountId:string,revi
   ...(currentAccountId&&connectionVersion!==undefined?[guard(db,'EXISTS(SELECT 1 FROM buoy_connections WHERE id=? AND version=?)',connectionId,connectionVersion)]:[]),
   stmt(db,'DELETE FROM buoy_billing_current WHERE account_id=?',accountId),
   currentAccountId
-   ?stmt(db,'UPDATE buoy_billing_bindings SET account_id=?,revision=?,reviewed_by=?,reviewed_at=? WHERE id=?',currentAccountId,id(),actor.id,now(),applied.bindingId)
+   ?stmt(db,'UPDATE buoy_billing_bindings SET account_id=?,revision=?,reviewed_by=?,reviewed_at=? WHERE id=?',
+    currentAccountId,id(),applied.previousReview?.reviewedBy??actor.id,applied.previousReview?.reviewedAt??now(),applied.bindingId)
    :stmt(db,'DELETE FROM buoy_billing_bindings WHERE id=?',applied.bindingId),
   ...(applied.previousSnapshotId?[stmt(db,'INSERT INTO buoy_billing_current(account_id,snapshot_id) VALUES(?,?)',currentAccountId,applied.previousSnapshotId)]:[]),
   ...refresh(db,actor,accountId,currentAccountId,connectionId,'billing.identity-undone')
