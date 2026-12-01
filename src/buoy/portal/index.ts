@@ -17,10 +17,12 @@ const LIVE=`g.revoked_at IS NULL AND g.expires_at>? AND p.revision=g.plan_revisi
  AND NOT EXISTS(SELECT 1 FROM buoy_role_assignments a WHERE a.person_id=o.id)
  AND w.status='active' AND w.role='owner' AND w.version=g.owner_version`
 const FROM=`buoy_portal_grants g JOIN buoy_success_plans p ON p.id=g.plan_id JOIN buoy_customer_people c ON c.id=g.person_id JOIN oa_operators o ON o.id=g.operator_id JOIN buoy_portal_recipients r ON r.operator_id=o.id JOIN oa_operators w ON w.id=g.owner_id`
+const CUSTOMER_TASKS=`FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id
+ WHERE json_extract(p.payload,'$.riskId') IS NULL AND t.account_id=?`
 async function grant(db:D1Database,actor:Actor,grantId:string){
  insist(actor.kind==='person'&&actor.role==='member','Customer access is required.',403)
  const sql=`SELECT g.* FROM ${FROM} WHERE g.id=? AND g.operator_id=? AND ${LIVE}`
- const row=await stmt(db,sql,grantId,actor.id,Date.now()).first<{id:string;account_id:string;plan_id:string;plan_revision:string;person_id:string;revision:string;task_ids:string}>()
+ const row=await stmt(db,sql,grantId,actor.id,Date.now()).first<{id:string;account_id:string;plan_id:string;plan_revision:string;person_id:string;revision:string;task_ids:string;risk_ids:string}>()
  insist(row,'This shared plan is unavailable or access has stopped.',403)
  return {row,fence:()=>guard(db,`EXISTS(${sql})`,grantId,actor.id,Date.now())}
 }
@@ -28,15 +30,18 @@ export async function portalState(db:D1Database,actor:Actor,grantId:string){
  const {row,fence}=await grant(db,actor,grantId)
  const snapshot=JSON.parse((await db.prepare(PLAN_SQL).first<{snapshot:string}>())!.snapshot) as PlanRow[],plan=snapshot.find(p=>p.id===row.plan_id)!
  const image=await inputImage(db,new Date()),values=image.accounts.find(a=>a.accountId===row.account_id)!.inputs.values,projected=planProjection(plan,values)
- const tasks=(await stmt(db,'SELECT id,title,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id',row.account_id,row.task_ids).all<{id:string;title:string;completedAt:string|null}>()).results
+ const tasks=(await stmt(db,`SELECT t.id,t.title,t.completed_at AS completedAt ${CUSTOMER_TASKS}
+  AND t.id IN (SELECT value FROM json_each(?)) ORDER BY t.id`,row.account_id,row.task_ids).all<{id:string;title:string;completedAt:string|null}>()).results
  const comments=(await stmt(db,"SELECT id,body,recorded_at AS recordedAt FROM buoy_portal_events WHERE plan_id=? AND kind='comment' ORDER BY recorded_at,id",row.plan_id).all<{id:string;body:string;recordedAt:string}>()).results
- const risks = await portalRisks(db, row.account_id, row.plan_id, now())
+ const risks = await portalRisks(db, row.account_id, row.plan_id, row.risk_ids, now())
  await db.batch([fence(),stmt(db,'DELETE FROM buoy_assertions')])
  return {risks,id:row.id,revision:row.revision,accountId:row.account_id,planId:row.plan_id,planRevision:row.plan_revision,name:projected.name,objectives:projected.objectives.map(o=>({id:o.id,title:o.title,kind:o.kind,dueOn:o.dueOn,status:o.status})),milestones:(projected.milestones??[]).map(m=>({id:m.id,title:m.title,objectiveId:m.objectiveId})),tasks,comments}
 }
 export async function sharingState(db:D1Database,actor:Actor,accountId:string){
  requirePerson(actor,true)
- return {grants:(await stmt(db,`SELECT g.id,g.plan_id AS planId,g.person_id AS personId,o.email,g.revision,g.expires_at AS expiresAt,CASE WHEN g.revoked_at IS NOT NULL THEN 'Revoked' WHEN g.expires_at<=? THEN 'Expired' WHEN p.revision!=g.plan_revision THEN 'Plan changed' WHEN NOT (${LIVE}) THEN 'Authority changed' ELSE 'Active' END AS status FROM ${FROM} WHERE g.account_id=? ORDER BY g.created_at,g.id`,Date.now(),Date.now(),accountId).all<{id:string;planId:string;personId:string;email:string;revision:string;expiresAt:number;status:string}>()).results}
+ const risks=await stmt(db,`SELECT id,plan_id AS planId,event_name AS eventName FROM buoy_verified_risks
+  WHERE account_id=? AND approved_at IS NOT NULL AND closed_at IS NULL ORDER BY id`,accountId).all<{id:string;planId:string;eventName:string}>()
+ return {risks:risks.results,grants:(await stmt(db,`SELECT g.id,g.plan_id AS planId,g.person_id AS personId,o.email,g.revision,g.expires_at AS expiresAt,CASE WHEN g.revoked_at IS NOT NULL THEN 'Revoked' WHEN g.expires_at<=? THEN 'Expired' WHEN p.revision!=g.plan_revision THEN 'Plan changed' WHEN NOT (${LIVE}) THEN 'Authority changed' ELSE 'Active' END AS status FROM ${FROM} WHERE g.account_id=? ORDER BY g.created_at,g.id`,Date.now(),Date.now(),accountId).all<{id:string;planId:string;personId:string;email:string;revision:string;expiresAt:number;status:string}>()).results}
 }
 export async function sharePlan(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
@@ -47,15 +52,19 @@ export async function sharePlan(db:D1Database,actor:Actor,accountId:string,input
  const personId=plan.customer_owner_id;insist(personId,'Choose the customer owner before sharing.',409)
  const taskIds=input.taskIds??[];insist(Array.isArray(taskIds)&&taskIds.length<=50&&taskIds.every(v=>typeof v==='string'),'Choose customer tasks explicitly.')
  const linked=JSON.parse(plan.document).taskIds??[];insist(new Set(taskIds).size===taskIds.length&&taskIds.every(v=>linked.includes(v)),'Only tasks linked to this reviewed plan can be shared.')
+ const riskIds=input.riskIds??[]
+ insist(Array.isArray(riskIds)&&riskIds.length<=1&&riskIds.every(v=>typeof v==='string'),'Choose an approved risk explicitly.')
  const grantId=id(),stamp=now()
  await db.batch([authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),
  guard(db,'EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=? AND account_id=? AND revision=? AND customer_owner_id=?)',planId,accountId,revision,personId),
  guard(db,"EXISTS(SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE p.id=? AND p.kind='contact' AND m.account_id=?)",personId,accountId),
  guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND version=? AND role='member' AND status='active' AND last_signin_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=?))",recipient.id,email,recipient.version,recipient.id),
- ...taskIds.map(t=>guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=?)',t,accountId)),
+ ...taskIds.map(t=>guard(db,`EXISTS(SELECT 1 ${CUSTOMER_TASKS} AND t.id=?)`,accountId,t)),
+ ...riskIds.map(r=>guard(db,`EXISTS(SELECT 1 FROM buoy_verified_risks WHERE id=? AND account_id=? AND plan_id=?
+  AND approved_at IS NOT NULL AND closed_at IS NULL)`,r,accountId,planId)),
  stmt(db,'INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,?) ON CONFLICT(operator_id) DO UPDATE SET email=excluded.email',recipient.id,email),
  stmt(db,'UPDATE buoy_portal_grants SET revoked_at=? WHERE plan_id=? AND operator_id=? AND revoked_at IS NULL',stamp,planId,recipient.id),
- stmt(db,"INSERT INTO buoy_portal_grants(id,account_id,plan_id,plan_revision,person_id,operator_id,operator_version,owner_id,owner_version,revision,task_ids,expires_at,created_at) SELECT ?,?,?,?,?,?,?,id,version,?,?,?,? FROM oa_operators WHERE id=? AND role='owner' AND status='active'",grantId,accountId,planId,revision,personId,recipient.id,recipient.version,id(),JSON.stringify(taskIds),Date.now()+days*86400000,stamp,actor.id),
+ stmt(db,"INSERT INTO buoy_portal_grants(id,account_id,plan_id,plan_revision,person_id,operator_id,operator_version,owner_id,owner_version,revision,task_ids,risk_ids,expires_at,created_at) SELECT ?,?,?,?,?,?,?,id,version,?,?,?,?,? FROM oa_operators WHERE id=? AND role='owner' AND status='active'",grantId,accountId,planId,revision,personId,recipient.id,recipient.version,id(),JSON.stringify(taskIds),JSON.stringify(riskIds),Date.now()+days*86400000,stamp,actor.id),
  ...accountAudit(db,actor,accountId,'portal.shared'),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:grantId,path:'/portal/'+grantId}
 }
@@ -87,7 +96,7 @@ portalApi.post('/api/buoy/portal/:id/action',async c=>{
  }else if(input.action==='complete-task'){
   const taskId=text(input.taskId,'Customer task',100);insist(JSON.parse(row.task_ids).includes(taskId),'This task is not shared with you.',403)
   kind='task-completed';body=text(input.evidence,'Completion evidence',2000)
-  statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=? AND completed_at IS NULL)',taskId,row.account_id),stmt(db,'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?',stamp,'Completed by customer','Customer receipt '+eventId,taskId))
+  statements.push(guard(db,`EXISTS(SELECT 1 ${CUSTOMER_TASKS} AND t.id=? AND t.completed_at IS NULL)`,row.account_id,taskId),stmt(db,'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?',stamp,'Completed by customer','Customer receipt '+eventId,taskId))
  }else {insist(input.action==='comment','Choose an available customer action.');kind='comment';body=text(input.comment,'Comment',2000)}
  statements.push(stmt(db,'INSERT INTO buoy_portal_events(id,account_id,plan_id,person_id,operator_id,kind,body,recorded_at) VALUES(?,?,?,?,?,?,?,?)',eventId,row.account_id,row.plan_id,row.person_id,actor.id,kind,body,stamp),...accountAudit(db,actor,row.account_id,'portal.'+kind),stmt(db,'DELETE FROM buoy_assertions'))
  await db.batch(statements);await recalculateScorecards(db)

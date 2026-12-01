@@ -52,7 +52,7 @@ import type { Bindings } from '../auth.server'
 import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
-import { prepare, approve, completeTask, openRisk, approveRiskRemedy } from './work'
+import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
 import { riskChecklist } from './risk-evidence'
 import { recordSentiment, healthOn, today } from './sentiment'
 import { setStaleness, setTaskTiming } from './settings'
@@ -100,7 +100,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  const profile=await roleAccess(c.env.DB,actor)
  if(profile.restricted){
   if((['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/risks$/.test(c.req.path))||
-   (c.req.method==='POST'&&/^\/api\/buoy\/(?:accounts\/[^/]+\/risks\/[^/]+\/approve|tasks\/[^/]+\/complete)$/.test(c.req.path))){
+   (c.req.method==='POST'&&/^\/api\/buoy\/(?:accounts\/[^/]+\/risks\/[^/]+\/(?:approve|discard)|tasks\/[^/]+\/complete)$/.test(c.req.path))){
    await next()
    if(c.req.method==='POST'&&c.res.ok)await refreshAccountConsumers(c.env,actor)
    return
@@ -228,8 +228,11 @@ buoyApi.get('/api/buoy/accounts/:id/risks', async c => {
 })
 buoyApi.post('/api/buoy/accounts/:id/risks', async c => c.json(await openRisk(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
 buoyApi.post('/api/buoy/accounts/:id/risks/:riskId/approve', async c => {
+ return c.json(await approveRiskRemedy(c.env.DB, c.get('actor'), c.req.param('id'), c.req.param('riskId'), await jsonBody(c.req.raw)))
+})
+buoyApi.post('/api/buoy/accounts/:id/risks/:riskId/discard', async c => {
  await jsonBody(c.req.raw)
- return c.json(await approveRiskRemedy(c.env.DB, c.get('actor'), c.req.param('id'), c.req.param('riskId')))
+ return c.json(await discardRiskDraft(c.env.DB, c.get('actor'), c.req.param('id'), c.req.param('riskId')))
 })
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))

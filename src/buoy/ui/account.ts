@@ -20,7 +20,7 @@ export function riskPanel(account: {health: {status: string}}, checklist: RiskCh
   const cards = checklist.risks.map(risk => {
     const status = risk.closedAt ? 'Resolved' : 'Unresolved';
     const progress = risk.closedAt ? `Resolved on ${date(risk.closedAt)}`
-      : !risk.approvedAt ? 'Awaiting CSM approval'
+      : !risk.approvedAt ? (risk.needsReview ? 'Account evidence changed. Review the current evidence before approving.' : 'Awaiting CSM approval')
       : risk.tasks.length !== RISK_TEAMS.length || risk.tasks.some(task => !task.completedAt) ? 'Awaiting remedy task completion'
       : (risk.usage?.count ?? 0) < risk.target ? 'Awaiting fresh feature usage'
       : 'Awaiting customer confirmation';
@@ -39,9 +39,12 @@ export function riskPanel(account: {health: {status: string}}, checklist: RiskCh
     const confirmation = risk.confirmation
       ? `<p>Customer confirmed on ${date(risk.confirmation.recordedAt)} through ${escape(risk.planName)}.</p><blockquote>${escape(risk.confirmation.statement)}</blockquote>`
       : risk.closedAt ? '<p>The customer confirmation record is unavailable.</p>'
-      : `<p>Customer confirmation comes through the shared plan <a href="#success-plans">${escape(risk.planName)}</a>.</p>`;
+      : `<p>The installation owner can request customer confirmation by selecting this risk in <a href="#success-plan-${escape(risk.planId)}">${escape(risk.planName)}</a>’s sharing settings after approval.</p>`;
     const approve = !risk.approvedAt && checklist.canApprove
-      ? form('risk-approve', path, hidden('action', 'risk-approve') + hidden('id', risk.id) + button('Approve and assign remedy'))
+      ? form('risk-approve', path, hidden('action', 'risk-approve') + hidden('id', risk.id) + hidden('revision', checklist.revision)
+        + (risk.needsReview ? hidden('reviewChangedEvidence', 'yes') : '')
+        + button(risk.needsReview ? 'Approve remedy using current evidence' : 'Approve and assign remedy'))
+        + form('risk-discard', path, hidden('action', 'risk-discard') + hidden('id', risk.id) + button('Discard unapproved checklist', true))
       : '';
     return `<article class="record"><h3>${escape(risk.eventName)} · ${status}</h3><p>${progress}</p><dl><dt>Support at opening</dt><dd>${support(risk.support)}</dd>`
       + (!risk.closedAt ? `<dt>Current support snapshot</dt><dd>${checklist.support ? support(checklist.support) : 'No current support snapshot recorded.'}</dd>` : '')

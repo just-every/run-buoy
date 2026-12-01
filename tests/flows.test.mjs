@@ -541,7 +541,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
   await t.test('BOUNDARY-001 no route moves money: every write route ran and only the sign-in mail edge was called',async()=>{
    // Full usage-volume, team and multi-step playbook journeys use isolated installations.
    await integrationJourney({...worker,request,dispatch:async req=>{seen.push([req.method,new URL(req.url).pathname]);return worker.dispatch(req)}})
-   for (const path of ['/accounts/harbour/risks', '/accounts/harbour/risks/unavailable/approve']) {
+   for (const path of ['/accounts/harbour/risks', '/accounts/harbour/risks/unavailable/approve', '/accounts/harbour/risks/unavailable/discard']) {
     assert.equal((await call(path, 'POST', {}, {cookie:member})).status, 403)
    }
    // Keep the central write-door inventory and denied ordinary-member boundary here.

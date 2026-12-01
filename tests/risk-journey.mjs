@@ -26,10 +26,10 @@ export async function verifiedRiskJourney() {
   const plan = await f.save({objectives:[f.objectives[1]]})
   await check('/portal-invitations', 202, 'POST', {email:'risk-customer@example.test', displayName:'Cascade customer'})
   let customer = await app.signIn('risk-customer@example.test')
-  const shared = await check(path + '/portal-sharing', 201, 'POST', {
+  const share = {
    planId: plan.id, planRevision: plan.revision, email: 'risk-customer@example.test', days: 30, taskIds: [],
-  })
-  const portal = '/portal/' + shared.id
+  }
+  const originalShare = await check(path + '/portal-sharing', 201, 'POST', share)
   const source = await check('/usage/sources', 201, 'POST', {name:'Segment production',kind:'segment',reference:'Segment workspace and exports stream',staleDays:1})
   const credential = await check('/usage/sources/' + source.id + '/credentials', 201, 'POST', {label:'Synthetic usage relay',scope:['track']})
   const track = async (messageId, groupId, event = eventName, time = clock) => {
@@ -70,6 +70,15 @@ export async function verifiedRiskJourney() {
   }))
   assert.equal((await form(page, openForm, csm.cookie)).status, 303)
   const read = async () => (await check(risks)).risks[0]
+  const draft = await read()
+  await check(risks + '/' + draft.id + '/discard', 403, 'POST', {}, support.cookie)
+  await check(risks + '/' + draft.id + '/discard', 200, 'POST', {}, csm.cookie)
+  assert.equal(await read(), undefined)
+  assert.equal((await check('/state')).proposals.filter(proposal => proposal.payload.riskId === draft.id).length, 0)
+  const reopened = await check(risks, 201, 'POST', {...start,target:undefined}, csm.cookie)
+  assert.equal((await read()).target, 1, 'Omitting the recovery target uses the documented default')
+  await check(risks + '/' + reopened.id + '/discard', 200, 'POST', {}, csm.cookie)
+  assert.equal((await form(page, openForm, csm.cookie)).status, 303)
   const risk = await read()
   assert.equal(risk.closedAt, null)
   assert.equal(risk.usage, null)
@@ -84,17 +93,50 @@ export async function verifiedRiskJourney() {
   const approval = risks + '/' + risk.id + '/approve'
   await check(approval, 403, 'POST', {}, support.cookie)
   await check('/accounts/' + other + '/risks/' + risk.id + '/approve', 404, 'POST', {})
-  const roles = await check('/roles')
-  await check('/roles/assignments', 200, 'PUT', {personId:csm.id, roleId:'csm', revision:roles.revision})
+  for (const [personId, roleId] of [[csm.id,'csm'],[support.id,'cs-manager']]) {
+   const roles = await check('/roles')
+   await check('/roles/assignments', 200, 'PUT', {personId, roleId, revision:roles.revision})
+  }
   await check('/accounts/' + other + '/risks', 403, 'GET', undefined, csm.cookie)
   await check('/accounts/unknown-account/risks', 403, 'GET', undefined, csm.cookie)
   assert.match(await accountPage(csm.cookie), /Approve and assign remedy/)
-  assert.equal((await form(page, {action:'risk-approve', id:risk.id}, csm.cookie)).status, 303)
+  const stale = (await check(risks)).revision
+  await track('old-receipt-future-observation', 'cascade', eventName, clock + 30_000)
+  clock += 10_000
+  await f.update(accountId, {support:{observedAt:'2026-10-25', reference:'Zendesk #48213 · investigation update',openTickets:1,urgentTickets:1}})
+  const reviewed = await check(risks)
+  assert.equal(reviewed.risks[0].needsReview, true)
+  await check(approval, 409, 'POST', {revision:stale}, csm.cookie)
+  await check(approval, 409, 'POST', {revision:reviewed.revision}, csm.cookie)
+  assert.equal((await read()).approvedAt, null)
+  assert.match(await accountPage(csm.cookie), /Approve remedy using current evidence/)
+  assert.equal((await form(page, {action:'risk-approve', id:risk.id, revision:reviewed.revision, reviewChangedEvidence:'yes'}, csm.cookie)).status, 303)
   const approved = await read()
   assert.ok(approved.approvedAt)
   assert.ok(approved.tasks.every(task => task.taskId))
   assert.deepEqual(await check(approval, 200, 'POST', {}, csm.cookie), {id:risk.id, approvedAt:approved.approvedAt})
   assert.equal((await check('/audit?action=risk.remedy-approved')).entries.length, 1)
+  const proposals = (await check('/state')).proposals.filter(proposal => proposal.payload.riskId === risk.id)
+  assert.equal(proposals.length, 3)
+  assert.ok(proposals.every(proposal => proposal.accountRevision === reviewed.revision && proposal.snapshot.support.reference.includes('investigation update')))
+  await check(risks + '/' + risk.id + '/discard', 409, 'POST', {}, csm.cookie)
+  const unselectedPortal = '/portal/' + originalShare.id
+  const unselected = await check(unselectedPortal, 200, 'GET', undefined, customer)
+  assert.deepEqual(unselected.risks, [])
+  await check(unselectedPortal + '/action', 404, 'POST', {revision:unselected.revision, action:'confirm-risk', riskId:risk.id, statement:'Unselected'}, customer)
+  await check(path + '/portal-sharing', 409, 'POST', {...share,riskIds:['other-risk']})
+  const linkedPlan = await f.save({id:plan.id,revision:plan.revision,objectives:[f.objectives[1]],taskIds:[approved.tasks[0].taskId]})
+  const newShare = {...share, planRevision:linkedPlan.revision}
+  await check(path + '/portal-sharing', 409, 'POST', {...newShare,taskIds:[approved.tasks[0].taskId]})
+  const ownerPage = await accountPage()
+  assert.match(ownerPage, new RegExp('name="customerRisk:' + risk.id + '"'))
+  assert.doesNotMatch(ownerPage, new RegExp('name="customerTask:' + approved.tasks[0].taskId + '"'))
+  assert.equal((await form(page, {action:'plan-share',planId:plan.id,planRevision:linkedPlan.revision,email:share.email,days:'30',
+   ['customerRisk:'+risk.id]:'on'}, app.cookie)).status, 303)
+  const shared = (await check(path + '/portal-sharing')).grants.find(grant => grant.status === 'Active')
+  shared.path = '/portal/' + shared.id
+  const portal = shared.path
+  await check(unselectedPortal, 403, 'GET', undefined, customer)
   const receipt = await check(portal, 200, 'GET', undefined, customer)
   const confirmation = {revision:receipt.revision, action:'confirm-risk', riskId:risk.id, statement:'Drivers exported routes again this morning.'}
   await check(portal + '/action', 409, 'POST', confirmation, customer)
@@ -104,7 +146,9 @@ export async function verifiedRiskJourney() {
     await check('/tasks/' + approved.tasks[index].taskId + '/complete', 403, 'POST', completion, csm.cookie)
     assert.match(await accountPage(handler), /Record completion/)
    }
-   await check('/tasks/' + approved.tasks[index].taskId + '/complete', 200, 'POST', completion, handler)
+   if (index === 0) {
+    assert.equal((await form(page, {action:'risk-complete',id:approved.tasks[index].taskId,...completion}, handler)).status, 303)
+   } else await check('/tasks/' + approved.tasks[index].taskId + '/complete', 200, 'POST', completion, handler)
   }
 
   const solved = {observedAt:'2026-10-25', reference:'Zendesk #48213 · solved',openTickets:0,urgentTickets:0}
@@ -163,6 +207,13 @@ export async function verifiedRiskJourney() {
   const confirmations = activity.records.filter(entry => entry.kind === 'customer-risk-confirmation')
   assert.equal(confirmations.length, 1)
   assert.equal(confirmations[0].href, page + '#risk-checklist')
+  const nativeRisk = await app.db.prepare('SELECT * FROM buoy_verified_risks WHERE id=?').bind(risk.id).first()
+  assert.equal(nativeRisk.confirmation_id, confirmations[0].id.slice('portal:'.length))
+  const account = (await check('/state')).accounts.find(account => account.id === accountId)
+  await check(path, 200, 'DELETE', {confirmation:account.name})
+  await check(risks, 404)
+  assert.equal(await app.db.prepare('SELECT id FROM buoy_verified_risks WHERE id=?').bind(risk.id).first(), null)
+  assert.equal(await app.db.prepare('SELECT id FROM buoy_portal_events WHERE id=?').bind(nativeRisk.confirmation_id).first(), null)
  } finally {
   await app.close()
  }
