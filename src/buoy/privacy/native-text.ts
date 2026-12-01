@@ -17,6 +17,7 @@ const stores:Store[]=[
  {kind:'onboarding-project',table:'buoy_onboarding_projects',columns:['document'],jsonColumn:'document',fields:['name'],versioned:true},
  {kind:'proposal-source',table:'buoy_proposals',columns:['snapshot'],jsonColumn:'snapshot',fields:evidenceFields},
  {kind:'account-source',table:'buoy_accounts',columns:['document'],jsonColumn:'document',fields:evidenceFields,accountColumn:'id'},
+ {kind:'support-observation',table:'buoy_support_history',columns:['document'],jsonColumn:'document',fields:['reference']},
 ]
 const held=`EXISTS(SELECT 1 FROM buoy_customer_memberships m WHERE m.account_id=t.account_id AND
  (EXISTS(SELECT 1 FROM buoy_privacy_holds h WHERE h.person_id=m.person_id)
@@ -24,7 +25,7 @@ const held=`EXISTS(SELECT 1 FROM buoy_customer_memberships m WHERE m.account_id=
 const trustHeld=`(${held} OR ${held.replaceAll('t.account_id','t.related_account_id')} OR
  EXISTS(SELECT 1 FROM buoy_customer_people p WHERE p.id IN(json_extract(t.evidence,'$.evidence.claim.personId'),json_extract(t.evidence,'$.evidence.preview.person.id'),json_extract(t.evidence,'$.evidence.preview.previous.person_id')) AND
  (EXISTS(SELECT 1 FROM buoy_privacy_holds h WHERE h.person_id=p.id) OR EXISTS(SELECT 1 FROM buoy_review_hold_dependencies h WHERE h.person_id=p.id))))`
-export const NATIVE_TEXT_SQL=`SELECT json_object(${stores.map(s=>`'${s.kind}',json((SELECT json_group_array(json_object('id',t.id,'accountId',t.${s.accountColumn??'account_id'},'held',${s.table==='buoy_trust_proposals'?trustHeld:held.replaceAll('t.account_id','t.'+(s.accountColumn??'account_id'))},'values',json_object(${s.columns.map(c=>`'${c}',t.${c}`).join(',')}))) FROM (SELECT * FROM ${s.table} ORDER BY id) t))`).join(',')})`
+export const NATIVE_TEXT_SQL=`SELECT json_object(${stores.map(s=>`'${s.kind}',json((SELECT json_group_array(json_object('id',CAST(t.id AS TEXT),'accountId',t.${s.accountColumn??'account_id'},'held',${s.table==='buoy_trust_proposals'?trustHeld:held.replaceAll('t.account_id','t.'+(s.accountColumn??'account_id'))},'values',json_object(${s.columns.map(c=>`'${c}',t.${c}`).join(',')}))) FROM (SELECT * FROM ${s.table} ORDER BY id) t))`).join(',')})`
 interface Row {id:string;accountId:string;held:number;values:Record<string,string|null>}
 export async function nativeText(db:D1Database,key:CryptoKey,redact:(value:string)=>string){
  const image=await db.prepare(NATIVE_TEXT_SQL+' AS snapshot').first<{snapshot:string}>()

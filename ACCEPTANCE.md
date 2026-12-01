@@ -147,8 +147,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Connect a CRM, a billing source, a support source and an inbox in a test workspace, generate one record of each kind, and open the account timeline; every entry appears once, in order, with a working source link, and filters return only the chosen kinds.
 
-**Evidence.** `src/buoy/ui/account.ts`; `src/buoy/core.ts`; `src/buoy/usage/read.ts`; `src/buoy/inapp/`; `tests/usage-journey.mjs`; `tests/inapp-journey.mjs`; `tests/inapp-browser.mjs`; `src/buoy/activity.ts`; `tests/hierarchy-journey.mjs`
-**Gap.** Connected CRM/billing/support/inbox/calendar account/contact timelines, notes with mentions/attachments and the original multi-source acceptance remain unproved. Native source/person/kind filtering includes logged customer meetings and their source links.
+**Evidence.** `src/buoy/ui/account.ts`; `src/buoy/core.ts`; `src/buoy/usage/read.ts`; `src/buoy/inapp/`; `tests/usage-journey.mjs`; `tests/inapp-journey.mjs`; `tests/inapp-browser.mjs`; `src/buoy/activity.ts`; `src/buoy/ui/billing.ts`; `tests/hierarchy-journey.mjs`; `tests/billing-journey.mjs`; `tests/billing-browser.mjs`; `tests/trust-journey.mjs`
+**Gap.** The account timeline includes Stripe test-mode invoices and payments and dated support observations, alongside logged customer meetings, with kind and source filters and retained evidence links. Historical support references participate in reviewed customer redaction. Connected CRM, support, inbox and calendar records, contact timelines, notes with mentions and attachments, and the full multi-source acceptance remain unproved.
 
 #### ACCOUNT-003 — Workspaces, lists and saved views
 
@@ -1012,7 +1012,7 @@ Core · target · **partial** · Cites BASE-DATA-003, BASE-DATA-006, BASE-DATA-0
 **Acceptance.**
 1. Erase a contact with emails, a survey response and usage events, then read the account, reports and audit; nothing names the contact, aggregates stay correct, and the receipt lists Salesforce and Zendesk as external holders.
 
-**Evidence.** `src/buoy/privacy.ts`; `migrations/core/0046_buoy_person_privacy.sql`; `src/buoy/ui/privacy.ts`; `tests/erase-journey.mjs`; `tests/flows.test.mjs`; `tests/privacy-browser.mjs`; `tests/record-browser.mjs`; `src/buoy/privacy/`; `migrations/core/0051_buoy_privacy_requests.sql`; `tests/portable.mjs`; `src/buoy/privacy/native-text.ts`; `migrations/core/0064_buoy_privacy_hold_versions.sql`
+**Evidence.** `src/buoy/privacy.ts`; `migrations/core/0046_buoy_person_privacy.sql`; `src/buoy/ui/privacy.ts`; `tests/erase-journey.mjs`; `tests/trust-journey.mjs`; `tests/flows.test.mjs`; `tests/privacy-browser.mjs`; `tests/record-browser.mjs`; `src/buoy/privacy/`; `migrations/core/0051_buoy_privacy_requests.sql`; `tests/portable.mjs`; `src/buoy/privacy/native-text.ts`; `migrations/core/0064_buoy_privacy_hold_versions.sql`
 **Gap.** Not yet built or proved: reviewed redaction of other retained source snapshots and other free text outside the listed usage and native narrative fields; email and timeline connector records; connected Salesforce and Zendesk discovery and deletion notices; the ROLE-001 scoped privacy role; granular record holds. Later linked versions are captured under whole-customer holds; coverage beyond the tested customer fields and account evidence remains unproved. Recorded external holders remain unverified. Legacy SHA fences are wrapped on first privacy or intake access; archives made before that access can still contain legacy digests. Earlier archives and downloads remain separately owned.
 
 #### API-001 — Public API and webhooks
