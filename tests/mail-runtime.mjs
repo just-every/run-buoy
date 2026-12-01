@@ -25,7 +25,7 @@ export async function authorizeAgentFixture(request, cookie) {
  await response.json()
 }
 
-export async function mailWorker({ root = process.cwd(), bindings = () => ({}), completeSetup = true, secure = true, providerFetch, clock, persistenceDirectory, keepPersistence = false } = {}) {
+export async function mailWorker({ root = process.cwd(), bindings = () => ({}), completeSetup = true, secure = true, providerFetch, webhookReceiver, clock, persistenceDirectory, keepPersistence = false } = {}) {
  const require = createRequire(await realpath(join(root, 'node_modules/wrangler/package.json')))
  const { Miniflare, convertV4MiniflareOptions } = require('miniflare')
  const { unstable_splitSqlQuery: splitSql } = require('wrangler')
@@ -76,6 +76,11 @@ export async function mailWorker({ root = process.cwd(), bindings = () => ({}), 
   }},
   outboundService: async request => {
    outbound.push(request.url)
+   if(webhookReceiver&&new URL(request.url).origin===webhookReceiver)return fetch(request.url,{
+    method:request.method,
+    headers:Object.fromEntries([...request.headers].filter(([name])=>name==='content-type'||name.startsWith('buoy-'))),
+    body:await request.arrayBuffer(),redirect:'manual'
+   })
    if(providerFetch&&['api.stripe.com','api.anthropic.com','api.openai.com'].includes(new URL(request.url).hostname))return providerFetch(request)
    assert.equal(request.url, 'https://api.resend.com/emails')
    mails.push(await request.json())

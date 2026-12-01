@@ -4,6 +4,7 @@ import {reconcileBilling} from './buoy/billing'
 import {runPlaybooks} from './buoy/play/engine'
 import {generateRenewals} from './buoy/renewals'
 import {recalculateScorecards} from './buoy/scorecards'
+import {dispatchHealthWebhooks} from './buoy/integration/webhook-delivery'
 import { scheduledConnections } from './buoy/connectors/sync'
 import { importDoorResponse } from './buoy/imports/door'
 import { agentDoorResponse } from './buoy/door'
@@ -72,6 +73,7 @@ export default withDemo({
     await generateRenewals(env.DB,at)
     await snapshotForecast(env.DB,at)
     await recalculateScorecards(env.DB,at)
+    await dispatchHealthWebhooks(runtimeBindings(env),at)
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env.DB,at)
     await runReminders(runtimeBindings(env), at)

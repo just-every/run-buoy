@@ -28,7 +28,23 @@ const write=(update=false)=>({
  requestBody:{required:true,content:json(update?{...accountSchema,required:[...accountSchema.required,'revision']}:accountSchema)},
  responses:{[update?'200':'201']:{description:'Committed account reference.',content:json({type:'object',required:['id','revision'],properties:{id:{type:'string'},revision:{type:'string'}}})},...errors}
 })
-export const openapi={openapi:'3.1.0',info:{title:'Buoy integration API',version:'1.0.0',description:'Partial current API: scoped account reads and writes. Events, other record kinds, bulk upsert and outbound webhooks are not implemented.'},servers:[{url:'/api/buoy/v1'}],components:{securitySchemes:{IntegrationToken:{type:'http',scheme:'bearer',description:'Owner-issued server token. No browser Origin or Fetch Metadata permitted.'}},schemas:{Account:accountReadSchema,AccountWrite:accountSchema}},paths:{
+const healthReading={type:'object',required:['score','band'],additionalProperties:false,properties:{
+ score:{type:['number','null'],minimum:0,maximum:100},band:{enum:['at-risk','watch','healthy','unknown']}
+}}
+const healthChanged={type:'object',required:['id','type','occurredAt','accountId','previous','current'],additionalProperties:false,properties:{
+ id:{type:'string',pattern:'^[a-f0-9]{32}$'},type:{const:'health.changed'},occurredAt:{type:'string',format:'date-time'},
+ accountId:{type:'string'},previous:healthReading,current:healthReading
+}}
+export const openapi={openapi:'3.1.0',info:{title:'Buoy integration API',version:'1.0.0',description:'Scoped account reads and writes and outbound health-change webhooks. API-001 remains partial.'},servers:[{url:'/api/buoy/v1'}],components:{securitySchemes:{IntegrationToken:{type:'http',scheme:'bearer',description:'Owner-issued server token. No browser Origin or Fetch Metadata permitted.'}},schemas:{Account:accountReadSchema,AccountWrite:accountSchema,HealthChanged:healthChanged}},paths:{
  '/accounts':{get:{security:[{IntegrationToken:[]}],description:'Requires accounts.read. Only granted accounts are included; an all-accounts grant includes future accounts, ordered lexically by ID.',parameters:[{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:100,default:50}},{name:'after',in:'query',schema:{type:'string'}}],responses:{'200':{description:'Page of scoped accounts.',content:json({type:'object',properties:{items:{type:'array',items:accountReadSchema},next:{type:['string','null']}}})},...errors}},post:write()},
  '/accounts/{id}':{get:{security:[{IntegrationToken:[]}],parameters:[{name:'id',in:'path',required:true,schema:{type:'string'}}],description:'Requires accounts.read and an explicit account ID grant or an all-accounts grant.',responses:{'200':{description:'Current account snapshot.',content:json(accountReadSchema)},...errors}},put:write(true)}
-}}
+},webhooks:{'health.changed':{post:{
+ description:'Configure an endpoint as the owner in Audit. A published score or band change for a selected account is POSTed on the hourly schedule. Retries use the same event ID and body.',
+ parameters:[
+  {name:'Buoy-Event-Id',in:'header',required:true,description:'Stable event ID for receiver deduplication.',schema:{type:'string'}},
+  {name:'Buoy-Timestamp',in:'header',required:true,description:'Unix seconds at signing time.',schema:{type:'string',pattern:'^[0-9]+$'}},
+  {name:'Buoy-Signature',in:'header',required:true,description:'v1= followed by lowercase HMAC-SHA256 hex of timestamp + "." + event ID + "." + raw request body.',schema:{type:'string',pattern:'^v1=[a-f0-9]{64}$'}}
+ ],
+ requestBody:{required:true,content:json({$ref:'#/components/schemas/HealthChanged'})},
+ responses:{'2XX':{description:'Delivery accepted.'},default:{description:'Unsuccessful delivery. Buoy retries up to three times.'}}
+}}}}
