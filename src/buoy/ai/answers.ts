@@ -2,7 +2,9 @@ import type {Bindings} from '../../auth.server'
 import {insist,object,stmt,text,type Actor,now} from '../core'
 import {state} from '../accounts'
 import {projectState,roleAccess,roleFence,scopeFence,scopeImage} from '../roles'
+import {sourceFact} from './facts'
 import {provider,settings} from './index'
+import {renewalSponsorEvidence} from './renewal-sponsors'
 
 interface Fact {accountId:string;accountName:string;field:string;revision:string;value:unknown;quote:string;citation:string}
 async function sources(env:Bindings,actor:Actor,accountId?:string){
@@ -17,14 +19,16 @@ async function sources(env:Bindings,actor:Actor,accountId?:string){
   if(config.classes.includes('tickets')&&!access.restricted&&a.support)values.support=a.support
   // Restricted health is already a band-only projection. It never includes
   // hidden explanations, exact commercial fields or unrelated customer data.
-  for(const [field,value]of Object.entries(values)){
-   const quote=JSON.stringify(value),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(quote)))].map(n=>n.toString(16).padStart(2,'0')).join(''),revision=String(account.revision)+':'+digest
-   facts.push({accountId:account.id,accountName:account.name,field,revision,value,quote,citation:'/api/buoy/ai/evidence/'+encodeURIComponent(account.id)+'/'+field+'?revision='+encodeURIComponent(revision)})
-  }
+  for(const [field,value]of Object.entries(values))facts.push(await sourceFact(account,field,value))
  }
  return {facts,config,fences:[roleFence(db,actor,access),scopeFence(db,image)]}
 }
 export async function evidence(env:Bindings,actor:Actor,accountId:string,field:string,revision?:string){
+ if(field==='stakeholders'){
+  const config=await settings(env.DB)
+  insist(config.enabled,'AI is off.',403)
+  return renewalSponsorEvidence(env.DB,actor,config.revision,accountId,revision)
+ }
  const {facts,fences}=await sources(env,actor,accountId),fact=facts.find(f=>f.field===field)
  insist(fact,'Supporting record unavailable under current authority.',404)
  insist(revision===fact.revision,'Supporting record changed. Ask again for current evidence.',409)

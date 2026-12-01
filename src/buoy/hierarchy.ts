@@ -8,6 +8,13 @@ import {revenueState} from './revenue'
 import {state} from './accounts'
 
 export const STAKEHOLDER_ROLES=['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user']
+export type StakeholderSponsorStatus = 'sponsored' | 'missing' | 'unavailable'
+// Keep customer stakeholder evidence separate from the installation's staff assignments.
+// Stakeholder roles reference current account memberships and cascade when those disappear.
+export const STAKEHOLDER_SPONSOR_SQL = `CASE
+ WHEN EXISTS(SELECT 1 FROM buoy_stakeholder_roles WHERE account_id=a.id AND role='executive-sponsor') THEN 'sponsored'
+ WHEN EXISTS(SELECT 1 FROM buoy_stakeholder_roles WHERE account_id=a.id) THEN 'missing'
+ ELSE 'unavailable' END`
 export const HIERARCHY_SQL=`SELECT json_object(
  'links',json((SELECT json_group_array(json_object('accountId',account_id,'parentId',parent_id,'kind',kind)) FROM(SELECT * FROM buoy_account_hierarchy ORDER BY account_id))),
  'staff',json((SELECT json_group_array(json_object('accountId',account_id,'accountExecutiveId',account_executive_id,'executiveSponsorId',executive_sponsor_id,'supportOwnerId',support_owner_id)) FROM(SELECT * FROM buoy_account_staff ORDER BY account_id))),

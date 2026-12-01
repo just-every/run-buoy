@@ -1156,8 +1156,9 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-AGENT-003 · Rules D-3
 
 **Acceptance.**
 1. Ask five scripted questions over a seeded portfolio as a CSM and as a read-only user; every claim has a working citation, missing data is named, and the read-only user's answer excludes out-of-scope accounts.
+2. Ask which renewals next quarter have no executive sponsor. The built-in answer uses native renewal dates and customer stakeholder roles for the next UTC calendar quarter, cites both records within the staff member's account scope, and lists accounts without recorded stakeholder roles under unavailable evidence.
 
-**Evidence.** `tests/flows.test.mjs`; `tests/ai-journey.mjs`; `tests/ai-browser.mjs`; `tests/ai-question-browser.mjs`
+**Evidence.** `tests/flows.test.mjs`; `tests/ai-journey.mjs`; `tests/ai-browser.mjs`; `tests/ai-question-browser.mjs`; `tests/ai-renewal-sponsors.mjs`
 **Gap.** None.
 
 #### AI-002 — Conversation and meeting summaries with proposed work
