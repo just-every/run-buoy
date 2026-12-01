@@ -6,6 +6,8 @@ import {authority,guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor
 import {PLAN_SQL,planProjection,type PlanRow} from '../plans/model'
 import {inputImage} from '../scorecards/inputs'
 import {recalculateScorecards} from '../scorecards'
+import {portalRisks} from '../risk-evidence'
+import {confirmRisk} from '../work'
 
 // Every read and atomic write uses the same live authority predicate.
 const LIVE=`g.revoked_at IS NULL AND g.expires_at>? AND p.revision=g.plan_revision
@@ -28,8 +30,9 @@ export async function portalState(db:D1Database,actor:Actor,grantId:string){
  const image=await inputImage(db,new Date()),values=image.accounts.find(a=>a.accountId===row.account_id)!.inputs.values,projected=planProjection(plan,values)
  const tasks=(await stmt(db,'SELECT id,title,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id',row.account_id,row.task_ids).all<{id:string;title:string;completedAt:string|null}>()).results
  const comments=(await stmt(db,"SELECT id,body,recorded_at AS recordedAt FROM buoy_portal_events WHERE plan_id=? AND kind='comment' ORDER BY recorded_at,id",row.plan_id).all<{id:string;body:string;recordedAt:string}>()).results
+ const risks = await portalRisks(db, row.account_id, row.plan_id, now())
  await db.batch([fence(),stmt(db,'DELETE FROM buoy_assertions')])
- return {id:row.id,revision:row.revision,accountId:row.account_id,planId:row.plan_id,planRevision:row.plan_revision,name:projected.name,objectives:projected.objectives.map(o=>({id:o.id,title:o.title,kind:o.kind,dueOn:o.dueOn,status:o.status})),milestones:(projected.milestones??[]).map(m=>({id:m.id,title:m.title,objectiveId:m.objectiveId})),tasks,comments}
+ return {risks,id:row.id,revision:row.revision,accountId:row.account_id,planId:row.plan_id,planRevision:row.plan_revision,name:projected.name,objectives:projected.objectives.map(o=>({id:o.id,title:o.title,kind:o.kind,dueOn:o.dueOn,status:o.status})),milestones:(projected.milestones??[]).map(m=>({id:m.id,title:m.title,objectiveId:m.objectiveId})),tasks,comments}
 }
 export async function sharingState(db:D1Database,actor:Actor,accountId:string){
  requirePerson(actor,true)
@@ -73,6 +76,7 @@ portalApi.get('/api/buoy/portal/:id',async c=>c.json(await portalState(c.env.DB,
 portalApi.post('/api/buoy/portal/:id/action',async c=>{
  const actor=c.get('actor'),db=c.env.DB,{row,fence}=await grant(db,actor,c.req.param('id')),input=await jsonBody(c.req.raw)
  insist(input.revision===row.revision,'Access changed. Reload before continuing.',409)
+ if(input.action==='confirm-risk')return c.json(await confirmRisk(db,actor,row,fence,input),201)
  const stamp=now(),eventId=id(),statements:D1PreparedStatement[]=[fence()]
  let kind:string,body:string
  if(input.action==='confirm'){

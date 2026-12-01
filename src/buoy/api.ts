@@ -50,9 +50,10 @@ import { outcomeState, outcomeReport, outcomeCsv } from './outcomes/report'
 import { Hono } from 'hono'
 import type { Bindings } from '../auth.server'
 import { actorFor, jsonBody, mintAgent } from './access'
-import { guard, Problem, insist, text, date, object, requirePerson, stmt, type Actor } from './core'
+import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
-import { prepare, approve, completeTask } from './work'
+import { prepare, approve, completeTask, openRisk, approveRiskRemedy } from './work'
+import { riskChecklist } from './risk-evidence'
 import { recordSentiment, healthOn, today } from './sentiment'
 import { setStaleness, setTaskTiming } from './settings'
 import { assignAccount, setManager, setAway, tasksOn } from './tasks'
@@ -98,6 +99,12 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
  const profile=await roleAccess(c.env.DB,actor)
  if(profile.restricted){
+  if((['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/risks$/.test(c.req.path))||
+   (c.req.method==='POST'&&/^\/api\/buoy\/(?:accounts\/[^/]+\/risks\/[^/]+\/approve|tasks\/[^/]+\/complete)$/.test(c.req.path))){
+   await next()
+   if(c.req.method==='POST'&&c.res.ok)await refreshAccountConsumers(c.env,actor)
+   return
+  }
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -214,6 +221,16 @@ buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB,
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/sentiment', async c => c.json(await recordSentiment(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
 buoyApi.get('/api/buoy/accounts/:id/activity',async c=>c.json(await accountActivity(c.env.DB,c.get('actor'),c.req.param('id'),new URL(c.req.url).searchParams)))
+buoyApi.get('/api/buoy/accounts/:id/risks', async c => {
+ const actor = c.get('actor'), db = c.env.DB
+ insist(actor.kind === 'person', 'A staff session is required.', 403)
+ return c.json(await riskChecklist(db, actor, c.req.param('id'), now()))
+})
+buoyApi.post('/api/buoy/accounts/:id/risks', async c => c.json(await openRisk(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
+buoyApi.post('/api/buoy/accounts/:id/risks/:riskId/approve', async c => {
+ await jsonBody(c.req.raw)
+ return c.json(await approveRiskRemedy(c.env.DB, c.get('actor'), c.req.param('id'), c.req.param('riskId')))
+})
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.
