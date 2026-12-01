@@ -3,7 +3,8 @@
 The owner creates an installation archive from the checkout’s command line.
 Download a Workspace CSV when you need current rows for a spreadsheet. Use an
 installation archive when you need to restore records, their history and
-configuration. [Export current rows from a saved view](https://github.com/just-every/run-buoy/blob/main/docs/fields.md#list-search-and-export-values).
+configuration. Use the reviewed **Move in** screen for supported JSON source
+formats. [Export current rows from a saved view](https://github.com/just-every/run-buoy/blob/main/docs/fields.md#list-search-and-export-values).
 
 ## Save the adapted installation
 
@@ -40,7 +41,9 @@ credentials are excluded. Establish the new owner and recreate the invitations,
 roles, provider settings and credentials the restored installation needs.
 Historical labels record prior actions. Workspace views still refer to their
 original creators. A fresh owner can read shared views and can recreate the
-personal or shared definitions they need to manage.
+personal or shared definitions they need to manage. Before export, keep a
+private copy of the filters, columns and sort order of any personal view
+you plan to recreate.
 
 ## Restore into an empty checkout
 

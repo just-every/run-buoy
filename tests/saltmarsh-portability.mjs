@@ -47,8 +47,8 @@ async function csv(id){
  return Buffer.from(await response.arrayBuffer())
 }
 const segmentState=async id=>(await call('/segments')).segments.find(s=>s.id===id)
-const history=async()=> (await call('/fields')).history.filter(h=>h.key===field.key)
-const subject='Warehouse program register'
+const history=async()=>(await call('/fields')).history.filter(h=>h.key===field.key)
+const fieldSource='Warehouse program register'
 try{
  const source=await checkout('source'),destination=await checkout('restored')
  app=await start(source)
@@ -59,7 +59,7 @@ try{
  for(const [id,name,program] of partners){
   await call('/accounts','POST',{id,name,renewalDate:renews,noticeDays:30,renewalEvidence:'Confirmed seasonal agreement',billing:null,support:null})
   const {revision}=(await call('/state')).accounts.find(account=>account.id===id)
-  await call('/accounts/'+id+'/fields','PUT',{revision,values:{[field.key]:program},source:subject})
+  await call('/accounts/'+id+'/fields','PUT',{revision,values:{[field.key]:program},source:fieldSource})
  }
  const current=await segmentState(segment.id)
  assert.deepEqual(current.members.map(member=>member.accountId),['pine-narrows'])
@@ -77,9 +77,11 @@ try{
  assert.equal(tasks.length,1)
  const fieldHistory=await history()
  assert.equal(fieldHistory.length,2)
- assert.ok(fieldHistory.every(entry=>entry.source===subject))
+ assert.ok(fieldHistory.every(entry=>entry.source===fieldSource))
  const {id}=await call('/workspace/views','POST',{view})
  const sourceCsv=await csv(id)
+ const shared=await call('/workspace/views','POST',{view:{...view,name:'Shared partner fulfillment roster',shared:true}})
+ const sharedDefinition=(await call('/workspace?view='+shared.id)).selected
  const expectedCsv=[
   '"Record ID","Record name","custom.fulfillment_program","renewalDate"',
   ...partners.toReversed().map(([id,name,program])=>`"${id}","${name}","${program}","${renews}"`),
@@ -96,10 +98,13 @@ try{
  app=await start(destination)
  assert.equal((await request('/state','GET',undefined,sourceOwner)).status,401)
  assert.deepEqual(await history(),fieldHistory)
+ assert.deepEqual((await call('/fields')).definitions.find(definition=>definition.key===field.key),field)
  assert.deepEqual((await segmentState(segment.id)).history,current.history)
  assert.deepEqual((await call('/state')).tasks.filter(task=>task.proposalId===proposalId),tasks)
  assert.deepEqual((await call(searchPath)).results.filter(x=>x.kind==='account').map(x=>x.id),['pine-narrows'])
  assert.equal((await request('/workspace/views/'+id+'/export.csv')).status,404)
+ assert.deepEqual((await call('/workspace?view='+shared.id)).selected,sharedDefinition)
+ assert.deepEqual(await csv(shared.id),sourceCsv)
  const recreated=await call('/workspace/views','POST',{view})
  assert.deepEqual(await csv(recreated.id),sourceCsv)
  console.log('Saltmarsh archive round trip passed: exact field history, segment entry, approved task and recreated view CSV under a fresh owner.')

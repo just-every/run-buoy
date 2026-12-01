@@ -20,8 +20,7 @@ rer dev
 Open the private local sign-in link printed by RER and confirm **Finish setup**.
 The Lobby at `/`, sign-in and signed-in pages use the pine-green accent and
 Saltmarsh name. The signed-in footer, also used in customer shared plans,
-describes the supply agreements and Maine warehouse. The Lobby describes
-Saltmarsh’s seasonal supply agreements and warehouse follow-up.
+describes the supply agreements and Maine warehouse.
 
 ## Record a fulfillment program and prepare warehouse reviews
 

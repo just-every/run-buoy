@@ -110,7 +110,9 @@ export async function workspaceJourney(){
   data=await api('/workspace?view='+saved.id,'GET',undefined,{cookie:people.a.cookie});assert.equal((await request('/workspace/views/'+saved.id,'DELETE',{revision:data.selected.revision},{cookie:people.b.cookie})).status,409);await api('/workspace/views/'+saved.id,'DELETE',{revision:data.selected.revision},{cookie:people.a.cookie});assert.equal((await request('/workspace?view='+saved.id,'GET',undefined,{cookie:people.a.cookie})).status,404)
   assert.equal((await request('/workspace','GET',undefined,{cookie:undefined})).status,401)
   assert.equal((await request('/workspace/views','POST',{view},{headers:{origin:'https://foreign.invalid'}})).status,403)
-  const agent=await api('/agent-tokens','POST',{label:'Workspace authority probe'});assert.equal((await request('/workspace','GET',undefined,{cookie:undefined,token:agent.token})).status,403);await api('/agent-tokens/'+agent.id,'DELETE')
+  const agent=await api('/agent-tokens','POST',{label:'Workspace authority probe'});assert.equal((await request('/workspace','GET',undefined,{cookie:undefined,token:agent.token})).status,403)
+  assert.equal((await request(exportPath,'GET',undefined,{token:agent.token})).status,403,'A bearer grant cannot use the owner session to download')
+  await api('/agent-tokens/'+agent.id,'DELETE')
   console.log('ACCOUNT-003 live account/user filters, columns and sorting, private/shared definitions, target CSM/manager home, reviewed atomic/replayed assignment/enrollment/segment operations and scoped privacy custody passed; calendar meetings remain unavailable.')
  }finally{await app.close()}
 }

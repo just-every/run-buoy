@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "710156ebffad37c58428ec7757c55b00b9846841b6db5ffc4ab4a7685bbfb618",
+      "sha256": "253db2d88367a924307674701ec8528dc7b36f74a0cbb4a268bdbbffd40d1311",
       "executable": false
     },
     "docs/books.md": {
@@ -300,7 +300,7 @@
       "executable": false
     },
     "examples/saltmarsh-outdoor-co/customization.json": {
-      "sha256": "dd7f85eb554bfa9d09b897bf41a0c223c27850b01d3e9673787274d6955eeada",
+      "sha256": "5719e0112047e712ff7d1bdf303093ffe42d74d00206c0d71607bf0cc8ae046c",
       "executable": false
     },
     "examples/saltmarsh-outdoor-co/fulfillment-program.json": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "examples/saltmarsh-outdoor-co/README.md": {
-      "sha256": "5313c29d5463e380838e0b1f2a33017fde1b3ecdf2a2de6e7e35ee2f7a7b0c95",
+      "sha256": "8f2a020c148c41f0b47ada63c2c6aca1dd4130f8dfa8da7fc77112e04677b499",
       "executable": false
     },
     "examples/saltmarsh-outdoor-co/warehouse-review.json": {
@@ -708,7 +708,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "709455c6f4634755054ec358b1eff6ff1c0de46e03dd78cc7354b5ea6fa8ed1b",
+      "sha256": "650b5d1458f6b480cea24f7e57f50972f5e76416228e6e0ea2b1a79089bcd3e4",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -792,7 +792,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "0c7463bb0cdfc28d2fa500188f47b4d674550133dd8a07740098d902bd67e612",
+      "sha256": "c4240b8c70c7910d74fe1fe4b547bf2a70b36d56cac89b9f7bfb00b49475da9d",
       "executable": false
     },
     "public/fonts/inter/inter-latin-ext-opsz-normal.woff2": {
@@ -1988,7 +1988,7 @@
       "executable": false
     },
     "src/buoy/customization.json": {
-      "sha256": "72c485a906af32329e329b51ac4faa0b3354064e8a29fc6ee3ff564870742d91",
+      "sha256": "7020b5250006af4dd0b9156bf32d4d24cc1cf2661adbbde188f1a5572fe5ca0b",
       "executable": false
     },
     "src/buoy/data-trust.ts": {
@@ -2892,7 +2892,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "cb2443fc18c43518ef8c6f21a868b9267c4d8a5d619b9217de0903d9b8edf744",
+      "sha256": "2c6472908a7567ec6b9cad94513c9fd0ff00e9e0e591b056c472e4f39c41f5a5",
       "executable": false
     },
     "src/mail.server.d.mts": {
@@ -5632,7 +5632,7 @@
       "executable": false
     },
     "tests/saltmarsh-portability.mjs": {
-      "sha256": "03717b04a2b5f51aa2a668aced1c11ed03c1ee2c86f86ed4397c6a1d6bf9c409",
+      "sha256": "737f512d50b0ec097e254a34127f886437de25fb0b04059ed748d68d401eb45a",
       "executable": false
     },
     "tests/scale-journey.mjs": {
@@ -5732,7 +5732,7 @@
       "executable": false
     },
     "tests/workspace-journey.mjs": {
-      "sha256": "bf7b41be98f736d7dc488d86c94941e39838e28ed68a68dd9156dbccc8d57809",
+      "sha256": "056f010cd46749fbc08be796713adf93abec09657e71a9b32fbc3434e7408764",
       "executable": false
     },
     "tsconfig.json": {

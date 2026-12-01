@@ -6,9 +6,9 @@ the [local operations guide](RUN-LOCALLY.md) to set up a real owner.
 ## Adapt an existing Buoy checkout
 
 Choose the edition name and accent in `src/branding.json` before first setup.
-Edit the Lobby purpose, tagline and installed footer in
-`src/buoy/customization.json`. Both files belong with the edition source.
-In the purpose and footer, `{deployment}` inserts the configured name.
+Edit the installed footer in `src/buoy/customization.json`. Both files
+belong with the edition source. In the footer, `{deployment}` inserts the
+configured name.
 The Saltmarsh example shows working values and uses the native Fields,
 Segments and Workspace screens to configure its accounts and workflow.
 
