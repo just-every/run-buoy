@@ -34,7 +34,7 @@ rer dev
 
 `rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private `RER_OPEN` link on the computer running Buoy, confirm the owner at **Finish setup**, then select **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the link private. A first run can take a few minutes. See [runtime download recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download) if it fails to acquire Node or pnpm.
 
-To choose your own owner mailbox instead, run `npx -y @runeditrun/rer install just-every/run-buoy`, then `rer setup --owner-email you@example.com` and `rer dev` from the checkout. For ordinary email-link sign-in, stop with `rer dev --stop`, start with `rer dev --login`, and follow the local outbox link printed by RER. Request your saved owner email at `/signin`, open its latest message in that outbox and confirm the sign-in. Local mail never leaves the computer.
+To choose your own owner mailbox on a fresh checkout, run `rer install`, `rer setup --owner-email you@example.com`, then `rer dev`. Local sign-in uses the private `RER_OPEN` link or `rer dev --as PERSONA`. Buoy's local runtime suppresses email delivery.
 
 Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private settings are in `.dev.vars`. Neither belongs in Git. Do not run build, backup or restore while serving.
 
@@ -92,6 +92,8 @@ rer deploy
 The dry run builds and validates without provider calls. Real deploy provisions the declared resources, applies migrations, uploads secrets and checks health. Follow its owner-claim instructions, then sign in using your real mail provider. This repository's tests establish local behavior; they do not prove your provider configuration or hosted delivery. Build and deploy never run tests. See [the command contract](SEED-COMMAND-CONTRACT.md) and `rer describe` for effects.
 
 ## Development
+
+See [Adapt Buoy](ONBOARDING.md#adapt-buoy) for branding, account fields and workflow settings. The [Kettle & Crumb example](examples/kettle-and-crumb/README.md) applies them to an Auckland wholesale bakery.
 
 Package mode pins `@runeditrun/rer` in [package.json](package.json). The separately installed CLI selects this checkout's pin. [SOURCES.md](SOURCES.md) identifies the Base and sibling source. The app uses Base authentication, theme, document frames, import-kit and portability. Account work uses server-rendered forms, and the shared import door uses its same-origin file uploader.
 

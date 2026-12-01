@@ -55,7 +55,7 @@ rotate secrets. It performs the real build and local migrations, prepares the
 first owner through operator-auth.
 The temporary local Worker stops before setup exits. Local tooling proves
 installation ownership using the session secret, without sending mail.
-Development sign-in mail goes to the local outbox.
+Development and demo mail is suppressed. Use the private `RER_OPEN` link for local sign-in.
 
 The shared adapter lifecycle captures declared child commands, redacts
 credential values from output and private logs, stops owned descendants on
@@ -84,3 +84,32 @@ For command flags, reset inventory, transfer exclusions, account credentials,
 managed foreground server lifecycle, and verification boundaries, follow
 `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md`. Local checks do not prove
 provider delivery or hosted acceptance.
+
+## Adapt Buoy
+
+1. **Brand the installed app.** Set `name` and `primaryColor` (`#rrggbb`) in
+   `src/branding.json` before `rer dev`. These are also the defaults for `APP_NAME`
+   and `PRIMARY_COLOR` in `rer setup`, which writes the file when applying those
+   answers. The installed lobby, sign-in, setup and signed-in app use that name
+   and accent. Set `purpose`, `tagline` and `footer` in
+   `src/buoy/customization.json` for the product description and signed-in footer.
+   `{deployment}` interpolates the application name in the purpose and footer.
+   The public run site has additional Buoy-specific landing copy and guides in
+   `src/site/` and `docs/`. The mark is in `public/brand/`.
+2. **Add an account category.** As owner or admin, choose **Fields → Create
+   a field**, give the field a stable key, choose **Picklist**, and enter
+   one option per line. Set `accountPicklist` in `src/buoy/customization.json` to
+   the same key and restart `rer dev` if needed. **Create account** now includes
+   the optional choice, and the Accounts runway shows the saved value beside the
+   account name. Edit an existing value from **Fields**. An empty config key
+   leaves the runway and create form in their default layout. The field must be
+   defined in each installation. See [field use and exports](docs/fields.md#use-a-picklist-on-accounts).
+3. **Use native settings for workflow changes.** In **Accounts → Evidence
+   freshness**, owners and admins can change how many days billing and support
+   observations count as current. **Accounts → Task reminders and cover**
+   controls reminder lead time, escalation and the installation time zone.
+   These settings live in the installation and travel in `.rer` archives.
+
+Finish owner setup at `/setup` and verify the resulting journey from **Accounts**.
+Keep reusable example JSON and installation steps together, as in
+[Kettle & Crumb](examples/kettle-and-crumb/README.md).

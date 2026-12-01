@@ -11,6 +11,9 @@ import { latestSentiments, today } from './sentiment'
 import { staleness, taskTiming } from './settings'
 import { TASK_COLUMNS, people, taskToday } from './tasks'
 import { notifications } from './reminders'
+import { prepareInitialValues } from './fields'
+import type { Definition } from './fields/model'
+import customization from './customization.json'
 
 export async function account(db: D1Database, accountId: string) {
  const row = await stmt(db, 'SELECT * FROM buoy_accounts WHERE id=?', accountId).first<{id: string; document: string; revision: string; created_at: string}>()
@@ -19,23 +22,44 @@ export async function account(db: D1Database, accountId: string) {
 }
 export async function saveAccount(db: D1Database, actor: Actor, input: Record<string, unknown>, accountId?: string) {
  requirePerson(actor)
- const value = parseAccounts({accounts: [{...input, id: accountId ?? input.id ?? id(), revision: undefined}].map(({revision: _revision, ...rest}) => rest)})[0]
+ const {revision, customFields, ...native} = input
+ insist(accountId === undefined || customFields === undefined, 'Edit custom values through the account fields endpoint.')
+ const value = parseAccounts({accounts: [{...native, id: accountId ?? input.id ?? id()}]})[0]
  const statements: D1PreparedStatement[] = []
  if (accountId) {
   const prior = await account(db, accountId)
   if(prior.migrationHealth)value.migrationHealth=prior.migrationHealth
   if(prior.migrationJourneys)value.migrationJourneys=prior.migrationJourneys
-  insist(input.revision === prior.revision, 'Account changed. Reload before saving.', 409)
+  insist(revision === prior.revision, 'Account changed. Reload before saving.', 409)
   statements.push(guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, prior.revision),
    stmt(db, 'UPDATE buoy_accounts SET document=?,revision=? WHERE id=?', canonicalJson(value), id(), accountId))
  } else {
   const tombstone = notErasedSql(value.id)
-  statements.push(guard(db, tombstone.sql, ...(tombstone.params ?? [])), guard(db, '(SELECT count(*) FROM buoy_accounts)<500'),
-   stmt(db, 'INSERT INTO buoy_accounts(id,document,revision,created_at) VALUES(?,?,?,?)', value.id, canonicalJson(value), id(), now()))
+  const document = canonicalJson(value), initialRevision = id()
+  const fields = customFields === undefined ? null : await prepareInitialValues(db, actor, {id: value.id, name: value.name, revision: initialRevision, document}, customFields)
+  statements.push(guard(db, tombstone.sql, ...(tombstone.params ?? [])), guard(db, '(SELECT count(*) FROM buoy_accounts)<500'))
+  if (fields) statements.push(fields.fence)
+  statements.push(stmt(db, 'INSERT INTO buoy_accounts(id,document,revision,created_at) VALUES(?,?,?,?)', value.id, document, initialRevision, now()))
+  if (fields) statements.push(...fields.statements)
  }
  await commit(db, actor, value.id, accountId ? 'account.updated' : 'account.created', statements, true)
  return account(db, value.id)
 }
+
+async function accountPicklist(db: D1Database) {
+ const key = customization.accountPicklist
+ if (!key) return undefined
+ const [definitions, current] = await db.batch<Record<string, unknown>>([
+  stmt(db, "SELECT document FROM buoy_fields WHERE key=? AND json_extract(document,'$.type')='picklist'", key),
+  stmt(db, "SELECT account_id, f.value AS value FROM buoy_field_results, json_each(document) f WHERE f.key=? AND f.type='text'", key),
+ ])
+ const row = definitions.results[0]
+ if (!row) return undefined
+ const definition = JSON.parse(String(row.document)) as Definition
+ return {key, label: definition.label, options: definition.options ?? [],
+  values: Object.fromEntries(current.results.map(row => [String(row.account_id), String(row.value)]))}
+}
+
 export async function state(db: D1Database, actor: Actor) {
  const taskDay = await taskToday(db)
  const result = await db.batch<Record<string, unknown>>([
@@ -50,6 +74,7 @@ export async function state(db: D1Database, actor: Actor) {
  const notes=await trustNotes(db)
  const sentiments = await latestSentiments(db), limits = await staleness(db), on = today(), adoption = await consumerMeasurements(db,on), scores=await currentScores(db), stripe=new Map((await stripeEvidence(db)).map(r=>[r.accountId,r]))
  return {operator: {id: actor.id, displayName: actor.displayName, role: actor.role}, settings: {staleness: limits, tasks: await taskTiming(db)},
+  accountPicklist: await accountPicklist(db),
   people: await people(db), notifications: await notifications(db, actor),
   accounts: result[0].results.map(row => {const a = JSON.parse(String(row.document)) as Account; const judged = sentiments.get(a.id) ?? null; return {...a, tier:classifications.find(c=>c.account_id===a.id)?.tier??null,stage:classifications.find(c=>c.account_id===a.id)?.stage??null,segments:memberships.filter(m=>m.accountId===a.id).map(m=>({id:m.id,name:JSON.parse(m.document).name,enteredAt:m.enteredAt})), revision: row.revision, ownerId: row.ownerId ?? null, handovers: handovers.filter(h=>h.accountId===a.id), health: (()=>{const result=health(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications);return {...result,reasons:[...result.reasons,...notes.get(a.id)??[]]}})(), outlook: outlook(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications), stripeBilling:stripe.get(a.id)??null, noticeDate: noticeDate(a)}}),
   proposals: result[1].results.map(row => ({...row, payload: JSON.parse(String(row.payload)), snapshot: JSON.parse(String(row.snapshot))})),
