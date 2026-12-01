@@ -4791,7 +4791,21 @@
         "modules/import-kit/tests/stream-review-integrity.test.ts",
         "modules/import-kit/tests/zendesk.test.ts",
         "modules/import-kit/tests/zendesk/native.test.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/door/raw.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/planning.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/door/raw.ts": {
+          "sha256": "da25bf3b8d15ed429b1ca8b3bfd9f98668d546811e0f692a2cc95750871991ed",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/planning.ts": {
+          "sha256": "fcc7741fe0b0db6c54f85068135aa484e170ef12d742a2bfc96c8105ca68c47a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/mail",

@@ -137,6 +137,27 @@ test('Planhat Company workbook reviews, preserves exact bytes and replays in iso
   assert.deepEqual(await accounts(app), before)
   assert.equal((await accounts(other)).length, otherBefore.length + expected.length)
   assert.equal((await otherDoor.json('reconcile', { planId: otherPlan.planId })).ok, true)
+
+  const corrected = editPart(workbook, 'xl/sharedStrings.xml', xml => xml.replace('4/5/2027', '2027-04-05'))
+  const catchupResponse = await planWorkbook(otherDoor, corrected, true)
+  assert.equal(catchupResponse.status, 200)
+  const catchup = await catchupResponse.json()
+  assert.equal(catchup.summary.created, 1)
+  await otherDoor.apply(catchup)
+  const correctedId = targetId(planhatId(3))
+  const correctedAccount = (await accounts(other)).find(account => account.id === correctedId)
+  assert.equal(correctedAccount.renewalDate, '2027-04-05')
+  const erased = await other.request('/api/buoy/accounts/' + correctedId, {
+    method: 'DELETE', cookie: other.cookie, body: { confirmation: correctedAccount.name },
+  })
+  assert.equal(erased.status, 200)
+  assert.equal((await otherDoor.send('reconcile', { planId: otherPlan.planId })).status, 410,
+    'Erasure withdraws the earlier workbook that contained the rejected row')
+  const invalidReplay = editPart(workbook, 'xl/sharedStrings.xml', xml => xml.replace('North Pier Systems', 'North Pier Systems updated'))
+  const replayAfterErasure = await planWorkbook(otherDoor, invalidReplay)
+  assert.equal(replayAfterErasure.status, 409)
+  assert.equal((await replayAfterErasure.json()).error, 'source_erased')
+  assert.deepEqual(await accounts(app), before)
 })
 
 test('Planhat refuses credential-bearing worksheets and bounds sparse sheet coordinates', async t => {
@@ -154,5 +175,6 @@ test('Planhat refuses credential-bearing worksheets and bounds sparse sheet coor
   const invalid = await planWorkbook(door, sparseSheet)
   assert.equal(invalid.status, 422)
   assert.equal((await invalid.json()).error, 'source_raw_reader_failed')
+  assert.equal((await app.db.prepare('SELECT COUNT(*) AS count FROM ik_door_chunks').first()).count, 0)
   assert.deepEqual(await accounts(app), before)
 })

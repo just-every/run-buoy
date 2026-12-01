@@ -55,7 +55,7 @@ export async function importDoorResponse(request: Request, original: Bindings): 
    const operator = {...runtime, installationId:DOOR_KEY, appOrigin:env.AUTH_ORIGIN, ownerEmail:env.OWNER_EMAIL, authorize:(req:Request) => importOwner(req,env)}
    if (selected === 'planhat') {
     const { planhatSource } = await import('../migrate/planhat-workbook')
-    return createImportOperatorHandler({...operator,...planhatSource})(request)
+    return createImportOperatorHandler({...operator,...planhatSource(env.DB)})(request)
    }
    const source = selected ? {format:'json' as const,namespace:migrationNamespace(selected),parse:(value:Json)=>parseMigration(value,selected),mapping:migrationMapping,limits:{maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}} : accountSnapshot
    return createImportOperatorHandler({...operator,...source})(request)

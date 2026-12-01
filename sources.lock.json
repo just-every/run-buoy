@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "147c122e5ef7fb4da730b5466f4dd6bf958f386d01b0691698ef964b0353a125",
+      "sha256": "f038e53eeb1d7e60100851cdbe5d18e9bc2eb149367d6f75a9bbd3ea24bb23d1",
       "executable": false
     },
     "agent-surface.json": {
@@ -100,7 +100,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "d9cb0a9e1cbd6b9c3874a703af73c3511a57e88dc38dcd887d42bfcaba149655",
+      "sha256": "8600a58660b5238e70c9d138f5dea78980e09a4901259418b306d29a482e0630",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "eb37e1aeac1dabb98d1a8b190ba0a2543bf568879dc5bfd28339f9f9b3fa78f7",
+      "sha256": "0e300a32f2e7e97cf50579158bcfbb3d9a3d867df7027c51cca9ec90cb0e08e9",
       "executable": false
     },
     "DEMO.md": {
@@ -2064,11 +2064,11 @@
       "executable": false
     },
     "src/buoy/imports/door.ts": {
-      "sha256": "361cc1fa29f31bc803e122bcec631e062e200b4f6896098a72de40469ffbe12e",
+      "sha256": "8b2f7c4d5e495a8f6e115ce3ed967ce5a903255fac0fcf346a616adad491db5b",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
-      "sha256": "d7cd844c549bb7450bdcbbb65bb1c40a63382f7fcbc3bb79d31b9f440b2e29f2",
+      "sha256": "5340a1d70b0b5aa1e2e94af605f0b2a846b3132c672f1a93d7dd87960b0f825d",
       "executable": false
     },
     "src/buoy/imports/source.ts": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "src/buoy/migrate/planhat-workbook.ts": {
-      "sha256": "6ccabc808b3a1a2735a76caa89257df80241937e2f38efdbd180cb86f4c34b0e",
+      "sha256": "65013bdf88beee8e1fe2566c8e140f954f068ff3823757e483a7c9fef550afc6",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -4048,7 +4048,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/planning.ts": {
-      "sha256": "dd6ccb3069ff0c8bb29a82bd408bd8fa4a030fee230bd39433b05dc728a025bc",
+      "sha256": "fcc7741fe0b0db6c54f85068135aa484e170ef12d742a2bfc96c8105ca68c47a",
       "executable": false
     },
     "src/modules/import-kit/src/door/protocol.ts": {
@@ -4056,7 +4056,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/raw.ts": {
-      "sha256": "bd1717c736d62367081ef57601b3dedb72dba9cb7afb770b45b9fa330573e3c1",
+      "sha256": "da25bf3b8d15ed429b1ca8b3bfd9f98668d546811e0f692a2cc95750871991ed",
       "executable": false
     },
     "src/modules/import-kit/src/door/README.md": {
@@ -5500,7 +5500,7 @@
       "executable": false
     },
     "tests/planhat-import.test.mjs": {
-      "sha256": "3554922715bb11492d1c36dda66c31b64ed1645c04ffbdf58d91aa33c5cb7d9f",
+      "sha256": "ce5d5331af9383ad56f1554d98d713105e4edb014c82810380107b8a8483cd61",
       "executable": false
     },
     "tests/play-browser.mjs": {

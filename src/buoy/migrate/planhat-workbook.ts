@@ -1,9 +1,12 @@
 import { unzipSync, zipSync } from 'fflate'
 import readWorkbook, { type CellValue } from 'read-excel-file/universal'
 import { SaxesParser } from 'saxes'
-import type { ImportDoorRawSource } from '../../modules/import-kit/src/door/types'
+import type { D1Database } from '../../modules/import-kit/src/d1/types'
+import { targetIdentity } from '../../modules/import-kit/src/d1/erasure-index'
+import { DoorError } from '../../modules/import-kit/src/door/protocol'
+import type { ImportDoorRawSource, ImportDoorRawUpload } from '../../modules/import-kit/src/door/types'
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
-import { KIND } from '../imports/source'
+import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
 import { migrationMapping, migrationNamespace, migrationTarget } from './source'
 
@@ -77,18 +80,14 @@ function renewalDate(value: Json): string {
 }
 
 const cellValue = (cell: CellValue | null): Json => cell instanceof Date ? cell.toISOString() : cell
-const reject = (sourceId: string, reason: string, pointer: string, sourceFields: Json): ParsedRecord => ({
-  kind: 'migration-rejected', sourceId, payload: { reason, sourceFields }, pointer,
-})
 
-async function readPlanhat({ bytes }: Parameters<ImportDoorRawSource['readRaw']>[0]): Promise<ParsedRecord[]> {
+async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Promise<ParsedRecord[]> {
   const { stored, links } = workbookParts(bytes)
   const workbook = await readWorkbook(stored, { trim: false })
   if (workbook.length !== 1) throw new Error('Export one Planhat Company worksheet.')
   const [header, ...rows] = workbook[0].data
   if (!header || rows.length < 1 || rows.length > maxRows) throw new Error('Expected a header and 1 to 2,000 company rows.')
   const headers = header.map(cell => typeof cell === 'string' ? cell.trim() : '')
-  const rowValues = rows.map(row => row.map(cellValue))
   let idColumn: string, nameColumn: string, renewalColumn: string
   try {
     if (headers.some(name => !name) || new Set(headers.map(name => name.toLowerCase())).size !== headers.length) {
@@ -98,11 +97,9 @@ async function readPlanhat({ bytes }: Parameters<ImportDoorRawSource['readRaw']>
     nameColumn = column(headers, 'Name', ['name'])
     renewalColumn = column(headers, 'Renewal', ['renewal', 'renewal date'])
   } catch (error) {
-    // Check the cells for credential fields even when the header cannot be mapped.
-    const sourceFields = rowValues.map(row => headers.map((name, index) => [name, row[index]]))
-    return [reject('workbook', (error as Error).message, '', { sourceFields, links })]
+    throw new DoorError('source_raw_reader_failed', 422, { reason: (error as Error).message })
   }
-  const accounts = rowValues.map(row => Object.fromEntries(headers.map((name, index) => [name, row[index]])))
+  const accounts = rows.map(row => Object.fromEntries(headers.map((name, index) => [name, cellValue(row[index])])))
   const ids = accounts.map(row => {
     const id = row[idColumn]
     return typeof id === 'string' || typeof id === 'number' && Number.isSafeInteger(id) ? String(id).trim() : ''
@@ -111,28 +108,41 @@ async function readPlanhat({ bytes }: Parameters<ImportDoorRawSource['readRaw']>
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   const unmapped = headers.filter(name => ![idColumn, nameColumn, renewalColumn].includes(name))
   const renewalIndex = headers.indexOf(renewalColumn)
-  return accounts.map((row, index) => {
+  const rejectedTargets = new Set<string>()
+  const records = accounts.map((row, index): ParsedRecord => {
     const id = ids[index], rowNumber = index + 2, pointer = `/worksheets/0/rows/${rowNumber}`
+    const accountId = id && id.length <= 200 && !/[\u0000-\u001f]/.test(id) ? migrationTarget('planhat', id) : null
     // The raw door scans these fields before it can retain an approved plan,
     // including fields absent from the native mapping and rows it rejects.
     const sourceFields = index === 0 && links.length ? { cells: row, links } : row
     try {
-      if (!id || id.length > 200 || /[\u0000-\u001f]/.test(id)) throw new Error('Source ID must be nonempty text or an exact integer of at most 200 characters.')
+      if (!accountId) throw new Error('Source ID must be nonempty text or an exact integer of at most 200 characters.')
       if (counts.get(id) !== 1) throw new Error('Duplicate source ID; every occurrence is rejected.')
       const renewalCell = rows[index][renewalIndex]
-      const account = parseAccount({ id: migrationTarget('planhat', id), name: row[nameColumn],
+      const account = parseAccount({ id: accountId, name: row[nameColumn],
         renewalDate: renewalCell instanceof Date ? renewalCell.toISOString().slice(0, 10) : renewalDate(row[renewalColumn]),
         noticeDays: 0, renewalEvidence: `Planhat Company ${id}, ${renewalColumn} field from Export to Excel`,
         billing: null, support: null,
       })
       return { kind: KIND, sourceId: id, payload: { account: account as unknown as Json, unmapped, sourceFields }, pointer }
     } catch (error) {
-      return reject(`row-${rowNumber}`, `Workbook row ${rowNumber}: ${(error as Error).message}`, pointer, sourceFields)
+      if (accountId) rejectedTargets.add(targetIdentity(DESTINATION, KIND, accountId))
+      return { kind: 'migration-rejected', sourceId: `row-${rowNumber}`, pointer,
+        payload: { reason: `Workbook row ${rowNumber}: ${(error as Error).message}`, accountId, sourceFields },
+      }
     }
   })
+  // Rejected rows have no native effect for the Base planner to check.
+  if (rejectedTargets.size && await db.prepare(`SELECT 1 FROM ik_d1_erased_targets
+    WHERE destination=? AND identity IN (SELECT value FROM json_each(?)) LIMIT 1`)
+    .bind(DESTINATION, JSON.stringify([...rejectedTargets])).first()) {
+    throw new DoorError('source_erased', 409)
+  }
+  return records
 }
 
-export const planhatSource = {
-  format: 'raw', namespace: migrationNamespace('planhat'), mapping: migrationMapping, readRaw: readPlanhat,
+export const planhatSource = (db: D1Database) => ({
+  format: 'raw', namespace: migrationNamespace('planhat'), mapping: migrationMapping,
+  readRaw: (upload: ImportDoorRawUpload) => readPlanhat(upload, db),
   limits: { maxBytes: 2_000_000, maxRecords: maxRows, maxRecordBytes: 2_000_000 },
-} satisfies ImportDoorRawSource & { namespace: string; limits: Record<string, number> }
+} satisfies ImportDoorRawSource & { namespace: string; limits: Record<string, number> })

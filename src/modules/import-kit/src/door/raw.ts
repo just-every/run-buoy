@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import type { ParsedRecord, ReaderLimits, SourceBundle } from '../types.ts';
 import { limitsFor, RecordCollector, safeValue, textId } from '../readers/records.ts';
 import { fail } from '../readers/errors.ts';
+import { DoorError } from './protocol.ts';
 import type { ImportDoorRawRuntimeOptions } from './types.ts';
 import type { UploadRow } from './uploads.ts';
 
@@ -16,7 +17,10 @@ export async function readRawSource(options: ImportDoorRawRuntimeOptions, upload
   let records: ParsedRecord[];
   try {
     records = await options.readRaw({bytes:Uint8Array.from(bytes),name:upload.name,sha256:upload.bundle_sha256,size:upload.total_bytes},Object.freeze({...bounded}));
-  } catch { fail('SOURCE_RAW_READER_FAILED',location); }
+  } catch (error) {
+    if (error instanceof DoorError) throw error;
+    fail('SOURCE_RAW_READER_FAILED',location);
+  }
   const collector = new RecordCollector(namespace,bounded,[]);
   collector.add(records,location,upload.bundle_sha256);
   collector.bundle.artifacts.push({name:upload.name,sha256:upload.bundle_sha256,size:upload.total_bytes,
