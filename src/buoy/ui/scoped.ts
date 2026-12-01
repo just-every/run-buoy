@@ -36,7 +36,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
   }catch(caught){
    const drafts=await readDrafts().catch(()=>undefined)
-   return shell({title:selected.name,body:scopedAccountsPage(state,accountId)+(drafts?playbookDraftsPanel(drafts,accountId):''),state,current:'/app',status:caught instanceof ApiError?caught.status:400,error:caught instanceof Error?caught.message:'The email draft could not be reviewed.',playbookCopy:!!drafts?.drafts.length})
+   return shell({title:selected.name,body:scopedAccountsPage(state,accountId)+(drafts?playbookDraftsPanel(drafts,accountId):''),state,current:'/app',status:caught instanceof ApiError?caught.status:400,error:caught instanceof Error?caught.message:'The email draft could not be reviewed.',playbookCopy:drafts?.drafts.some(draft=>draft.content!==null)})
   }
  }
  if(selected&&accountPost?.get('action')==='plan-save'){
@@ -100,7 +100,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  if(selected&&['GET','HEAD'].includes(request.method)){
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
   if(canReviewDrafts){
-   try{const drafts=await readDrafts();body+=playbookDraftsPanel(drafts,accountId);playbookCopy=!!drafts.drafts.length}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
+   try{const drafts=await readDrafts();body+=playbookDraftsPanel(drafts,accountId);playbookCopy=drafts.drafts.some(draft=>draft.content!==null)}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
   }
  }
  const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success:path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':undefined,backToAccounts:path.startsWith('/app/accounts/'),playbookCopy})

@@ -238,6 +238,7 @@ export async function playEmailDraftJourney(){
   assert.deepEqual(draft.content,{subject:'An intro for '+customer(accountId).name,body:'Hi Avery & Lee,\n\nCan we meet before 2027-03-31?'})
   assert.equal((await app.request('/api/buoy/accounts/'+other+'/playbook-email-drafts',{cookie})).status,403,'A shared account grants no draft review access')
   assert.equal((await app.request('/api/buoy'+path)).status,401)
+  assert.equal((await app.request('/api/buoy'+path+'/'+first.id,{cookie,method:'POST',headers:{origin:'https://elsewhere.invalid'},body:{revision:draft.revision,action:'finish-draft'}})).status,403)
   assert.equal((await change(draft.revision,'review',{contactId:outsider.id})).status,400)
   assert.equal((await change(draft.revision,['check-draft'])).status,400,'An array cannot be interpreted as a review action')
   assert.equal((await change(draft.revision,'check-draft')).status,204)
@@ -268,7 +269,8 @@ export async function playEmailDraftJourney(){
   assert.equal((await change(draft.revision,'review',{contactId:contact.id})).status,204)
   ;[draft]=(await read()).drafts
   assert.equal((await change(draft.revision,'check-draft')).status,204)
-  assert.equal((await change(draft.revision,'finish-draft')).status,204)
+  const finishes=await Promise.all([change(draft.revision,'finish-draft'),change(draft.revision,'finish-draft')])
+  assert.deepEqual(finishes.map(response=>response.status).sort(),[204,409],'Only one reviewer can finish the same revision')
   assert.equal((await change(draft.revision,'finish-draft')).status,409)
   assert.deepEqual((await read()).drafts,[])
   const finished=await run(first.id)
@@ -276,5 +278,33 @@ export async function playEmailDraftJourney(){
   assert.deepEqual(finished.events.filter(e=>e.result.draftReviewedBy).map(e=>e.result.draftReviewedBy),['person:'+csm])
   assert.doesNotMatch(JSON.stringify(finished.events),/Avery|Can we meet/,'The run records review without retaining the merged message')
   assert.equal(app.mails.length,mailCount,'Draft review never sends customer email')
+
+  const segmentInput={name:'Draft outcome cohort',mode:'static',rules:{match:'all',conditions:[]},accountIds:[other],tier:null,stage:null,playbook:null}
+  const segment=await api('/segments','POST',segmentInput)
+  const triggered=await api('/playbooks','POST',{config:playConfig(ownerId,{name:'Draft on segment entry',trigger:{kind:'segment',segmentId:segment.id},entry:condition('id','eq',accountId),steps:[step]})})
+  const segmentRevision=(await api('/segments')).segments.find(item=>item.id===segment.id).revision
+  await api('/segments','POST',{...segmentInput,id:segment.id,revision:segmentRevision,accountIds:[accountId,other]})
+  await app.scheduled()
+  const triggeredRuns=(await api('/playbooks')).runs.filter(item=>item.playbook_id===triggered.id)
+  assert.equal(triggeredRuns.length,1,'Segment entry and hourly replay produce one draft run')
+  const [pending]=triggeredRuns
+  const [unselected]=(await read()).drafts
+  assert.equal(unselected.id,pending.id)
+  assert.equal(unselected.content,null,'A fresh run with multiple contacts requires a selection')
+  const outcome=await api('/outcomes','POST',{name:'Review and observe recovery',segmentId:segment.id,kind:'healthy',windowDays:2,runIds:[pending.id],operationKey:'draft-outcome'})
+  const report=()=>api('/outcomes/'+outcome.id+'/report')
+  const baseline=await report()
+  assert.deepEqual(baseline.enrolled.map(row=>[row.accountId,row.runId]),[[accountId,pending.id]])
+  assert.deepEqual(baseline.comparison.map(row=>row.accountId),[other])
+  const review=async body=>app.request('/api/buoy'+path+'/'+pending.id,{cookie,method:'POST',body})
+  assert.equal((await review({action:'review',revision:unselected.revision,contactId:contact.id})).status,204)
+  const [prepared]=(await read()).drafts
+  assert.equal((await review({action:'finish-draft',revision:prepared.revision})).status,204)
+  assert.equal((await report()).rate,0,'Finishing a draft review does not count as recovery')
+  await update(accountId,{support:{...customer(accountId).support,urgentTickets:0}})
+  const observed=await report()
+  assert.equal(observed.rate,1)
+  assert.equal(observed.comparisonRate,0)
+  assert.equal(observed.meanHours,(Date.parse(observed.enrolled[0].reachedAt)-Date.parse(baseline.startedAt))/3600000)
  }finally{await app.close()}
 }

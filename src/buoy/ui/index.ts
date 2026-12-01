@@ -85,7 +85,7 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   let privacyPreview:PrivacyPreview|undefined;
   let customerFieldPreview:CustomerFieldPreview|undefined,usageMappingPreview:MappingPreview|undefined;
   let agentCredential:AgentCredential|undefined;
-  let fields: Fields | undefined, error: string | undefined, teamPreview: TeamPreview | undefined, status = 200;
+  let fields: Fields | undefined, error: string | undefined, teamPreview: TeamPreview | undefined, status = 200, playbookCopy = false;
   if (request.method === 'POST') {
     try {
       if (Number(request.headers.get('content-length') ?? 0) > 1_048_576) throw new ApiError('This form is too large. Reduce its contents and try again.', 413);
@@ -185,6 +185,7 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
       body+=playbooksPanel(await apiCall<PlayPage>(api,request,'/api/buoy/playbooks?accountId='+encodeURIComponent(account.id)),state,account.id,fields);
       const drafts=await apiCall<PlaybookDrafts>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/playbook-email-drafts');
       body+=playbookDraftsPanel(drafts,account.id);
+      playbookCopy=drafts.drafts.some(draft=>draft.content!==null);
     }
     const organization=await apiCall<HierarchyPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/hierarchy');
     const activityQuery=new URLSearchParams();for(const [pageKey,apiKey]of [['activityEntry','entry'],['activityCursor','cursor'],['activityKind','kind'],['activityPerson','personId'],['activitySource','source']])if(url.searchParams.get(pageKey))activityQuery.set(apiKey,url.searchParams.get(pageKey)!);
@@ -210,6 +211,6 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   // text supplied in a link to this private page.
   const messages = new Set(['Data trust findings prepared for review.','Group correction prepared; mapping unchanged until approval.','Data trust decision recorded.','Internal success plan saved.','Business review saved.','Report saved.','Dashboard saved.','Stripe billing updated. Review its source status.','Role configuration saved.','Reporting rates published.','Organization and stakeholder roles saved.','Record scorecard saved.','View saved.','Saved view deleted.','Reviewed bulk change applied.','Renewal pipeline saved.','Renewal configuration saved.','Renewal field saved.','Renewal field values saved.','Renewal outcome prepared.','Renewal outcome approved.','External holders recorded.','Customer erased. Review the privacy receipt.','Signal dismissed until your chosen UTC instant.','Received survey response recorded.','Recurring contract confirmed.','Scorecard published.','In-app campaign created.','In-app campaign enabled.','In-app campaign disabled.','In-app credential revoked.','Adoption configuration saved.','Customer record saved.','Customer field saved.','Customer field values saved.','Exact identity mapping approved.','Usage source saved.', 'Ingestion credential revoked.', 'Field saved.', 'Field values saved.', 'Agent switch saved.', 'Agent credential revoked.', 'Tier names saved.', 'Outcome tracking started.', 'Segment saved.', 'Account classification saved.', 'Team settings saved.', 'Reviewed assignment applied. Handover notes are on each account.', 'Your notification preferences saved.', 'Notification marked read.', 'Mention sent to their inbox.', 'Account created.', 'Account source refresh saved.', 'Proposal prepared and awaiting approval.', 'CSM sentiment recorded.', 'Freshness thresholds saved.', 'Proposal approved. Review the recorded work or decision below.', 'Task completion recorded with evidence.', 'Account deleted.', 'Import undone.', 'Undo request recorded. Check its current state in the journal below.', 'Account owner saved. Open tasks moved to them.', 'Reminder timing saved.', 'Manager saved.', 'Away period and cover saved.']);
   const success = url.searchParams.get('success') ?? '';
-  const response = await shell({ title, head, body, style, state, current: account ? '/app' : path, status, error, success: messages.has(success) ? success : undefined, backToAccounts: !!account, importDoor: path === '/app/imports' && state.operator.role === 'owner', playbookCopy: !!account && canManage(state) });
+  const response = await shell({ title, head, body, style, state, current: account ? '/app' : path, status, error, success: messages.has(success) ? success : undefined, backToAccounts: !!account, importDoor: path === '/app/imports' && state.operator.role === 'owner', playbookCopy });
   return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
 }

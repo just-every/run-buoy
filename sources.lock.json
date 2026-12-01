@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "src/buoy/api.ts": {
-      "sha256": "1eb2150e95569039a67e0e8f6d171e46cdb5694b274b01473a2ab6e3081b7421",
+      "sha256": "00a95ec572a0f658177901bee486fffb322050a06b58d4b4f5cf8244041772ea",
       "executable": false
     },
     "src/buoy/audit-records.ts": {
@@ -2592,7 +2592,7 @@
       "executable": false
     },
     "src/buoy/ui/browser.ts": {
-      "sha256": "0b3bc967b2d3fcd573f6b3ae810d99f7bd91de9e51d619043b1191faf67afc7d",
+      "sha256": "472559061b6ed57eab3201d8a5dfa405d7161bf64d32988a20d86deff873cac1",
       "executable": false
     },
     "src/buoy/ui/communications.ts": {
@@ -2652,7 +2652,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "9c0ed3948cad8a4c2543d2536ac42753bf9e3c653c24eb08926e579dfbd6edad",
+      "sha256": "4a0535896b01a34d4f1b59f9d78c3d1f58ea7c1de652bb0875b88675fd9ff3e1",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2676,7 +2676,7 @@
       "executable": false
     },
     "src/buoy/ui/playbooks.ts": {
-      "sha256": "b082e4e94e010dbc6194bc17ab9bd686488c1b7d122daad22b2de4ec3afada22",
+      "sha256": "314881a366020ee9d9aed430d2844b4950cbf381529796e060650ace2cf2919f",
       "executable": false
     },
     "src/buoy/ui/portal.ts": {
@@ -2744,7 +2744,7 @@
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
-      "sha256": "26585745189a5695a0408b46be5497341912753d7abe97ba588c0e4ac2fa79b2",
+      "sha256": "774aab4132171360b16a2f938a23e0133ccc9c411a165d8ee4a0484847dfe921",
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
@@ -5496,7 +5496,7 @@
       "executable": false
     },
     "tests/play-browser.mjs": {
-      "sha256": "0246b700de35ee11b0b077ea7c50961ad87d340637c6512bc3cb5aa72b2f760e",
+      "sha256": "6b83706fe0e6d4c4a3a1cb46023442084788b7292c2874b48571dd118c501816",
       "executable": false
     },
     "tests/play-fixture.mjs": {
@@ -5504,11 +5504,11 @@
       "executable": false
     },
     "tests/play-journey.mjs": {
-      "sha256": "014c23abcfcfed93d9c3eccdd95f088e10fdbba1f6c1b9c7839a1a6431b10b55",
+      "sha256": "734e581958b8776547afd32619c04e19b1a9e0b2665329b9e9583a95bc508f92",
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "891b58379ed93c4e6b3be82e7d3b96a5a2211d57552cc5792c2343305113b5c6",
       "executable": false
     },
     "tests/portal-browser.mjs": {

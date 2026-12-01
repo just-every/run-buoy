@@ -31,16 +31,17 @@ export function playbookDraftsPanel({drafts}:PlaybookDrafts,accountId:string){
    ?act('review','Prepare draft for review',personSelect('contactId','Email draft contact',draft.contacts,contactId,'Choose an account contact'))
    :'<p>Link a customer contact to this account to prepare an email draft.</p>';
   const editor=draft.content
-   ?`<p>Draft for <strong>${escape(draft.contacts.find(p=>p.id===contactId)?.displayName)}</strong>. Review and edit the text before copying it to your email app.</p>
-     <div data-email-draft="${escape(api+pathId(draft.id))}" data-revision="${escape(draft.revision)}">
+   ?`<div data-email-draft-content>
+      <p>Draft for <strong>${escape(draft.contacts.find(p=>p.id===contactId)?.displayName)}</strong>. Review and edit the text before copying it to your email app.</p>
       ${field('subject','Email draft subject',draft.content.subject,'text',false)}
       <button type="button" class="secondary" data-copy-email-draft="subject">Copy subject</button>
       ${textarea('body','Email draft body',draft.content.body,false)}
       <button type="button" class="secondary" data-copy-email-draft="body">Copy body</button>
-      <p role="status"></p>
-     </div>${act('finish-draft','Finish draft review')}`
+      ${act('finish-draft','Finish draft review')}
+     </div><p role="status"></p>`
    :'';
-  return `<article class="record"><h3>${escape(draft.title)}</h3>${draft.stale?'<p>Contact or account evidence changed. Prepare a fresh draft for review.</p>':''}${review}${editor}</article>`;
+  const controls=draft.content?` data-email-draft="${escape(api+pathId(draft.id))}" data-revision="${escape(draft.revision)}" data-draft-contact="${escape(contactId)}"`:'';
+  return `<article class="record"${controls}><h3>${escape(draft.title)}</h3>${draft.stale?'<p>Contact or account evidence changed. Prepare a fresh draft for review.</p>':''}${review}${editor}</article>`;
  }).join('');
  return section('Playbook email drafts',cards||'<p>No email drafts are awaiting review.</p>','playbook-email-drafts');
 }
