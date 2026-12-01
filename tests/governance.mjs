@@ -37,11 +37,13 @@ try {
  assert.equal((await command(preparer.token,'commercial.discount')).status,400)
  assert.equal((await command(preparer.token,'email.send')).status,400,'GOVERN-001 no send scope exists or claims a send')
  assert.equal((await app.request('/api/buoy/commands',{method:'POST',token:preparer.token,headers:{'content-type':'text/plain'}})).status,415,'GOVERN-001 malformed input is an attempted request')
- // Keep the three simultaneous requests inside one real UTC minute without a fake clock.
- if(Date.now()%60000>55000)await new Promise(resolve=>setTimeout(resolve,60050-Date.now()%60000))
  const limited=await mint({label:'Rate limited reader',scopes:['renewals.list'],requestsPerMinute:2})
- const rates=await Promise.all([1,2,3].map(()=>command(limited.token,'renewals.list')))
+ // Discovery shares the command door's rate reservation and needs no policy decision lease.
+ const remaining=60000-Date.now()%60000
+ if(remaining<10000)await new Promise(resolve=>setTimeout(resolve,remaining+50))
+ const rates=await Promise.all([1,2,3].map(()=>app.request('/api/buoy/commands',{token:limited.token})))
  assert.deepEqual(rates.map(r=>r.status).sort(),[200,200,429],'GOVERN-001 concurrent reservations enforce the configured cap')
+ for(const response of rates.filter(response=>response.ok))assert.deepEqual((await response.json()).commands,['renewals.list'])
  const retry=Number(rates.find(r=>r.status===429).headers.get('retry-after'));assert.ok(retry>=1&&retry<=60,'GOVERN-001 retry timing reaches the next UTC minute')
  const stateBefore=await json(await owner('/state'))
  await json(await owner('/agents/settings','PUT',{disabled:true}))

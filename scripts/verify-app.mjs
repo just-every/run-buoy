@@ -6,7 +6,7 @@ const suites={
  'agent-door':['test:governance'],
  plans:['test:plans','test:plans-browser'],
  permissions:['test:roles','test:roles-browser','test:billing'],
- http:['test:ai','test:migrate','test:site','test:flows:core','test:governance','test:connections','test:email-link'],
+ http:['test:ai','test:migrate','test:site','test:flows:core','test:connections','test:email-link'],
  records:['test:records'],
  volume:['test:volume'],
  'ai-browser':['test:ai-browser'],

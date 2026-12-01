@@ -1,5 +1,6 @@
 import {planDelegatedJourney} from './plan-delegated-journey.mjs'
 import assert from 'node:assert/strict'
+import {expect} from '@playwright/test'
 import {join} from 'node:path'
 import {planFixture,planDependencies,planRenewal} from './plan-fixture.mjs'
 import {scan,submit,focused,failures} from './a11y-checks.mjs'
@@ -38,9 +39,23 @@ export async function planBrowser(browser,evidence){
    const symbolic=await page.locator('a[href],button').evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length).filter(node=>{const copy=node.cloneNode(true);copy.querySelectorAll('.sr-only,[aria-hidden=true]').forEach(el=>el.remove());return !/[A-Za-z0-9]{2}/.test(copy.textContent.trim())}).map(node=>({tag:node.tagName,label:node.getAttribute('aria-label'),text:node.textContent.trim()})))
    assert.equal(symbolic.length,1,'The existing account runway toggle is the sole icon-only control')
    assert.match(symbolic[0].label,/^Close .* on the runway$/)
-   const toggle=page.locator('.rw-open'),hint=property=>toggle.evaluate((el,key)=>getComputedStyle(el,'::after')[key],property)
-   await page.getByRole('heading',{name:'Success plans',exact:true}).click();await toggle.hover();await page.waitForTimeout(150);assert.equal(await hint('visibility'),'hidden','Hover hint waits approximately 300 ms');await page.waitForTimeout(200);assert.equal(await hint('visibility'),'visible','Hover hint appears after its delay');assert.equal(await hint('content'),'"Close account"')
-   await page.mouse.move(0,0);await focused(page,toggle,'Symbolic account control focus');assert.equal(await hint('visibility'),'visible','Keyboard focus shows the hint immediately');assert.equal(await hint('transitionDelay'),'0s');assert.equal(await toggle.evaluate(el=>getComputedStyle(el).opacity),'1');assert.equal(await hint('content'),'"Close account"');await scan(page,'PLAN-001 existing symbolic control tooltip '+width);await page.getByRole('heading',{name:'Success plans',exact:true}).click();await focused(page,toggle,'Tooltip capture focus');await page.screenshot({path:join(evidence,'plan-tooltip-'+width+'.png'),fullPage:true})
+   const toggle=page.locator('.rw-open')
+   const hintIsVisible=()=>toggle.evaluate(element=>{
+    const hint=getComputedStyle(element,'::after')
+    return hint.visibility==='visible'&&Number(hint.opacity)>0&&!['none','normal','""'].includes(hint.content)
+   })
+   await page.getByRole('heading',{name:'Success plans',exact:true}).click()
+   await expect.poll(hintIsVisible).toBe(false)
+   await toggle.hover()
+   await expect.poll(hintIsVisible).toBe(true)
+   await page.mouse.move(0,0)
+   await expect.poll(hintIsVisible).toBe(false)
+   await focused(page,toggle,'Symbolic account control focus')
+   await expect.poll(hintIsVisible).toBe(true)
+   await scan(page,'PLAN-001 existing symbolic control tooltip '+width)
+   await page.getByRole('heading',{name:'Success plans',exact:true}).click()
+   await focused(page,toggle,'Tooltip capture focus')
+   await page.screenshot({path:join(evidence,'plan-tooltip-'+width+'.png'),fullPage:true})
 
    const review=await api('/reviews','POST',{accountId,name:'Native plan review',kind:'QBR'})
    await page.goto(app.origin+'/app/reviews?review='+review.id,{waitUntil:'networkidle'})

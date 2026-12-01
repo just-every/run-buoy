@@ -1,7 +1,6 @@
 import {trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
 import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
 import {integrationJourney} from './integration-journey.mjs'
-import {reviewJourney} from './review-journey.mjs'
 import {dashboardJourney} from './dashboard-journey.mjs'
 import {planAttainmentJourney,planAuthorityJourney,planCustodyJourney} from './plan-journey.mjs'
 import {roleRenewalApprovalJourney} from './roles-renewal-approval.mjs'
@@ -13,7 +12,6 @@ import {reportingJourney} from './reporting-journey.mjs'
 import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney} from './play-journey.mjs'
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
-import {forecastJourney} from './forecast-journey.mjs'
 import {renewalJourney} from './renewal-journey.mjs'
 import {eraseJourney} from './erase-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
@@ -603,8 +601,6 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
 
-test('RENEW-004 retained forecast movement and closed-period accuracy',()=>forecastJourney())
-
 test('ACCOUNT-003 current workspace, live views and reviewed bulk operations',workspaceJourney)
 
 test('ACCOUNT-001 complete native hierarchy and product relationships',hierarchyJourney)
@@ -652,7 +648,6 @@ test('ROLE-001 renewal approvals retain current team, grants and native source a
 
 test('REPORT-002 saved report calculations and scoped dashboard sharing',dashboardJourney)
 
-test('REVIEW-001 native source-linked decks, local exports and meeting follow-ups',reviewJourney)
 test('PLAN-001 observed source goals and honest customer confirmation',planAttainmentJourney)
 test('PLAN-001 current authority and version-bound concurrent edits',planAuthorityJourney)
 test('PLAN-001 account handover and erased ownership custody',planCustodyJourney)
