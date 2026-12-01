@@ -117,6 +117,7 @@ html.rer-themed .buoy-app .record-meta { color: var(--buoy-muted-text); font-siz
 .record form { margin-top: 10px; }
 html.rer-themed .buoy-app .empty-line { margin: 0; color: var(--buoy-muted-text); }
 .journal { margin: 0; padding: 0; }
+.ai-citations a { display: inline-flex; align-items: center; min-height: 24px; }
 
 /* Lists and definition lists. */
 html.rer-themed .buoy-app dl { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 8px 14px; margin: 0 0 14px; font-size: 13.5px; }

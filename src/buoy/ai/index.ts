@@ -6,6 +6,7 @@ import {roleAccess,projectState,roleFence,scopeImage,scopeFence,readableIds} fro
 import {state,account} from '../accounts'
 import {auditRecord} from '../audit-records'
 import {answer,evidence} from './answers'
+import {renewalSponsorAnswer,sponsorQuestionQuarter} from './renewal-sponsors'
 
 export const CLASSES=['emails','transcripts','tickets','usage','revenue'] as const
 interface Settings {enabled:boolean;communicationsEnabled?:boolean;provider:'anthropic'|'openai'|'compatible';model:string;classes:string[];budgetMinor:number;requestMinor:number;inputUsdPerMillion:number;outputUsdPerMillion:number;requestsPerMinute:number;termsReference:string}
@@ -119,7 +120,14 @@ aiApi.post('/api/buoy/ai/answers',async c=>c.json(await answer(c.env,c.get('acto
 aiApi.get('/api/buoy/ai/evidence/:accountId/:field',async c=>c.json(await evidence(c.env,c.get('actor'),c.req.param('accountId'),c.req.param('field'),c.req.query('revision'))))
 aiApi.get('/api/buoy/ai',async c=>c.json(await aiState(c.env.DB,c.get('actor'))))
 aiApi.put('/api/buoy/ai/settings',async c=>c.json(await saveSettings(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
-aiApi.post('/api/buoy/ai/questions',async c=>c.json(await question(c.env,c.get('actor'),await jsonBody(c.req.raw))))
+aiApi.post('/api/buoy/ai/questions',async c=>{
+ const input=await jsonBody(c.req.raw),actor=c.get('actor'),quarter=sponsorQuestionQuarter(input.question)
+ if(!quarter)return c.json(await question(c.env,actor,input))
+ const config=await settings(c.env.DB)
+ insist(config.enabled,'AI is off.',403)
+ const accountId=input.accountId?text(input.accountId,'Account',100):undefined
+ return c.json(await renewalSponsorAnswer(c.env.DB,actor,config.revision,quarter,accountId))
+})
 aiApi.post('/api/buoy/ai/conversations',async c=>c.json(await summarize(c.env,c.get('actor'),await jsonBody(c.req.raw)),201))
 aiApi.get('/api/buoy/ai/proposals',async c=>c.json(await proposals(c.env.DB,c.get('actor'))))
 aiApi.post('/api/buoy/ai/proposals/:id/decision',async c=>c.json(await decide(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))

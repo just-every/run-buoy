@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f747e44cdc8bae8873bae9f5d64501678db410da51aa5f25284a07c58bd82cb1",
+      "sha256": "b327bfc6f1ea3b89ed0dfa74779823d265a63cf0546335929f964187f4ac3011",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "710e64d417213f4b304602c67b51b6bd9df53c7c395dcbcf000094a5d5d09961",
+      "sha256": "52121872fa14dd57bb41beaa38de4370cbc5035aebb287c31e3f83d91fa8d250",
       "executable": false
     },
     "DEMO.md": {
@@ -848,7 +848,7 @@
       "executable": false
     },
     "public/buoy.css": {
-      "sha256": "65a9ad71e910ea872649cbc7f115a6f2d919d1a604db1d0c9b4658a755fcd322",
+      "sha256": "6270485402b43e7b1a34260e0775d515f20abf5767b4be2aa8d203a241e31479",
       "executable": false
     },
     "public/favicon-16.svg": {
@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/buoy/ai/answers.ts": {
-      "sha256": "20d6222ec17f2800ee29b2bb6a8e343a8067bf43195ec5f0cf1b87e039603e88",
+      "sha256": "8f83ba8577fc443eba4cc4f5c0b866f6339769e499e20fff9003b32c869ab6ca",
       "executable": false
     },
     "src/buoy/ai/communication-health.ts": {
@@ -1987,8 +1987,16 @@
       "sha256": "9418dcf76319233c8aefd22d592f30237952591d898904624da435d7424ffaf9",
       "executable": false
     },
+    "src/buoy/ai/facts.ts": {
+      "sha256": "066099360c7d4fc6e4c0f12d42313744e7a47d19329b92ad32a53692af391828",
+      "executable": false
+    },
     "src/buoy/ai/index.ts": {
-      "sha256": "b0a5a09557448c430993c677ebcb462ee5f113800bafc7b1cd8810413e81ce28",
+      "sha256": "95e0dfc262bbf8f6df35ab23fd17fcee22eb352cd2ebf84011cfa89344426f6a",
+      "executable": false
+    },
+    "src/buoy/ai/renewal-sponsors.ts": {
+      "sha256": "8c72fc9c2bccffd52e1dffe308ef0f65f38c334362d8a1afd85c3ed584628109",
       "executable": false
     },
     "src/buoy/ai/schedules.ts": {
@@ -2172,7 +2180,7 @@
       "executable": false
     },
     "src/buoy/hierarchy.ts": {
-      "sha256": "96f726270aa410e0eeba3906d2962648009c04b87b4fd0318bbf2635d1f48073",
+      "sha256": "36feeeeca3c58f3fe99ae8a5d32064579b3b18ab2eb4c28d21f7ee50df898e1a",
       "executable": false
     },
     "src/buoy/imports/context.ts": {
@@ -2772,7 +2780,7 @@
       "executable": false
     },
     "src/buoy/ui/ai.ts": {
-      "sha256": "a7f79fe596aca0798aa917bc436a7aacf28a2b04055fbe6fd6a8c54e49aababd",
+      "sha256": "024932d76b92131d69e1348253b95fe24ab1966c4f94ebdff49d59c51d622fd3",
       "executable": false
     },
     "src/buoy/ui/audit.ts": {
@@ -5460,7 +5468,7 @@
       "executable": false
     },
     "tests/ai-browser.mjs": {
-      "sha256": "9b01f6ed1a9f14bcaca5f564c8fdb8e4c7fbb40ecbc53f6e7ff270bfe2a1c04c",
+      "sha256": "6b0c49c77e57b25649c076d7cbc34ac37d62d58ebaae536bb5e58c49c2776c43",
       "executable": false
     },
     "tests/ai-journey.mjs": {
@@ -5473,6 +5481,10 @@
     },
     "tests/ai-question-edge.mjs": {
       "sha256": "cb1c6dd14e070f04554f55b344df181c8440ba25590238fcc1ed0b98625130ef",
+      "executable": false
+    },
+    "tests/ai-renewal-sponsors.mjs": {
+      "sha256": "01da3c4c69c259ed0993e46047c8bd74a5191321311bc2ae612d7b343f9371f9",
       "executable": false
     },
     "tests/audit-view.mjs": {
@@ -5616,7 +5628,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "1a0f7111a79809eacad3416cac6395a30b7fbaf775fcc97f40bb724532bc8aa9",
+      "sha256": "2a7cc75be8f9371ab88382125fce15e08ddfce1c78c3cb0674994ed834441601",
       "executable": false
     },
     "tests/forecast-journey.mjs": {

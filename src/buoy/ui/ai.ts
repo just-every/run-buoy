@@ -5,9 +5,19 @@ import {escape,section,form as nativeForm,field,hidden,textarea,button} from './
 import {shell} from './shell'
 import type {Api,State} from './types'
 import type {ProjectedState} from '../roles'
+import {RENEWAL_SPONSOR_QUESTION,type renewalSponsorAnswer} from '../ai/renewal-sponsors'
 // AI consent and transcript text must never become automatic browser drafts.
 const form=(id:string,action:string,content:string)=>nativeForm(id,action,content).replace(' data-draft','')
 interface Page {enabled:boolean;communicationsEnabled:boolean;canConfigure:boolean;canPropose:boolean;settings?:{revision:string;enabled:boolean;communicationsEnabled?:boolean;provider:string;model:string;classes:string[];budgetMinor:number;requestMinor:number;inputUsdPerMillion:number;outputUsdPerMillion:number;requestsPerMinute:number;termsReference:string};costs?:{feature:string;status:string;requests:number;chargedMinor:number;heldMinor:number}[]}
+type SponsorAnswer = Awaited<ReturnType<typeof renewalSponsorAnswer>>
+function sponsorAnswerPage(result:SponsorAnswer){
+ const records=(rows:SponsorAnswer['claims'])=>'<ul class="journal">'+rows.map(row=>
+  `<li class="record"><strong>${escape(row.name)}</strong> · ${escape(row.renewalDate)}<ul class="ai-citations">${row.citations.map(source=>
+   `<li><a href="${escape(source.citation)}">${source.field==='renewal'?'Renewal date evidence':'Stakeholder role evidence'} for ${escape(row.name)}</a></li>`).join('')}</ul></li>`).join('')+'</ul>'
+ return section(`Executive sponsors for ${result.quarter} renewals`,
+  '<h3>No executive sponsor recorded</h3>'+(result.claims.length?records(result.claims):'<p>No matching renewals in your scope.</p>')+
+  (result.unavailable.length?'<h3>Stakeholder evidence unavailable</h3><p>These accounts have no recorded stakeholder roles. Their sponsor status is unknown.</p>'+records(result.unavailable):''))
+}
 export async function aiPage(request:Request,api:Api,state:State|ProjectedState){
  const path=new URL(request.url).pathname,configPath=path==='/app/settings/ai';let data=await apiCall<Page>(api,request,'/api/buoy/ai'),error:string|undefined,result:unknown,status=200,draft:FormData|undefined
  if(configPath&&!data.canConfigure)return shell({title:'Owner settings',body:section('Owner access required','<p>Only the owner can change model settings.</p>'),state,current:path,status:403})
@@ -31,12 +41,15 @@ export async function aiPage(request:Request,api:Api,state:State|ProjectedState)
  else{
  const select=`<label>Account<select aria-label="Account" name="accountId"><option value="">Portfolio</option>${state.accounts.map(a=>`<option value="${escape(a.id)}">${escape(a.name)}</option>`).join('')}</select></label>`
  const consent='<label><input type="checkbox" name="consent" required> Send the selected permitted evidence for this request</label>'
- body=section('Cited questions and meeting briefs','<p>The request includes the question, permitted account names, renewal dates and health bands, plus any additional source classes the owner allows.</p>'+form('ai-question',path,hidden('action','question')+select+field('question','Question',draft?.get('question')??'')+'<label><input type="checkbox" name="generated"'+(draft?.has('generated')?' checked':'')+'> Generate an answer with supporting records</label>'+consent+button('Ask with citations')))
+ body=section('Cited questions and meeting briefs',form('ai-renewal-sponsors',path,hidden('action','question')+hidden('question',RENEWAL_SPONSOR_QUESTION)+button(RENEWAL_SPONSOR_QUESTION))+
+  '<p>The built-in renewal question uses Buoy records. Model requests require consent and include the question, permitted account names, renewal dates and health bands, plus any additional source classes the owner allows.</p>'+
+  form('ai-question',path,hidden('action','question')+select+field('question','Question',draft?.get('question')??'')+'<label><input type="checkbox" name="generated"'+(draft?.has('generated')?' checked':'')+'> Generate an answer with supporting records</label>'+consent.replace(' required','')+button('Ask with citations')))
  if(data.canPropose){body+=section('Configuration drafts','<p><a href="/app/ai/configuration">Describe and back-test a configuration</a></p>');body+=communicationForms(state.accounts,data.communicationsEnabled,error?draft:undefined);body+=section('Conversation proposals',form('ai-conversation',path,hidden('action','conversation')+select+textarea('transcript','Transcript with one statement per line',draft?.get('transcript')??'')+consent+button('Prepare proposals')))
  const pending=await apiCall<{proposals:{id:string;accountId:string;kind:string;line:string;lineNumber:number;status:string}[]}>(api,request,'/api/buoy/ai/proposals')
  body+=section('Review proposed work',pending.proposals.map(p=>`<article><h3>${escape(p.kind)}</h3><p>Line ${p.lineNumber}: ${escape(p.line)}</p><p><a href="/app/accounts/${encodeURIComponent(p.accountId)}">Source account</a></p>${p.status==='pending'?form('ai-proposal-'+p.id,path,hidden('action','decision')+hidden('id',p.id)+field('dueDate','Task due date','','date',false)+`<button name="decision" value="discard">Discard proposal</button>${p.kind==='task'?'<button name="decision" value="accept">Accept and create task</button>':''}`):'<p>Accepted</p>'}</article>`).join('')||'<p>No proposals awaiting review.</p>')}
  }
- if(result&&!configPath&&'score' in (result as object))body+=communicationResult(result as CommunicationScore)
+ if(result&&!configPath&&(result as SponsorAnswer).kind==='renewal-sponsors')body+=sponsorAnswerPage(result as SponsorAnswer)
+ else if(result&&!configPath&&'score' in (result as object))body+=communicationResult(result as CommunicationScore)
  else if(result&&!configPath&&'id' in (result as object))body+=section('Message recorded','<p>Source message recorded. Score its month to include permitted evidence in health.</p>')
  else if(result&&!configPath){const r=result as {claims?:{name:string;citation:string;health:string;renewalDate:string;text?:string;citations?:{accountName:string;field:string;quote:string;citation:string}[]}[];missing?:string[];cost?:{chargedMinor:number};proposals?:unknown[];taskId?:string;status?:string};body+=section('Request result',r.claims?r.claims.map(c=>c.citations?`<article><p>${escape(c.text)}</p><ul>${c.citations.map(source=>`<li><a href="${escape(source.citation)}">${escape(source.accountName)}: ${escape(source.field)}</a><blockquote>${escape(source.quote)}</blockquote></li>`).join('')}</ul></article>`:`<p><a href="${escape(c.citation)}">${escape(c.name)}</a>: health ${escape(c.health)}; renewal ${escape(c.renewalDate)}</p>`).join('')+'<p>'+escape(r.missing?.join(' '))+'</p>':r.proposals?`<p>${r.proposals.length} cited proposals are ready for review. No task is created until you accept it.</p>`:r.taskId?'<p>Task created. The account now includes the approved task.</p>':'<p>Proposal discarded. Only the opaque audit receipt remains.</p>');if(r.claims)body+='<p>Generated interpretations require human review against the cited records. Missing sources cannot support a conclusion.</p>';if(r.cost)body+=`<p>Request cost: USD ${(r.cost.chargedMinor/100).toFixed(2)} at the recorded model tariff.</p>`}
 

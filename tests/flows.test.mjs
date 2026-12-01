@@ -692,6 +692,7 @@ test('AGENT-002 approved matched interventions and independently seeded effects'
 test('AGENT-004 shared support defects with scoped ARR and retained citations',async()=>{const {sharedRiskJourney}=await import('./shared-risk-journey.mjs');await sharedRiskJourney()})
 
 test('AI-001 scoped extractive questions and working citations',async()=>{const {aiQuestionJourney}=await import('./ai-journey.mjs');await aiQuestionJourney()})
+test('AI-001 next-quarter renewals without executive sponsors',async()=>{const {aiRenewalSponsorJourney}=await import('./ai-renewal-sponsors.mjs');await aiRenewalSponsorJourney()})
 test('AI-002 cited conversation proposals require reviewed acceptance',async()=>{const {aiConversationJourney}=await import('./ai-journey.mjs');await aiConversationJourney()})
 test('AI-004 model choice, excluded transcripts, budget and disablement',async()=>{const {aiControlJourney}=await import('./ai-journey.mjs');await aiControlJourney()})
 
