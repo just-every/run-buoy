@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -634,7 +634,7 @@ Core · target · **partial**
 
 #### ONBOARD-001 — Onboarding projects
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Templates for onboarding and implementation projects hold phases, milestones and tasks for both internal team members and customer contacts, with dependencies, relative due dates, owners and target go-live. A project starts automatically from a template chosen by product or segment. Triggers are a new account, an Orbit handoff, or a closed-won expansion or cross-sell opportunity on an existing account (from Orbit, Salesforce or HubSpot) that adds a product. A person can also start one by hand. Each project tracks percent complete, time to value and slippage, flags overdue customer-side tasks and rolls status up to the account and onboarding reports. Milestone outcomes inherit PLAY-004 outcome definitions, UTC windows, frozen comparison cohorts and report/time-to-outcome acceptance before shipping.
 
@@ -643,8 +643,8 @@ Core · target · **missing**
 2. Dates recalculate, the project shows at risk with the overdue customer task named, and the onboarding report shows time to value per account.
 3. Then close-won a Salesforce cross-sell opportunity for a new product on an existing account: a second project starts once from that product's template, beside the first.
 
-**Evidence.** None.
-**Gap.** No onboarding projects or expansion-triggered starts.
+**Evidence.** `src/buoy/onboarding/`, `src/buoy/portal/onboarding.ts`, `migrations/core/0082_buoy_onboarding.sql`, `tests/onboarding-journey.mjs` via `tests/flows.test.mjs`
+**Gap.** The account page starts projects manually from built-in templates with phased tasks, a target go-live, internal and customer owners, dependency-based dates, named overdue customer work and progress based on portal completion. Template authoring, automatic starts, milestone outcome evidence, time-to-value and slippage reporting remain required.
 
 #### PLAN-001 — Shared success plans and goals
 
@@ -668,8 +668,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 
-**Evidence.** `tests/portal-journey.mjs` (portalJourney and portalWithdrawalJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/portable.mjs`
-**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. File uploads, company SSO, onboarding-project tasks and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
+**Evidence.** `tests/portal-journey.mjs` (portalJourney and portalWithdrawalJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/onboarding-journey.mjs`; `tests/portable.mjs`
+**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. An explicit onboarding grant lets the confirmed recipient complete assigned project tasks. File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
 
 #### REVIEW-001 — Business review preparation and decks
 

@@ -2,7 +2,7 @@ import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {commit, date, guard, id, insist, now, requirePerson, stmt, text, type Actor} from '../core'
-import {onboardingGrant, revokeOnboarding, shareOnboarding} from '../portal/onboarding'
+import {onboardingGrants, revokeOnboarding, shareOnboarding, type OnboardingGrant} from '../portal/onboarding'
 import {completeTask, findTask, projectSchedule, startSchedule, templates, type ProjectRow, type Schedule} from './model'
 
 const CONTACT = `SELECT p.id,p.name FROM buoy_customer_people p
@@ -13,22 +13,24 @@ type Person = {id:string; name:string}
 
 async function onboardingState(db: D1Database, actor: Actor, accountId: string) {
  requirePerson(actor)
- const [account, contacts, staff, projects] = await db.batch([
+ const [account, contacts, staff, projects, grants] = await db.batch([
   stmt(db, 'SELECT id FROM buoy_accounts WHERE id=?', accountId),
   stmt(db, CONTACT+' ORDER BY p.name,p.id', accountId),
   db.prepare(STAFF+' ORDER BY o.display_name,o.id'),
   stmt(db, 'SELECT * FROM buoy_onboarding_projects WHERE account_id=? ORDER BY created_at,id', accountId),
+  ...(actor.role === 'owner' ? [onboardingGrants(db, accountId)] : []),
  ])
  insist(account.results.length, 'Account not found.', 404)
  const today = now().slice(0, 10)
+ const byProject = new Map((grants?.results as OnboardingGrant[] | undefined)?.map(grant => [grant.projectId, grant]))
  return {
   contacts:contacts.results as Person[], staff:staff.results as Person[],
   templates:templates.map(({id,name}) => ({id,name})),
-  projects:await Promise.all((projects.results as ProjectRow[]).map(async row => ({
+  projects:(projects.results as ProjectRow[]).map(row => ({
    id:row.id, revision:row.revision, staffOwnerId:row.staff_owner_id, customerOwnerId:row.customer_owner_id,
    ...projectSchedule(JSON.parse(row.document) as Schedule, today),
-   ...(actor.role === 'owner' ? {grant:await onboardingGrant(db, row.id)} : {}),
-  }))),
+   grant:actor.role === 'owner' ? byProject.get(row.id) ?? null : undefined,
+  })),
  }
 }
 export type OnboardingState = Awaited<ReturnType<typeof onboardingState>>

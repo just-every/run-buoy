@@ -23,7 +23,7 @@ export async function portalBrowser(browser,evidence){
    await page.locator('#plan-sharing-'+f.plan.id+' > summary').click();await capture(page,'owner-sharing',page.locator('#success-plans'))
    await context.clearCookies();await context.addCookies(cookies(recipient.cookie))
    await page.goto(app.origin+'/portal/'+current.id,{waitUntil:'networkidle'})
-   {assert.match(await page.locator('main').innerText(),/Achieved from data/);assert.match(await page.locator('main').innerText(),/Awaiting your confirmation/);assert.equal(await page.locator('nav').innerText(),'Your plans')}
+   {assert.match(await page.locator('main').innerText(),/Achieved from data/);assert.match(await page.locator('main').innerText(),/Awaiting your confirmation/);assert.equal(await page.locator('nav').innerText(),'Your portal')}
    await capture(page,'plan')
    const task=page.locator('#task-'+f.dep.taskId);await task.getByLabel('Completion evidence').fill('Customer completed the agreed setup.');await submit(page,task.getByRole('button',{name:'Complete customer task',exact:true}))
    const comment=page.locator('#portal-comment');await comment.getByLabel('Comment',{exact:true}).fill('Reviewed together with the champion.');await submit(page,comment.getByRole('button',{name:'Post comment',exact:true}))

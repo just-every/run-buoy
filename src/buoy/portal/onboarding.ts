@@ -14,10 +14,17 @@ const LIVE = `g.revoked_at IS NULL AND g.expires_at>? AND p.customer_owner_id=g.
  AND EXISTS(SELECT 1 FROM buoy_customer_memberships m WHERE m.person_id=g.person_id AND m.account_id=p.account_id)
  AND ${RECIPIENT} AND o.version=g.operator_version AND w.role='owner' AND w.status='active' AND w.version=g.owner_version`
 
-export async function onboardingGrant(db: D1Database, projectId: string) {
- return stmt(db, `SELECT g.id,o.email,g.expires_at AS expiresAt,CASE WHEN (${LIVE}) THEN 1 ELSE 0 END AS active
-  FROM ${JOIN} WHERE p.id=? AND g.revoked_at IS NULL`, Date.now(), projectId)
-  .first<{id:string; email:string; expiresAt:number; active:0|1}>()
+export interface OnboardingGrant {
+ id: string
+ projectId: string
+ email: string
+ expiresAt: number
+ active: 0 | 1
+}
+
+export function onboardingGrants(db: D1Database, accountId: string) {
+ return stmt(db, `SELECT g.id,p.id AS projectId,o.email,g.expires_at AS expiresAt,CASE WHEN (${LIVE}) THEN 1 ELSE 0 END AS active
+  FROM ${JOIN} WHERE p.account_id=? AND g.revoked_at IS NULL`, Date.now(), accountId)
 }
 
 export async function shareOnboarding(db: D1Database, actor: Actor, project: ProjectRow, input: Record<string, unknown>) {
