@@ -14,8 +14,9 @@ const summary = `h.id, h.calculated_at AS calculatedAt, h.version_id AS versionI
   v.revision AS versionRevision, json_extract(v.document, '$.config.name') AS versionName,
   json_extract(h.document, '$.score') AS score, json_extract(h.document, '$.band') AS band`
 const fromHistory = 'FROM buoy_scorecard_history h JOIN buoy_scorecard_versions v ON v.id = h.version_id'
-const newestFirst = 'ORDER BY h.calculated_at DESC, h.id DESC'
-const position = 'SELECT calculated_at, id FROM buoy_scorecard_history WHERE account_id = ? AND id = ?'
+const historyOrder = '(h.calculated_at, h.observed_seq, h.id)'
+const newestFirst = 'ORDER BY h.calculated_at DESC, h.observed_seq DESC, h.id DESC'
+const position = 'SELECT calculated_at, observed_seq, id FROM buoy_scorecard_history WHERE account_id = ? AND id = ?'
 
 function changedMeasures(selected: Breakdown[], previous: Breakdown[]): MeasureChange[] {
   const earlier = new Map(previous.map(measure => [measure.key, measure]))
@@ -40,17 +41,21 @@ export async function accountScorecardHistory(db: D1Database, actor: Actor, acco
   const [account, page, detail] = await db.batch([
     stmt(db, 'SELECT id FROM buoy_accounts WHERE id = ?', accountId),
     stmt(db, `SELECT ${summary} ${fromHistory} WHERE h.account_id = ?
-      AND (? IS NULL OR (h.calculated_at, h.id) < (${position})) ${newestFirst} LIMIT ?`,
+      AND (? IS NULL OR ${historyOrder} < (${position})) ${newestFirst} LIMIT ?`,
     accountId, before, accountId, before, PAGE_SIZE + 1),
-    stmt(db, `SELECT ${summary}, json_extract(h.document, '$.breakdown') AS breakdown
-      ${fromHistory} WHERE h.account_id = ? AND (h.calculated_at, h.id) <= (${position})
+    stmt(db, `SELECT ${summary}, json_extract(h.document, '$.breakdown') AS breakdown,
+      json_extract(h.document, '$.selectedSegment') AS selectedSegment
+      ${fromHistory} WHERE h.account_id = ? AND ${historyOrder} <= (${position})
       ${newestFirst} LIMIT 2`, accountId, accountId, calculation),
   ])
   insist(account.results.length, 'Account not found.', 404)
   const rows = page.results as HistoryEntry[]
   const entries = rows.slice(0, PAGE_SIZE)
-  const [selected, previous] = (detail.results as (HistoryEntry & {breakdown: string})[])
-    .map(({breakdown, ...entry}) => ({entry, measures: JSON.parse(breakdown) as Breakdown[]}))
+  const [selected, previous] = (detail.results as (HistoryEntry & {breakdown: string; selectedSegment: string | null})[])
+    .map(({breakdown, selectedSegment, ...entry}) => ({
+      entry: {...entry, selectedSegment: (selectedSegment === null ? null : JSON.parse(selectedSegment)) as ScorecardResult['selectedSegment']},
+      measures: JSON.parse(breakdown) as Breakdown[],
+    }))
   return {
     entries,
     nextBefore: rows.length > PAGE_SIZE ? entries.at(-1)!.id : null,

@@ -1,6 +1,6 @@
 import type {accountScorecardHistory} from '../scorecards/history'
 import {escape, healthLabel, section} from './html'
-import {scorecardMeasureEvidence} from './scorecards'
+import {scorecardMeasureEvidence, scorecardWeightEvidence} from './scorecards'
 
 export type HealthHistory = Awaited<ReturnType<typeof accountScorecardHistory>>
 const number = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2})
@@ -11,6 +11,9 @@ function comparisonDetails({selected, previous, measures}: NonNullable<HealthHis
   const version = `<p>Scorecard version ${escape(selected.versionRevision)} · ${escape(selected.versionName)}</p>`
   const earlierVersion = previous && previous.versionId !== selected.versionId
     ? `<p>Previous scorecard version ${escape(previous.versionRevision)} · ${escape(previous.versionName)}</p>` : ''
+  const earlierWeights = previous && (previous.selectedSegment?.id !== selected.selectedSegment?.id
+    || previous.selectedSegment?.revision !== selected.selectedSegment?.revision)
+    ? '<p><strong>Previous calculation weights</strong></p>' + scorecardWeightEvidence(previous.selectedSegment) : ''
   const changes = measures.map(({selected: current, previous: prior}) => `<li class="record">
     <h4>${escape(current?.name ?? prior?.name)}</h4>
     ${previous ? '<p><strong>Previous calculation</strong></p>' + (prior ? scorecardMeasureEvidence(prior) : '<p>Measure added in the selected calculation.</p>') : ''}
@@ -18,8 +21,8 @@ function comparisonDetails({selected, previous, measures}: NonNullable<HealthHis
     ${current ? scorecardMeasureEvidence(current) : '<p>Measure removed in the selected calculation.</p>'}
   </li>`).join('')
   return `<div id="health-history-selection"><h3>${escape(title)}</h3>
-    <p>${healthLabel(selected.band)} · ${escape(selected.calculatedAt)} UTC</p>${version}${earlierVersion}
-    <p>${previous ? `Compared with the retained calculation from ${escape(previous.calculatedAt)} UTC.` : 'Earliest retained calculation.'}</p>
+    <p>${healthLabel(selected.band)} · ${escape(selected.calculatedAt)} UTC</p>${version}${scorecardWeightEvidence(selected.selectedSegment)}
+    <p>${previous ? `Compared with the retained calculation from ${escape(previous.calculatedAt)} UTC.` : 'Earliest retained calculation.'}</p>${earlierVersion}${earlierWeights}
     ${changes ? `<h3>${previous ? 'Changed measures' : 'Recorded measures'}</h3><ul class="records">${changes}</ul>`
       : '<p>The recorded measures are unchanged across these calculations.</p>'}
   </div>`

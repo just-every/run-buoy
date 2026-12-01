@@ -3,7 +3,8 @@ import {chromium} from '@playwright/test'
 import {failures, scan, submit} from './a11y-checks.mjs'
 import {startWorker} from './worker.mjs'
 
-const app = await startWorker()
+const calculatedAt = new Date().toISOString()
+const app = await startWorker({clock: Date.parse(calculatedAt)})
 try {
   const request = (path, method = 'GET', body, cookie = app.cookie) =>
     app.request('/api/buoy' + path, {method, body, cookie})
@@ -12,7 +13,7 @@ try {
     assert.ok(response.ok, await response.clone().text())
     return response.json()
   }
-  const on = new Date().toISOString().slice(0, 10)
+  const on = calculatedAt.slice(0, 10)
   const old = new Date(Date.parse(on) - 90 * 86_400_000).toISOString().slice(0, 10)
   const accountId = 'synthetic-buoy-health-history'
   const accountPath = '/accounts/' + accountId
@@ -38,6 +39,11 @@ try {
     await api('/accounts/' + id + '/sentiment', 'POST', {rating: 'green', reason: 'Customer review completed', days: 30})
   }
   assert.deepEqual((await api(historyPath)).entries, [])
+  const {id: segmentId} = await api('/segments', 'POST', {
+    name: 'Managed accounts', mode: 'static', rules: {match: 'all', conditions: []},
+    accountIds: [accountId], tier: null, stage: null, playbook: null,
+  })
+  const segment = (await api('/segments')).segments.find(entry => entry.id === segmentId)
   const measure = (key, name, field, direction = 'higher') =>
     ({key, name, field, direction, min: 0, max: 100, weight: 1, missing: 'unknown'})
   const config = {
@@ -48,10 +54,17 @@ try {
       measure('sentiment', 'CSM review', 'sentiment.score'),
     ],
     bands: {riskBelow: 60, healthyAt: 75},
-    segments: [],
+    segments: [{segmentId: segment.id, weights: {billing: 1, support: 1, sentiment: 1}}],
   }
   const publish = async card => api('/scorecards/publish', 'POST', {config: card, revision: (await api('/scorecards')).revision})
   const first = await publish(config)
+  // Make the retained IDs disagree with chronology deterministically. The
+  // Worker still creates every calculation and assigns its persisted sequence.
+  const setLatestHistoryId = id => app.db.prepare(`
+    UPDATE buoy_scorecard_history SET id = ? WHERE id = (
+      SELECT id FROM buoy_scorecard_history WHERE account_id = ? ORDER BY observed_seq DESC LIMIT 1
+    )`).bind(id, accountId).run()
+  await setLatestHistoryId('history-z-initial')
   const browser = await chromium.launch({headless: true, args: ['--use-mock-keychain', '--password-store=basic']})
   try {
     const context = await browser.newContext({viewport: {width: 390, height: 1000}, ignoreHTTPSErrors: true})
@@ -68,36 +81,45 @@ try {
     await visit()
     assert.deepEqual(await scores(), ['82 / 100'])
     await save(billing(31, 'Drop allocation'), support(69, 'Drop support queue', old))
+    await setLatestHistoryId('history-y-drop')
     await page.reload({waitUntil: 'networkidle'})
     assert.deepEqual(await scores(), ['54 / 100', '82 / 100'])
     await save(billing(69, 'Recovery allocation'), support(32, 'Recovery support queue'))
+    await setLatestHistoryId('history-x-recovery')
     await page.reload({waitUntil: 'networkidle'})
     assert.deepEqual(await scores(), ['79 / 100', '54 / 100', '82 / 100'])
+    assert.deepEqual((await api(historyPath)).entries.map(entry => entry.calculatedAt), Array(3).fill(calculatedAt))
     const drop = history.getByRole('link', {name: /^54 \/ 100 · At risk/})
     await submit(page, drop)
     assert.equal(await drop.getAttribute('aria-current'), 'true')
     assert.equal(await selection.getByRole('heading', {name: '82 / 100 → 54 / 100'}).count(), 1)
     assert.ok((await selection.innerText()).includes('Scorecard version ' + first.revision + ' · ' + config.name))
+    const weightEvidence = 'Weights selected by segment ' + segment.name + ' (' + segment.id + '), revision ' + segment.revision
+    assert.equal(await selection.getByText(weightEvidence, {exact: false}).count(), 1)
     assert.deepEqual(await selection.locator('h4').allTextContents(), ['Invoice allocation', 'Open tickets'])
     const selectedMeasure = name => selection.getByRole('listitem').filter({has: page.getByRole('heading', {name, exact: true})})
     const billingText = await selectedMeasure('Invoice allocation').innerText()
     const supportText = await selectedMeasure('Open tickets').innerText()
     assert.match(billingText, /observed value 73[\s\S]+Initial allocation[\s\S]+observed value 31/)
+    assert.ok(billingText.includes('Manual billing snapshot · current · observed ' + on + ' · reference Initial allocation'))
     assert.ok(billingText.includes('Manual billing snapshot · current · observed ' + on + ' · reference Drop allocation'))
     assert.match(supportText, /observed value 27[\s\S]+Initial support queue[\s\S]+observed value 69/)
+    assert.ok(supportText.includes('Manual support snapshot · current · observed ' + on + ' · reference Initial support queue'))
     assert.ok(supportText.includes('Manual support snapshot · stale · observed ' + old + ' · reference Drop support queue'))
     assert.doesNotMatch(await selection.innerText(), /Recovery allocation|Recovery support queue|Other account/)
     await scan(page, 'Account health history drop')
     assert.deepEqual(failures, [], 'Account health history keyboard and accessibility checks')
 
-    const later = await publish({...config, name: 'Updated customer health history'})
+    const later = await publish({...config, name: 'Updated customer health history', segments: []})
     await visit()
     await history.locator('ol > li > a').first().click()
     await selection.getByText('Scorecard version ' + later.revision, {exact: false}).waitFor()
     assert.ok((await selection.innerText()).includes('Previous scorecard version ' + first.revision))
+    assert.match(await selection.innerText(), /Default measure weights apply[\s\S]+Previous calculation weights[\s\S]+Weights selected by segment Managed accounts/)
 
     const other = (await api('/accounts/' + anotherId + '/health/history')).entries[0].id
     assert.equal((await api(historyPath + '?calculation=' + other)).comparison, null)
+    assert.deepEqual((await api(historyPath + '?before=' + other)).entries, [])
     assert.equal((await request(historyPath, 'GET', undefined, '')).status, 401)
     assert.equal((await request('/accounts/missing-health-account/health/history')).status, 404)
     assert.equal((await app.request('/auth/invite', {method: 'POST', cookie: app.cookie,

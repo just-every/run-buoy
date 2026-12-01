@@ -165,6 +165,7 @@ try{
  assert.equal((await webhookIntake()).status,202);
  const portableCard=await call('/scorecards/publish','POST',{revision:recordIds.card.revision,config:{name:'Portable recorded health',measures:[{key:'billing',name:'Recorded allocation',field:'billing.allocatedMinor',min:0,max:100000,weight:1,direction:'higher',missing:'unknown'}],bands:{riskBelow:40,healthyAt:75},segments:[{segmentId:inappSegment.id,weights:{billing:2}}]}});
  const configurationHistory=await seedConfigurationPortability(call,value=>{configurationClock=value??configurationNow},configurationNow)
+ const healthHistoryPath='/accounts/'+configurationHistory.accountId+'/health/history?calculation='+configurationHistory.selected.id
  const planChampion=await call('/customer-people','POST',{kind:'contact',name:'synthetic-buoy-1940',accountIds:[accountId],source:'synthetic-buoy-1941'});
  const successPlan=await call('/accounts/'+accountId+'/plans','POST',{accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,name:'Portable internal success plan',taskIds:[planTask.id],milestones:[{id:'renewed',title:'Approved renewal evidence',objectiveId:'usage',outcomeId:planOutcome.id}],staffOwnerId:(await call('/state')).operator.id,customerOwnerId:planChampion.id,objectives:[{id:'usage',title:'Observed product use',kind:'metric',field:'adoption.current.eventCount',target:1,direction:'at-least',dueOn:'2027-03-01'},{id:'customer',title:'Actual customer confirmation required',kind:'customer-statement',dueOn:'2027-03-01'}]});
  await call('/portal-invitations','POST',{email:['portable-champion','example.test'].join('@'),displayName:'Portable champion'});
@@ -257,6 +258,9 @@ try{
  browser=await chromium.launch({headless:true,...(existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
  await reconcileAuditScreen(browser,running,beforeAudit,{screens:process.env.BUOY_AUDIT_SHOTS??join(root,'test-results/audit')})
  console.log('AUDIT-001 reconciled '+beforeAudit.length+' complete source tuples across every API and rendered page.')
+ const healthHistoryBefore=await call(healthHistoryPath)
+ assert.equal(healthHistoryBefore.comparison.selected.id,configurationHistory.selected.id)
+ assert.equal(healthHistoryBefore.comparison.previous.id,configurationHistory.uuidWinner.id,'Account health history compares with the preceding write at the same timestamp')
  await running.close();running=null
  // Each export snapshots first, then records its own action for the next archive.
  const firstArchive=join(parent,'first.rer')
@@ -322,6 +326,7 @@ try{
  const bootstrapStarted=wallNow()
  running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
+ assert.deepEqual(await call(healthHistoryPath),healthHistoryBefore,'Account health history restores its order, versions, comparison and recorded evidence')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
@@ -432,7 +437,7 @@ try{
  assertConfigurationArchive(restoredRows,configurationHistory)
  assert.deepEqual(restoredRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row).sort((a,b)=>a.id-b.id),supportHistoryBefore.toSorted((a,b)=>a.id-b.id),'Dated support observations survive public archive restoration exactly')
  const restoredScoreRows=new Map(restoredRows.filter(item=>item.table==='buoy_scorecard_history').map(item=>[item.row.id,item.row]))
- for(const {row}of archiveRows.filter(item=>item.table==='buoy_scorecard_history'))assert.equal(restoredScoreRows.get(row.id).observed_seq,row.observed_seq,'Retained calculation ordering survives restoration')
+ for(const {row}of archiveRows.filter(item=>item.table==='buoy_scorecard_history'))assert.deepEqual(restoredScoreRows.get(row.id),row,'Every exported field of a retained calculation survives restoration')
  // A clean migration has no later derived work. The broad archive fixture
  // above publishes scorecards and calculated fields; those are dependencies
  // that intentionally prevent strict undo, so use fresh installations here.

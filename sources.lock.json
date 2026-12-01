@@ -2448,7 +2448,7 @@
       "executable": false
     },
     "src/buoy/scorecards/history.ts": {
-      "sha256": "0a8014511d3b72bd225e18df2c306639593c311f7c83d10b55a46d49535f059d",
+      "sha256": "cc379a06f45dceaabc1000b7d167c0b223d30c0ef2a871c0ad4cce92c326be2b",
       "executable": false
     },
     "src/buoy/scorecards/index.ts": {
@@ -2628,7 +2628,7 @@
       "executable": false
     },
     "src/buoy/ui/health-history.ts": {
-      "sha256": "ae6982373311ba1af2daf68cde52097ff617ac68209cfb00e530e17d3050da6e",
+      "sha256": "86731e9b72f61d62f4222413e89c0f17033285d861744afd1462449d8c7c6dc5",
       "executable": false
     },
     "src/buoy/ui/hierarchy.ts": {
@@ -2752,7 +2752,7 @@
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
-      "sha256": "90a9c31ba627b3895c86e9acdbf0194c9cfeb5f56c49e9a2992df69c8970e2fa",
+      "sha256": "b35fab5d28b258220ffc0b90bc35e91b75538268a7e00cf9b073437291cb8cd0",
       "executable": false
     },
     "src/buoy/ui/search.ts": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "tests/health-history-browser.mjs": {
-      "sha256": "435e04909ec79c7b817bf9a7cc016d4fcfd0fcc9b2b908eb8f00a63c0ffda5c4",
+      "sha256": "de9d86f10885426aa4742c97f601225c955775fd1594147fb0351c514f7f772b",
       "executable": false
     },
     "tests/health-scorecard-browser.mjs": {
@@ -5516,7 +5516,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "d0419dae1572c2a464d1f76d0918eb3b5c0254914b275ca80a51dd2005c6a855",
       "executable": false
     },
     "tests/portal-browser.mjs": {
