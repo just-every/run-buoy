@@ -100,7 +100,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "d9cb0a9e1cbd6b9c3874a703af73c3511a57e88dc38dcd887d42bfcaba149655",
+      "sha256": "7ede75d14a0f336e6ac6608bc45672c9d6c16148309a255949857a3f68c53237",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -5544,7 +5544,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "6452b7c04694a1916c9be868cdc4c3b01bd5ad9924af3a63d6fe19e02b513424",
+      "sha256": "b21386e50aef2558bb63d9d6f83b60e302a7a304118d4cbe8b2bf8dbe9f3b809",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {
