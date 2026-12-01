@@ -54,7 +54,7 @@ export function parseMigration(value: Json, source: MigrationSource): ParsedReco
   if (Object.keys(bundle).some(key=>!['format','source','dateOrder','columns','csv','originalSha256','data','exportText','api','references'].includes(key))) throw new Error('Unsupported migration bundle field.')
   if (bundle.format !== 'buoy-migration-v1' || bundle.source !== source) throw new Error('Choose a matching versioned migration bundle.')
   if (!['iso','day-first','month-first'].includes(String(bundle.dateOrder))) throw new Error('Choose iso, day-first or month-first date order.')
-  if (source === 'planhat' && (bundle.exportText !== undefined || !/^[a-f0-9]{64}$/.test(String(bundle.originalSha256)) ||
+  if (source === 'planhat' && (bundle.exportText !== undefined || typeof bundle.originalSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(bundle.originalSha256) ||
       Object.keys(object(bundle.columns)).some(key => !['id','name','renewalDate'].includes(key)))) throw new Error('Prepare this Planhat Company workbook with the migration CLI.')
   if(bundle.references!==undefined&&source!=='totango')throw new Error('Reference files are supported only for Totango account bundles.')
   const references=referenceRecords(bundle.references)

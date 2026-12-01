@@ -70,7 +70,7 @@
     "test:integration-browser": "node tests/integration-journey.mjs --browser",
     "test:plans": "node --test --test-concurrency=1 --test-name-pattern=\"^PLAN-001\" tests/flows.test.mjs",
     "test:plans-browser": "node tests/record-browser.mjs plans",
-    "test:migrate": "node --test --test-concurrency=1 tests/migrate-journey.mjs",
+    "test:migrate": "node --test --test-concurrency=1 tests/migrate-journey.mjs tests/planhat-import.test.mjs",
     "delivery:spec": "node scripts/build-deployment-spec.mjs",
     "check:deployment-spec": "node scripts/build-deployment-spec.mjs --check",
     "test:trust-browser": "node tests/trust-browser.mjs"

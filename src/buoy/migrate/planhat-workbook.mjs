@@ -2,10 +2,24 @@ import { createHash } from 'node:crypto'
 import { readSheet } from 'read-excel-file/node'
 import { assertNoCredentials } from '../../modules/import-kit/src/provenance/credentials.ts'
 
+const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
 function column(headers, label, aliases) {
   const matches = headers.filter(header => aliases.includes(header.toLowerCase()))
   if (matches.length !== 1) throw new Error(`Planhat Company workbook must have exactly one ${label} column.`)
   return matches[0]
+}
+
+function renewalText(value) {
+  const text = value.trim()
+  const isoMidnight = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?Z$/.exec(text)
+  if (isoMidnight) return isoMidnight[1]
+  const displayed = /^([a-z]+) (\d{1,2}), (\d{4})$/i.exec(text)
+  if (!displayed) return value
+  const [, month, day, year] = displayed
+  const index = months.findIndex(name => name === month.toLowerCase() || name.slice(0, 3) === month.toLowerCase())
+  if (index < 0) return value
+  return `${year}-${String(index + 1).padStart(2, '0')}-${day.padStart(2, '0')}`
 }
 
 export async function planhatWorkbook(bytes, dateOrder) {
@@ -32,7 +46,9 @@ export async function planhatWorkbook(bytes, dateOrder) {
   // independent of the time zone where the owner runs preparation.
   const accounts = rows.map(row => Object.fromEntries(headers.map((name, index) => {
     const cell = row[index]
-    return [name, cell instanceof Date ? cell.toISOString().slice(0, 10) : cell ?? null]
+    if (cell instanceof Date) return [name, cell.toISOString().slice(0, 10)]
+    if (name === columns.renewalDate && typeof cell === 'string') return [name, renewalText(cell)]
+    return [name, cell ?? null]
   })))
   assertNoCredentials(accounts)
   return {

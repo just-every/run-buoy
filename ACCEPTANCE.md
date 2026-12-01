@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1062,15 +1062,15 @@ Core · target · **partial**
 
 #### MIGRATE-004 — Planhat migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Companies, end users, health profiles, workflows and tasks, conversations, licenses and revenue, NPS, custom fields, and Planhat's assets, projects and other custom objects (into ACCOUNT-006 objects with their records) are inputs from Planhat's API and exports under the same guarantees.
 
 **Acceptance.**
 1. Import a Planhat sample export, reconcile 20 accounts including license ARR, and confirm custom fields arrive with their types and its assets arrive as a custom object with matching record counts.
 
-**Evidence.** None.
-**Gap.** No Planhat mapping, including assets and custom objects.
+**Evidence.** `tests/planhat-import.test.mjs` — Planhat Company Excel export maps identity, name and renewal through the owner review door, reports invalid rows, reconciles, replays and undoes across isolated installations.
+**Gap.** The bundle retains extracted worksheet values and the workbook digest. License ARR, typed custom fields, assets and the remaining Planhat data models are unmapped.
 
 #### MIGRATE-005 — Vitally, Velaris and spreadsheet migration
 

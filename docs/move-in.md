@@ -68,3 +68,17 @@ Local and Business approvals appear in one history, labelled **approved by** or 
 Open its history entry and select **Undo import**. Undo is strict: account edits and dependent proposals, tasks or decisions prevent removal. Owner undo works while Business is disabled. Undo a newer import before an earlier import whose records it superseded.
 
 Owner [account erasure](/docs/accounts#delete-an-account) is separate. It removes the account and dependent work, withdraws retained upload and snapshot bytes, and advances the archive restore checkpoint in the same transaction. Its journal inventories the withdrawn custody. It preserves anonymous approval/history bookkeeping, installation settings and revoked keys; erasure cannot resurrect a record through a later import or older archive.
+
+## Planhat Company workbook
+
+In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The first worksheet must include the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
+
+From your installed Buoy checkout, prepare a private bundle using its pinned Node version.
+
+```sh
+node src/buoy/migrate/cli.mjs --source planhat --input companies.xlsx --output planhat-review.json
+```
+
+Upload `planhat-review.json` in **Imports**, review the row diagnostics, apply the reviewed plan, and reconcile. Buoy accepts Excel dates, ISO calendar dates and English dates such as July 26, 2027. For slash-date text, add `--date-order month-first` or `--date-order day-first` to match the export. Duplicate IDs, missing names and rows without valid renewal dates appear in the rejection list with worksheet row numbers.
+
+Buoy references the Planhat Company and renewal column as evidence. Verify the date against the agreement and enter its notice period. The import starts notice days at zero and leaves billing and support unknown. Other columns appear as unmapped. Keep the original workbook private. The bundle records its SHA-256 and the extracted worksheet values.

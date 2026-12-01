@@ -31,7 +31,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 23 | Success plans and customer outcomes feed the review and renewal work. | `PLAN-001` partial; `PORTAL-001` partial; `REVIEW-001` partial | partial |
 | 24 | Buoy takes over incumbent-written Salesforce fields on their existing scales without blanking reports and dashboards. | `CRM-004` missing; `MIGRATE-006` missing | missing |
 | 25 | Move-in carries companies, 52 weeks of health, contacts, tasks, playbooks, success plans, NPS, activities and custom objects. | `MIGRATE-001` missing; `MIGRATE-007` missing; `ACCOUNT-006` missing | missing |
-| 26 | Also moves in from ChurnZero, Totango, Planhat, Vitally and Velaris. | `MIGRATE-002` partial; `MIGRATE-003` partial; `MIGRATE-004` missing; `MIGRATE-005` partial | partial |
+| 26 | Also moves in from ChurnZero, Totango, Planhat, Vitally and Velaris. | `MIGRATE-002` partial; `MIGRATE-003` partial; `MIGRATE-004` partial; `MIGRATE-005` partial | partial |
 | 27 | Run Buoy on your own computer, with source and data under your control. | `BOUNDARY-005` done; `RESTORE-001` partial | partial |
 | 28 | Illustrated Cascade renewal is signed six weeks early with retained terms and source evidence. | `RENEW-001` partial; `RENEW-005` partial; `AGENT-003` partial | partial |
 

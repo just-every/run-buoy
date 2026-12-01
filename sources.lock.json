@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "018cab2d3b6e4c04c64444a5e8582bb40f233a1cccac4560918e7893b51798a7",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "ceb763d034a5a674d244c6a10ce1ba5e96070be663d9c52aa0d56b961b55dc96",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a9a991e995cd4de58db97e99a92ecaeee5c99545dfff8f9f157ad391c1f0b26c",
+      "sha256": "797eb5f345bc07f0d1330157d71e4e44b37a8a3f5db1e6440e8e46149ab6497e",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "fb284c6aba2abec8231cacae74d06786678ef42508330da84c87770231285b9c",
+      "sha256": "027892e06d22fdf402984727c44b84506dd0d1eb4bd969e7630920aee8ec5614",
       "executable": false
     },
     "docs/outcomes.md": {
@@ -313,6 +313,10 @@
     },
     "fixtures/move-in/churnzero/selected-columns.csv": {
       "sha256": "e7830d34390495c1b3e729cd3c254aa202543bafe2fe9d27844e95410b24a0b6",
+      "executable": false
+    },
+    "fixtures/move-in/planhat/companies.xlsx": {
+      "sha256": "f4a070c1d818ddb6d423175e52cae6d45348269292aedd98ae61e468fcffc3fb",
       "executable": false
     },
     "fixtures/move-in/README.md": {
@@ -696,7 +700,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e6a3501de0e328ab23d8365068bac5a479817301eed3a2a086ae41f98be808df",
+      "sha256": "ca122f7750f906caf8720007e17c07168a3feec790378203a2ff296305971882",
       "executable": false
     },
     "packaging.json": {
@@ -704,7 +708,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "a005c7a225b6fb80165872773dcba3f80c0881df9266af07fdacac2e4a338918",
+      "sha256": "8ac4333da4750aa1a869db97bb136b330882a016acb53dbd522d0f03bb8c6abb",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -808,7 +812,7 @@
       "executable": false
     },
     "public/import-door.js": {
-      "sha256": "b2d171b72bed520dfc310971f6eb4bd69eb9a8fe7dffe6287d3dfb6cb30bb16b",
+      "sha256": "f113fc11bed42819a001ed410cb5b2b430e4b619502135e77f7c72a32267928c",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -2124,11 +2128,15 @@
       "executable": false
     },
     "src/buoy/migrate/cli.mjs": {
-      "sha256": "224ee32479c4c59b9bc201a29b4d6b5136df020d2618bfefff5f56311dab643c",
+      "sha256": "39ddb5320b2e9ce78aa28295c564d7b1184f885107e87c50d05e12e389f92ff6",
       "executable": false
     },
     "src/buoy/migrate/csv.ts": {
       "sha256": "92baaaf62eb1c3a1e9849afb84df5a349e679f4dcff559462cba75ca12801056",
+      "executable": false
+    },
+    "src/buoy/migrate/planhat-workbook.mjs": {
+      "sha256": "4a5352f1e6ba897793b678bbfeec9c762b9e464ee39b84c6d45c6fea75875d76",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -2136,7 +2144,7 @@
       "executable": false
     },
     "src/buoy/migrate/source.ts": {
-      "sha256": "673f6900431a0cdaf34fbc8901f7e005f2bcd298f0dcf1642cf806591c569987",
+      "sha256": "050ca1c8913e25d1b6539aeab1d5952802c0fdf7e9e72fb6af6b9f1a90902f3c",
       "executable": false
     },
     "src/buoy/migrate/totango-api.ts": {
@@ -2640,7 +2648,7 @@
       "executable": false
     },
     "src/buoy/ui/imports.ts": {
-      "sha256": "5eed3a63a76522ee5c6b751739f0520faf50594bd3b78c71b357792e49a3965e",
+      "sha256": "3d25a40fd551c17fac5c1c660b9233a488de874af68092e7b02905939a87392d",
       "executable": false
     },
     "src/buoy/ui/inapp.ts": {
@@ -5489,6 +5497,10 @@
     },
     "tests/plan-outcome-journey.mjs": {
       "sha256": "8e357b0343622709ab7ac75923ca0806b05ac3adcedb70eab447440827890f9b",
+      "executable": false
+    },
+    "tests/planhat-import.test.mjs": {
+      "sha256": "3ded33e739c5c10556de3525edd5c96eb6cd88c911d6ac5755f734d3caf75960",
       "executable": false
     },
     "tests/play-browser.mjs": {
