@@ -13,7 +13,7 @@ The public website and owner guides are at [run-buoy.com](https://run-buoy.com).
 | Stores files | Yes. The import door retains original upload bytes in D1 (`ik_originals` and `ik_d1_original_chunks`); no R2 binding is configured. See [original storage](src/modules/import-kit/src/d1/originals.ts) and [bindings](wrangler.jsonc). |
 | App capture | [Renewal runway at 1440 pixels](.github/assets/release/buoy-runway-1440.png), captured with `rer dev --demo` using the shipped Tidewell account data. |
 
-## Run from a clone
+## Run locally
 
 On macOS, Linux or Windows with WSL2, run one line, the same as [run-buoy.com/run](https://run-buoy.com/run):
 
@@ -23,7 +23,16 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-buoy
 
 git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-buoy` is the alternative.
 
-To start it again later, run `cd run-buoy && rer dev`. `rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private link it prints on this computer, confirm the owner at **Finish setup**, then open **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the sign-in link private. A first run can take a few minutes; a queue wait prints its position.
+If you already cloned the branch you want to work on, run the following from that checkout. Install the CLI only if `rer` is missing. In a fresh shell, add the installed CLI directory to `PATH` again if needed.
+
+```sh
+# If rer is missing and Node 22 or newer is installed:
+npx -y @runeditrun/rer cli install
+export PATH="$HOME/.local/bin:$PATH"
+rer dev
+```
+
+`rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private `RER_OPEN` link on the computer running Buoy, confirm the owner at **Finish setup**, then select **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the link private. A first run can take a few minutes. See [runtime download recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download) if it fails to acquire Node or pnpm.
 
 To choose your own owner mailbox instead, run `npx -y @runeditrun/rer install just-every/run-buoy`, then `rer setup --owner-email you@example.com` and `rer dev` from the checkout. For ordinary email-link sign-in, stop with `rer dev --stop`, start with `rer dev --login`, and follow the local outbox link printed by RER. Request your saved owner email at `/signin`, open its latest message in that outbox and confirm the sign-in. Local mail never leaves the computer.
 
@@ -84,17 +93,17 @@ The dry run builds and validates without provider calls. Real deploy provisions 
 
 ## Development
 
-Package mode pins `@runeditrun/rer` **0.2.70**; [SOURCES.md](SOURCES.md) identifies the Base and sibling source. The app uses Base authentication, theme, document frames, import-kit and portability. Account work uses server-rendered forms; the shared import door uses its same-origin file uploader.
+Package mode pins `@runeditrun/rer` in [package.json](package.json). The separately installed CLI selects this checkout's pin. [SOURCES.md](SOURCES.md) identifies the Base and sibling source. The app uses Base authentication, theme, document frames, import-kit and portability. Account work uses server-rendered forms, and the shared import door uses its same-origin file uploader.
 
 ```sh
 rer dev --stop
 rer verify
 ```
 
-Verify builds once, typechecks, runs the public Worker/D1 flow tests, ordinary email-link sign-in and an installation export/restore journey. GitHub runs one Verify per push. Tests stay under the [200-test budget](test-budget.json). [ACCEPTANCE.md](ACCEPTANCE.md) is the release scope. Brand design, independent stranger acceptance and hosted qualification remain separate work.
+Verify builds, typechecks, and runs the public Worker/D1 and browser suites, ordinary email-link sign-in and an installation export/restore journey. Install the checkout's Chromium with `pnpm exec playwright install chromium` if Playwright reports it is missing. [ACCEPTANCE.md](ACCEPTANCE.md) is the release scope.
 
 ## Run site and owner guides
 
-`rer build --site` writes the public homepage, `/run`, `/docs` and seven owner guides to `dist/site`. Guides are compiled from [docs/](docs/index.md); edit those Markdown files to update the website. The installed `/` stays the Buoy Lobby. `rer dev` also prints `RER_SITE` for the local run-site preview.
+`rer build --site` writes the public homepage, `/run`, `/docs` and owner guides to `dist/site`. Guides are compiled from [docs/](docs/index.md). Edit those Markdown files to update the website. The installed `/` is the Buoy Lobby. `rer dev` also prints `RER_SITE` for the local run-site preview when the site starts.
 
 The run-site workflow remains disabled unless the release gate enables `RUN_SITE_DEPLOY`. No site deployment is part of a local build.

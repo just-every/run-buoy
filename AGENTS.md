@@ -24,6 +24,7 @@ rer dev
 Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
 `curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If RER cannot acquire one of the exact runtime pins, follow the [Node and pnpm recovery steps](RUN-LOCALLY.md#recover-a-pinned-runtime-download), then repeat `rer dev`.
 
 ## Run it locally
 
@@ -102,9 +103,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Choose and verify the edition UX before changing product functionality. Buoy
+already owns its account and renewal workflows under `src/buoy` and uses Base
+for operator auth, D1 lifecycle, and the development mail outbox.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
