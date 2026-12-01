@@ -5,7 +5,12 @@ import { digest, only } from './model'
 export const MAPPED_JOIN=`LEFT JOIN buoy_usage_mappings m ON m.source_id=e.source_id AND m.user_id IS e.user_id AND m.group_id IS e.group_id
  LEFT JOIN buoy_customer_people p ON p.id=m.person_id
  LEFT JOIN buoy_customer_memberships cm ON cm.person_id=m.person_id AND cm.account_id=m.account_id`
-export const ATTRIBUTED=`m.account_id IS NOT NULL AND (e.user_id IS NULL OR (p.id IS NOT NULL AND cm.person_id IS NOT NULL))`
+// A reviewed mapping may change. A receipt retains the audience of its delivery.
+export const DELIVERY_AUDIENCE=`NOT EXISTS(SELECT 1 FROM buoy_inapp_receipts receipt
+ JOIN buoy_inapp_deliveries delivery ON delivery.id=receipt.delivery_id
+ WHERE receipt.event_id=e.id AND (delivery.account_id IS NOT m.account_id OR delivery.person_id IS NOT m.person_id))`
+export const ATTRIBUTED=`m.account_id IS NOT NULL AND (e.user_id IS NULL OR (p.id IS NOT NULL AND cm.person_id IS NOT NULL))
+ AND ${DELIVERY_AUDIENCE}`
 export const CLAIM_KEY=(userId:string|null,groupId:string|null)=>JSON.stringify([userId,groupId])
 function claimId(value:unknown,label:string){
  insist(value===null||(typeof value==='string'&&value.trim().length>0&&value.length<=200),`${label} must be an exact source ID or null.`)

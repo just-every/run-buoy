@@ -7,6 +7,10 @@ import {erasedIdentity,privacyFingerprint,replayKey} from './privacy/replay'
 import {discover} from './privacy/discovery'
 
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
+const usageOwner = (event: string) => `COALESCE(
+ (SELECT d.person_id FROM buoy_inapp_receipts r JOIN buoy_inapp_deliveries d ON d.id=r.delivery_id WHERE r.event_id=${event}.id),
+ (SELECT m.person_id FROM buoy_usage_mappings m WHERE m.source_id=${event}.source_id AND m.user_id=${event}.user_id AND m.person_id IS NOT NULL)
+)`
 // One transactionally fenced export image, using fixed table/filter names and
 // schema-owned column names. No user text is interpolated into SQL.
 const stores:readonly (readonly [key:string,table:string,filter:string,extra?:string])[]=[
@@ -27,10 +31,10 @@ const stores:readonly (readonly [key:string,table:string,filter:string,extra?:st
  ['onboardingProjects','buoy_onboarding_projects','customer_owner_id=?'],
  ['onboardingGrants','buoy_onboarding_grants','person_id=?'],
  ['onboardingRecipients','buoy_portal_recipients','onboarding_person_id=?'],
- ['usageEvents','buoy_usage_events',`EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.person_id=? AND m.source_id=t.source_id AND m.user_id=t.user_id)`],
+ ['usageEvents','buoy_usage_events',`${usageOwner('t')}=?`],
  ['trustProposals','buoy_trust_proposals',"? IN(json_extract(evidence,'$.evidence.claim.personId'),json_extract(evidence,'$.evidence.preview.person.id'),json_extract(evidence,'$.evidence.preview.previous.person_id'))"],
- ['usageMappings','buoy_usage_mappings','person_id=?'],['inappDeliveries','buoy_inapp_deliveries','person_id=?'],
- ['inappReceipts','buoy_inapp_receipts',`event_id IN(SELECT e.id FROM buoy_usage_events e JOIN buoy_usage_mappings m ON m.source_id=e.source_id AND m.user_id=e.user_id WHERE m.person_id=?)`],
+ ['usageMappings','buoy_usage_mappings','person_id=?'],['inappDeliveries','buoy_inapp_deliveries','person_id=?'],['inappJourneyRuns','buoy_inapp_journey_runs','person_id=?'],
+ ['inappReceipts','buoy_inapp_receipts',`event_id IN(SELECT e.id FROM buoy_usage_events e WHERE ${usageOwner('e')}=?)`],
  ['communications','buoy_communications','person_id=?'],
  ['communicationScores','buoy_communication_scores','account_id IN(SELECT account_id FROM buoy_communications WHERE person_id=?)'],
  ['licenses','buoy_adoption_person_licenses','person_id=?'],['licenseHistory','buoy_adoption_person_license_history','person_id=?'],
@@ -38,7 +42,10 @@ const stores:readonly (readonly [key:string,table:string,filter:string,extra?:st
  ['stakeholderRoles','buoy_stakeholder_roles','person_id=?'],
  ['stakeholderHistory','buoy_hierarchy_history','id IN(SELECT history_id FROM buoy_hierarchy_history_people WHERE person_id=?)'],
  ['savedViews','buoy_workspace_views','id IN(SELECT view_id FROM buoy_workspace_view_people WHERE person_id=?)'],
- ['usageSources','buoy_usage_sources','id IN(SELECT source_id FROM buoy_usage_mappings WHERE person_id=?)']
+ ['usageSources','buoy_usage_sources',`EXISTS(SELECT 1 FROM (SELECT ? AS personId) request WHERE t.id IN(
+  SELECT source_id FROM buoy_usage_mappings WHERE person_id=request.personId
+  UNION SELECT source_id FROM buoy_inapp_deliveries WHERE person_id=request.personId
+ ))`]
 ] as const
 async function image(db:D1Database,personId:string){
  const columns=await db.batch(stores.map(([,table])=>db.prepare(`PRAGMA table_info(${table})`)))

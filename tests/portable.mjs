@@ -139,7 +139,7 @@ try{
  const inappIdentity={userId:'product-user',groupId:'product-company'};
  const inappDelivery=(await (await inappSend('deliver',inappIdentity)).json()).messages[0];assert.equal(inappDelivery.id,inappCampaign.id);
  for(const kind of ['view','completion'])assert.equal((await inappSend('receipts',{...inappIdentity,campaignId:inappCampaign.id,deliveryId:inappDelivery.deliveryId,kind,messageId:'portable-'+kind})).status,202);
- const inappBefore=await call('/inapp'),inappTimeline=await call('/customer-people/'+usagePerson.id+'/timeline');
+ const inappTimeline=await call('/customer-people/'+usagePerson.id+'/timeline');
  assert.equal(inappTimeline.events.filter(e=>e.kind).length,2);
  const usageEvents=await call('/usage/events')
  await call('/adoption/definitions','POST',{kind:'feature',key:'license',name:'License opened',events:['License opened']});
@@ -278,6 +278,16 @@ try{
  assert.equal((await running.request('/api/buoy/commands',{method:'POST',token:auditAgent.token,body:{command:'renewals.list'}})).status,401)
  assert.deepEqual(await allAudit(),revokedAudit,'A revoked credential cannot add or expose an audit identity')
  const issueBefore=await call(issuePath),issueActivityBefore=(await call(issueActivityPath)).records
+ configurationClock+=1000
+ const portableJourney=await call('/inapp/journeys','POST',{
+  name:'Portable reporting journey',sourceId:usageSource.id,segmentId:inappSegment.id,featureKey:'license',waitSeconds:60,
+  guideTitle:'Try reporting',guideBody:'Open your reporting workspace.',steps:['Open reports'],taskTitle:'Portable reporting handoff',
+ })
+ const journeyReport=()=>call('/inapp/journeys/'+portableJourney.id)
+ const journeyBefore=await journeyReport(),inappBefore=await call('/inapp')
+ configurationClock=fixtureClock
+ assert.equal(journeyBefore.journey.authorized,1)
+ assert.equal(journeyBefore.counts.waiting,1)
  const before=await call('/state'), beforeAudit=await allAudit(),sourceCallsBeforeRestore=stripe.calls.length
  assert.ok(before.accounts.find(a=>a.id===accountId).health.adoptionMeasures.some(m=>m.ruleId===portableAggregate.id&&m.matched&&m.health),'ADOPT-001 aggregate health is effective before archive export')
  for(const kind of ['auth.signed-in','auth.invited','auth.role-changed','account.created','account.erased','renewal.prepared','renewal.approved','agent.requested','agent.refused'])assert.ok(beforeAudit.some(entry=>entry.action===kind),`AUDIT-001 archive source records ${kind}`)
@@ -303,6 +313,9 @@ try{
   stage:'qualified',expected_arr_minor:3650001,currency:expansionBefore.currency,
   revision:expansionBefore.revision,created_at:expansionBefore.createdAt,
  }],'The archive carries every native expansion field')
+ assert.equal(archiveRows.filter(item=>item.table==='buoy_inapp_journeys'&&item.row.campaign_id===portableJourney.id).length,1)
+ assert.equal(archiveRows.filter(item=>item.table==='buoy_inapp_journey_runs'&&item.row.campaign_id===portableJourney.id).length,1)
+ assert.ok(!archiveRows.some(item=>item.table==='buoy_inapp_journey_authority'),'Local journey approval is excluded from the archive')
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -469,7 +482,9 @@ try{
  const retainedErasedJob=await call('/imports/'+erasedJob.id)
  assert.ok(!JSON.stringify(retainedErasedJob).includes(erased.name),'IMPORT-001 restored job retains no erased source name')
  const inappAfter=await call('/inapp');
- assert.deepEqual(inappAfter,{...inappBefore,credentials:[]},'INAPP-001 campaigns portable, hash/credential table excluded');
+ assert.deepEqual(inappAfter,{...inappBefore,credentials:[],journeys:inappBefore.journeys.map(journey=>({...journey,authorized:0}))},'INAPP-001 campaigns and journey definitions restore without local authority');
+ const inactiveJourney={...journeyBefore,journey:{...journeyBefore.journey,authorized:0}}
+ assert.deepEqual(await journeyReport(),inactiveJourney,'JOURNEY-001 definition and waiting run restore unchanged')
  assert.deepEqual(await call('/customer-people/'+usagePerson.id+'/timeline'),inappTimeline,'INAPP-001 user receipts and provenance survive archive restore');
  assert.equal((await inappSend('deliver',inappIdentity)).status,401,'INAPP-001 archived server credential cannot authorize restored content');
  const freshInapp=await call('/inapp/credentials','POST',{sourceId:usageSource.id,label:'New owner server credential'});
@@ -489,6 +504,17 @@ try{
  const destinationAuthorCookie=await running.signIn(portableAuthorEmail);
  assert.equal((await running.request('/api/buoy/accounts/'+accountId+'/plans',{cookie:destinationAuthorCookie})).status,403,'A fresh identity with the same mailbox inherits no archived plan rights');
  assert.equal((await running.request('/api/buoy/reviews?id='+capturedPlanReview.id,{cookie:destinationAuthorCookie})).status,403,'Retained review content also requires fresh local authorization');
+ const journeyDue=Date.parse(journeyBefore.runs[0].dueAt)+1000
+ await running.scheduled('0 * * * *',journeyDue)
+ assert.deepEqual(await journeyReport(),inactiveJourney,'Cron cannot advance the restored journey before authorization')
+ assert.ok(!(await call('/state')).tasks.some(task=>task.title==='Portable reporting handoff'))
+ await call('/inapp/journeys/'+portableJourney.id,'PUT',{enabled:true})
+ await running.scheduled('0 * * * *',journeyDue)
+ const continued=await journeyReport()
+ assert.equal(continued.journey.authorized,1)
+ assert.equal(continued.runs[0].id,journeyBefore.runs[0].id)
+ assert.equal(continued.counts.tasks,1,'Fresh owner authorization advances the existing run')
+ assert.ok((await call('/state')).tasks.some(task=>task.id===continued.runs[0].taskId&&task.ownerId===after.operator.id))
  await running.close();running=null
  const restoredArchive=join(parent,'restored.rer');await command(destination,['export','--output',restoredArchive])
  const restoredRows=(await readFile(restoredArchive,'utf8')).trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
@@ -497,6 +523,10 @@ try{
  for(const row of exportedOnboarding)assert.deepEqual(restoredOnboardingRows.get(row.id),row,'ONBOARD-001 re-export preserves every project field through restoration')
  assert.deepEqual(issueRows(restoredRows),issueRows(archiveRows),'All issue and link fields re-export unchanged')
  assert.deepEqual(expansionRows(restoredRows),expansionRows(archiveRows),'Re-export retains every stored expansion field')
+ for(const table of ['buoy_inapp_campaigns','buoy_inapp_journeys']){
+  const row=items=>items.find(item=>item.table===table&&(item.row.id??item.row.campaign_id)===portableJourney.id)
+  assert.deepEqual(row(restoredRows),row(archiveRows),'Journey definition fields survive public archive restoration exactly')
+ }
  assertConfigurationArchive(restoredRows,configurationHistory)
  assert.deepEqual(restoredRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row).sort((a,b)=>a.id-b.id),supportHistoryBefore.toSorted((a,b)=>a.id-b.id),'Dated support observations survive public archive restoration exactly')
  const restoredScoreRows=new Map(restoredRows.filter(item=>item.table==='buoy_scorecard_history').map(item=>[item.row.id,item.row]))

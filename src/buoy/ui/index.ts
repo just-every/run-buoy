@@ -31,7 +31,7 @@ import {surveyPage,surveyPersonTimeline,type NpsOutbox,type SurveyPage} from './
 import {revenuePage,type RevenuePage} from './revenue';
 import {scorecardsPage,type ScorecardPage,type ScorecardPreview} from './scorecards';
 import type {ConsumerPage} from './adoption-consumers';
-import {inappPage,type InappPage,type InappCredential} from './inapp';
+import {inappPage,type InappPage,type InappCredential,type JourneyReport} from './inapp';
 import {adoptionPage} from './adoption';
 import type {AdoptionReport} from '../adoption';
 import {customerPeoplePage,type CustomerPeoplePage,type CustomerFieldPreview} from './customer-people';
@@ -138,7 +138,9 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
     const data=await apiCall<ExpansionState>(api,request,'/api/buoy/expansions'),selected=fields?.expansionId??url.searchParams.get('opportunity')??undefined;
     if(status===200&&selected&&!data.records.some(record=>record.id===selected))status=404;
     body=expansionsPage(data,false,fields,selected);
-  } else if(path==='/app/inapp'){title='In-app campaigns';body=inappPage(await apiCall<InappPage>(api,request,'/api/buoy/inapp'),state,fields,inappCredential);
+  } else if(path==='/app/inapp'){title='In-app campaigns';const data=await apiCall<InappPage>(api,request,'/api/buoy/inapp'),selected=url.searchParams.get('journey'),after=url.searchParams.get('after');
+    const report=selected&&data.journeys.some(journey=>journey.id===selected)?await apiCall<JourneyReport>(api,request,'/api/buoy/inapp/journeys/'+encodeURIComponent(selected)+(after?'?after='+encodeURIComponent(after):'')):undefined;
+    body=inappPage(data,state,fields,inappCredential,report);
   } else if(path==='/app/adoption'){
     title='Product adoption';
     const query=new URLSearchParams([...url.searchParams].filter(([key,value])=>['on','accountId','personId','segmentId'].includes(key)&&value!==''));

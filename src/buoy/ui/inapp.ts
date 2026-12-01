@@ -12,8 +12,23 @@ interface Credential {
   lastUsedAt: string | null; revokedAt: string | null; scope: string[];
 }
 export interface InappCredential { credential: Credential; secret: string }
+interface Journey {
+  id: string; name: string; featureName: string; waitSeconds: number; guideTitle: string; taskTitle: string;
+  enabled: number; authorized: number; sourceId: string; segmentId: string;
+}
+interface JourneyRun {
+  id: string; accountId: string; personId: string; personName: string; enrolledAt: string; dueAt: string; branchAt: string | null;
+  adopted: 0 | 1 | null; taskId: string | null; exitedAt: string | null; exitReason: string | null;
+  reservations: number; views: number; completions: number; dismissals: number;
+}
+export interface JourneyReport {
+  journey: Journey; definition: {guideBody: string; steps: string[]; featureEvents: string[]};
+  counts: Record<string, number>; runs: JourneyRun[]; nextCursor: string | null;
+}
 export interface InappPage {
   campaigns: Campaign[];
+  journeys: Journey[];
+  features: { id: string; name: string }[];
   sources: { id: string; name: string }[];
   segments: { id: string; name: string }[];
   credentials: Credential[];
@@ -91,12 +106,83 @@ function receiptList(data: InappPage, state: State): string {
       + `<p>Observed (UTC): ${timestamp(receipt.observedAt)}</p></li>`).join('')}</ul>` : '<p>No observed campaign receipts.</p>'));
 }
 
-export function inappPage(data: InappPage, state: State, fields?: Fields, issued?: InappCredential): string {
+function journeyForm(data: InappPage, fields?: Fields) {
+  const values = fields?.action === 'inapp-journey' ? fields : undefined;
+  const v = (name: string, initial: unknown = '') => valueOf(values, name, initial);
+  if (!data.sources.length || !data.segments.length || !data.features.length) {
+    return section('Publish a lifecycle journey', '<p>Set up a <a href="/app/usage">product source</a>, an <a href="/app/segments">account segment</a> and an <a href="/app/adoption">adoption feature</a> first.</p>');
+  }
+  return disclosure('Publish a lifecycle journey', 'Wait for adoption, then show a walkthrough or assign a CSM task.',
+    form('inapp-journey', '/app/inapp', hidden('action', 'inapp-journey')
+      + field('name', 'Journey name', v('name'))
+      + `<div class="form-grid">${select('sourceId', 'Product source', data.sources, v('sourceId'))}${select('segmentId', 'Account segment', data.segments, v('segmentId'))}</div>`
+      + `<div class="form-grid">${field('waitSeconds', 'Wait in seconds', v('waitSeconds', 86400), 'number', true, 'min="1" max="31536000" step="1"')}${select('featureKey', 'Adoption feature', data.features, v('featureKey'))}</div>`
+      + '<p>The journey enrolls reviewed people in the segment. It checks for a recorded feature event from the selected product between enrollment and the end of the wait.</p>'
+      + '<fieldset><legend>If the person adopted the feature</legend>'
+      + field('guideTitle', 'Guide title', v('guideTitle'))
+      + textarea('guideBody', 'Guide body', v('guideBody'), true)
+      + textarea('steps', 'Walkthrough steps (one per line)', v('steps'), true)
+      + '</fieldset><fieldset><legend>If no adoption was recorded</legend>'
+      + field('taskTitle', 'CSM task title', v('taskTitle'))
+      + '</fieldset>'
+      + button('Publish journey')), 'inapp-journey-create', Boolean(values));
+}
+
+function journeyList(data: InappPage) {
+  const label = (choices: { id: string; name: string }[], id: string) => choices.find(choice => choice.id === id)?.name ?? id;
+  return section('Lifecycle journeys', data.journeys.length ? `<ul class="records">${data.journeys.map(journey =>
+    `<li class="record"><h3><a href="/app/inapp?journey=${pathId(journey.id)}#journey-report">${escape(journey.name)}</a></h3>`
+    + `<p>${journey.enabled && journey.authorized ? 'Published' : journey.authorized ? 'Paused' : 'Needs authorization'} · ${escape(label(data.segments, journey.segmentId))} · ${escape(label(data.sources, journey.sourceId))}</p>`
+    + `<p>Wait ${escape(journey.waitSeconds)}s for ${escape(journey.featureName)} adoption. Show “${escape(journey.guideTitle)}” or assign “${escape(journey.taskTitle)}”.</p>`
+    + (journey.authorized ? journeyToggle(journey, !journey.enabled) : '')
+    + '</li>').join('')}</ul>` : '<p>No lifecycle journeys published.</p>', 'lifecycle-journeys');
+}
+
+function journeyToggle(journey: Journey, enabled: boolean) {
+  const action = enabled ? journey.authorized ? 'Resume' : 'Authorize' : 'Pause';
+  return form(`inapp-journey-toggle-${journey.id}`, '/app/inapp', hidden('action', 'inapp-journey-toggle') + hidden('id', journey.id)
+    + hidden('enabled', String(enabled)) + button(`${action} ${journey.name}`));
+}
+
+function journeyRunStatus(run: JourneyRun) {
+  if (run.exitedAt) return run.exitReason ?? 'Exited';
+  if (run.adopted === null) return 'Waiting';
+  if (run.adopted) return 'Guide branch';
+  return run.taskId ? 'CSM task assigned' : 'Waiting for an active CSM assignment';
+}
+
+function journeyLog(report: JourneyReport, state: State) {
+  const counts = [
+    ['Enrolled', 'enrolled'], ['Waiting', 'waiting'], ['Guide branch', 'guideBranch'], ['CSM task branch', 'taskBranch'],
+    ['Tasks assigned', 'tasks'], ['Needs an active CSM', 'needsCsm'], ['Exited', 'exited'],
+    ['Delivery reservations', 'reservations'], ['Views', 'views'], ['Completions', 'completions'], ['Dismissals', 'dismissals'],
+  ];
+  const {journey, definition} = report;
+  return section(journey.name + ' run log',
+    `<h3>Published walkthrough</h3><p>${escape(journey.guideTitle)}</p><p>${escape(definition.guideBody)}</p><ol>`
+    + definition.steps.map(step => `<li>${escape(step)}</li>`).join('') + '</ol>'
+    + `<p>Adoption events: ${escape(definition.featureEvents.join(', '))}</p>`
+    + (journey.authorized ? '' : '<p>Review this journey and its audience before authorizing it to run.</p>' + journeyToggle(journey, true))
+    + '<dl>' + counts.map(([label, key]) => `<dt>${label}</dt><dd>${escape(report.counts[key])}</dd>`).join('') + '</dl>'
+    + (report.runs.length ? `<ul class="journal">${report.runs.map(run => {
+      const accountName = state.accounts.find(account => account.id === run.accountId)?.name ?? run.accountId;
+      return `<li class="record"><h3><a href="/app/accounts/${pathId(run.accountId)}">${escape(accountName)}</a></h3>`
+        + `<p><a href="/app/customer-people?person=${pathId(run.personId)}">${escape(run.personName)}</a> · ${escape(journeyRunStatus(run))}</p>`
+        + `<p>Enrolled ${timestamp(run.enrolledAt)} · Due ${timestamp(run.dueAt)}</p>`
+        + (run.taskId ? `<p><a href="/app/accounts/${pathId(run.accountId)}#tasks">Open account tasks</a></p>` : '')
+        + (run.branchAt ? `<p>${run.adopted ? 'Adoption recorded' : 'No adoption recorded'} · ${timestamp(run.branchAt)}</p>` : '')
+        + `<p>Reservations ${run.reservations} · Views ${run.views} · Completions ${run.completions} · Dismissals ${run.dismissals}</p></li>`;
+    }).join('')}</ul>` : '<p>No runs on this page.</p>')
+    + (report.nextCursor ? `<p><a href="/app/inapp?journey=${pathId(report.journey.id)}&amp;after=${pathId(report.nextCursor)}#journey-report">Next runs</a></p>` : ''), 'journey-report');
+}
+
+export function inappPage(data: InappPage, state: State, fields?: Fields, issued?: InappCredential, report?: JourneyReport): string {
   if (!canManage(state)) return section('In-app campaigns', '<p>Only an owner or administrator can manage in-app campaigns and credentials.</p>');
   return section('In-app campaigns', '<p>Author plain-text announcements, banners, checklists and walkthroughs for your product. Your product hosts the browser renderer and authenticated server relay; saving content here does not provide hosted delivery.</p>'
     + '<p>Keep in-app credentials on the server. The browser snippet grants no authority. Your product must authenticate its real session and validate account membership before the relay supplies trusted identities. Unknown, conflicting or unreviewed identities receive no targeted content.</p>'
     + '<p>Frequency caps apply per reviewed person and campaign over rolling UTC hours. The server counts observed view receipts plus pending five-minute reservations to prevent concurrent requests exceeding the cap. An unused reservation expires without becoming a view. Completion or dismissal ends that campaign for that person.</p>'
     + '<p><a href="/app/usage">Configure product sources and review exact identity mappings</a> · <a href="/app/customer-people">Customer people and timelines</a> · <a href="/app/segments">Account segments</a></p>')
+    + journeyForm(data, fields) + journeyList(data) + (report ? journeyLog(report, state) : '')
     + credentialSections(data, fields, issued)
     + (data.sources.length && data.segments.length ? disclosure('Create an in-app campaign', 'Select a source and account segment, author content and set a frequency cap.', campaignForm(data, fields), 'inapp-create', fields?.action === 'inapp-campaign')
       : section('Create an in-app campaign', '<p>Add a <a href="/app/usage">product source</a> and an <a href="/app/segments">account segment</a> before creating a campaign.</p>'))
@@ -105,6 +191,19 @@ export function inappPage(data: InappPage, state: State, fields?: Fields, issued
 
 export async function mutateInapp(api: Api, request: Request, fields: Fields): Promise<InappMutationResult> {
   const send = <T>(path: string, body: unknown, method = 'POST') => apiCall<T>(api, request, '/api/buoy/inapp' + path, method, body);
+  if (fields.action === 'inapp-journey') {
+    const result = await send<{ id: string }>('/journeys', {
+      name: fields.name, sourceId: fields.sourceId, segmentId: fields.segmentId, featureKey: fields.featureKey,
+      waitSeconds: Number(fields.waitSeconds), guideTitle: fields.guideTitle, guideBody: fields.guideBody,
+      steps: (fields.steps ?? '').split(/\r?\n/).map(step => step.trim()).filter(Boolean), taskTitle: fields.taskTitle,
+    });
+    return { redirect: '/app/inapp?journey=' + pathId(result.id) + '#journey-report', message: 'Lifecycle journey published.', saved: 'inapp-journey' };
+  }
+  if (fields.action === 'inapp-journey-toggle') {
+    if (!['true', 'false'].includes(fields.enabled)) throw new ApiError('Choose whether to pause or resume the journey.');
+    await send('/journeys/' + pathId(fields.id), { enabled: fields.enabled === 'true' }, 'PUT');
+    return { redirect: '/app/inapp', message: fields.enabled === 'true' ? 'Lifecycle journey resumed.' : 'Lifecycle journey paused.', saved: `inapp-journey-toggle-${fields.id}` };
+  }
   if (fields.action === 'inapp-campaign') {
     await send('/campaigns', {
       sourceId: fields.sourceId, segmentId: fields.segmentId, kind: fields.kind, title: fields.title, body: fields.body,
