@@ -37,6 +37,12 @@ export async function mailWorker({ root = process.cwd(), bindings = () => ({}), 
  // Wrangler --persist-to takes the unversioned root; Miniflare and the rer
  // archive proxy take its v3 directory. Use the actual declared database ID.
  if(persistenceDirectory)execFileSync(process.execPath,[join(root,'node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','DB','--local','--persist-to',directory,'--config',join(root,'dist/server/wrangler.json')],{cwd:root,stdio:'pipe',maxBuffer:16*1024*1024,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}})
+ const migrations = []
+ if (!persistenceDirectory) {
+  const migrationDirectory = join(root, 'migrations/core')
+  const files = (await readdir(migrationDirectory)).filter(file => file.endsWith('.sql')).sort()
+  for (const file of files) migrations.push(...splitSql(await readFile(join(migrationDirectory, file), 'utf8')))
+ }
  const secret = () => randomBytes(32).toString('base64url'), mails = [], outbound = []
  const vars = { AUTH_LOCAL: secure ? 'false' : 'true', OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: secret(), SETUP_TOKEN: secret(), MAIL_PROVIDER: 'resend', MAIL_FROM: 'auth@example.test', MAIL_API_KEY: 'test-only-provider-key' }
  let runtimeBindings
@@ -46,10 +52,16 @@ export async function mailWorker({ root = process.cwd(), bindings = () => ({}), 
  // Resolve origin-dependent bindings after workerd owns its ephemeral port.
  // A private service supplies them before the first application handler runs,
  // without restarting workerd and releasing that port again.
+ // Apply fresh migrations from the Worker to avoid the synchronous Node D1
+ // bridge, which can lose a worker-thread reply under concurrent load.
  const wrapper = `import worker from './${config.main}';
  let bindings;
  async function environment(env) {
-  bindings ??= env.__BUOY_TEST_BINDINGS.fetch('http://bindings.test').then(response => response.json());
+  bindings ??= (async () => {
+   for (const sql of ${JSON.stringify(migrations)}) await env.DB.prepare(sql).run();
+   const response = await env.__BUOY_TEST_BINDINGS.fetch('http://bindings.test');
+   return response.json();
+  })();
   return {...env, ...await bindings};
  }
  ${clock===undefined?'':`const NativeDate=Date; let instant=${clockValue()}; globalThis.Date=class extends NativeDate {constructor(...args){super(...(args.length?args:[instant]));} static now(){return instant}};`}
@@ -89,9 +101,6 @@ export async function mailWorker({ root = process.cwd(), bindings = () => ({}), 
   // Persistent fixtures applied migrations through Wrangler above; they do not
   // need another Node D1 proxy before the Worker's own binding is opened.
   const db=persistenceDirectory?null:await mf.getD1Database('DB')
-  for(const file of (persistenceDirectory?[]:await readdir(join(root,'migrations/core'))).filter(file=>file.endsWith('.sql')).sort()) {
-   for(const sql of splitSql(await readFile(join(root,'migrations/core',file),'utf8'))) await db.prepare(sql).run()
-  }
   const request=async(path,{method='GET',body,cookie,token,headers={}}={})=>{body=commandBody(path,method,body,headers);const response=await mf.dispatchFetch(origin+path,{method,redirect:'manual',headers:{origin,...(clock===undefined?{}:{'x-buoy-test-time':String(clockValue())}),...(body===undefined?{}:{'content-type':'application/json'}),...(cookie?{cookie}:{}),...(token?{authorization:`Bearer ${token}`} : {}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});responses.add(response);return response}
   const boot=await request('/auth/bootstrap',{method:'POST',body:{token:vars.SETUP_TOKEN,displayName:'Harbour CS owner'}})
   assert.equal(boot.status,303,await boot.clone().text())
