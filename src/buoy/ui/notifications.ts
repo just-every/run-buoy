@@ -1,4 +1,5 @@
 import {departureEvidencePath} from './hierarchy'
+import type {departureInbox} from '../notify'
 import { emailLabel } from '../notify-mail'
 import {signalDismissal,type SignalDismissal} from './signal-dismissal'
 import { button, date, escape, form, hidden, personSelect, section, textarea } from './html'
@@ -10,6 +11,12 @@ export interface InboxPage {
  reminders: Reminder[];
  preferences: {frequency:string;modes:Record<string,string>};
  digests: {id:string;period:string;frequency:string;email:string}[];
+}
+
+export function departureInboxPage(data:Awaited<ReturnType<typeof departureInbox>>,fields?:Fields){
+ return section('Departure alerts',data.items.length
+  ?'<ul class="journal">'+data.items.map(item=>'<li class="record"><h3>'+escape(item.accountName)+'</h3><p>Champion departure confirmed · '+date(item.createdAt)+'</p><p><a href="'+departureEvidencePath(item.accountId,item.departureId)+'">View departure evidence</a></p>'+signalDismissal(item,fields)+'</li>').join('')+'</ul>'
+  :'<p>No departure alerts in your current account scope.</p>')
 }
 const types = {mention:'Mentions',assignment:'Assignments',signal:'Signals',approval:'Approvals'}
 const select = (name:string,label:string,chosen:string,options:Record<string,string>) => `<label>${escape(label)}<select name="${name}" required>${Object.entries(options).map(([value,label])=>`<option value="${value}"${chosen===value?' selected':''}>${label}</option>`).join('')}</select></label>`

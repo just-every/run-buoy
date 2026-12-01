@@ -4,7 +4,7 @@ import {HANDLER} from '../tasks'
 import {localTime,taskTiming} from '../settings'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 import {projectState,type ProjectedAccount} from './projection'
-import {DEPARTURE_HISTORY_JOIN} from '../notify'
+import {DEPARTURE_DISMISSAL_JOIN,DEPARTURE_HISTORY_JOIN} from '../notify'
 
 export interface ScopedWorkspaceHome {
  person:{id:string;displayName:string};people:{id:string;displayName:string}[];
@@ -44,14 +44,15 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
   stmt(db,`SELECT n.id,n.account_id AS accountId,n.created_at AS createdAt,h.id AS departureId FROM buoy_inbox n
    LEFT ${DEPARTURE_HISTORY_JOIN}
+   ${DEPARTURE_DISMISSAL_JOIN}
    LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
    LEFT JOIN buoy_adoption_alert_state s ON s.rule_id=r.rule_id AND s.account_id=r.account_id AND s.person_id=r.person_id
    LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id
    WHERE n.person_id=? AND n.type='signal' AND n.read_at IS NULL AND n.account_id IN(SELECT value FROM json_each(?))
-   AND (h.id IS NOT NULL OR (r.notice_id IS NOT NULL AND s.active=1) OR (r.notice_id IS NULL AND n.source LIKE 'health:%'
+   AND ((h.id IS NOT NULL AND (cd.until IS NULL OR cd.until<=?)) OR (r.notice_id IS NOT NULL AND s.active=1) OR (r.notice_id IS NULL AND n.source LIKE 'health:%'
     AND json_extract((SELECT fingerprint FROM buoy_alert_state WHERE account_id=n.account_id),'$[1]')='at-risk'
     AND n.id=(SELECT n2.id FROM buoy_inbox n2 WHERE n2.person_id=n.person_id AND n2.account_id=n.account_id AND n2.type='signal' AND n2.source LIKE 'health:%' ORDER BY n2.created_at DESC,n2.id DESC LIMIT 1)))
-   AND (d.until IS NULL OR d.until<=?) ORDER BY n.created_at DESC,n.id`,targetId,ids,stamp),
+   AND (d.until IS NULL OR d.until<=?) ORDER BY n.created_at DESC,n.id`,targetId,ids,stamp,stamp),
   stmt(db,"SELECT id,account_id AS accountId,json_extract(document,'$.renewalDate') AS renewalDate FROM buoy_renewals WHERE account_id IN(SELECT value FROM json_each(?)) ORDER BY id",ids),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])

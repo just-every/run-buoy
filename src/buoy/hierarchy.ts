@@ -2,12 +2,13 @@ import {Hono} from 'hono'
 import type {Bindings} from '../auth.server'
 import {jsonBody} from './access'
 import {accountAudit} from './audit-records'
-import {authority,commit,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from './core'
+import {authority,commit,guard,id,insist,now,object,Problem,requirePerson,stmt,text,type Actor} from './core'
 import {descendantIds} from './fields/model'
 import {revenueState} from './revenue'
 import {state} from './accounts'
 import {championDepartureNotice} from './notify'
 import {planChampionDeparture} from './play/engine'
+import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from './roles/access'
 
 export const STAKEHOLDER_ROLES=['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user']
 export const HIERARCHY_SQL=`SELECT json_object(
@@ -57,19 +58,23 @@ export async function confirmChampionDeparture(db:D1Database,actor:Actor,account
  const prior=await priorConfirmation()
  if(prior)return prior
 
- const account=await stmt(db,`SELECT a.revision,p.id AS csmId FROM buoy_accounts a
+ const account=await stmt(db,`SELECT a.revision,p.id AS csmId,p.role AS csmRole FROM buoy_accounts a
   LEFT JOIN buoy_account_owners o ON o.account_id=a.id LEFT JOIN oa_operators p ON p.id=o.owner_id AND p.status='active'
-  WHERE a.id=?`,accountId).first<{revision:string;csmId:string|null}>()
+  WHERE a.id=?`,accountId).first<{revision:string;csmId:string|null;csmRole:string}>()
  insist(account,'Account not found.',404)
- insist(account.revision===revision,'Account changed. Reload before confirming the departure.',409)
- insist(account.csmId,'Assign an active CSM before confirming the departure.',409)
  const champion="EXISTS(SELECT 1 FROM buoy_stakeholder_roles WHERE account_id=? AND person_id=? AND role='champion')"
- insist((await stmt(db,'SELECT '+champion+' AS current',accountId,personId).first<{current:number}>())?.current,'Choose a current champion on this account.',409)
- const clock=new Date(),nextRevision=id()
- const plan=await planChampionDeparture(db,actor,playbookId,accountId,personId,nextRevision,clock)
- const departure={personId,playbookId,revision,runId:plan.id}
  try{
+  insist(account.revision===revision,'Account changed. Reload before confirming the departure.',409)
+  insist(account.csmId,'Assign an active CSM before confirming the departure.',409)
+  insist((await stmt(db,'SELECT '+champion+' AS current',accountId,personId).first<{current:number}>())?.current,'Choose a current champion on this account.',409)
+  const recipient:Actor={kind:'person',id:account.csmId,role:account.csmRole,displayName:''}
+  const access=await roleAccess(db,recipient),scope=await scopeImage(db)
+  insist(readableIds(scope.value,recipient,access).includes(accountId),'Assign a CSM who can read this account before confirming the departure.',409)
+  const clock=new Date(),nextRevision=id()
+  const plan=await planChampionDeparture(db,actor,playbookId,accountId,personId,nextRevision,clock)
+  const departure={personId,playbookId,revision,runId:plan.id}
   await commit(db,actor,accountId,'account.champion-departure-confirmed',[
+   roleFence(db,recipient,access),scopeFence(db,scope),
    guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
    guard(db,champion,accountId,personId),...plan.guards,
    stmt(db,"DELETE FROM buoy_stakeholder_roles WHERE account_id=? AND person_id=? AND role='champion'",accountId,personId),
@@ -80,14 +85,14 @@ export async function confirmChampionDeparture(db:D1Database,actor:Actor,account
    ...championDepartureNotice(db,accountId,account.csmId,operationKey,clock.toISOString()),
    ...plan.statements.slice(0,-1),
   ],true)
+  return {id:operationKey,runId:plan.id,replayed:false}
  }catch(error){
-  if(error instanceof Error&&/constraint/i.test(error.message)){
+  if(error instanceof Problem?error.status===409:error instanceof Error&&/constraint/i.test(error.message)){
    const replay=await priorConfirmation()
    if(replay)return replay
   }
   throw error
  }
- return {id:operationKey,runId:plan.id,replayed:false}
 }
 
 export const hierarchyApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()

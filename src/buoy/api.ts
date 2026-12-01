@@ -59,7 +59,7 @@ import { assignAccount, setManager, setAway, tasksOn } from './tasks'
 import { auditIfChanged } from './audit-records'
 import { audit } from './audit'
 import { teamState, saveTeamSettings, previewAssignment, applyAssignment } from './team'
-import { departureEvidence, inbox, setPreferences, markRead, mention } from './notify'
+import { departureEvidence, departureInbox, dismissDepartureAlert, inbox, setPreferences, markRead, mention } from './notify'
 import { flushNotifications } from './notify-mail'
 import { reconcile, segmentState, setTiers, saveSegment, setClassification, segmentReport, reportCsv } from './segments'
 import * as imports from './imports/index'
@@ -114,6 +114,8 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/state')return c.json(await projectState(c.env.DB,actor,await state(c.env.DB,actor),profile))
   if(c.req.method==='GET'&&['/api/buoy/revenue/retention','/api/buoy/revenue/retention.csv'].includes(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/workspace/home')return c.json(await scopedWorkspaceHome(c.env.DB,actor,c.req.query('person'),profile))
+  if(c.req.method==='GET'&&c.req.path==='/api/buoy/notifications')return c.json(await departureInbox(c.env.DB,actor,profile))
+  if(c.req.method==='POST'&&/^\/api\/buoy\/notifications\/[^/]+\/dismiss$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/champion-departures\/[^/]+$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
   throw new Problem(403,'This door is not available to assigned profiles yet. Scoped account reads, permitted edits, home, search, reports and renewal reviews use their own permissions.')
@@ -207,7 +209,13 @@ buoyApi.post('/api/buoy/team/apply', async c => c.json(await applyAssignment(c.e
 buoyApi.get('/api/buoy/notifications', async c => c.json(await inbox(c.env.DB, c.get('actor'))))
 buoyApi.get('/api/buoy/accounts/:id/champion-departures/:departureId',async c=>c.json(await departureEvidence(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('departureId'))))
 buoyApi.put('/api/buoy/notifications/preferences', async c => c.json(await setPreferences(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
-buoyApi.post('/api/buoy/notifications/:id/dismiss',async c=>c.json(await dismissAdoptionAlert(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+buoyApi.post('/api/buoy/notifications/:id/dismiss',async c=>{
+ const db=c.env.DB,actor=c.get('actor'),noticeId=c.req.param('id'),body=await jsonBody(c.req.raw)
+ const profile=await roleAccess(db,actor),departure=await dismissDepartureAlert(db,actor,noticeId,body,profile)
+ if(departure)return c.json(departure)
+ if(profile.restricted)throw new Problem(404,'Departure alert not found.')
+ return c.json(await dismissAdoptionAlert(db,actor,noticeId,body))
+})
 buoyApi.post('/api/buoy/notifications/:id/read', async c => {await jsonBody(c.req.raw); return c.json(await markRead(c.env.DB,c.get('actor'),c.req.param('id')))})
 buoyApi.post('/api/buoy/accounts/:id/mentions', async c => c.json(await mention(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
 buoyApi.get('/api/buoy/search',async c=>c.json(await search(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))

@@ -13,7 +13,8 @@ import {scopedWorkspacePage} from './scoped-workspace'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
 import {date,escape,pathId,section} from './html'
-import type {departureEvidence} from '../notify'
+import type {departureEvidence,departureInbox} from '../notify'
+import {departureInboxPage} from './notifications'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -26,6 +27,22 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
+ if(path==='/app/notifications'){
+  let fields:Fields|undefined
+  try{
+   if(request.method==='POST'){
+    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
+    if(fields.action!=='notification-dismiss')throw new ApiError('This alert action is unavailable.',403)
+    const result=await mutate(api,request,path,fields)
+    return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
+   }
+   if(!['GET','HEAD'].includes(request.method))throw new ApiError('This alert action is unavailable.',403)
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The alert could not be dismissed.'}
+  try{body=departureInboxPage(await apiCall<Awaited<ReturnType<typeof departureInbox>>>(api,request,'/api/buoy/notifications'),fields)}
+  catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Departure alerts unavailable','<p>Reload the inbox to try again.</p>')}
+  const response=await shell({title:'Inbox',body,state,current:path,status,error})
+  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
+ }
  if(request.method==='POST'&&selected&&(await request.clone().formData()).get('action')==='plan-save'){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}

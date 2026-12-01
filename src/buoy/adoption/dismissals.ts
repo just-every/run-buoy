@@ -1,4 +1,5 @@
-import { commit, guard, insist, now, stmt, text, type Actor } from '../core'
+import { commit, guard, insist, stmt, type Actor } from '../core'
+import {dismissalInput} from '../signal-dismissal'
 
 /** Receipt custody is checked against the original complete SQL source identity. */
 export const noticeIdentity = `SELECT r.rule_id AS ruleId,r.account_id AS accountId,r.person_id AS personId,r.episode
@@ -9,12 +10,7 @@ export async function dismissAdoptionAlert(db:D1Database,actor:Actor,noticeId:st
  insist(actor.kind==='person','Notifications belong to the signed-in person.',403)
  const notice=await stmt(db,noticeIdentity,noticeId,actor.id).first<{ruleId:string;accountId:string;personId:string;episode:string}>()
  insist(notice,'Adoption alert not found.',404)
- insist(Object.keys(input).every(key=>['reason','until'].includes(key)),'Only a reason and dismissal deadline can be supplied.')
- const reason=text(input.reason,'Dismissal reason',1000),createdAt=now()
- insist(typeof input.until==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(input.until),'Choose an explicit ISO UTC dismissal deadline.')
- const deadline=Date.parse(input.until),instant=Date.parse(createdAt)
- insist(Number.isFinite(deadline)&&new Date(deadline).toISOString().replace('.000Z','Z')===input.until.replace('.000Z','Z')&&deadline>instant&&deadline<=instant+365*86400000,'Dismissal deadline must be a real future UTC instant within 365 days.')
- const until=new Date(deadline).toISOString()
+ const {reason,until,createdAt}=dismissalInput(input)
  await commit(db,actor,notice.accountId,'signal.dismissed',[
   guard(db,`EXISTS(${noticeIdentity} AND r.rule_id=? AND r.account_id=? AND r.episode=?)`,noticeId,actor.id,notice.ruleId,notice.accountId,notice.episode),
   stmt(db,`INSERT INTO buoy_adoption_dismissals(rule_id,account_id,person_id,reason,until,created_at,notice_id) VALUES(?,?,?,?,?,?,?)

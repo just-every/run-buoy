@@ -51,6 +51,8 @@ export async function championDepartureJourney(){
   const hidden=name=>renderedForm.match(new RegExp('name="'+name+'" value="([^"]+)"'))?.[1]
   const input={operationKey:hidden('operationKey'),revision:hidden('revision'),personId:champion.id,playbookId:playbook.id,evidence:'Customer confirmed the departure in the 7 December handover.'}
   assert.ok(input.operationKey&&input.revision)
+  assert.equal((await request(departurePath,'POST',input,null)).status,401)
+  assert.equal((await app.request('/api/buoy'+departurePath,{method:'POST',cookie:app.cookie,body:input,headers:{origin:'https://foreign.invalid'}})).status,403)
   assert.equal((await request(departurePath,'POST',input,csmCookie)).status,403)
   assert.equal((await request(departurePath,'POST',{...input,evidence:''})).status,400)
   assert.equal((await request(departurePath,'POST',{...input,playbookId:'missing-playbook'})).status,409)
@@ -119,9 +121,42 @@ export async function championDepartureJourney(){
   assert.equal((await request('/accounts/'+otherAccount+'/champion-departures/'+input.operationKey,'GET',undefined,csmCookie)).status,404)
   await assign('none')
   assert.equal((await api(evidenceApi,'GET',undefined,csmCookie)).evidence,null)
+  const dismissalPath='/notifications/'+alert.id+'/dismiss'
+  const dismissal={reason:'Follow-up is scheduled with the account team.',until:new Date(Date.now()+86400000).toISOString()}
+  assert.equal((await request(dismissalPath,'POST',dismissal)).status,404,'Only the recipient can dismiss the alert')
+  assert.equal((await request(dismissalPath,'POST',{...dismissal,until:'2026-02-30T12:00:00Z'},csmCookie)).status,400)
+  const scopedInbox=await app.request('/app/notifications',{cookie:csmCookie})
+  assert.equal(scopedInbox.status,200)
+  const inboxPage=await scopedInbox.text()
+  assert.ok(inboxPage.includes('href="'+evidenceLink+'"'))
+  assert.ok(inboxPage.includes('Dismiss this departure alert'))
+  const dismissed=await app.dispatch(new Request(app.origin+'/app/notifications',{
+   method:'POST',headers:{origin:app.origin,cookie:csmCookie},
+   body:new URLSearchParams({action:'notification-dismiss',noticeId:alert.id,...dismissal}),
+  }))
+  assert.equal(dismissed.status,303,await dismissed.clone().text())
+  assert.ok(!(await api('/workspace/home','GET',undefined,csmCookie)).alerts.some(item=>item.id===alert.id))
+  const retained=(await api('/notifications','GET',undefined,csmCookie)).items.find(item=>item.id===alert.id)
+  assert.equal(retained.dismissal.reason,dismissal.reason)
+  assert.equal(retained.dismissal.until,dismissal.until)
+  const dismissedInbox=await app.request(dismissed.headers.get('location'),{cookie:csmCookie})
+  assert.ok((await dismissedInbox.text()).includes(dismissal.reason))
+  assert.ok((await api('/audit?action=signal.dismissed')).entries.some(entry=>entry.action==='signal.dismissed'&&!JSON.stringify(entry).includes(dismissal.reason)))
+
+  await api('/accounts/'+accountId+'/owner','PUT',{ownerId:owner})
+  assert.equal((await request(evidenceApi,'GET',undefined,csmCookie)).status,404)
+  assert.equal((await request(dismissalPath,'POST',dismissal,csmCookie)).status,404)
+  assert.deepEqual((await api('/notifications','GET',undefined,csmCookie)).items,[])
+  await api('/accounts/'+accountId+'/owner','PUT',{ownerId:csm})
   const customer=(await api('/customer-people')).records.find(person=>person.id===champion.id)
+  const exported=await privacyCommand(api,customer,'export')
+  assert.equal(exported.records.stakeholderHistory.find(item=>item.id===input.operationKey).source,input.evidence)
+  assert.deepEqual(exported.records.championDepartureDismissals.map(({notice_id,reason,until})=>({notice_id,reason,until})),
+   [{notice_id:alert.id,...dismissal}])
   await privacyCommand(api,customer,'erase')
   assert.equal((await request(evidenceApi,'GET',undefined,csmCookie)).status,404)
+  assert.equal((await app.db.prepare('SELECT id FROM buoy_inbox WHERE id=?').bind(alert.id).first()),null)
+  assert.equal((await app.db.prepare('SELECT notice_id FROM buoy_champion_departure_dismissals WHERE notice_id=?').bind(alert.id).first()),null)
   assert.ok(!(await api('/workspace/home','GET',undefined,csmCookie)).alerts.some(item=>item.id===alert.id))
  }finally{await app.close()}
 }
