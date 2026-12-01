@@ -170,6 +170,20 @@ export async function onboardingJourney() {
   assert.doesNotMatch(await html('/portal',customer),/Harbour workspace launch/)
 
   const otherPerson = (await api('/customer-people')).records.find(person=>person.id===outsider.id)
+  const adminEmail = 'onboarding-admin@example.test'
+  await expectStatus(request('/auth/invite',app.cookie,'POST',{
+   role:'admin',email:adminEmail,displayName:'Onboarding administrator',
+  }),202)
+  await app.signIn(adminEmail)
+  const operators = await (await expectStatus(request('/auth/operators'),200)).json()
+  const admin = operators.find(operator=>operator.email===adminEmail)
+  const otherBefore = (await api(endpoint(otherId))).projects[0]
+  await api(endpoint(otherId)+'/'+otherProject.id+'/action','POST',{
+   action:'assign-staff',revision:otherBefore.revision,staffOwnerId:admin.id,
+  })
+  const reassigned = (await api(endpoint(otherId))).projects[0]
+  assert.equal(reassigned.staffOwnerId,admin.id)
+  assert.deepEqual(reassigned.tasks,otherBefore.tasks)
   const privacy = '/customer-people/'+outsider.id+'/privacy'
   const verified = {
    revision:otherPerson.revision,confirmation:otherPerson.name,

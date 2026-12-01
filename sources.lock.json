@@ -5492,7 +5492,7 @@
       "executable": false
     },
     "tests/onboarding-journey.mjs": {
-      "sha256": "41c9139918d16bf3e87f68c0443d6ace17fcaca71d990be84f796e6a1020514e",
+      "sha256": "793144c5f3dd4c803af4786042ba58aea0793d1405de577da8ff211161ca738d",
       "executable": false
     },
     "tests/outcome-journey.mjs": {
@@ -5536,7 +5536,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "033d6e3c39e9e745696d75ed4f34043dda6498be0412d0c2620cd9e485b18193",
+      "sha256": "cc0e7d28cbde7e30047583bdfe7e8fd59a3f87b5c9ae80c7f855edab5c07109e",
       "executable": false
     },
     "tests/portal-browser.mjs": {
