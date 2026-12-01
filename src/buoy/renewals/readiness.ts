@@ -6,7 +6,8 @@ import type {Renewal} from './index'
 
 const DAY=86400000
 const daysBefore=(date:string,days:number)=>new Date(Date.parse(date)-days*DAY).toISOString().slice(0,10)
-const opensOn=(renewal:Renewal)=>daysBefore(renewal.renewalDate,120)
+export const RENEWAL_READINESS_DAYS=120
+const opensOn=(renewal:Renewal)=>daysBefore(renewal.renewalDate,RENEWAL_READINESS_DAYS)
 const termKey=(r:Renewal)=>JSON.stringify([r.accountId,r.contractStart,r.renewalDate,r.currency])
 const renewalLink=(r:Renewal,section:string)=>'/app/renewals?renewal='+encodeURIComponent(r.id)+'#'+section
 

@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ee1d418aac0c16bdbe62b794e07c4fe3d03cace8248d2c3213554788c829debc",
+      "sha256": "988dbd09d5c5a11dcaab9cc6e4d8279016520fba54f96acc7b6d3bab18af63c4",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "555b44cc4341a9f34de4772c655c0dda1dabf5d21d456f7bf761409fbf34c28c",
+      "sha256": "8169ea5e97fceb58e9c34b1f4bf868fa9936553f421f09e936112a70809cf34d",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "6a27ca706e10731910c8d385016983f87496c4ea17dd48f521d7669e50ca87da",
+      "sha256": "7d1f3da0ddc343dd98ca62da9320de8afdf5f307785852ded37af065ff566e26",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -681,10 +681,6 @@
     },
     "migrations/core/0081_agent_door_relay.sql": {
       "sha256": "8cd6445167ef00406386f1abb70e548631b5bef4a0b12408e905277fca5bd50c",
-      "executable": false
-    },
-    "migrations/core/0082_buoy_renewal_readiness.sql": {
-      "sha256": "fb348981f0961e5f191b994760a7023ca05844c484545335c27f55c7f4055427",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2276,7 +2272,7 @@
       "executable": false
     },
     "src/buoy/renewals/index.ts": {
-      "sha256": "60b7f0059dd3fe8b57263fdc9a3ae5fa9c486937a59e3f8f54e82e7c7e47f65e",
+      "sha256": "1b437284810a064485e5ca9d9776ec4f3b9edaf0bf901108516cc56b0b115aae",
       "executable": false
     },
     "src/buoy/renewals/outcomes.ts": {
@@ -2284,7 +2280,7 @@
       "executable": false
     },
     "src/buoy/renewals/readiness.ts": {
-      "sha256": "fbd8ef1c5e0e0be0a339fd39844da7713dd1ae880abb3a3666a9da6a75bd80f2",
+      "sha256": "23bbbbcc9802b256edfaafb6ccd1198f071cebc68b544d234cb88685a2150d35",
       "executable": false
     },
     "src/buoy/reports/index.ts": {
@@ -5552,7 +5548,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "a3eaaef2827ce2758332771ea2f3d0a83c84f7311854d048cc7ac4dc95bf8254",
+      "sha256": "0d90487cea3f64d9f244f86c932763d85d25195e5187731b99d3ede2cc217cfb",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

@@ -280,6 +280,9 @@ async function readinessJourney(){
   assert.deepEqual(matched.timeline,readiness.timeline)
   assert.match(await page(),/Stripe ARR matches expected ARR/)
   assert.doesNotMatch(await page(),/Stripe ARR mismatch/)
+  const saved={revision:early.settings.revision,leadDays:90,stages:early.settings.stages}
+  await api('/renewals/settings','PUT',saved)
+  assert.equal((await api('/renewals')).settings.leadDays,90,'An explicitly saved legacy lead time takes precedence over the new default')
   console.log('AGENT-003 renewal readiness: 120-day start, account-scoped citations, draft timeline and independent Stripe mismatch clearance passed.')
  }finally{await app.close()}
 }
