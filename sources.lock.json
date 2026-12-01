@@ -236,7 +236,7 @@
       "executable": false
     },
     "docs/playbooks.md": {
-      "sha256": "19206d8195645c906a0d3d6e304ddcacb33a6b8dff6fee0b58059149a70445f5",
+      "sha256": "eb18ac04d82bdbae192ba32aa8d8476f1f06a0d272be07129f8ac10bd0fbb667",
       "executable": false
     },
     "docs/providers.md": {
@@ -2220,7 +2220,7 @@
       "executable": false
     },
     "src/buoy/play/engine.ts": {
-      "sha256": "db265542d2dabddd138cab99630b232a4bfc736e8dbe676af0ddadbcb012db79",
+      "sha256": "6576a2172e7d1e55d8506aa7ae85ac54899a62bc1fad045a774a27b79004d806",
       "executable": false
     },
     "src/buoy/play/fields.ts": {
@@ -2236,7 +2236,7 @@
       "executable": false
     },
     "src/buoy/play/model.ts": {
-      "sha256": "43e8b672d4bd52f294e0125ad72db0625ed009a353f3a2d3c19a126eb1e73cde",
+      "sha256": "b20bc1838792d9af161dc9b9aaca8edc1e1a68d9585ec425f5754107a032318e",
       "executable": false
     },
     "src/buoy/portal/index.ts": {
@@ -5504,7 +5504,7 @@
       "executable": false
     },
     "tests/play-journey.mjs": {
-      "sha256": "74d7af12e29861ee2b1f7199f657d2a81e4b915a77113c00a18785b391459320",
+      "sha256": "014c23abcfcfed93d9c3eccdd95f088e10fdbba1f6c1b9c7839a1a6431b10b55",
       "executable": false
     },
     "tests/portable.mjs": {

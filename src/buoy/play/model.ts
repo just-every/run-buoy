@@ -22,7 +22,7 @@ export function definition(input:unknown,fields:Record<string,'text'|'number'>=F
  const steps:Step[]=d.steps.map((value,index)=>{
   const s=object(value);keys(s,['id','kind','title','next','otherwise','rules','seconds','timeoutSeconds','dueDays','channel','values','playbookId','playbookVersion',...(s.kind==='email-draft'?['template']:[])])
   const stepId=text(s.id,'Step id',80);insist(/^[a-zA-Z0-9_-]+$/.test(stepId)&&!ids.has(stepId),'Step ids must be unique letters, numbers, dashes or underscores.');ids.add(stepId)
-  insist(['task','wait','branch','approval','external','fields','playbook','email-draft'].includes(String(s.kind)),'Choose a supported playbook step, such as a task, email draft or approval.')
+  insist(typeof s.kind==='string'&&['task','wait','branch','approval','external','fields','playbook','email-draft'].includes(s.kind),'Choose a supported playbook step, such as a task, email draft or approval.')
   const step:Step={id:stepId,kind:s.kind as Step['kind'],title:text(s.title,'Step title',500),next:s.next===undefined?index+1:integer(s.next,index+1,count,'Next step index')}
   if(s.kind==='email-draft')step.template=emailTemplate(s.template)
   if(s.kind==='playbook'){step.playbookId=text(s.playbookId,'Child playbook',100);if(s.playbookVersion!==undefined)step.playbookVersion=text(s.playbookVersion,'Child playbook version',100)}

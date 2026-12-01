@@ -239,10 +239,19 @@ export async function playEmailDraftJourney(){
   assert.equal((await app.request('/api/buoy/accounts/'+other+'/playbook-email-drafts',{cookie})).status,403,'A shared account grants no draft review access')
   assert.equal((await app.request('/api/buoy'+path)).status,401)
   assert.equal((await change(draft.revision,'review',{contactId:outsider.id})).status,400)
+  assert.equal((await change(draft.revision,['check-draft'])).status,400,'An array cannot be interpreted as a review action')
   assert.equal((await change(draft.revision,'check-draft')).status,204)
 
   await api('/playbooks','POST',{id:book.id,revision:book.revision,config:{...config,steps:[{...step,template:{...step.template,subject:'Later template'}}]}})
   assert.equal((await read()).drafts[0].content.subject,draft.content.subject,'Running draft retains its published template')
+  const alternate=await api('/customer-people','POST',{...contactData,name:'Alternate contact'})
+  assert.equal((await read()).drafts[0].content,null,'A roster change requires a new review')
+  assert.equal((await change(draft.revision,'review',{contactId:alternate.id})).status,204)
+  ;[draft]=(await read()).drafts
+  assert.match(draft.content.body,/Hi Alternate contact/)
+  assert.equal((await change(draft.revision,'review',{contactId:contact.id})).status,204)
+  assert.equal((await change(draft.revision,'check-draft')).status,409,'A stale tab cannot copy for the earlier contact')
+  ;[draft]=(await read()).drafts
   const revision=(await api('/customer-people')).records.find(p=>p.id===contact.id).revision
   await api('/customer-people/'+contact.id,'PUT',{...contactData,revision,name:'Avery Lee'})
   assert.equal((await change(draft.revision,'check-draft')).status,409)
@@ -255,6 +264,7 @@ export async function playEmailDraftJourney(){
   await update(accountId,{support:{...customer(accountId).support,reference:'Refreshed support evidence'}})
   assert.equal((await change(draft.revision,'check-draft')).status,409)
   assert.equal((await read()).drafts[0].stale,true)
+  const mailCount=app.mails.length
   assert.equal((await change(draft.revision,'review',{contactId:contact.id})).status,204)
   ;[draft]=(await read()).drafts
   assert.equal((await change(draft.revision,'check-draft')).status,204)
@@ -265,5 +275,6 @@ export async function playEmailDraftJourney(){
   assert.equal(finished.status,'completed')
   assert.deepEqual(finished.events.filter(e=>e.result.draftReviewedBy).map(e=>e.result.draftReviewedBy),['person:'+csm])
   assert.doesNotMatch(JSON.stringify(finished.events),/Avery|Can we meet/,'The run records review without retaining the merged message')
+  assert.equal(app.mails.length,mailCount,'Draft review never sends customer email')
  }finally{await app.close()}
 }
