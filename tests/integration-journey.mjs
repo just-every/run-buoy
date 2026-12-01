@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import Ajv2020 from 'ajv/dist/2020.js'
 import {startWorker} from './worker.mjs'
 
 // The integration doors run against the actual emitted Worker and D1. The clock
@@ -11,10 +12,15 @@ export async function integrationJourney(existing){
  const json=async(response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json()}
  const first='synthetic-buoy-9140',second='synthetic-buoy-9141',outside='synthetic-buoy-9142'
  const mailbox=id=>id+'@'+'example.test'
- const input=id=>({id,name:'Synthetic integration account',renewalDate:'2027-10-31',noticeDays:30,renewalEvidence:'Synthetic signed order',billing:null,support:null})
+ const support={observedAt:'2026-10-26',reference:'Synthetic CASE-40',openTickets:1,urgentTickets:0,defectIds:['BUG-40']}
+ const input=id=>({id,name:'Synthetic integration account',renewalDate:'2027-10-31',noticeDays:30,renewalEvidence:'Synthetic signed order',billing:null,support:id===first?support:null})
  const mint=async(overrides={})=>json(await call('/tokens','POST',{label:'Synthetic integration',scopes:['accounts.read','accounts.write'],accountIds:[first,second],requestsPerMinute:600,expiresDays:1,...overrides}),201)
  try{
   const spec=await json(await call('/openapi.json'));assert.equal(spec.openapi,'3.1.0');assert.ok(spec.paths['/accounts'].post);assert.ok(spec.paths['/accounts/{id}'].put)
+  const validator=new Ajv2020({strict:false,validateFormats:false})
+  const validateWrite=validator.compile(spec.paths['/accounts'].post.requestBody.content['application/json'].schema)
+  const validateRead=validator.compile(spec.components.schemas.Account)
+  assert.equal(validateWrite(input(first)),true,JSON.stringify(validateWrite.errors))
   assert.equal((await worker.request('/api/buoy/v1/tokens',{method:'POST',body:{}})).status,401)
   assert.equal((await worker.request('/api/buoy/v1/tokens')).status,401)
   const invited=await worker.request('/auth/invite',{method:'POST',cookie,body:{email:mailbox('synthetic-buoy-914'),displayName:'Integration member',role:'member'}});assert.equal(invited.status,202)
@@ -69,6 +75,10 @@ export async function integrationJourney(existing){
   const concurrent=await Promise.all(Array.from({length:4},()=>server('/accounts',write).then(r=>json(r,201))))
   assert.ok(concurrent.every(value=>value.id===first&&value.revision===concurrent[0].revision),'Concurrent replays commit one revision')
   const a=await json(await server('/accounts/'+first,{token:grant.token}));assert.deepEqual(Object.fromEntries(Object.keys(input(first)).map(key=>[key,a[key]])),input(first),'Native consumers may advance the revision; the created snapshot must still match')
+  assert.equal(validateRead(a),true,JSON.stringify(validateRead.errors))
+  const invalid={...input(second),support:{...support,defectIds:['invalid defect ID']}}
+  assert.equal(validateWrite(invalid),false)
+  assert.equal((await server('/accounts',{...write,body:invalid,headers:{'idempotency-key':'synthetic-buoy-914-invalid-defect'}})).status,400)
   assert.equal((await server('/accounts',{...write,body:input(outside)})).status,403)
   assert.equal((await server('/accounts',{...write,body:{...input(first),name:'Changed replay'}})).status,409)
   assert.equal((await server('/accounts',{...write,headers:{}})).status,400)

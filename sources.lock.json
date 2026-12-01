@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "4733d53c47eb10d884a9b72706085c8fea1508493077bcf42a304b37f714c8bf",
+      "sha256": "059073dcd2ecb486c04b98dfb3d1bf671c6645d33e1d9c28a2d0b03e859e3f17",
       "executable": false
     },
     "docs/revenue-reporting.md": {
@@ -2044,7 +2044,7 @@
       "executable": false
     },
     "src/buoy/health.ts": {
-      "sha256": "d453dcffa6b0fc0ee62f17a3cd8c611ceaae5da3387e1a78bd36c0bf1216581a",
+      "sha256": "0df4721649f668356fec4463dea0ab61f2dbb35ce775ed8c0f3b83c7044567cf",
       "executable": false
     },
     "src/buoy/hierarchy-approval.ts": {
@@ -2104,7 +2104,7 @@
       "executable": false
     },
     "src/buoy/integration/openapi.ts": {
-      "sha256": "18439eec2553334e46e513647df12cc6fb028418c39552dc4d7c239751fdc90d",
+      "sha256": "5ffeebafc9b1ea93dcc789dcb3adaceb65c69972c5a38c5189733dbadd025eb5",
       "executable": false
     },
     "src/buoy/migrate/churnzero-api.ts": {
@@ -2292,7 +2292,7 @@
       "executable": false
     },
     "src/buoy/reports/shared-risk.ts": {
-      "sha256": "e1d2ee8dc7523cc356c0e4d2dda2e31409939822136223230aec1eaf523563ac",
+      "sha256": "b1ac20bb1fcd00eab2f0e2b4dc9f9f35b4fbe853e7bed72f8b34e4a2f22b0cbb",
       "executable": false
     },
     "src/buoy/revenue/fx.ts": {
@@ -2500,7 +2500,7 @@
       "executable": false
     },
     "src/buoy/settings.ts": {
-      "sha256": "26fc32625032cfd4fb5f10bd05d104f65c443c3f318fd9886b9e3c338b7ce405",
+      "sha256": "b06ae848f9cc928cecf633d0f517224333d4eec262a80845f1440f3c7b27da0b",
       "executable": false
     },
     "src/buoy/surveys/index.ts": {
@@ -2696,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/ui/reports.ts": {
-      "sha256": "b5793b22ee1769a5d03966115caec3705eb11184dcb37c6185a183e737782e7a",
+      "sha256": "6f857928d0f6fc54e3f0fd0a11dd7652753be8f40047782e03d68b6ae53ceff1",
       "executable": false
     },
     "src/buoy/ui/revenue-reconciliation.ts": {
@@ -5448,7 +5448,7 @@
       "executable": false
     },
     "tests/integration-journey.mjs": {
-      "sha256": "95d7b21fe0830caffad737e757cf4dbdbde2eb340935a90d3e62d43b7fc52185",
+      "sha256": "f474f51bfdee894a89c38ae31026d1c0598b6d6e6bb69315d37dbf90b5a6f4ee",
       "executable": false
     },
     "tests/keyboard.mjs": {
@@ -5508,7 +5508,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "9500c99fe559ccb8ecef74249c4a28cf4da5bad415aa8b2240940766f1430bce",
       "executable": false
     },
     "tests/portal-browser.mjs": {
@@ -5628,7 +5628,7 @@
       "executable": false
     },
     "tests/shared-risk-journey.mjs": {
-      "sha256": "69f11915d363c5e974b9433d455de3d7ffa5ca17f2c1267b00ae5e57ffed5c08",
+      "sha256": "30de3d24dd3f73dad2d6dab1d1acbd2f53555874727e9f45bcef16299793d6e7",
       "executable": false
     },
     "tests/signal-dismissal-journey.mjs": {

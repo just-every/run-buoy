@@ -57,9 +57,12 @@ const intake=(path,body,secret)=>running.dispatch(new Request(running.origin+pat
 try{
  const source=await copy('source'),destination=await copy('destination'),broken=await copy('damaged'), archive=join(parent,'buoy.rer')
  running=await startWorker({root:source,secure:true,clock:()=>configurationClock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(source,'.wrangler/state'),keepPersistence:true})
+ const sourceOwnerCookie=running.cookie
  const call=async(path,method='GET',body)=>{const response=await running.request('/api/buoy'+path,{method,body,cookie:running.cookie});assert.ok(response.ok,await response.clone().text());return response.json()}
  const allAudit=()=>readAudit(call)
  const fixture=JSON.parse(await readFile(join(root,'fixtures/move-in/accounts-synthetic.json'),'utf8'))
+ const supportDefectIds=['PORTABLE-42']
+ fixture.accounts[0].support.defectIds=supportDefectIds
  const door=importClient(running.request,running.cookie), plan=await door.plan(fixture)
  const job=await door.apply(plan)
  assert.equal(job.state,'completed')
@@ -272,6 +275,8 @@ try{
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
  const supportHistoryBefore=archiveRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row)
  assert.ok(supportHistoryBefore.length>0,'Retained native support observations enter the actual archive')
+ const supportObservation=supportHistoryBefore.find(row=>row.account_id===accountId&&JSON.parse(row.document).defectIds?.includes(supportDefectIds[0]))
+ assert.ok(supportObservation,'The archived support observation preserves its active defect IDs')
  const aiArchiveRows=archiveRows.filter(item=>item.table==='buoy_ai_proposals').map(item=>item.row)
  assert.deepEqual(aiArchiveRows.map(({kind,line,line_number})=>({kind,line,lineNumber:line_number})).sort((a,b)=>a.lineNumber-b.lineNumber),retainedTranscript.selected,'AI-002 persisted proposals contain exactly the selected kind, source text and original line number')
  assert.deepEqual(aiArchiveRows.map(row=>row.id).sort(),retainedTranscript.proposals.map(row=>row.id).sort())
@@ -322,6 +327,10 @@ try{
  const bootstrapStarted=wallNow()
  running=await startWorker({root:destination,secure:true,clock:()=>configurationNow,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8340'}),providerFetch,persistenceDirectory:join(destination,'.wrangler/state'),keepPersistence:true})
  const bootstrapFinished=wallNow(),after=await call('/state')
+ const evidencePath='/reports/support-evidence/'+accountId+'/'+supportObservation.id
+ assert.equal((await running.request('/api/buoy'+evidencePath,{cookie:sourceOwnerCookie})).status,401,'The source installation session cannot open a restored citation')
+ assert.deepEqual((await call(evidencePath)).defectIds,supportDefectIds,'The destination owner can open the exact retained support citation')
+ assert.deepEqual(after.accounts.find(a=>a.id===accountId).support,before.accounts.find(a=>a.id===accountId).support,'The current snapshot keeps its active defect IDs on restore')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');

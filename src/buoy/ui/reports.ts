@@ -32,19 +32,22 @@ export async function readReportsPage(api:Api,request:Request,fields?:Fields){
 }
 
 function sharedRiskPage(report:SharedRisk){
- const introduction='<p><a href="'+path+'">All reports</a></p><p>Active defect IDs in the current support snapshots of two or more accounts you can read. Exposed ARR is the current recurring revenue you can see, shown separately in each currency.</p>'
+ const introduction='<p><a href="'+path+'">All reports</a></p><p>Defect IDs recorded as active on two or more accounts you can read. Exposed ARR is the current recurring revenue you can see, shown separately in each currency. Stale support observations are included and marked.</p>'
  const clusters=report.clusters.map(cluster=>{
   const defect=escape(cluster.defectId)
   const totals=cluster.totals.length?`<div data-scroll-x><table aria-label="${defect} exposed ARR"><thead><tr><th scope="col">Currency</th><th scope="col">Accounts with ARR</th><th scope="col">Exposed ARR</th></tr></thead><tbody>${cluster.totals.map(total=>`<tr><th scope="row">${escape(total.currency)}</th><td>${total.accountCount}</td><td>${escape(majorAmount(BigInt(total.arrMinor),total.currency))}</td></tr>`).join('')}</tbody></table></div>`:''
   const missing=cluster.unavailableArrCount?`<p>ARR unavailable for ${cluster.unavailableArrCount} ${cluster.unavailableArrCount===1?'account':'accounts'}.</p>`:''
-  const citations=cluster.citations.map(source=>`<li>${escape(source.accountName)} · <a href="${escape(source.href)}">${escape(source.reference)}</a> · ${date(source.observedAt)}</li>`).join('')
-  return `<article class="record"><h3>${defect}</h3><p>${cluster.accountCount} affected accounts</p>${totals}${missing}<details><summary>Support evidence for ${defect}</summary><ul>${citations}</ul></details></article>`
+  const staleCount=cluster.citations.filter(source=>source.stale).length
+  const stale=staleCount?`<p>Stale support evidence for ${staleCount} ${staleCount===1?'account':'accounts'}.</p>`:''
+  const citations=cluster.citations.map(source=>`<li>${escape(source.accountName)} · <a href="${escape(source.href)}">${escape(source.reference)}</a> · ${date(source.observedAt)}${source.stale?' · Stale evidence':''}</li>`).join('')
+  return `<article class="record"><h3>${defect}</h3><p>${cluster.accountCount} affected accounts</p>${stale}${totals}${missing}<details><summary>Support evidence for ${defect}</summary><ul>${citations}</ul></details></article>`
  }).join('')
  return section('Shared causes of portfolio risk',introduction+(clusters||'<p>No active defect ID is shared by two or more accounts in your scope.</p>'),'shared-risk')
 }
 
 function supportEvidencePage(source:SupportEvidence){
- return section('Retained support evidence',`<p><a href="${sharedRiskPath}">Shared causes of portfolio risk</a></p><h3>${escape(source.accountName)}</h3><dl><dt>Observed</dt><dd>${date(source.observedAt)}</dd><dt>Reference</dt><dd>${escape(source.reference)}</dd><dt>Active defect IDs</dt><dd>${escape(source.defectIds?.join(', '))}</dd><dt>Open tickets</dt><dd>${source.openTickets}</dd><dt>Urgent tickets</dt><dd>${source.urgentTickets}</dd></dl>`,'support-evidence')
+ const stale=source.stale?` · Stale evidence (older than ${source.staleAfterDays} days)`:''
+ return section('Retained support evidence',`<p><a href="${sharedRiskPath}">Shared causes of portfolio risk</a></p><h3>${escape(source.accountName)}</h3><dl><dt>Observed</dt><dd>${date(source.observedAt)}${stale}</dd><dt>Source</dt><dd>Manual support snapshot</dd><dt>Reference</dt><dd>${escape(source.reference)}</dd><dt>Active defect IDs</dt><dd>${escape(source.defectIds?.join(', '))}</dd><dt>Open tickets</dt><dd>${escape(source.openTickets)}</dd><dt>Urgent tickets</dt><dd>${escape(source.urgentTickets)}</dd></dl>`,'support-evidence')
 }
 
 function reportsPage(data:ReportsPage,results:ReportResult[],fields?:Fields){

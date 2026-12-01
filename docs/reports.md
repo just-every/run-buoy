@@ -26,8 +26,10 @@ Open **Reports → Shared causes of portfolio risk** to see each defect recorded
 on two or more accounts you can read. Each account counts once per defect.
 The report sums current ARR separately in each recorded currency and counts
 accounts whose ARR is missing or outside your commercial permissions. Open a
-support citation to see the exact retained observation. The link continues to
-show that observation after a support refresh while you retain account access.
+support citation to see the exact retained observation. The report includes
+stale observations and labels them using the installation's support staleness
+setting. A citation still opens the same observation after a support refresh
+while you retain account access.
 
 The same report is available at `GET /api/buoy/reports/shared-risk`. Its
 `arrMinor` totals are decimal strings representing exact whole minor units.

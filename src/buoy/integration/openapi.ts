@@ -1,7 +1,10 @@
 const accountSchema={type:'object',additionalProperties:false,required:['id','name','renewalDate','noticeDays','renewalEvidence','billing','support'],properties:{
  id:{type:'string',pattern:'^[A-Za-z0-9_-]{1,64}$'},name:{type:'string',minLength:1,maxLength:200},renewalDate:{type:'string',format:'date'},noticeDays:{type:'integer',minimum:0,maximum:3650},renewalEvidence:{type:'string',minLength:1,maxLength:500},revision:{type:'string'},
  billing:{oneOf:[{type:'null'},{type:'object',additionalProperties:false,required:['observedAt','reference','currency','totalMinor','creditsMinor','allocatedMinor','dueDate'],properties:{observedAt:{type:'string',format:'date'},reference:{type:'string',maxLength:500},currency:{type:'string',description:'ISO 4217 code; integer minor units follow its exponent.'},totalMinor:{type:'integer',minimum:0},creditsMinor:{type:'integer',minimum:0},allocatedMinor:{type:'integer',minimum:0},dueDate:{type:'string',format:'date'}}}]},
- support:{oneOf:[{type:'null'},{type:'object',additionalProperties:false,required:['observedAt','reference','openTickets','urgentTickets'],properties:{observedAt:{type:'string',format:'date'},reference:{type:'string',maxLength:500},openTickets:{type:'integer',minimum:0},urgentTickets:{type:'integer',minimum:0}}}]}
+ support:{oneOf:[{type:'null'},{type:'object',additionalProperties:false,required:['observedAt','reference','openTickets','urgentTickets'],properties:{
+  observedAt:{type:'string',format:'date'},reference:{type:'string',maxLength:500},openTickets:{type:'integer',minimum:0},urgentTickets:{type:'integer',minimum:0},
+  defectIds:{type:'array',maxItems:20,description:'Active support issue IDs, matched case-sensitively across accounts.',items:{type:'string',maxLength:80,pattern:'^[A-Za-z0-9][A-Za-z0-9_.:/#-]*$'}}
+ }}]}
 }}
 // Source custody is returned on reads and is never accepted by account writes.
 const observationNumber={type:['number','null']}

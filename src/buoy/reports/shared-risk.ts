@@ -1,7 +1,8 @@
-import {guard,insist,stmt,type Actor} from '../core'
+import {guard,insist,now,stmt,type Actor} from '../core'
 import type {SupportSnapshot} from '../imports/validation'
 import {revenueInputs} from '../revenue/snapshot'
 import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from '../roles/access'
+import {observationIsStale,staleness} from '../settings'
 
 export const mayReadSharedRisk=(actor:Actor,access:RoleAccess)=>!access.stale&&(access.restricted
  ? access.permissions.read!=='none'&&access.permissions.export!=='none'
@@ -19,14 +20,15 @@ interface SupportRow {accountId:string;accountName:string;observationId:string;d
 const supportColumns=`a.id AS accountId,json_extract(a.document,'$.name') AS accountName,
  CAST(h.id AS TEXT) AS observationId,h.document`
 
-function supportEvidence(row:SupportRow){
+function supportEvidence(row:SupportRow,on:string,staleAfterDays:number){
  const {accountId,accountName,observationId}=row
  const {observedAt,reference,openTickets,urgentTickets,defectIds}=JSON.parse(row.document) as SupportSnapshot
- return {accountId,accountName,observationId,observedAt,reference,openTickets,urgentTickets,defectIds,
+ return {accountId,accountName,observationId,observedAt,reference,openTickets,urgentTickets,defectIds,sourceSystem:'manual',
+  stale:observationIsStale(observedAt,on,staleAfterDays),staleAfterDays,
   href:'/app/reports?'+new URLSearchParams({account:accountId,supportEvidence:observationId})}
 }
 
-interface Citation {accountId:string;accountName:string;reference:string;observedAt:string;href:string}
+interface Citation {accountId:string;accountName:string;reference:string;observedAt:string;stale:boolean;href:string}
 interface Cluster {
  citations:Citation[]
  totals:Map<string,{arrMinor:bigint;accountCount:number}>
@@ -35,7 +37,7 @@ interface Cluster {
 
 export async function sharedRiskReport(db:D1Database,actor:Actor){
  const {access,accounts,fences}=await reportScope(db,actor)
- const revenue=await revenueInputs(db)
+ const [revenue,{supportDays}]=await Promise.all([revenueInputs(db),staleness(db)])
  // Only cite the retained row for the current snapshot. An older observation
  // can still be read through its citation after the current snapshot changes.
  const observations=stmt(db,`SELECT ${supportColumns} FROM buoy_accounts a
@@ -48,12 +50,12 @@ export async function sharedRiskReport(db:D1Database,actor:Actor){
  const owners=new Map(accounts.map(account=>[account.id,account.ownerId]))
  const clusters=new Map<string,Cluster>()
  for(const row of results.at(-2)!.results){
-  const {accountId,accountName,reference,observedAt,href,defectIds}=supportEvidence(row)
+  const {accountId,accountName,reference,observedAt,stale,href,defectIds}=supportEvidence(row,revenue.on,supportDays)
   const money=commercialFor(access,actor,owners.get(accountId)??null)==='full'?revenue.values.get(accountId):undefined
   const currency=money?.['revenue.currency'],arrMinor=money?.['revenue.arrMinor']
   for(const defectId of new Set(defectIds)){
    const cluster:Cluster=clusters.get(defectId)??{citations:[],totals:new Map(),unavailableArrCount:0}
-   cluster.citations.push({accountId,accountName,reference,observedAt,href})
+   cluster.citations.push({accountId,accountName,reference,observedAt,stale,href})
    if(typeof currency==='string'&&typeof arrMinor==='number'){
     const total=cluster.totals.get(currency)??{arrMinor:0n,accountCount:0}
     cluster.totals.set(currency,{arrMinor:total.arrMinor+BigInt(arrMinor),accountCount:total.accountCount+1})
@@ -71,11 +73,12 @@ export async function retainedSupportEvidence(db:D1Database,actor:Actor,accountI
  const {accounts,fences}=await reportScope(db,actor)
  const unavailable='Support evidence is unavailable in your current scope.'
  insist(accounts.some(account=>account.id===accountId)&&/^[1-9][0-9]{0,18}$/.test(observationId),unavailable,404)
+ const {supportDays}=await staleness(db)
  const observation=stmt(db,`SELECT ${supportColumns} FROM buoy_support_history h
   JOIN buoy_accounts a ON a.id=h.account_id WHERE h.id=CAST(? AS INTEGER) AND a.id=?
   AND json_type(h.document,'$.defectIds[0]')='text'`,observationId,accountId)
  const results=await db.batch<SupportRow>([...fences,observation,stmt(db,'DELETE FROM buoy_assertions')])
  const row=results.at(-2)!.results[0]
  insist(row?.observationId===observationId,unavailable,404)
- return supportEvidence(row)
+ return supportEvidence(row,now().slice(0,10),supportDays)
 }
