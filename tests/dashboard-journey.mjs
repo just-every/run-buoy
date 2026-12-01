@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {startWorker} from './worker.mjs'
-import {scan,submit,failures,openForms} from './a11y-checks.mjs'
+import {scan,submit,failures,focused,openForms} from './a11y-checks.mjs'
 export async function dashboardJourney({browser,evidence}={}){
  const on='2026-10-15',app=await startWorker({clock:Date.parse(on+'T12:00:00Z')}),cookie=app.cookie,end=on.slice(0,4)+'-12-31'
  const request=(path,method='GET',body,as=cookie,headers={})=>app.request('/api/buoy'+path,{cookie:as,method,body,headers})
@@ -171,6 +171,179 @@ function csvCells(text){
  return rows
 }
 
+export async function portfolioHealthJourney({browser} = {}) {
+ let clock = Date.parse('2026-10-04T12:00:00Z')
+ const app = await startWorker({clock: () => clock})
+ let owner = app.cookie
+ const viewerEmail = 'portfolio-viewer@example.test'
+ const reportPath = '/reports/prebuilt/portfolio-health'
+ const request = (path, method = 'GET', body, cookie = owner) => app.request('/api/buoy' + path, {method, body, cookie})
+ const api = async (path, method, body, cookie) => {
+  const result = await request(path, method, body, cookie)
+  assert.ok(result.ok, await result.clone().text())
+  return result.json()
+ }
+ const dates = [['2026-10-06', '2026-10-11'], ['2026-10-12', '2026-10-18'], ['2026-10-19', '2026-10-20']]
+ const labels = ['Healthy', 'Watch', 'At risk', 'Unknown', 'Missing history']
+ const bandKeys = ['healthy', 'watch', 'at-risk', 'unknown', 'missing']
+ const headers = ['Week start (UTC)', 'Week end (UTC)', ...labels]
+ const filter = segmentId => new URLSearchParams({start: dates[0][0], end: dates.at(-1)[1], ...(segmentId ? {segmentId} : {})})
+ const expectedRows = counts => dates.map((days, index) => [...days, ...counts[index].map(String)])
+ function verifyCsv(text, expected) {
+  assert.deepEqual(csvCells(text), [headers, ...expectedRows(expected)])
+ }
+ async function verifyResult(cookie, segmentId, expected) {
+  const query = filter(segmentId)
+  const result = await api(reportPath + '?' + query, 'GET', undefined, cookie)
+  assert.equal(result.accountCount, expected[0].reduce((sum, count) => sum + count, 0))
+  assert.equal(result.segmentId, segmentId)
+  assert.deepEqual(result.weeks.map(week => [week.start, week.end, ...bandKeys.map(key => String(week.counts[key]))]), expectedRows(expected))
+  const csv = await request(reportPath + '/export.csv?' + query, 'GET', undefined, cookie)
+  assert.equal(csv.status, 200)
+  assert.match(csv.headers.get('content-disposition'), /attachment; filename=buoy-portfolio-health\.csv/)
+  verifyCsv(await csv.text(), expected)
+  return result
+ }
+ try {
+  assert.equal((await app.request('/auth/invite', {cookie: owner, method: 'POST', body: {email: viewerEmail, displayName: 'Portfolio viewer', role: 'member'}})).status, 202)
+  let viewer = await app.signIn(viewerEmail)
+  const viewerId = (await api('/state', 'GET', undefined, viewer)).operator.id
+  await api('/roles/assignments', 'PUT', {revision: (await api('/roles')).revision, personId: viewerId, roleId: 'csm'})
+  const [changing, outsideScope, unknown, outsideSegment, late] = Array.from({length: 5}, (_, i) => 'synthetic-buoy-' + (9700 + i))
+  await api('/fields', 'POST', {key: 'portfolio_score', label: 'Reviewed portfolio score', type: 'number'})
+  async function setScore(id, score) {
+   const {revision} = (await api('/state')).accounts.find(account => account.id === id)
+   await api('/accounts/' + id + '/fields', 'PUT', {revision, values: {portfolio_score: score}, source: 'Reviewed portfolio register'})
+  }
+  async function createAccount(id, score) {
+   await api('/accounts', 'POST', {id, name: 'Portfolio customer ' + id, renewalDate: '2026-12-31', noticeDays: 30, renewalEvidence: 'Reviewed renewal terms', billing: null, support: null})
+   if (id !== outsideScope) await api('/accounts/' + id + '/owner', 'PUT', {ownerId: viewerId})
+   if (score !== null) await setScore(id, score)
+  }
+  await createAccount(changing, 10)
+  await createAccount(outsideScope, 90)
+  await createAccount(unknown, null)
+  await createAccount(outsideSegment, 90)
+  await api('/scorecards/publish', 'POST', {revision: null, config: {
+   name: 'Portfolio scorecard', measures: [{key: 'health', name: 'Reviewed score', field: 'custom.portfolio_score', min: 0, max: 100, weight: 1, direction: 'higher', missing: 'unknown'}],
+   bands: {riskBelow: 40, healthyAt: 75}, segments: [],
+  }})
+  for (const [instant, account, score, band] of [
+   ['2026-10-11T23:59:59.000Z', changing, 55, 'watch'],
+   ['2026-10-12T00:00:00.000Z', changing, 90, 'healthy'],
+   ['2026-10-16T12:00:00.000Z', outsideScope, 55, 'watch'],
+   ['2026-10-19T00:00:00.000Z', changing, 10, 'at-risk'],
+  ]) {
+   clock = Date.parse(instant)
+   owner = await app.signIn('owner@example.test')
+   await setScore(account, score)
+   const {history} = await api('/scorecards')
+   assert.ok(history.some(row => row.accountId === account && row.band === band && row.calculatedAt === instant))
+   if (account === outsideScope) assert.ok(history.some(row => row.accountId === account && row.band === 'healthy' && row.calculatedAt === instant),
+    'The earlier observation at the same timestamp must lose to the later retained change')
+  }
+  clock = Date.parse('2026-10-22T12:00:00Z')
+  owner = await app.signIn('owner@example.test')
+  viewer = await app.signIn(viewerEmail)
+  await createAccount(late, 90)
+  assert.equal((await api('/scorecards')).accounts.find(account => account.accountId === late).band, 'healthy')
+  const staticSegment = (name, accountIds) => api('/segments', 'POST', {name, mode: 'static', accountIds, rules: {match: 'all', conditions: []}, tier: null, stage: null, playbook: null})
+  const segment = await staticSegment('Reviewed portfolio cohort', [changing, outsideScope, unknown, late])
+  const hidden = await staticSegment('Unassigned portfolio cohort', [outsideScope])
+  const empty = await staticSegment('Empty portfolio cohort', [])
+  const savedName = 'Restored health report'
+  const saved = await api('/reports', 'POST', {spec: {
+   name: savedName, object: 'account', rules: {match: 'all', conditions: []},
+   segmentId: null, groupBy: 'health.status', measure: 'name', operation: 'count',
+   formula: null, chart: 'table', sharedRoles: [],
+  }})
+  // Installation restores preserve opaque saved report IDs.
+  await app.db.prepare('UPDATE buoy_reports SET id=? WHERE id=?').bind('portfolio-health', saved.id).run()
+  assert.equal((await api('/reports/portfolio-health')).spec?.name, savedName)
+  const savedCsv = await request('/reports/portfolio-health/export.csv')
+  assert.equal(savedCsv.status, 200)
+  const [savedHeader, ...savedRows] = csvCells(await savedCsv.text())
+  assert.equal(savedHeader[0], 'Report')
+  assert.ok(savedRows.length && savedRows.every(row => row[0] === savedName))
+
+  const ownerCounts = [[1, 1, 0, 1, 1], [1, 1, 0, 1, 1], [0, 1, 1, 1, 1]]
+  const viewerCounts = [[0, 1, 0, 1, 1], [1, 0, 0, 1, 1], [0, 0, 1, 1, 1]]
+  await verifyResult(owner, segment.id, ownerCounts)
+  await verifyResult(owner, null, ownerCounts.map(([healthy, ...other]) => [healthy + 1, ...other]))
+  await verifyResult(owner, empty.id, dates.map(() => [0, 0, 0, 0, 0]))
+  const scoped = await verifyResult(viewer, segment.id, viewerCounts)
+  const exportReceipts = async (personId) => (await api('/audit?' + new URLSearchParams({action: 'data.exported', actor: 'person:' + personId}))).entries
+  const receipts = await exportReceipts(viewerId)
+  assert.equal(receipts.length, 1, 'One successful CSV download creates one export receipt')
+  assert.match(receipts[0].subject, /^report:[0-9a-f-]+$/)
+  assert.equal(receipts[0].detail, '')
+  assert.deepEqual(scoped.segments, [{id: segment.id, name: 'Reviewed portfolio cohort'}])
+  await verifyResult(viewer, null, viewerCounts.map(([healthy, ...other]) => [healthy + 1, ...other]))
+  for (const endpoint of [reportPath, reportPath + '/export.csv']) {
+   assert.equal((await request(endpoint, 'GET', undefined, null)).status, 401)
+   assert.equal((await request(endpoint + '?' + filter(hidden.id), 'GET', undefined, viewer)).status, 404)
+   for (const invalid of ['start=2026-02-30', 'start=2026-10-12&end=2026-10-11', 'end=2026-10-23', 'start=2025-01-01', 'end=2026-10-12&end=2026-10-13']) {
+    assert.equal((await request(endpoint + '?' + invalid)).status, 400)
+   }
+  }
+  const defaultReport = await api(reportPath)
+  assert.deepEqual([defaultReport.start, defaultReport.end], ['2026-09-25', '2026-10-22'])
+  const ownerId = (await api('/state')).operator.id
+  const beforeHead = (await exportReceipts(ownerId)).length
+  const csvMetadata = await request(reportPath + '/export.csv?' + filter(segment.id), 'HEAD')
+  assert.equal(csvMetadata.status, 200)
+  assert.equal(await csvMetadata.text(), '')
+  assert.equal((await exportReceipts(ownerId)).length, beforeHead, 'A metadata request does not download or audit a CSV')
+
+  if (browser) for (const [width, cookie, expected] of [[1440, owner, ownerCounts], [390, viewer, viewerCounts]]) {
+   const context = await browser.newContext({viewport: {width, height: 1000}, ignoreHTTPSErrors: true})
+   try {
+    await context.addCookies(cookie.split('; ').map(pair => {
+     const [name, ...value] = pair.split('=')
+     return {name, value: value.join('='), url: app.origin}
+    }))
+    const page = await context.newPage()
+    await page.goto(app.origin + '/app/reports', {waitUntil: 'networkidle'})
+    const link = page.getByRole('link', {name: 'Portfolio health over time', exact: true})
+    await focused(page, link, 'Portfolio dashboard keyboard focus')
+    await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')])
+    await page.getByLabel('Start date (UTC)').fill(dates[0][0])
+    await page.getByLabel('End date (UTC)').fill(dates.at(-1)[1])
+    await page.getByLabel('Segment', {exact: true}).selectOption(segment.id)
+    await submit(page, page.getByRole('button', {name: 'Apply filters', exact: true}))
+    const table = page.getByRole('table', {name: 'Weekly health-band counts'})
+    assert.deepEqual(await table.locator('thead th').allTextContents(), headers)
+    assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.textContent.trim()))), expectedRows(expected))
+    const chart = page.getByRole('region', {name: 'Weekly health chart'})
+    const palette = await chart.evaluate((element, tokens) => tokens.map(token => getComputedStyle(element).getPropertyValue(token).trim()),
+     ['--buoy-green-ink', '--buoy-amber-ink', '--buoy-red-ink', '--buoy-muted', '--buoy-muted'])
+    assert.ok(palette.every(Boolean) && new Set(palette).size === 4, 'Buoy provides distinct health-band colors')
+    assert.deepEqual(await chart.locator('meter').evaluateAll(meters => meters.map(meter => [
+     meter.getAttribute('aria-label'), meter.value, getComputedStyle(meter).getPropertyValue('--band-color').trim(),
+    ])), dates.flatMap(([start, end], week) => labels.map((label, index) => [label + ', ' + start + ' to ' + end, expected[week][index], palette[index]])))
+    const downloadLink = page.getByRole('link', {name: 'Export portfolio health to CSV', exact: true})
+    await focused(page, downloadLink, 'Portfolio CSV keyboard focus')
+    const download = page.waitForEvent('download')
+    await page.keyboard.press('Enter')
+    const artifact = await download
+    assert.equal(await artifact.failure(), null)
+    verifyCsv(await readFile(await artifact.path(), 'utf8'), expected)
+    await scan(page, 'REPORT-002 portfolio health ' + width)
+   } finally { await context.close() }
+  }
+  await api('/accounts/' + changing + '/owner', 'PUT', {ownerId})
+  await verifyResult(viewer, segment.id, [[0, 0, 0, 1, 1], [0, 0, 0, 1, 1], [0, 0, 0, 1, 1]])
+  await verifyResult(owner, segment.id, ownerCounts)
+  const beforeRefusal = (await exportReceipts(viewerId)).length
+  assert.equal((await request(reportPath + '/export.csv?' + filter(hidden.id), 'GET', undefined, viewer)).status, 404)
+  await api('/roles/assignments', 'PUT', {revision: (await api('/roles')).revision, personId: viewerId, roleId: 'support'})
+  assert.equal((await api('/state', 'GET', undefined, viewer)).accounts.length, 5)
+  assert.equal((await request(reportPath, 'GET', undefined, viewer)).status, 403)
+  assert.equal((await request(reportPath + '/export.csv', 'GET', undefined, viewer)).status, 403)
+  assert.equal((await exportReceipts(viewerId)).length, beforeRefusal, 'Refused downloads create no successful export receipt')
+  console.log('REPORT-002 portfolio health reconciled UTC boundaries, retained bands, missing history, current segment and viewer scope with CSV' + (browser ? ', chart and table at 1440 and 390 pixels.' : '.'))
+ } finally { await app.close() }
+}
 
 // Explicit author assignments exercise the same native builder as administrators.
 async function assignedAuthor({app,api,request,invite,browser,evidence,on,end}){

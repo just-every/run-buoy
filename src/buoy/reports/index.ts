@@ -10,6 +10,7 @@ import {segmentFields} from '../segments'
 import {SAFE_FIELDS,calculateReport,reportCsv,reportInput,requiredFields,type Catalog,type ReportSpec,type ReportRow} from './model'
 import {dashboardPresets,presetReport} from './presets'
 import {mayReadSharedRisk,retainedSupportEvidence,sharedRiskReport} from './shared-risk'
+import {canViewPortfolioHealth,portfolioHealth,portfolioHealthCsv,portfolioHealthPath} from './portfolio-health'
 export interface SavedReport {id:string;revision:string;spec:ReportSpec}
 export interface Dashboard {id:string;revision:string;name:string;sharedRoles:string[];reportIds:string[]}
 export const reportInterpretation='Current account evidence, not a historical reconstruction or guaranteed prediction. Saved definitions grant no record or commercial authority. Filters and current segment membership apply before grouping, formulas, charts and CSV. Native money is grouped separately by currency; missing inputs make the group value unavailable. Calculated columns show their formula and inputs. Owners, administrators and explicitly assigned authors create definitions within their current account and field permissions.'
@@ -47,7 +48,7 @@ export async function savedReports(db:D1Database,actor:Actor){
  const links=(await db.prepare('SELECT dashboard_id,report_id FROM buoy_dashboard_reports ORDER BY position,report_id').all<{dashboard_id:string;report_id:string}>()).results
  const dashboards=(await db.prepare('SELECT id,revision,document,created_by FROM buoy_dashboards ORDER BY created_at,id').all<{id:string;revision:string;document:string;created_by:string}>()).results.map(({document,created_by,...r})=>({...r,readable:mayRead(ctx,actor,created_by,dashboardShares.filter(s=>s.dashboard_id===r.id).map(s=>s.role_id)),...JSON.parse(document) as {name:string;sharedRoles:string[]},sharedRoles:dashboardShares.filter(s=>s.dashboard_id===r.id).map(s=>s.role_id),reportIds:links.filter(l=>l.dashboard_id===r.id).map(l=>l.report_id).filter(id=>reports.some(r=>r.id===id))})).filter(d=>d.readable)
  await db.batch([roleFence(db,actor,ctx.access),scopeFence(db,ctx.scope),guard(db,`(${source.source.sql})=?`,source.source.raw),stmt(db,'DELETE FROM buoy_assertions')])
- return {reports,dashboards,catalog:source.catalog,roles:ctx.author?ctx.roles:[],presets:ctx.author?dashboardPresets:[],segments:source.segments.map(({accountIds:_,...s})=>s),canManage:ctx.author,canReadSharedRisk:mayReadSharedRisk(actor,ctx.access),interpretation:reportInterpretation}
+ return {reports,dashboards,catalog:source.catalog,roles:ctx.author?ctx.roles:[],presets:ctx.author?dashboardPresets:[],segments:source.segments.map(({accountIds:_,...s})=>s),canManage:ctx.author,canViewPortfolioHealth:canViewPortfolioHealth(ctx.access),canReadSharedRisk:mayReadSharedRisk(actor,ctx.access),interpretation:reportInterpretation}
 }
 export async function runReport(db:D1Database,actor:Actor,key:string){
  const src=await reportSource(db,actor),row=await stmt(db,'SELECT revision,document,created_by FROM buoy_reports WHERE id=?',key).first<{revision:string;document:string;created_by:string}>();insist(row,'Report unavailable.',404)
@@ -100,6 +101,11 @@ export const reportsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 reportsApi.get('/api/buoy/reports',async c=>c.json(await savedReports(c.env.DB,c.get('actor'))))
 reportsApi.get('/api/buoy/reports/shared-risk',async c=>c.json(await sharedRiskReport(c.env.DB,c.get('actor'))))
 reportsApi.get('/api/buoy/reports/support-evidence/:accountId/:observationId',async c=>c.json(await retainedSupportEvidence(c.env.DB,c.get('actor'),c.req.param('accountId'),c.req.param('observationId'))))
+reportsApi.get(portfolioHealthPath,async c=>c.json(await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
+reportsApi.get(portfolioHealthPath+'/export.csv',async c=>{
+ const report=await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams,{recordExport:c.req.method==='GET'})
+ return c.body(portfolioHealthCsv(report),200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-portfolio-health.csv'})
+})
 reportsApi.get('/api/buoy/reports/:id',async c=>c.json(await runReport(c.env.DB,c.get('actor'),c.req.param('id'))))
 reportsApi.get('/api/buoy/reports/:id/export.csv',async c=>{const r=await runReport(c.env.DB,c.get('actor'),c.req.param('id'));return c.body(reportCsv(r.spec,r.result),200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-report.csv'})})
 reportsApi.post('/api/buoy/reports',async c=>c.json(await saveReport(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
