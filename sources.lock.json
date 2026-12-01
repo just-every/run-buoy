@@ -744,7 +744,7 @@
       "executable": false
     },
     "public/buoy.css": {
-      "sha256": "65a9ad71e910ea872649cbc7f115a6f2d919d1a604db1d0c9b4658a755fcd322",
+      "sha256": "6270485402b43e7b1a34260e0775d515f20abf5767b4be2aa8d203a241e31479",
       "executable": false
     },
     "public/favicon-16.svg": {
@@ -2576,7 +2576,7 @@
       "executable": false
     },
     "src/buoy/ui/ai.ts": {
-      "sha256": "b2f572df83c5b9af241d47eb5d416483fa1e1508c973c4ca162f982d9a19a203",
+      "sha256": "024932d76b92131d69e1348253b95fe24ab1966c4f94ebdff49d59c51d622fd3",
       "executable": false
     },
     "src/buoy/ui/audit.ts": {
@@ -5556,7 +5556,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "6452b7c04694a1916c9be868cdc4c3b01bd5ad9924af3a63d6fe19e02b513424",
+      "sha256": "2d20e287177d17e7c5255fcf1b13c2f6418f37dcc9124a4575b8b34aefb90916",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

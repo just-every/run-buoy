@@ -12,7 +12,7 @@ interface Page {enabled:boolean;communicationsEnabled:boolean;canConfigure:boole
 type SponsorAnswer = Awaited<ReturnType<typeof renewalSponsorAnswer>>
 function sponsorAnswerPage(result:SponsorAnswer){
  const records=(rows:SponsorAnswer['claims'])=>'<ul class="journal">'+rows.map(row=>
-  `<li class="record"><strong>${escape(row.name)}</strong> · ${escape(row.renewalDate)}<ul>${row.citations.map(source=>
+  `<li class="record"><strong>${escape(row.name)}</strong> · ${escape(row.renewalDate)}<ul class="ai-citations">${row.citations.map(source=>
    `<li><a href="${escape(source.citation)}">${source.field==='renewal'?'Renewal date evidence':'Stakeholder role evidence'} for ${escape(row.name)}</a></li>`).join('')}</ul></li>`).join('')+'</ul>'
  return section(`Executive sponsors for ${result.quarter} renewals`,
   '<h3>No executive sponsor recorded</h3>'+(result.claims.length?records(result.claims):'<p>No matching renewals in your scope.</p>')+
