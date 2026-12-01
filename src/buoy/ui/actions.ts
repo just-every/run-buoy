@@ -103,6 +103,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   }
   if(accountId&&action==='account-scorecard'){await send(accountPath+'/scorecard',{revision:fields.revision,versionId:fields.versionId||null},'PUT');return {redirect:path+'#health-scorecard',message:'Record scorecard saved.',saved:'account-scorecard'}}
   if(accountId&&action==='survey-response'){await send('/api/buoy/surveys/responses',surveyForm(fields,accountId));return {redirect:path+'#surveys',message:'Received survey response recorded.'}}
+  if(accountId&&action==='survey-invite'){
+    await send(accountPath+'/survey-invitations',{personId:fields.surveyPersonId,email:fields.surveyEmail,surveyName:fields.surveyName,surveyUrl:fields.surveyUrl});
+    return {redirect:path+'#survey-invitations'};
+  }
   if(accountId&&action==='revenue-reconcile'){await send(accountPath+'/revenue-reconciliation',revenueReconciliationForm(fields));return {redirect:path+'#revenue-reconciliation',message:'Revenue mismatch resolved; both sources retained.'}}
   if(accountId&&action==='contract'){await send(accountPath+'/contract',contractForm(fields));return {redirect:path+'#revenue',message:'Recurring contract confirmed.'}}
   if(path==='/app'&&action==='scorecard'){

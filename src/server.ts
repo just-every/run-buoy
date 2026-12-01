@@ -25,10 +25,13 @@ import { buoyApi } from './buoy/api'
 import { buoyPage } from './buoy/ui/index'
 import { runNotifications } from './buoy/notify-mail'
 import { runReminders } from './buoy/reminders'
+import { UNSUBSCRIBE_PATH } from './buoy/surveys/invitations'
+import { unsubscribeFromSurveys } from './buoy/surveys/unsubscribe'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.route('/', buoyApi)
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
+api.on(['GET', 'POST'], UNSUBSCRIBE_PATH + ':token', c => unsubscribeFromSurveys(c.req.raw, c.env, c.req.param('token') ?? ''))
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
 // rewrites the HTML React hydrates (Cloudflare's email address obfuscation

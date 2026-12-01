@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -703,15 +703,16 @@ Core · target · **missing** · Rules D-3
 
 #### EMAIL-002 — Sending controls and consent
 
-Core · target · **missing** · Rules D-3
+Core · target · **partial** · Rules D-3
 
 **Requirement.** Automated and one-to-many sends respect recipient-time-zone send windows, per-mailbox and per-day limits, a CAN-SPAM unsubscribe and postal address for non-transactional messages, a suppression list fed by unsubscribes and by provider bounces and complaints (EMAIL-003), and stop-on-reply. Playbook and agent email disclosure carries external, and the company’s policy decides whether it runs, enters review, waits for approval or is refused. Model-generated drafts keep their draft label until their policy-authorized publication; a person’s approval is attributed only after that person acts.
 
 **Acceptance.**
 1. Schedule a journey to 200 contacts across four US time zones with a daily cap, unsubscribe one, bounce one and reply from one; sends land inside each window and under the cap, the unsubscribed and bounced contacts receive nothing further, the replier stops and drafts wait for approval where configured.
+2. Queue local survey invitations for two contacts. Use one invitation’s unsubscribe action, advance beyond the 90-day cooldown and invite both again. The account shows which recipient opted out and the local outbox captures only the eligible recipient’s new invitation.
 
-**Evidence.** None.
-**Gap.** No send windows, caps, unsubscribe or suppression.
+**Evidence.** `src/buoy/surveys/invitations.ts`; `src/buoy/surveys/unsubscribe.ts`; `src/buoy/ui/surveys.ts`; `migrations/core/0082_buoy_survey_invitations.sql`; `tests/survey-invitations.mjs`
+**Gap.** Account staff can capture individual survey invitations in the local outbox and see opt-out skips. Recipient POSTs suppress the contact and normalized mailbox across the installation, including after cooldown. HTTPS invitations support the one-click mail headers. Live survey delivery needs the EMAIL-003 verified-domain path. Send windows, daily and mailbox caps, postal address, bounce and complaint intake, stop-on-reply and policy-authorized drafts remain open.
 
 #### EMAIL-003 — Journey sending provider and domain authentication
 
@@ -811,8 +812,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Survey 300 contacts with a 90-day throttle, answer as a detractor, a passive and a promoter, and import a Pencil survey; NPS computes correctly by segment, the detractor starts a playbook, the throttle blocks a second send and the Pencil responses appear on the right contacts.
 
-**Evidence.** `src/buoy/surveys/`; `src/buoy/ui/surveys.ts`; `migrations/core/0043_buoy_survey_responses.sql`; `tests/survey-scorecard-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/portable.mjs`
-**Gap.** Survey authoring/delivery by email/in-app, scheduling/event triggers, the 300-contact 90-day send throttle, detractor/promoter playbooks and mapped Pencil/Typeform/SurveyMonkey imports remain absent. Staff-recorded observations do not claim provider delivery.
+**Evidence.** `src/buoy/surveys/`; `src/buoy/ui/surveys.ts`; `migrations/core/0043_buoy_survey_responses.sql`; `tests/survey-scorecard-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/portable.mjs`; `tests/survey-invitations.mjs`
+**Gap.** Staff can capture individual invitations to a supplied survey URL locally with a rolling 90-day contact and mailbox cooldown. Survey authoring, verified email and in-app delivery, scheduling/event triggers, the 300-contact throttle proof, detractor/promoter playbooks and mapped Pencil/Typeform/SurveyMonkey imports remain open.
 
 #### NOTIFY-001 — In-app notifications and digests
 
