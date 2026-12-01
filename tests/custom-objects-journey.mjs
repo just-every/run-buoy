@@ -11,6 +11,8 @@ export const productInstance = {
  ],
 }
 
+const account=(id,name)=>({id,name,renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Customer-confirmed contract',billing:null,support:null})
+
 export async function customObjectFixture(app) {
  const call=(path,method='GET',body,cookie=app.cookie)=>app.request('/api/buoy'+path,{method,body,cookie})
  const json=async (response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json()}
@@ -24,20 +26,18 @@ export async function customObjectFixture(app) {
  await json(await call('/accounts/'+own+'/owner','PUT',{ownerId:personId}))
  const {revision}=await json(await call('/roles'))
  await json(await call('/roles/assignments','PUT',{revision,personId,roleId:'csm'}))
- return {call,json,csm,personId,own,outside}
+ const adminEmail='instance-admin@example.test'
+ await json(await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email:adminEmail,displayName:'Instance admin',role:'admin'}}),202)
+ const admin=await app.signIn(adminEmail)
+ return {call,json,admin,csm,personId,own,outside}
 }
-
-const account=(id,name)=>({id,name,renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Customer-confirmed contract',billing:null,support:null})
 
 export async function customObjectsJourney() {
  const app=await startWorker()
  try{
-  const {call,json,csm,personId,own,outside}=await customObjectFixture(app)
+  const {call,json,admin,csm,personId,own,outside}=await customObjectFixture(app)
   assert.equal((await call('/custom-objects','POST',productInstance,csm)).status,403)
   assert.equal((await call('/custom-objects','POST',{...productInstance,fields:[productInstance.fields[0],productInstance.fields[0]]})).status,400)
-  const email='instance-admin@example.test'
-  await json(await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Instance admin',role:'admin'}}),202)
-  const admin=await app.signIn(email)
   const definition=await json(await call('/custom-objects','POST',productInstance,admin),201)
   assert.deepEqual(definition.fields,productInstance.fields)
   const collection=id=>'/accounts/'+id+'/custom-objects'
@@ -98,5 +98,11 @@ export async function customObjectsJourney() {
   await json(await save(imported.id,first,app.cookie))
   assert.equal((await door.send('undo',{planId:plan.planId})).status,409,'Import undo preserves dependent custom object records')
   assert.equal((await read(imported.id,app.cookie))[0].externalId,first.externalId)
+
+  const unsupportedId='custom-object-unsupported-import'
+  const unsupported=await door.plan({accounts:[{...imported,id:unsupportedId,customObjects:[first]}]},true)
+  assert.equal(unsupported.counts.rejected,1)
+  assert.match(unsupported.rejected[0].reason,/accounts\[0\]\.customObjects is not supported/)
+  assert.equal((await call(collection(unsupportedId),'GET',undefined,app.cookie)).status,404)
  }finally{await app.close()}
 }

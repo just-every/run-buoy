@@ -5360,11 +5360,11 @@
       "executable": false
     },
     "tests/custom-objects-browser.mjs": {
-      "sha256": "b9f8c9606c94e9a8210abd36484a88743248b091472b5e9176227a2f98f61b5b",
+      "sha256": "821984695117f4b312cf3cdb1b0b9b296cb91758314f5e4ba338e126e63bd4fa",
       "executable": false
     },
     "tests/custom-objects-journey.mjs": {
-      "sha256": "e1e96f71ecfbab9a206c3e41b02596c0fa44033e9ad2117ac53e23ffef76705d",
+      "sha256": "fea1486d236b14a899c070cfdadfeb76b859a7d2ead084bde6ff2f66a82edcf9",
       "executable": false
     },
     "tests/customer-people-browser.mjs": {
@@ -5568,7 +5568,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "6452b7c04694a1916c9be868cdc4c3b01bd5ad9924af3a63d6fe19e02b513424",
+      "sha256": "2c19da50a06567fb5d753c070c7cc15d52353a22dec1db1a0608b3b2f04b0a01",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

@@ -6,7 +6,7 @@ import {submit} from './a11y-checks.mjs'
 
 const app=await startWorker()
 try{
- const {call,json,csm,own,outside}=await customObjectFixture(app)
+ const {call,json,admin,csm,own,outside}=await customObjectFixture(app)
  const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
  try{
   for(const width of [1440,390]){
@@ -21,7 +21,7 @@ try{
    try{
     const name=width===1440?'Product Instance':'Product Instance Mobile'
     const externalId='inst-ui-'+width
-    await setSession(app.cookie)
+    await setSession(admin)
     const page=await context.newPage()
     await page.goto(app.origin+'/app/fields')
     const settings=page.locator('#custom-object-settings')
