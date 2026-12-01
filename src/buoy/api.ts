@@ -31,6 +31,7 @@ import {renewalsApi,generateRenewals} from './renewals'
 import {refreshRenewalFields} from './renewals/fields'
 import {privacyApi} from './privacy'
 import {surveyState,recordResponse} from './surveys'
+import {invitationOutbox,inviteContact} from './surveys/invitations'
 import {resolveRevenueReconciliation} from './revenue/reconciliation'
 import {revenueState,saveContract} from './revenue'
 import {scorecardState,previewScorecard,publishScorecard,recalculateScorecards} from './scorecards'
@@ -48,7 +49,7 @@ import { startOutcome } from './outcomes'
 import { observeOutcomes } from './outcomes/observe'
 import { outcomeState, outcomeReport, outcomeCsv } from './outcomes/report'
 import { Hono } from 'hono'
-import type { Bindings } from '../auth.server'
+import {runtimeBindings,type Bindings} from '../auth.server'
 import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
@@ -167,6 +168,8 @@ buoyApi.put('/api/buoy/roles/assignments',async c=>c.json(await assignRole(c.env
 buoyApi.delete('/api/buoy/roles/assignments/:id',async c=>c.json(await clearAssignment(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 buoyApi.get('/api/buoy/surveys',async c=>c.json(await surveyState(c.env.DB,c.get('actor'))))
 buoyApi.post('/api/buoy/surveys/responses',async c=>c.json(await recordResponse(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
+buoyApi.get('/api/buoy/accounts/:id/nps-invitations',async c=>c.json(await invitationOutbox(runtimeBindings(c.env),c.get('actor'),c.req.param('id'))))
+buoyApi.post('/api/buoy/accounts/:id/nps-invitations',async c=>c.json(await inviteContact(runtimeBindings(c.env),c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
 buoyApi.get('/api/buoy/revenue',async c=>c.json(await revenueState(c.env.DB,c.get('actor'),c.req.query('on'))))
 buoyApi.get('/api/buoy/revenue/retention',async c=>{const actor=c.get('actor'),profile=await roleAccess(c.env.DB,actor),query=new URL(c.req.url).searchParams;return c.json(await(profile.restricted?scopedRetentionReport(c.env.DB,actor,query,profile):retentionReport(c.env.DB,actor,query)))})
 buoyApi.get('/api/buoy/revenue/retention.csv',async c=>c.body(await scopedRetentionExport(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams),200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-retention.csv'}))

@@ -4,14 +4,17 @@ import {segmentFields} from '../segments'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from '../hierarchy-approval'
 import {hasAggregateHealth} from '../adoption/consumers'
 import {aggregateProof} from '../adoption/proof'
-import {authority,guard,id,insist,now,stmt,requirePerson,text,type Actor} from '../core'
+import {authority,guard,id,insist,now,Problem,stmt,requirePerson,text,type Actor} from '../core'
 import {auditRecord,accountAudit} from '../audit-records'
 import {snapshot,evaluated,fence} from '../segments/snapshot'
 import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
+import type {SurveyResponse} from '../surveys/types'
 type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
+const enrollmentBlocked=`SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?)`
+const reentryCutoff=(at:Date,d:Definition)=>new Date(at.getTime()-d.reentryDays*86400000).toISOString()
 const getRun=async(db:D1Database,runId:string)=>{const r=await stmt(db,'SELECT * FROM buoy_playbook_runs WHERE id=?',runId).first<Run>();insist(r,'Playbook run not found.',404);return r}
 const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks p ON p.id=r.playbook_id WHERE r.id=? AND r.revision=? AND p.enabled=1)`,r.id,r.revision)
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
@@ -40,7 +43,7 @@ export async function publish(db:D1Database,actor:Actor,input:Record<string,unkn
  await db.batch([authority(db,actor,true),fence(db,validationImage),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,old?'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId,...(old?[old.revision]:[])),stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,document=excluded.document,enabled=excluded.enabled,published_at=excluded.published_at',bookId,version,JSON.stringify(d),Number(d.enabled),at),stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,JSON.stringify(d),'person:'+actor.id,at),...(effects?effects(bookId):[]),auditRecord(db,actor,'playbook.published',bookId),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:bookId,revision:version,config:d}
 }
-export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book){
+export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book,recordedTrigger?:'survey-detractor'){
  if(actor)requirePerson(actor)
  const key=text(input.operationKey,'Enrollment operation key',100),accountId=text(input.accountId,'Account',100),book=plannedBook??await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
  insist(book?.enabled,'Enable the playbook before enrollment.',409)
@@ -50,11 +53,34 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  insist(a,'Account not found.',404)
  insist(!d.entry||matches(d.entry,a.values,a.people),'Account does not meet entry criteria.',409)
  insist(!d.exit||!matches(d.exit,a.values,a.people),'Account already meets exit criteria.',409)
- const cutoff=new Date(at.getTime()-d.reentryDays*86400000).toISOString()
+ const cutoff=reentryCutoff(at,d)
  const runId=id(),revision=id()
- const guards=[...(actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?))`,bookId,accountId,cutoff)]
- const statements=[stmt(db,"INSERT INTO buoy_playbook_runs(id,playbook_id,version_id,account_id,entry_key,owner_id,status,revision,account_revision,started_at,updated_at) VALUES(?,?,?,?,?,?,'running',?,?,?,?)",runId,bookId,selected.id,accountId,key,d.ownerId,revision,a.account.revision,at.toISOString(),at.toISOString()),stmt(db,"INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,-1,1,'enrolled',?,?,?,0)",id(),runId,JSON.stringify({accountRevision:a.account.revision,trigger:d.trigger.kind}),JSON.stringify({actor:actor?'person:'+actor.id:'automation',version:selected.id}),at.toISOString()),...accountAudit(db,actor??{kind:'agent',id:'playbook:'+runId},accountId,'playbook.enrolled'),stmt(db,'DELETE FROM buoy_assertions')]
+ const guards=[...(actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
+ const statements=[stmt(db,"INSERT INTO buoy_playbook_runs(id,playbook_id,version_id,account_id,entry_key,owner_id,status,revision,account_revision,started_at,updated_at) VALUES(?,?,?,?,?,?,'running',?,?,?,?)",runId,bookId,selected.id,accountId,key,d.ownerId,revision,a.account.revision,at.toISOString(),at.toISOString()),stmt(db,"INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,-1,1,'enrolled',?,?,?,0)",id(),runId,JSON.stringify({accountRevision:a.account.revision,trigger:recordedTrigger??d.trigger.kind}),JSON.stringify({actor:actor?'person:'+actor.id:'automation',version:selected.id}),at.toISOString()),...accountAudit(db,actor??{kind:'agent',id:'playbook:'+runId},accountId,'playbook.enrolled'),stmt(db,'DELETE FROM buoy_assertions')]
  return {id:runId,replayed:false,versionId:selected.id,guards,statements}
+}
+export async function surveyFollowupPlan(db:D1Database,bookId:string,response:SurveyResponse,at:Date){
+ if(response.sourceKind!=='local-invitation'||response.kind!=='nps'||response.value>6)return null
+ const book=await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
+ if(!book?.enabled)return null
+ const d=JSON.parse(book.document) as Definition
+ const {accountId}=response
+ if(!await stmt(db,"SELECT 1 FROM oa_operators WHERE id=? AND status='active'",d.ownerId).first())return null
+ if(await stmt(db,enrollmentBlocked,bookId,accountId,reentryCutoff(at,d)).first())return null
+
+ // Evaluate entry/exit rules with the new response and keep the database
+ // fence on the original image. The caller writes both in the same batch.
+ const image=await snapshot(db)
+ const account=image.value.accounts.find(a=>a.id===accountId)
+ insist(account?.revision===response.accountRevision,'Account changed before recording the reply. Please try again.',409)
+ account.revision=response.resultRevision
+ image.value.surveys.responses.push(response)
+ try{
+  return await enrollmentPlan(db,undefined,bookId,{accountId,operationKey:'survey-response:'+response.id},at,undefined,image,book,'survey-detractor')
+ }catch(error){
+  if(error instanceof Problem&&error.status===409)return null
+  throw error
+ }
 }
 export async function enroll(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),intakeFence:D1PreparedStatement[]=[],versionId?:string,effects?:(childId:string)=>D1PreparedStatement[]){
  const plan=await enrollmentPlan(db,actor,bookId,input,at,versionId)

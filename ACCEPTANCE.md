@@ -811,8 +811,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Survey 300 contacts with a 90-day throttle, answer as a detractor, a passive and a promoter, and import a Pencil survey; NPS computes correctly by segment, the detractor starts a playbook, the throttle blocks a second send and the Pencil responses appear on the right contacts.
 
-**Evidence.** `src/buoy/surveys/`; `src/buoy/ui/surveys.ts`; `migrations/core/0043_buoy_survey_responses.sql`; `tests/survey-scorecard-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/portable.mjs`
-**Gap.** Survey authoring/delivery by email/in-app, scheduling/event triggers, the 300-contact 90-day send throttle, detractor/promoter playbooks and mapped Pencil/Typeform/SurveyMonkey imports remain absent. Staff-recorded observations do not claim provider delivery.
+**Evidence.** `src/buoy/surveys/`; `src/buoy/ui/surveys.ts`; `src/buoy/play/engine.ts`; `migrations/core/0043_buoy_survey_responses.sql`; `migrations/core/0082_buoy_nps_invitations.sql`; `tests/nps-invitation-journey.mjs`; `tests/survey-scorecard-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/portable.mjs`
+**Gap.** Owner/admin local-outbox NPS invitations are audited and limited to one per contact per rolling 90 days across accounts. One-time customer replies appear on the contact and account timelines and feed the existing NPS calculation. A detractor reply starts one eligible configured playbook, including on concurrent submission and replay. Provider and in-app delivery, survey authoring, scheduling and event triggers, promoter playbooks, mapped Pencil/Typeform/SurveyMonkey imports and the full 300-contact acceptance journey remain open.
 
 #### NOTIFY-001 — In-app notifications and digests
 

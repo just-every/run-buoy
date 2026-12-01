@@ -25,6 +25,7 @@ import { buoyApi } from './buoy/api'
 import { buoyPage } from './buoy/ui/index'
 import { runNotifications } from './buoy/notify-mail'
 import { runReminders } from './buoy/reminders'
+import { surveyReplyPage } from './buoy/surveys/page'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.route('/', buoyApi)
@@ -43,6 +44,8 @@ export default withDemo({
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
+    const survey = await surveyReplyPage(request, runtimeBindings(env))
+    if (survey) return survey
     const agents = await agentDoorResponse(request, env)
     if (agents) return rejectedResponse(request, agents)
     const legacy = await legacyCommands(request, env)

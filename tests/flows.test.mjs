@@ -11,6 +11,7 @@ import {roleWorkspaceJourney} from './roles-workspace.mjs'
 import {roleConfigurationJourney,roleReadJourney,roleScopeJourney,roleIsolationJourney} from './roles-journey.mjs'
 import {reportingJourney} from './reporting-journey.mjs'
 import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney} from './play-journey.mjs'
+import {npsInvitationJourney} from './nps-invitation-journey.mjs'
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {forecastJourney} from './forecast-journey.mjs'
@@ -625,6 +626,7 @@ async function isolatedJourney(run){
 test('USAGE-001 receiver credentials, relay-only intake and reviewed user/account attribution',async()=>isolatedJourney(usageJourney))
 test('TEAM-001 300-account rules, capacity, book handover, open work, notes and rebalance',async()=>isolatedJourney(teamJourney))
 
+test('SURVEY-001 local NPS invites, one-time replies and detractor follow-up',npsInvitationJourney)
 test('PLAY-001 PLAY-003 durable multi-step work and manual external failure recovery',playJourney)
 
 test('PLAY-001 typed enrollment triggers and observed usage recovery',playTriggerJourney)
