@@ -29,7 +29,7 @@ export function readGainsightCompanies({ bytes }: ImportDoorRawUpload): ParsedRe
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   const unmapped = header.filter(column => ![identityColumn, 'Name', 'Renewal Date'].includes(column))
 
-  return rows.map((row, index) => {
+  return rows.map((row, index): ParsedRecord => {
     const rowNumber = index + 2
     const pointer = `/csv/rows/${rowNumber}`
     // Keep source fields in custody so the kit can inspect even unmapped cells.

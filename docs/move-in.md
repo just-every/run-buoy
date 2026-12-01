@@ -1,6 +1,12 @@
 # Move in
 
-Bring your own account snapshots into Buoy. Preview the exact JSON upload, review its dry run, then apply those reviewed records.
+Bring your own account snapshots into Buoy. Review the dry run for your upload before applying it.
+
+## Gainsight CS Company CSV
+
+In Gainsight NXT Data Designer, create a dataset from the **Company** object. In **Explore**, select **GS ID** (also accepted as **GSID**), **Name** and **Renewal Date** without grouping, then choose **Download → Download Data** and save the UTF-8 CSV. Buoy accepts ISO dates and US month-first dates such as `12/31/2026` or `12-31-2026`. If Gainsight displays localized dates, choose US English before exporting. [Gainsight Company fields](https://support.gainsight.com/v1/docs/gainsight-company-object) · [Gainsight Data Designer download](https://support.gainsight.com/v1/docs/explore-details-in-data-designer)
+
+In Buoy, open **Imports** as the owner and choose the CSV directly. Review and apply it using the steps below. Buoy matches accounts by GS ID and records the Gainsight Company reference as renewal evidence. Notice days start at 0 because the Company export supplies no notice period. Confirm and enter the contract’s notice period after import. Billing and support start without observations, so health starts as **Unknown**. Extra columns appear as unmapped in review. Rows with missing required values, invalid dates or duplicate GS IDs are rejected with their CSV row numbers. The file can contain up to 2,000 data rows and 2 MB, subject to the installation’s 500-account limit.
 
 ## Prepare the account JSON
 
@@ -46,7 +52,7 @@ Use `null` for either observation when it is absent. Missing billing or support 
 ## Upload, review and apply
 
 1. As the owner, open **Imports** in your installed Buoy (`/app/imports`, also `/app/import`).
-2. Choose the original **Account snapshot JSON** file and select **Upload and review**.
+2. Choose the original account snapshot JSON or Gainsight Company CSV file and select **Upload and review**.
 3. Read the counts, differences, rejections, credential-removal diagnostics and reviewed fingerprint. Planning changes no accounts.
 4. Check the review confirmation and select **Apply reviewed import**.
 5. Select **Reconcile native records**, then return to **Accounts** to inspect the actual evidence.

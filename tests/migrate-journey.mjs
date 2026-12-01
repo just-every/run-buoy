@@ -28,6 +28,108 @@ const churnzeroColumns={id:'Account External ID',name:'Account Name',renewalDate
 const header='Customer,Company,Renewal,Notice,Evidence,Amount,Currency,Observed,Due,Other\r\n'
 const csvRow=(id,date='31/03/2027',currency='USD',amount='12.34')=>`${id},"Synthetic, ${id}",${date},30,synthetic-buoy-1,${amount},${currency},01/01/2026,31/01/2026,unmapped\r\n`
 
+test('MIGRATE-001 Gainsight Company CSV maps native accounts through Imports', async t => {
+ const app = await startWorker()
+ t.after(() => app.close())
+ const other = await startWorker({bindings: () => ({OWNER_EMAIL: 'other-owner@example.test'})})
+ t.after(() => other.close())
+ const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.BUOY_CHROMIUM_PATH ? {executablePath: process.env.BUOY_CHROMIUM_PATH} : {}),
+  args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'],
+ })
+ t.after(() => browser.close())
+ const context = await browser.newContext({ignoreHTTPSErrors: true})
+ await context.addCookies(app.cookie.split('; ').map(pair => {
+  const [name, ...value] = pair.split('=')
+  return {name, value: value.join('='), url: app.origin}
+ }))
+ const fixture = 'fixtures/move-in/gainsight/Company.csv'
+ const bytes = await readFile(fixture)
+ const page = await context.newPage()
+ const door = client(app, 'gainsight')
+ const before = await state(app)
+ const otherBefore = await state(other)
+
+ await page.goto(app.origin + '/app/imports', {waitUntil: 'networkidle'})
+ await page.waitForFunction(() => !document.getElementById('import-settings-fields').disabled)
+ await page.getByLabel('Account snapshot JSON or Gainsight Company CSV', {exact: true}).setInputFiles(fixture)
+ await page.getByRole('button', {name: 'Upload and review', exact: true}).click()
+ await page.locator('#import-review').waitFor({state: 'visible'})
+ const plan = await door.plan(bytes)
+ assert.equal(plan.bundleSha256, createHash('sha256').update(bytes).digest('hex'))
+ assert.equal(plan.counts.input, 17)
+ assert.equal(plan.counts.mapped, 10)
+ assert.equal(plan.counts.rejected, 7)
+ assert.deepEqual(new Set(plan.diagnostics.flatMap(item => item.field ? [item.field] : [])), new Set(['Industry', 'ARR', 'Status']))
+ const rejections = await page.locator('#import-rejections').innerText()
+ for (const reason of [/row 12.*Renewal Date is required/, /row 13.*Name is required/, /row 14.*GS ID must be/, /row 15.*Duplicate GS ID/, /row 16.*Duplicate GS ID/, /row 17.*real calendar date/, /row 18.*different number of fields/]) {
+  assert.match(rejections, reason)
+ }
+ assert.deepEqual(await state(app), before, 'Review writes no accounts')
+ const applyBody = {planId: plan.planId, reviewedFingerprint: plan.fingerprint}
+ assert.equal((await door.send('apply', applyBody, {cookie: other.cookie})).status, 401)
+ assert.equal((await client(other, 'gainsight').send('status', {planId: plan.planId})).status, 404)
+
+ await page.getByLabel('I reviewed this plan and approve the changes for this fingerprint.', {exact: true}).check()
+ await page.getByRole('button', {name: 'Apply reviewed import', exact: true}).click()
+ await page.getByRole('heading', {name: 'Import completed', exact: true}).waitFor()
+ await page.getByRole('button', {name: 'Reconcile native records', exact: true}).click()
+ await page.getByText('Native records reconcile with this import.', {exact: true}).waitFor()
+ assert.deepEqual(await state(other), otherBefore, 'Accounts stay inside the approving installation')
+ const accounts = await state(app)
+ assert.equal(accounts.length, before.length + 10)
+ const gsid = suffix => '1P02A6N4D7Q8B0K3ZP5L6X1H0' + suffix
+ const expected = [
+  ['A', 'Northstar "Signal", Inc.', '2026-12-31'], ['B', 'Élan Santé', '2027-01-15'],
+  ['C', '東京モーターズ', '2027-02-05'], ['D', 'Riverstone Labs', '2027-03-31'],
+  ['E', 'Prairie Connect', '2027-04-30'], ['F', 'Cascade Field Services', '2027-05-31'],
+  ['G', 'Lakeview Analytics', '2027-06-30'], ['H', 'Lakeview Analytics', '2027-07-31'],
+  ['I', 'Verde Partners', '2027-08-31'], ['J', 'El Roble Educación', '2028-02-29'],
+ ]
+ for (const [suffix, name, renewalDate] of expected) {
+  const id = gsid(suffix)
+  const row = accounts.find(record => record.id === target('gainsight', id))
+  assert.ok(row, id)
+  assert.equal(row.name, name)
+  assert.equal(row.renewalDate, renewalDate)
+  assert.equal(row.noticeDays, 0)
+  assert.equal(row.renewalEvidence, `Gainsight Company ${id}. Confirm the notice period against the contract.`)
+  assert.equal(row.billing, null)
+  assert.equal(row.support, null)
+ }
+ const replay = await door.plan(bytes)
+ assert.equal(replay.planId, plan.planId)
+ assert.equal((await door.apply(replay)).id, (await door.apply(plan)).id)
+ const catchup = await door.plan(bytes, true)
+ assert.equal(catchup.summary.created, 0)
+ assert.equal(catchup.summary.updated, 0)
+ assert.ok(catchup.summary.unchanged >= expected.length)
+ await door.apply(catchup)
+ assert.deepEqual(await state(app), accounts)
+
+ await page.evaluate(() => sessionStorage.clear())
+ await page.reload({waitUntil: 'networkidle'})
+ const history = page.locator('#import-history').getByRole('heading', {name: 'Completed · Gainsight', exact: true})
+ assert.equal(await history.count(), 2)
+ await page.locator(`button[data-import-plan="${plan.planId}"]`).click()
+ await page.getByRole('heading', {name: 'Import completed', exact: true}).waitFor()
+
+ const otherDoor = client(other, 'gainsight')
+ const otherCsv = Buffer.from(`\uFEFFGSID,Name,Renewal Date\r\n${gsid('A')},Other installation account,07/04/2027\r\n`)
+ const otherPlan = await otherDoor.plan(otherCsv)
+ assert.equal(otherPlan.counts.mapped, 1)
+ await otherDoor.apply(otherPlan)
+ const otherAccounts = await state(other)
+ assert.equal(otherAccounts.length, otherBefore.length + 1)
+ assert.equal(otherAccounts.find(row => row.id === target('gainsight', gsid('A'))).name, 'Other installation account')
+ assert.deepEqual(await state(app), accounts, 'A matching GSID in another installation cannot change the first account')
+ await door.undo(catchup)
+ await door.undo(plan)
+ assert.deepEqual(await state(app), before)
+ assert.deepEqual(await state(other), otherAccounts)
+})
+
 test('MIGRATE-005 versioned export account custody uses the existing reviewed door',async()=>{
  const app=await startWorker(),scratch=await mkdtemp(join(tmpdir(),'buoy-migrate-export-'))
  try {
