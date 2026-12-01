@@ -465,6 +465,11 @@ try{
  await running.close();running=null
  const restoredArchive=join(parent,'restored.rer');await command(destination,['export','--output',restoredArchive])
  const restoredRows=(await readFile(restoredArchive,'utf8')).trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part').flatMap(part=>part.items).filter(item=>item.kind==='row')
+ const restoredOnboardingRows=new Map(restoredRows.filter(item=>item.table==='buoy_onboarding_projects').map(item=>[item.row.id,item.row]))
+ assert.equal(restoredOnboardingRows.size,exportedOnboarding.length)
+ for(const row of exportedOnboarding)assert.deepEqual(restoredOnboardingRows.get(row.id),row.id===onboarding.id
+  ? {...row,staff_owner_id:destinationOwner,revision:reassigned.revision}
+  : row,'ONBOARD-001 re-export preserves every project field through restoration and local reassignment')
  assertConfigurationArchive(restoredRows,configurationHistory)
  assert.deepEqual(restoredRows.filter(item=>item.table==='buoy_support_history').map(item=>item.row).sort((a,b)=>a.id-b.id),supportHistoryBefore.toSorted((a,b)=>a.id-b.id),'Dated support observations survive public archive restoration exactly')
  const restoredScoreRows=new Map(restoredRows.filter(item=>item.table==='buoy_scorecard_history').map(item=>[item.row.id,item.row]))
