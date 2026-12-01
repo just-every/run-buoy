@@ -5,7 +5,7 @@ import {scorecardProjectionDates,weightedHealth} from './scorecard-health'
 import {applyConsumerHealth,type ConsumerEvaluation} from './adoption/consumers-model'
 import { usDay } from './core'
 import { majorAmount } from './currencies'
-import { DEFAULT_STALENESS, type Staleness } from './settings'
+import { DEFAULT_STALENESS, pastFreshnessThreshold, type Staleness } from './settings'
 // Adapted from Nectar receivables.ts BALANCE_SQL at c76a60ccffa39cc1a207b52c152bda16d6d7b1df.
 // Only payments allocated to this invoice reduce the evidence balance.
 export const HEALTH_INTERPRETATION = 'Health describes recorded evidence; it is not a churn prediction or proof of causation.'
@@ -32,10 +32,9 @@ function judgment(sentiment: Sentiment | null, today: string) {
 // kind's threshold in whole UTC days before today. Every observation is a manual snapshot today.
 export function health(account: Account, today = new Date().toISOString().slice(0, 10), sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
  const reasons: string[] = [], gaps: string[] = [], judged = judgment(sentiment, today)
- const stale = (observed: string, days: number) => Date.parse(today) - Date.parse(observed) > days * 86400000
  const evidence = (['billing', 'support'] as const).map(kind => {
   const observation = account[kind], staleAfterDays = kind === 'billing' ? limits.billingDays : limits.supportDays
-  return {kind, sourceSystem: observation ? 'manual' : null, staleAfterDays, missing: !observation, stale: !!observation && stale(observation.observedAt, staleAfterDays)}
+  return {kind, sourceSystem: observation ? 'manual' : null, staleAfterDays, missing: !observation, stale: !!observation && pastFreshnessThreshold(observation.observedAt,today,staleAfterDays)}
  })
  if (!account.billing) gaps.push('Billing evidence is missing.')
  else {

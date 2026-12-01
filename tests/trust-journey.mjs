@@ -5,6 +5,129 @@ import {startWorker} from './worker.mjs'
 import {billingSource,billingFixtureKey} from './billing-journey.mjs'
 import {BuoyUsage} from '../sdk/usage.mjs'
 
+export async function staleSourceFollowUpJourney(){
+ let instant=Date.parse('2026-10-27T12:00:00Z')
+ const stripe=billingSource({now:instant}),app=await startWorker({clock:()=>instant,providerFetch:stripe.fetch})
+ const request=(path,options={})=>app.request(path,{cookie:app.cookie,...options})
+ const json=async(path,options={},status=200)=>{
+  const response=await request(path,options)
+  assert.equal(response.status,status,await response.clone().text())
+  return response.json()
+ }
+ const state=()=>json('/api/buoy/state'),trust=()=>json('/api/buoy/trust')
+ const settings='/api/buoy/trust/stale-follow-up'
+ const tick=async()=>assert.equal((await app.scheduled('0 * * * *',instant)).outcome,'ok')
+ const page=async path=>{
+  const response=await request(path)
+  assert.equal(response.status,200)
+  return response.text()
+ }
+ try{
+  const email='source-owner@example.test'
+  await json('/auth/invite',{method:'POST',body:{email,displayName:'Billing source lead',role:'admin'}},202)
+  const admin=await app.signIn(email),people=(await state()).people
+  const billingOwnerId=people.find(person=>person.displayName==='Billing source lead').id
+  const supportOwnerId=people.find(person=>person.role==='owner').id
+  const enabled={enabled:true,billingOwnerId,supportOwnerId}
+  const save=(body,options={})=>request(settings,{method:'PUT',body,...options})
+  assert.equal((await save(enabled,{cookie:undefined})).status,401)
+  assert.equal((await save(enabled,{cookie:admin})).status,403)
+  assert.equal((await save(enabled,{headers:{origin:'https://foreign.invalid'}})).status,403)
+  assert.equal((await save({...enabled,supportOwnerId:'unknown'})).status,400)
+  assert.equal((await trust()).staleFollowUp.enabled,false)
+  assert.doesNotMatch(await (await request('/app/audit',{cookie:admin})).text(),/Save hourly stale-source check/)
+
+  const base={renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Signed order form'}
+  const billing={observedAt:'2026-10-25',reference:'Original invoice INV-007',currency:'USD',totalMinor:300,creditsMinor:0,allocatedMinor:300,dueDate:'2026-10-25'}
+  const support={observedAt:'2026-10-23',reference:'Original support report SUP-007',openTickets:0,urgentTickets:0}
+  const account={...base,id:'trust-lighthouse',name:'Lighthouse Logistics',billing,support}
+  const add=body=>json('/api/buoy/accounts',{method:'POST',body},201)
+  await add(account)
+  await add({...base,id:'trust-missing',name:'Missing Sources',billing:null,support:null})
+  await json('/api/buoy/settings/staleness',{method:'PUT',body:{billingDays:2,supportDays:5}})
+  assert.match(await page('/app/audit'),/Save hourly stale-source check/)
+  instant=Date.parse('2026-10-28T00:00:00Z')
+  await tick()
+  assert.deepEqual((await state()).tasks,[],'No tasks until the owner enables the check')
+  assert.equal((await trust()).findings.find(row=>row.kind==='stale').accountId,account.id)
+
+  const saved=await app.dispatch(new Request(app.origin+'/app/audit',{method:'POST',headers:{
+   cookie:app.cookie,origin:app.origin,'content-type':'application/x-www-form-urlencoded','x-buoy-test-time':String(instant),
+  },body:new URLSearchParams({action:'trust-stale-follow-up',enabled:'on',billingOwnerId,supportOwnerId})}))
+  assert.equal(saved.status,303,await saved.text())
+  assert.equal(new URL(saved.headers.get('location'),app.origin).hash,'#trust-stale-follow-up')
+  assert.deepEqual((await trust()).staleFollowUp,enabled)
+
+  const revision=(await state()).accounts.find(row=>row.id===account.id).revision
+  await Promise.all([tick(),tick()])
+  let current=await state()
+  assert.equal(current.tasks.length,1,'Concurrent checks produce one task for the stale billing observation')
+  const billingTask=current.tasks[0],billingProposal=current.proposals.find(row=>row.id===billingTask.proposalId)
+  assert.equal(billingTask.ownerId,billingOwnerId)
+  assert.equal(billingTask.accountId,account.id)
+  assert.equal(billingTask.dueDate,'2026-10-29')
+  assert.equal(billingTask.completedAt,null)
+  assert.equal(current.accounts.find(row=>row.id===account.id).revision,revision,'Opening work preserves the recorded account')
+  const citation={kind:'billing',sourceSystem:'manual',staleAfterDays:2,reference:billing.reference,observedAt:billing.observedAt}
+  assert.deepEqual(billingProposal.payload.staleSource,citation)
+  assert.deepEqual((await trust()).proposals.find(row=>row.id===billingProposal.payload.trustFinding).evidence.staleSource,citation)
+  assert.match(await page('/app/accounts/'+account.id),/Stale observation: Original invoice INV-007 · observed 2026-10-25/)
+
+  instant=Date.parse('2026-10-29T01:00:00Z')
+  await tick()
+  current=await state()
+  assert.equal(current.tasks.length,2,'Billing stays deduplicated across days while newly stale support opens a task')
+  const supportTask=current.tasks.find(row=>row.id!==billingTask.id)
+  assert.equal(supportTask.ownerId,supportOwnerId)
+  assert.equal(current.proposals.find(row=>row.id===supportTask.proposalId).payload.staleSource.reference,support.reference)
+  await json('/api/buoy/accounts/'+account.id,{method:'PUT',body:{...account,revision,
+   billing:{...billing,reference:'Refreshed invoice',observedAt:'2026-10-29'},
+   support:{...support,reference:'Refreshed support report',observedAt:'2026-10-29'}}})
+  await tick()
+  assert.equal((await trust()).findings.some(row=>row.kind==='stale'),false,'Refreshing the observations clears the current finding')
+  assert.match(await page('/app/audit'),/No stale billing or support evidence\./)
+  assert.deepEqual((await state()).tasks,current.tasks,'A refresh preserves the audit trail and open tasks')
+  assert.equal((await json('/api/buoy/audit?action=trust.stale-task-opened')).entries.length,2)
+
+  assert.equal((await save({enabled:false})).status,200)
+  instant=Date.parse('2026-11-02T01:00:00Z')
+  await tick()
+  assert.equal((await state()).tasks.length,2,'A disabled check stops follow-up for newly stale evidence')
+  assert.equal((await save(enabled)).status,200)
+  await json('/auth/operator/status',{method:'POST',body:{operatorId:billingOwnerId,status:'inactive'}})
+  await tick()
+  assert.equal((await state()).tasks.length,2,'An inactive source owner receives no work')
+
+  await json('/auth/operator/status',{method:'POST',body:{operatorId:billingOwnerId,status:'active'}})
+  const lighthouse=(await state()).accounts.find(row=>row.id===account.id)
+  await json('/api/buoy/accounts/'+account.id,{method:'PUT',body:{...account,revision:lighthouse.revision,
+   billing:{...billing,observedAt:'2026-11-02'},support:{...support,observedAt:'2026-11-02'}}})
+  const connection=await json('/api/buoy/connections',{method:'POST',body:{name:'Trust billing fixture',key:billingFixtureKey}},201)
+  const stripePath='/api/buoy/billing/'+connection.id
+  await json(stripePath+'/settings',{method:'PUT',body:{staleDays:1}})
+  const binding=await json(stripePath+'/bindings/preview',{method:'POST',body:{customerId:'synthetic-buoy-101',accountId:'trust-missing'}})
+  await json(stripePath+'/bindings',{method:'POST',body:{token:binding.token}},201)
+  assert.equal((await json(stripePath+'/sync',{method:'POST',body:{}})).status,'succeeded')
+  const original=(await state()).accounts.find(row=>row.id==='trust-missing').stripeBilling
+  stripe.fail=true
+  await tick()
+  assert.equal((await state()).tasks.length,2,'A failed provider read does not age a current observation')
+  instant=Date.parse('2026-11-04T01:00:00Z')
+  await tick()
+  await tick()
+  current=await state()
+  assert.equal(current.tasks.length,3,'After the provider threshold, its retained observation gets one task')
+  const stripeTask=current.tasks.find(row=>row.accountId==='trust-missing')
+  assert.equal(stripeTask.ownerId,billingOwnerId)
+  assert.deepEqual(current.proposals.find(row=>row.id===stripeTask.proposalId).payload.staleSource,
+   {kind:'billing',sourceSystem:'stripe-test',reference:original.reference,observedAt:original.observedAt,staleAfterDays:1})
+  stripe.fail=false
+  await tick()
+  assert.equal((await trust()).findings.some(row=>row.kind==='stale'),false,'Scheduled reconciliation clears the stale Stripe finding after a successful read')
+  assert.equal((await state()).tasks.length,3)
+ }finally{await app.close()}
+}
+
 export async function trustFixture(){
  const instant=Date.parse('2026-10-27T12:00:10Z'),source=billingSource({now:instant}),app=await startWorker({providerFetch:source.fetch,clock:()=>instant}),call=(path,method='GET',body,extra={})=>app.request('/api/buoy'+path,{cookie:app.cookie,method,body,...extra})
  const api=async(path,method='GET',body,status=200,extra={})=>{const response=await call(path,method,body,extra);assert.equal(response.status,status,await response.clone().text());return response.json()}

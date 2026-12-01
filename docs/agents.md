@@ -190,6 +190,17 @@ values. Complete an actual source correction through its existing reviewed door;
 a task approval does not merge records or select a revenue authority. Rejecting
 requires a reason and creates no task. Repeating a decision creates no extra work.
 
-These are explicit native reviews. Agent credentials grant no access to them.
-There is no scheduled watch or model request, and no customer message is sent.
-Merge, source-authority and general autonomous-diagnosis work remains unimplemented.
+Under **Hourly stale-source check**, the owner can enable automatic follow-up
+and choose active team members for billing and support. The check is off by
+default. Each hour Buoy applies the health freshness thresholds to recorded
+billing and support observations, including retained Stripe snapshots. It opens
+one task per stale observation and assigns it to the corresponding source
+owner, due the next day in the installation’s time zone. The account task cites
+the observation’s reference and date.
+
+A successful refresh clears the current finding. The original task and its
+citation stay available for the team to review and complete. Disable the check
+from the same form to stop new automatic tasks.
+
+The schedule authorizes internal fix tasks only. Agent credentials grant no
+access to native trust reviews.
