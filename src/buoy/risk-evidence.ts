@@ -124,7 +124,8 @@ export async function riskChecklist(db: D1Database, actor: Actor, accountId: str
    id: risk.id, planId: risk.planId, planName: risk.planName, sourceName: risk.sourceName, sourceReference: risk.sourceReference, eventName: risk.eventName, target: risk.target,
    openedAt: risk.openedAt, approvedAt: risk.approvedAt, closedAt: risk.closedAt,
    needsReview: !risk.approvedAt && tasks.results.some(task => task.accountRevision !== current.revision),
-   support: JSON.parse(risk.support) as NonNullable<Account['support']>, usage, tasks: tasks.results.map(task => ({...task, canComplete: manager || task.handlerId === actor.id})), confirmation,
+   support: JSON.parse(risk.support) as NonNullable<Account['support']>, usage,
+   tasks: tasks.results.map(task => ({...task, canComplete: manager || ((scoped?.canEdit ?? true) && task.handlerId === actor.id)})), confirmation,
   }
  }))
  const risks = scoped && !canApprove ? records.filter(risk => risk.tasks.some(task => task.canComplete)) : records

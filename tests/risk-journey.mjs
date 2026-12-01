@@ -144,9 +144,10 @@ export async function verifiedRiskJourney() {
    const completion = {outcome:'Remedy step complete', evidence:'Incident follow-up evidence ' + index}
    if (index === 0) {
     await check('/tasks/' + approved.tasks[index].taskId + '/complete', 403, 'POST', completion, csm.cookie)
+    await check('/tasks/' + approved.tasks[index].taskId + '/complete', 403, 'POST', completion, handler)
+    assert.doesNotMatch(await accountPage(handler), /Record completion/)
+    await check('/people/' + csm.id + '/manager', 200, 'PUT', {managerId:support.id})
     assert.match(await accountPage(handler), /Record completion/)
-   }
-   if (index === 0) {
     assert.equal((await form(page, {action:'risk-complete',id:approved.tasks[index].taskId,...completion}, handler)).status, 303)
    } else await check('/tasks/' + approved.tasks[index].taskId + '/complete', 200, 'POST', completion, handler)
   }

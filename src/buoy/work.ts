@@ -111,7 +111,7 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  const auth = [roleFence(db, actor, access)]
  if (!manager) {
   insist(task?.risk_id && task.handler_id === actor.id, 'Only the assigned handler can complete this remedy task.', 403)
-  if (access.restricted) auth.push(...(await planAccess(db, actor, task.account_id)).fences())
+  if (access.restricted) auth.push(...(await planAccess(db, actor, task.account_id, true)).fences())
   auth.push(guard(db, `EXISTS(SELECT 1 FROM buoy_tasks t WHERE t.id=? AND ${HANDLER}=?)`, taskId, on, on, actor.id))
  }
  insist(task, 'Task not found.', 404)

@@ -53,16 +53,16 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:'/app/approvals?recorded=1#scoped-renewal-approvals','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The renewal outcome could not be approved.'}
  }
- if(request.method==='POST'&&selected){
+ if(request.method==='POST'&&selected?.canEdit){
   try{
    if(request.headers.get('origin')!==url.origin)throw new ApiError('Submit this form from this installation.',403)
    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
-   if(fields.action==='risk-complete'||(selected.canEdit&&['risk-open','risk-approve','risk-discard'].includes(fields.action))){
+   if(['risk-open','risk-approve','risk-discard','risk-complete'].includes(fields.action)){
     const result=await mutate(api,request,path,fields,accountId)
     const target=new URL(result.redirect??path,url);if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
     return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
    }
-   if(!selected.canEdit||fields.action!=='scoped-account-edit')throw new ApiError('This action is unavailable.',403)
+   if(fields.action!=='scoped-account-edit')throw new ApiError('This action is unavailable.',403)
    await apiCall(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId),'PATCH',{revision:fields.revision,name:fields.name,renewalDate:fields.renewalDate,noticeDays:fields.noticeDays?Number(fields.noticeDays):null,renewalEvidence:fields.renewalEvidence})
    return new Response(null,{status:303,headers:{location:path+'?saved='+encodeURIComponent(path+'|scoped-account-edit')+'#scoped-account','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The account could not be changed.'}
@@ -71,7 +71,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Renewal reviews'
   try{body=scopedRenewalApprovalPage(await apiCall<ScopedRenewalApprovals>(api,request,'/api/buoy/renewals/approvals'),fields)}
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Review unavailable','<p>Your current profile cannot review renewal decisions.</p>')}
- }else if(request.method==='POST'&&selected&&(selected.canEdit||fields?.action==='risk-complete')){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
+ }else if(request.method==='POST'&&selected?.canEdit){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
   status=403;body=section('Action unavailable','<p>This action is not available to your assigned profile.</p>')
  }else if(path==='/app/revenue'){
   title='Retention'
@@ -89,7 +89,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
- if(selected?.commercialAccess==='full'){
+ if(selected?.canEdit&&selected.commercialAccess==='full'){
   try{
    const risks=await apiCall<Awaited<ReturnType<typeof riskChecklist>>>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/risks')
    body+=riskPanel(selected,risks,fields,path)
