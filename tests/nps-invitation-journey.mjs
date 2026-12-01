@@ -26,6 +26,8 @@ export async function npsInvitationJourney(){
   await status(send(accountId,input,{origin:'https://foreign.invalid'}),403)
   await status(send(accountId,{...input,personId:user.id}),409)
   await status(send(accountId,{...input,playbookId:'missing-playbook'}),409)
+  await app.db.prepare(`WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM copies WHERE n<100)
+   INSERT INTO rer_mail_development_outbox(id,created_at,message) SELECT 'base-mail-'||n,?,'{}' FROM copies`).bind(start).run()
 
   const account=await request(accountPath,{cookie})
   assert.equal(account.status,200)
@@ -35,6 +37,8 @@ export async function npsInvitationJourney(){
   }),{cookie})
   assert.equal(queued.status,303)
   assert.ok(queued.headers.get('location').endsWith('#nps-outbox'))
+  assert.equal(await app.db.prepare('SELECT count(*) AS n FROM rer_mail_development_outbox').first('n'),100,'Survey captures preserve the existing development mail outbox')
+  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM rer_mail_development_outbox WHERE id LIKE 'base-mail-%'").first('n'),100)
   const outbox=await request(accountPath,{cookie})
   assert.equal(outbox.status,200)
   const link=(await outbox.text()).match(/href="(\/survey\/[^"]+)" rel="noreferrer">Open survey form/)
@@ -139,10 +143,23 @@ export async function npsInvitationJourney(){
   assert.equal(erased.receipt.counts.npsInvitations,2)
   await status(request(freshPath),404)
   assert.equal((await api('/accounts/'+otherId+'/nps-invitations')).messages.some(m=>m.email===input.email),false)
-  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM rer_mail_development_outbox WHERE json_extract(message,'$.to[0]')=?").bind(input.email).first('n'),0)
+  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_nps_reply_keys WHERE json_extract(message,'$.to[0]')=?").bind(input.email).first('n'),0)
+
+  const heldContact=await api('/customer-people','POST',{kind:'contact',name:'Held survey contact',accountIds:[otherId],source:'Confirmed contact directory'})
+  const heldPrivacy='/customer-people/'+heldContact.id+'/privacy/'
+  const currentHeldPerson=() => api('/customer-people').then(data=>data.records.find(p=>p.id===heldContact.id))
+  const beforeHold=await currentHeldPerson()
+  await api(heldPrivacy+'hold','POST',{revision:beforeHold.revision,confirmation:beforeHold.name,operation:'set',reason:'legal-obligation'})
+  await status(send(otherId,{personId:heldContact.id,email:'held@example.test',playbookId:book.id}),201)
+  await app.db.prepare('UPDATE buoy_nps_invitations SET sent_at=? WHERE person_id=?').bind(start-7*day,heldContact.id).run()
 
   const revokedContact=await api('/customer-people','POST',{kind:'contact',name:'Revoked sender contact',accountIds:[otherId],source:'Confirmed contact directory'})
   await status(send(otherId,{personId:revokedContact.id,email:'revoked@example.test',playbookId:book.id}),201)
+  const heldPerson=await currentHeldPerson()
+  const heldExport=await api(heldPrivacy+'export','POST',{...privacyRequest,revision:heldPerson.revision,confirmation:heldPerson.name})
+  assert.equal(heldExport.records.npsInvitations[0].recipient,null)
+  const heldVersion=heldExport.records.heldVersions.find(v=>v.record_kind==='buoy_nps_invitations')
+  assert.equal(JSON.parse(heldVersion.document).recipient,'held@example.test','Legal hold preserves recipient evidence after the local capture expires')
   const revokedPath=(await api('/accounts/'+otherId+'/nps-invitations')).messages.find(m=>m.email==='revoked@example.test').path
   // Model a native authority change independently of the anonymous reply.
   await app.db.prepare('UPDATE oa_operators SET version=version+1 WHERE id=?').bind(ownerId).run()

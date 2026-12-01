@@ -4,7 +4,9 @@ import {cp,mkdir,mkdtemp,readFile,readdir,rm,symlink} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {playConfig,playFixture} from './play-fixture.mjs'
 
-const root=resolve('.'),parent=await mkdtemp(join(root,'.git','nps-portable-'))
+const root=resolve('.'),cache=join(root,'.cache')
+await mkdir(cache,{recursive:true})
+const parent=await mkdtemp(join(cache,'nps-portable-'))
 const excluded=new Set(['node_modules','.git','.wrangler','.rer','.seed','.cache','.tanstack','exports','test-results'])
 async function checkout(name){
  const target=join(parent,name)
@@ -25,6 +27,10 @@ async function transfer(cwd,...args){
  for(const pipe of [child.stdout,child.stderr])pipe.on('data',chunk=>output+=chunk)
  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve)})
  assert.equal(code,0,output.replace(/RER_OPEN[^\n]*|token=[^\s"&<>]+/g,'[private]').slice(-3000))
+}
+async function archiveRows(path){
+ const records=(await readFile(path,'utf8')).trim().split('\n').map(line=>JSON.parse(line))
+ return records.filter(record=>record.kind==='part').flatMap(record=>record.items).filter(item=>item.kind==='row')
 }
 const local=root=>playFixture({
  root,secure:false,bindings:()=>({MAIL_PROVIDER:'development'}),
@@ -47,12 +53,12 @@ try{
  await app.close()
  app=undefined
  await transfer(source,'export','--output',archive)
- const records=(await readFile(archive,'utf8')).trim().split('\n').map(line=>JSON.parse(line))
- const rows=records.filter(record=>record.kind==='part').flatMap(record=>record.items).filter(item=>item.kind==='row')
+ const rows=await archiveRows(archive)
  assert.ok(!rows.some(item=>['buoy_nps_reply_keys','rer_mail_development_outbox'].includes(item.table)))
- assert.deepEqual(rows.find(item=>item.table==='buoy_nps_invitations'&&item.row.id===invitation.id)?.row,{
-  id:invitation.id,account_id:accountId,person_id:contact.id,playbook_id:book.id,playbook_revision:book.revision,sent_at:String(Date.parse(invitation.sentAt)),
- })
+ const invitationRows=items=>items.filter(item=>item.table==='buoy_nps_invitations').map(item=>item.row)
+ assert.deepEqual(invitationRows(rows),[{
+  id:invitation.id,account_id:accountId,person_id:contact.id,playbook_id:book.id,playbook_revision:book.revision,sent_at:Date.parse(invitation.sentAt),
+ }])
  await transfer(destination,'import','--input',archive,'--yes')
  const restored=await local(destination)
  app=restored.app
@@ -62,6 +68,11 @@ try{
  const response=await app.request('/api/buoy'+door,{method:'POST',body:input,cookie:app.cookie})
  assert.equal(response.status,409)
  assert.match((await response.json()).error,/within 90 days/)
+ await app.close()
+ app=undefined
+ const restoredArchive=join(parent,'restored.rer')
+ await transfer(destination,'export','--output',restoredArchive)
+ assert.deepEqual(invitationRows(await archiveRows(restoredArchive)),invitationRows(rows))
 }finally{
  await app?.close()
  await rm(parent,{recursive:true,force:true})

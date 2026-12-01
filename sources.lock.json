@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "20f57324962f7c2620df834b42ce8bf22235ae786568c0cbf4879f542ed69731",
+      "sha256": "2556acec9a388b7c7203a222d0cb4718126aa62a9bc7de33e7344fc2376e21ae",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3ebb9131d0df370cf671559587831bcfe5136783cceab47493ed533f189af2b9",
+      "sha256": "e47b41128da8ae9aa0685e3d061e6fb7315b5f2027d1e2d1934b3dc352c3cf2c",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "44d0922c4c5888910cb194c02d60623b0e417b7d83a915839f4060d22766e658",
+      "sha256": "b6042e0c9f977ab598f2670e4f65d752c68b3d5ce4580fecfef4c518cfe2ec40",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -689,6 +689,10 @@
     },
     "migrations/core/0083_buoy_nps_reply_authority.sql": {
       "sha256": "6448c74e13ee1975efe58df1e1b1b3dfd2aa0e23fbb8815414af09d2c283c18b",
+      "executable": false
+    },
+    "migrations/core/0084_buoy_nps_local_outbox.sql": {
+      "sha256": "cc695a1ede189d4b7cc45af706970d916989b39cba0c8b1cea8f0f6e30b84709",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2248,7 +2252,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "1564df51b5560c31259a7c2964e4ef2fa2300cdc4d21f93351b5f0a545b92cf0",
+      "sha256": "c4561aa72ff0acfd43c12ff7b47d192ff227a50b181b05540e531b147f9d0290",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -2512,7 +2516,7 @@
       "executable": false
     },
     "src/buoy/surveys/invitations.ts": {
-      "sha256": "7697b7555cc7cdfbe337d817003675861a5af4a057be2ea0ea0574889407c993",
+      "sha256": "0b02a010bd58ce6fb1d6517ca192948e1e73d4e41db78afe64d3a32600b9aa3f",
       "executable": false
     },
     "src/buoy/surveys/model.ts": {
@@ -5484,11 +5488,11 @@
       "executable": false
     },
     "tests/nps-invitation-journey.mjs": {
-      "sha256": "40874aec943a5e8f54fe9eefb0d27fd548454ee9333685f172e23d1775ff2fb1",
+      "sha256": "d25db4058417c9fb442090490fc73fb061d949f7ab8237cdf4b072079dc1cb89",
       "executable": false
     },
     "tests/nps-invitation-portability.mjs": {
-      "sha256": "6e21f6e594c135050aa153889c66475d3bec390fd60bbd2b8be62b02c89e1212",
+      "sha256": "23eb27141659829317d88fd4f1542aa3e169bdba2cccf9af0a50fb4fa1780687",
       "executable": false
     },
     "tests/outcome-journey.mjs": {

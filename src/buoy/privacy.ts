@@ -19,7 +19,7 @@ const stores:readonly (readonly [key:string,table:string,filter:string,extra?:st
  ['businessReviews','buoy_reviews','id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['reviewMeetings','buoy_review_meetings','review_id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['surveyResponses','buoy_survey_responses','person_id=?'],
- ['npsInvitations','buoy_nps_invitations','person_id=?',`'recipient',(SELECT json_extract(o.message,'$.to[0]') FROM rer_mail_development_outbox o WHERE o.id=t.id)`],
+ ['npsInvitations','buoy_nps_invitations','person_id=?',`'recipient',(SELECT json_extract(k.message,'$.to[0]') FROM buoy_nps_reply_keys k WHERE k.invitation_id=t.id)`],
  ['portalEvents','buoy_portal_events','person_id=?'],
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],

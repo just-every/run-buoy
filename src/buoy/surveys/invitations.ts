@@ -49,10 +49,11 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
    guard(db,`NOT EXISTS(${recentSend})`,personId,cutoff),
    guard(db,`EXISTS(${enabledBook} AND revision=?)`,playbookId,book.revision),
    stmt(db,'INSERT INTO buoy_nps_invitations(id,account_id,person_id,playbook_id,playbook_revision,sent_at) VALUES(?,?,?,?,?,?)',invitationId,accountId,personId,playbookId,book.revision,at),
-   stmt(db,'INSERT INTO buoy_nps_reply_keys(invitation_id,token_hash,issued_by,issuer_version) VALUES(?,?,?,?)',invitationId,tokenHash,issuer.id,issuer.version),
-   stmt(db,'INSERT INTO rer_mail_development_outbox(id,created_at,message) VALUES(?,?,?)',invitationId,at,JSON.stringify(message)),
-   stmt(db,'DELETE FROM rer_mail_development_outbox WHERE created_at<=?',at-linkLifetime),
-   stmt(db,'DELETE FROM rer_mail_development_outbox WHERE sequence NOT IN (SELECT sequence FROM rer_mail_development_outbox ORDER BY created_at DESC,sequence DESC LIMIT 100)'),
+   stmt(db,'INSERT INTO buoy_nps_reply_keys(invitation_id,token_hash,issued_by,issuer_version,message) VALUES(?,?,?,?,?)',invitationId,tokenHash,issuer.id,issuer.version,JSON.stringify(message)),
+   stmt(db,`INSERT INTO buoy_privacy_hold_versions(person_id,record_kind,record_key,captured_at,document)
+    SELECT person_id,'buoy_nps_invitations',json_array(?),?,json_object('id',?,'account_id',?,'person_id',person_id,'playbook_id',?,'playbook_revision',?,'sent_at',?,'recipient',?)
+    FROM buoy_privacy_holds WHERE person_id=?`,invitationId,new Date(at).toISOString(),invitationId,accountId,playbookId,book.revision,at,email,personId),
+   stmt(db,'DELETE FROM buoy_nps_reply_keys WHERE invitation_id IN (SELECT id FROM buoy_nps_invitations WHERE sent_at<=?)',at-linkLifetime),
    ...accountAudit(db,actor,accountId,'survey.invitation-sent'),
    stmt(db,'DELETE FROM buoy_assertions'),
   ])
@@ -67,12 +68,12 @@ export async function invitationOutbox(env:Bindings,actor:Actor,accountId:string
  requirePerson(actor)
  if(!localNps(env))return null
  const [messages,playbooks]=await env.DB.batch([
-  stmt(env.DB,`SELECT p.name AS contact,o.message,r.id IS NOT NULL AS answered
-   FROM buoy_nps_invitations i JOIN rer_mail_development_outbox o ON o.id=i.id
+  stmt(env.DB,`SELECT p.name AS contact,k.message,r.id IS NOT NULL AS answered
+   FROM buoy_nps_invitations i JOIN buoy_nps_reply_keys k ON k.invitation_id=i.id
    JOIN buoy_customer_people p ON p.id=i.person_id
    JOIN buoy_customer_memberships m ON m.person_id=i.person_id AND m.account_id=i.account_id
    LEFT JOIN buoy_survey_responses r ON r.id=i.id
-   WHERE i.account_id=? AND i.sent_at>? AND p.kind='contact' ORDER BY i.sent_at DESC,o.sequence DESC`,accountId,Date.now()-linkLifetime),
+   WHERE i.account_id=? AND i.sent_at>? AND p.kind='contact' AND k.message IS NOT NULL ORDER BY i.sent_at DESC,i.id DESC`,accountId,Date.now()-linkLifetime),
   env.DB.prepare("SELECT id,json_extract(document,'$.name') AS name FROM buoy_playbooks WHERE enabled=1 ORDER BY name,id"),
  ])
  return {
