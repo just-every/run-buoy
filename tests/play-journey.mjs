@@ -202,3 +202,68 @@ export async function playCalendarJourney(){
   console.log('PLAY-001 task due offsets follow the existing installation calendar across a UTC date boundary.')
  }finally{await app.close()}
 }
+
+export async function playEmailDraftJourney(){
+ const f=await playFixture(),{app,api,ownerId,create,run,update,customer}=f
+ try{
+  const accountId=await create('email-draft-account'),other=await create('other-draft-account')
+  const email='draft-csm@example.test'
+  await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Draft CSM',role:'member'}})
+  const cookie=await app.signIn(email),csm=(await api('/state','GET',undefined,{cookie})).operator.id
+  await api('/accounts/'+accountId+'/owner','PUT',{ownerId:csm})
+  await api('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:csm,roleId:'csm',sharedAccountIds:[other]})
+  const contactData={name:'Avery & Lee',kind:'contact',accountIds:[accountId],source:'Reviewed customer roster'}
+  const contact=await api('/customer-people','POST',contactData)
+  const outsider=await api('/customer-people','POST',{...contactData,name:'Other customer',accountIds:[other]})
+  await api('/customer-people','POST',{...contactData,name:'Customer user',kind:'user'})
+  const step={id:'draft',kind:'email-draft',title:'Draft an intro',template:{subject:'An intro for {{account.name}}',body:'Hi {{contact.name}},\n\nCan we meet before {{account.renewalDate}}?'}}
+  const invalid=await app.request('/api/buoy/playbooks',{cookie:app.cookie,method:'POST',body:{config:playConfig(ownerId,{steps:[{...step,template:{...step.template,body:'{{contact.notAField}}'}}]})}})
+  assert.equal(invalid.status,400)
+  const config=playConfig(ownerId,{steps:[step]})
+  const book=await api('/playbooks','POST',{config}),enroll=()=>api('/playbooks/'+book.id+'/enroll','POST',{accountId,operationKey:'reviewed-intro'})
+  const first=await enroll(),replay=await enroll()
+  assert.deepEqual(replay,{id:first.id,replayed:true})
+  await app.scheduled()
+  const initial=await run(first.id)
+  assert.equal(initial.events.filter(e=>e.status==='approval'&&e.stepIndex===0).length,1)
+  assert.equal(initial.status,'approval')
+  const path='/accounts/'+accountId+'/playbook-email-drafts'
+  const read=()=>api(path,'GET',undefined,{cookie})
+  const change=(revision,action,extra={},as=cookie)=>app.request('/api/buoy'+path+'/'+first.id,{cookie:as,method:'POST',body:{revision,action,...extra}})
+  const {drafts}=await read()
+  assert.equal(drafts.length,1)
+  let [draft]=drafts
+  assert.equal(draft.contactId,contact.id)
+  assert.deepEqual(draft.contacts,[{id:contact.id,displayName:contactData.name}])
+  assert.deepEqual(draft.content,{subject:'An intro for '+customer(accountId).name,body:'Hi Avery & Lee,\n\nCan we meet before 2027-03-31?'})
+  assert.equal((await app.request('/api/buoy/accounts/'+other+'/playbook-email-drafts',{cookie})).status,403,'A shared account grants no draft review access')
+  assert.equal((await app.request('/api/buoy'+path)).status,401)
+  assert.equal((await change(draft.revision,'review',{contactId:outsider.id})).status,400)
+  assert.equal((await change(draft.revision,'check-draft')).status,204)
+
+  await api('/playbooks','POST',{id:book.id,revision:book.revision,config:{...config,steps:[{...step,template:{...step.template,subject:'Later template'}}]}})
+  assert.equal((await read()).drafts[0].content.subject,draft.content.subject,'Running draft retains its published template')
+  const revision=(await api('/customer-people')).records.find(p=>p.id===contact.id).revision
+  await api('/customer-people/'+contact.id,'PUT',{...contactData,revision,name:'Avery Lee'})
+  assert.equal((await change(draft.revision,'check-draft')).status,409)
+  assert.equal((await change(draft.revision,'finish-draft')).status,409)
+  assert.equal((await read()).drafts[0].content,null)
+  assert.equal((await change(draft.revision,'review',{contactId:contact.id})).status,204)
+  assert.equal((await change(draft.revision,'check-draft')).status,409,'The previous review revision stays stale')
+  ;[draft]=(await read()).drafts
+  assert.match(draft.content.body,/Hi Avery Lee/)
+  await update(accountId,{support:{...customer(accountId).support,reference:'Refreshed support evidence'}})
+  assert.equal((await change(draft.revision,'check-draft')).status,409)
+  assert.equal((await read()).drafts[0].stale,true)
+  assert.equal((await change(draft.revision,'review',{contactId:contact.id})).status,204)
+  ;[draft]=(await read()).drafts
+  assert.equal((await change(draft.revision,'check-draft')).status,204)
+  assert.equal((await change(draft.revision,'finish-draft')).status,204)
+  assert.equal((await change(draft.revision,'finish-draft')).status,409)
+  assert.deepEqual((await read()).drafts,[])
+  const finished=await run(first.id)
+  assert.equal(finished.status,'completed')
+  assert.deepEqual(finished.events.filter(e=>e.result.draftReviewedBy).map(e=>e.result.draftReviewedBy),['person:'+csm])
+  assert.doesNotMatch(JSON.stringify(finished.events),/Avery|Can we meet/,'The run records review without retaining the merged message')
+ }finally{await app.close()}
+}
