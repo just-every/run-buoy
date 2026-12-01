@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-export function importChunks(value, uploadId=randomUUID()) {
+export function importChunks(value, uploadId=randomUUID(), name) {
  const raw=Buffer.isBuffer(value), bytes=raw?value:Buffer.from(JSON.stringify(value))
  const hash=b=>createHash('sha256').update(b).digest('hex'), totalChunks=Math.ceil(bytes.length/65536)
  return Array.from({length:totalChunks},(_,index)=>{
   const chunk=bytes.subarray(index*65536,(index+1)*65536)
-  return {uploadId,name:raw?'Company.csv':'accounts.json',bundleSha256:hash(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:hash(chunk),base64:chunk.toString('base64')}
+  return {uploadId,name:name ?? (raw?'Company.csv':'accounts.json'),bundleSha256:hash(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:hash(chunk),base64:chunk.toString('base64')}
  })
 }
 export function importClient(request, cookie) {

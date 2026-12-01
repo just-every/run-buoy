@@ -50,7 +50,7 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
   const checkpoint = [...await invalidateTransfersStatements(db), ...await redactionStatements(db)].map(toD1Sql)
   const recordedAt = new Date().toISOString()
   const related = id.startsWith('migration_') ? {source: (record: SourceRecord) =>
-    record.kind === GAINSIGHT_REJECTED && (record.payload as {accountId?: string}).accountId === id} : undefined
+    (record.kind === GAINSIGHT_REJECTED || record.kind === 'migration-rejected') && (record.payload as {accountId?: string}).accountId === id} : undefined
   const result = await retireD1ImportCustody({target:{kind:KIND,id}, related}, [
     // Record erasure and scrub prior refusals in the same kit transaction.
     sql("INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,'account.erased',subject,'',? FROM buoy_audit_subjects WHERE account_id=?", randomUUID(), `person:${operator.id}`, recordedAt, id),

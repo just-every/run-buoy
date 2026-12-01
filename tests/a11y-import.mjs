@@ -48,7 +48,7 @@ export async function importJourney(page, app, width) {
 
  // File selection is the sole non-keyboard input edge: the browser receives the
  // original JSON bytes, and the shipped client uploads and plans them itself.
- await focused(page, page.getByLabel('Account snapshot JSON or Gainsight Company CSV', { exact: true }), `Import file input ${width}`)
+ await focused(page, page.getByLabel('Account snapshot or company export', { exact: true }), `Import file input ${width}`)
  await page.setInputFiles('#import-bundle', {
   name: 'harbour-migration.json', mimeType: 'application/json',
   buffer: Buffer.from(JSON.stringify({ accounts: [account] }, null, 2))

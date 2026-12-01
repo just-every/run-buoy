@@ -54,13 +54,18 @@ export async function importDoorResponse(request: Request, original: Bindings): 
    return createImportDoorHandler({...runtime,...nativeSource, installationId:DOOR_KEY, claim:{issuer:env.RER_OWNER_CLAIM_ISSUER,installationId:env.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin:env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN, expectedEmail:env.OWNER_EMAIL,publicKeys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS)}})(request)
   }
   if (path.startsWith('/api/operator/import/')) {
+   const operator = {...runtime, installationId:DOOR_KEY, appOrigin:env.AUTH_ORIGIN, ownerEmail:env.OWNER_EMAIL, authorize:(req:Request) => importOwner(req,env)}
+   if (selected === 'planhat') {
+    const { planhatSource } = await import('../migrate/planhat-workbook')
+    return createImportOperatorHandler({...operator,...planhatSource(env.DB)})(request)
+   }
    const migration = {mapping:migrationMapping,limits:{maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}}
    const source = selected === 'gainsight'
     ? {...migration,namespace:migrationNamespace(selected),format:'raw' as const,mapping:gainsightMapping,readRaw: (upload: ImportDoorRawUpload) => readGainsightCompanies(upload,env.DB)}
     : selected
      ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
      : nativeSource
-   return createImportOperatorHandler({...runtime,...source,installationId:DOOR_KEY,appOrigin:env.AUTH_ORIGIN,ownerEmail:env.OWNER_EMAIL,authorize:req => importOwner(req,env)})(request)
+   return createImportOperatorHandler({...operator,...source})(request)
   }
   if (!['/api/operator/import-settings','/api/operator/import-history'].includes(path)) return null
   if ((path.endsWith('history') && request.method !== 'GET') || !['GET','POST'].includes(request.method)) return json({error:'method_not_allowed'},405)

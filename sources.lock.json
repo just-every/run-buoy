@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3d27a549b58fdaf2924ed10165c9d18e28e3cb6a7e7960cf6b4025e8b3aa2e00",
+      "sha256": "f65b7dc55c95acab9ec05a7d5f727372f7d001ef96fb5793901e25c148cf0927",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e51b9221d10b7ec3bbe9954def066243c6872d082b9c35e24a009c7345ebc22a",
+      "sha256": "187daa331a226f9e980d30155872082f50040a6ed7ec02d5866d18a95a97e23b",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "33485cc20cb326b9a618a389ff59acd64789d561fd8f13db547758b2f1168015",
+      "sha256": "9774470dca412e37661671ecbbbad544d52d3e59af9e57c25b2c295fc32194c5",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "560ad70e8a1aa24db6633c9fa0c7f8b2ba89acf7b5591605dec5d6da9e43f3a7",
+      "sha256": "49f814edcf593b28ca384e53bce4fd376bfec63abdae828838deb2abd730171a",
       "executable": false
     },
     "docs/outcomes.md": {
@@ -317,6 +317,10 @@
     },
     "fixtures/move-in/gainsight/Company.csv": {
       "sha256": "1fd1c91a8ab274a46b5175677d5d81ada207c96955449bf97a7bbca9202e457a",
+      "executable": false
+    },
+    "fixtures/move-in/planhat/companies.xlsx": {
+      "sha256": "f4a070c1d818ddb6d423175e52cae6d45348269292aedd98ae61e468fcffc3fb",
       "executable": false
     },
     "fixtures/move-in/README.md": {
@@ -700,7 +704,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2802236f555af5807edf4f546b1b2c18aa9302fcdf792587afdb04a82e74a893",
+      "sha256": "17ee95b727daff58493e892816879bbd26d77b2b67d76f8fdf00eb410a7dc4a5",
       "executable": false
     },
     "packaging.json": {
@@ -708,7 +712,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "a005c7a225b6fb80165872773dcba3f80c0881df9266af07fdacac2e4a338918",
+      "sha256": "cba4f8496a683a7b4a8c67a5603e466f73bc74c82f4a0232f2f7673b94b27fcd",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -812,7 +816,7 @@
       "executable": false
     },
     "public/import-door.js": {
-      "sha256": "5e210b76e95f86decc090edd2cc28739085d0c487a0839f2d1383c87cbbc8c87",
+      "sha256": "ee8bf5b89b8897f22b4af7922446e1fc60e74f640f815da11aead702482a409d",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -2068,11 +2072,11 @@
       "executable": false
     },
     "src/buoy/imports/door.ts": {
-      "sha256": "c8435802960766e35e5cd00fb81d1c221f9624203bc3d1ad6977b3c586d007e5",
+      "sha256": "d3d6a8bf2478ce93bd6b540adce32cbe92ee4c2d30b525fbd94cfed987024f5c",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
-      "sha256": "56e9eb1345145a8ab587247172a046918a33e47e4105c2e3a37f334ac48e92ec",
+      "sha256": "bd397d0f2440632da37714d8bc51aa8cd70fffd5bd598c3b92adf787a81ed8e1",
       "executable": false
     },
     "src/buoy/imports/source.ts": {
@@ -2143,12 +2147,16 @@
       "sha256": "74d6cc1beefa72df04ef30790dac9b8eeaec2a6579824ca927229e0cd6b4580b",
       "executable": false
     },
+    "src/buoy/migrate/planhat-workbook.ts": {
+      "sha256": "65013bdf88beee8e1fe2566c8e140f954f068ff3823757e483a7c9fef550afc6",
+      "executable": false
+    },
     "src/buoy/migrate/references.ts": {
       "sha256": "64b4feacc741de05e20f174cc480420865f0a7687288d9859751d6bb6ad1a9c4",
       "executable": false
     },
     "src/buoy/migrate/source.ts": {
-      "sha256": "4a7e4ad717a853398fdac2af4a7d6e497f53ba682032cfa4763fdd221971eeb8",
+      "sha256": "50df157fc7d56dbea36f3a722ad7b44a1694bf7d6b3b9e56e62c097cae13da3a",
       "executable": false
     },
     "src/buoy/migrate/totango-api.ts": {
@@ -2652,7 +2660,7 @@
       "executable": false
     },
     "src/buoy/ui/imports.ts": {
-      "sha256": "c0ae007cf67b925014b42ef8ceba60412549ba4dd2d94f41b19c9776f5521245",
+      "sha256": "2b9f4f72d7357046d22f162759ed5b53d6dc0c23e1e0893ddc8d3e1e3ed6730e",
       "executable": false
     },
     "src/buoy/ui/inapp.ts": {
@@ -5172,7 +5180,7 @@
       "executable": false
     },
     "tests/a11y-import.mjs": {
-      "sha256": "e5d816586560759517602ed14545c442a030d6a63fdfcfb2f0060159310c6f1b",
+      "sha256": "2dd2cd5b9e51a2241447f98f5b318919ac4fb609678316e4eed2c12964d8fab7",
       "executable": false
     },
     "tests/a11y.mjs": {
@@ -5424,7 +5432,7 @@
       "executable": false
     },
     "tests/import-door-client.mjs": {
-      "sha256": "c2e667f8642317049f02342dce1f8e32c09e96c241c8f6bd44e19d6471043d26",
+      "sha256": "924a0c7435edeb95537d71d06acc12e57b45850f4a565ab92285e0761a471fff",
       "executable": false
     },
     "tests/import-door-erasure.mjs": {
@@ -5464,7 +5472,7 @@
       "executable": false
     },
     "tests/migrate-journey.mjs": {
-      "sha256": "7e00fc00adf1db667f559139f189218cc8a672c7313a07191e5cc011243a5d37",
+      "sha256": "6762740c57edfd023a0d078e37046e8f55821c13c5dbe13f85ff2d84ee846d23",
       "executable": false
     },
     "tests/notifications.mjs": {
@@ -5497,6 +5505,10 @@
     },
     "tests/plan-outcome-journey.mjs": {
       "sha256": "8e357b0343622709ab7ac75923ca0806b05ac3adcedb70eab447440827890f9b",
+      "executable": false
+    },
+    "tests/planhat-import.test.mjs": {
+      "sha256": "ce5d5331af9383ad56f1554d98d713105e4edb014c82810380107b8a8483cd61",
       "executable": false
     },
     "tests/play-browser.mjs": {

@@ -6,7 +6,7 @@ let plan, busy = false, settingsLoaded = false
 let migrationSource = ''
 try { migrationSource = sessionStorage.getItem(storageKey + ':source') || '' } catch {}
 const bundledSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero']
-const sourceNames = new Map([['gainsight', 'Gainsight'], ['churnzero', 'ChurnZero'], ['totango', 'Totango'], ['vitally', 'Vitally'], ['velaris', 'Velaris'], ['csv', 'CSV']])
+const sourceNames = new Map([['gainsight', 'Gainsight'], ['planhat', 'Planhat'], ['churnzero', 'ChurnZero'], ['totango', 'Totango'], ['vitally', 'Vitally'], ['velaris', 'Velaris'], ['csv', 'CSV']])
 const sourceForNamespace = namespace => {
   const source = /^buoy-migrate-([a-z]+)-v1$/.exec(namespace)?.[1]
   return sourceNames.has(source) ? source : ''
@@ -165,13 +165,15 @@ element('upload').addEventListener('submit', event => {
   event.preventDefault()
   void run(async () => {
     const file = element('bundle').files[0]
-    if (!file?.size) throw new Error('Choose a nonempty account snapshot JSON or Gainsight Company CSV file.')
+    if (!file?.size) throw new Error('Choose a nonempty account snapshot JSON, Gainsight Company CSV, or Planhat Company workbook.')
     const gainsightCsv = /\.csv$/i.test(file.name)
-    if (gainsightCsv && file.size > 2_000_000) throw new Error('Choose a Gainsight Company CSV no larger than 2 MB.')
+    const planhatWorkbook = /\.xlsx$/i.test(file.name)
+    if (file.size > 2_000_000) throw new Error('Choose an import file of 2 MB or less.')
     plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (gainsightCsv) migrationSource = 'gainsight'
+    else if (planhatWorkbook) migrationSource = 'planhat'
     else {
       const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
       migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''

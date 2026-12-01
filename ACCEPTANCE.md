@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 42 | 37 | 105 |
+| Core | 26 | 43 | 36 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 61 | 40 | 127 |
+| Full target | 26 | 62 | 39 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -63,7 +63,7 @@ Core · published · **done** · Cites BASE-AGENT-007, BASE-AGENT-008, BASE-AGEN
 
 Core · published · **done** · Cites BASE-DATA-001, BASE-INPUT-003, BASE-ACCESS-004
 
-**Requirement.** Every import, including each incumbent migration in MIGRATE-001 to MIGRATE-005, runs through the single Base import door: original-byte upload, no-write plan, the exact reviewed fingerprint, idempotent apply, native reconciliation and a journal with strict undo that survives restart. Business imports require an enabled door and a signed action-bound grant; self-hosted installs start disabled. Revoked signing keys stay revoked. The import page alone permits same-origin static scripts and connections; its mutations require the current owner session and exact Origin. JSON account snapshots accept up to 50 records and 256 KB. The [move-in guide](docs/move-in.md) lists the limits for direct Gainsight Company CSV uploads. Unsupported records are reported, credential removals are disclosed, imported accounts are inert, and installation archives remain separate. A later snapshot uses explicit catch-up; absent source records are retained with that explanation, never deleted. Undo refuses accounts edited since import or with dependent work. Erasure withdraws original bytes and door snapshots together with native rows and the portable restore checkpoint. Transport details are specified in [domain rules](docs/contract/domain-rules.md).
+**Requirement.** Every import, including each incumbent migration in MIGRATE-001 to MIGRATE-005, runs through the single Base import door: original-byte upload, no-write plan, the exact reviewed fingerprint, idempotent apply, native reconciliation and a journal with strict undo that survives restart. Business imports require an enabled door and a signed action-bound grant; self-hosted installs start disabled. Revoked signing keys stay revoked. The import page alone permits same-origin static scripts and connections; its mutations require the current owner session and exact Origin. JSON account snapshots accept up to 50 records and 256 KB. The [move-in guide](docs/move-in.md) lists the limits for direct Gainsight Company CSV and original Planhat Company Excel workbook uploads. Unsupported records are reported, credential removals are disclosed, imported accounts are inert, and installation archives remain separate. Credential-bearing Planhat workbooks are refused with a diagnostic. A later snapshot uses explicit catch-up; absent source records are retained with that explanation, never deleted. Undo refuses accounts edited since import or with dependent work. Erasure withdraws original bytes and door snapshots together with native rows and the portable restore checkpoint. Transport details are specified in [domain rules](docs/contract/domain-rules.md).
 
 **Acceptance.**
 1. Through the migrated Worker, upload and plan a JSON account file; native reads are unchanged.
@@ -1062,15 +1062,15 @@ Core · target · **partial**
 
 #### MIGRATE-004 — Planhat migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Companies, end users, health profiles, workflows and tasks, conversations, licenses and revenue, NPS, custom fields, and Planhat's assets, projects and other custom objects (into ACCOUNT-006 objects with their records) are inputs from Planhat's API and exports under the same guarantees.
 
 **Acceptance.**
 1. Import a Planhat sample export, reconcile 20 accounts including license ARR, and confirm custom fields arrive with their types and its assets arrive as a custom object with matching record counts.
 
-**Evidence.** None.
-**Gap.** No Planhat mapping, including assets and custom objects.
+**Evidence.** `tests/planhat-import.test.mjs` — original Planhat Company Excel bytes enter the operator review door and remain in custody. Identity, name and renewal reconcile, extra columns and invalid rows are reported, and replay and undo stay within each installation. Erasure covers earlier workbooks with rejected rows for the same account.
+**Gap.** Synthetic vendor-shaped workbook evidence covers the Company account mapping. License ARR, typed custom fields, assets, API intake and the remaining Planhat data models are unmapped. The full sample-export acceptance remains open.
 
 #### MIGRATE-005 — Vitally, Velaris and spreadsheet migration
 

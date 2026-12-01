@@ -76,3 +76,13 @@ Local and Business approvals appear in one history, labelled **approved by** or 
 Open its history entry and select **Undo import**. Undo is strict: account edits and dependent proposals, tasks or decisions prevent removal. Owner undo works while Business is disabled. Undo a newer import before an earlier import whose records it superseded.
 
 Owner [account erasure](/docs/accounts#delete-an-account) is separate. It removes the account and dependent work, withdraws retained upload and snapshot bytes, and advances the archive restore checkpoint in the same transaction. Its journal inventories the withdrawn custody. It preserves anonymous approval/history bookkeeping, installation settings and revoked keys; erasure cannot resurrect a record through a later import or older archive.
+
+## Planhat Company workbook
+
+In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The workbook must contain one worksheet with the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
+
+Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2,000 rows and 256 columns. The installation limit is 500 accounts. Review the field diagnostics and rejected rows, apply the reviewed plan, then select **Reconcile native records**. Use **Update an earlier import from the same source** when reviewing a changed workbook and **Undo import** to reverse unchanged accounts.
+
+Buoy accepts Excel date cells, ISO calendar dates and English dates such as July 26, 2027. Convert slash dates stored as text to `YYYY-MM-DD` after confirming the day and month. Blank renewals, status-only renewals, invalid dates, missing names or IDs, and duplicate IDs are reported with worksheet row numbers.
+
+The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports start at zero notice days and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.

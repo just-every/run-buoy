@@ -54,7 +54,7 @@ test('MIGRATE-001 Gainsight Company CSV maps native accounts through Imports', a
 
  await page.goto(app.origin + '/app/imports', {waitUntil: 'networkidle'})
  await page.waitForFunction(() => !document.getElementById('import-settings-fields').disabled)
- await page.getByLabel('Account snapshot JSON or Gainsight Company CSV', {exact: true}).setInputFiles(fixture)
+ await page.getByLabel('Account snapshot or company export', {exact: true}).setInputFiles(fixture)
  await page.getByRole('button', {name: 'Upload and review', exact: true}).click()
  await page.locator('#import-review').waitFor({state: 'visible'})
  const plan = await door.plan(bytes)

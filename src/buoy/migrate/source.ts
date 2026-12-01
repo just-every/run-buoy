@@ -10,9 +10,9 @@ import type { Json, ParsedRecord, ImportMapping } from '../../modules/import-kit
 import { parseAccount } from '../imports/validation'
 import { KIND } from '../imports/source'
 import { minorUnitDigits } from '../currencies'
-export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'gainsight'] as const
+export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'gainsight', 'planhat'] as const
 export type MigrationSource = typeof migrationSources[number]
-type BundledMigrationSource = Exclude<MigrationSource, 'gainsight'>
+type BundledMigrationSource = Exclude<MigrationSource, 'gainsight' | 'planhat'>
 export const migrationNamespace = (source: MigrationSource) => `buoy-migrate-${source}-v1`
 export const migrationSource = (value: string | null): MigrationSource | undefined => migrationSources.find(source => source === value)
 export const migrationTarget = (source: MigrationSource, id: string) => 'migration_' + sha256(JSON.stringify([source, id])).slice(0, 40)
