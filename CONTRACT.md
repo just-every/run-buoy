@@ -585,6 +585,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 2. Attach a file to a shared success plan and download it from the account’s plan panel as authorized staff. The download preserves the bytes. Another customer and the recipient after grant revocation cannot download it through the portal.
 3. Restore an installation archive with a plan attachment. Authorized staff can download the same bytes from the restored plan, and the earlier portal grant confers no access.
+4. Place an uploader on a privacy hold, reassign the plan to another contact and request erasure of that contact. The erasure receipt reports a hold and staff can still download the original file.
 
 #### REVIEW-001 — Business review preparation and decks
 

@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "771e0ce35a810c4d34a9a0f8b92cee1ed628358c762b35feaf8349be4e7de064",
+      "sha256": "0bcd8d46252eb6014a749b2de4b19b783e327fe3e620d3c44d22beea641b2966",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "af36d1424a34a5aa4f3d66f3c1751f36b8d7da52001d8c134fa114fbd1fff85e",
+      "sha256": "68b208e00c0558dcff5e3ce956dcb4e77b0572f88b981f9183f7651dfa70c548",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "ff84ed641e95736e3b9b8c0f1017cbea3a57948b1bd4adbeb9d78f7db534cf82",
+      "sha256": "c0a9e11b38191af4705217fe5d0d3b7894d628d5a3b491bf962a110ee203d3e6",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -685,6 +685,10 @@
     },
     "migrations/core/0082_buoy_portal_attachments.sql": {
       "sha256": "6d13c8dcbc9ac7bd167a2ffa18c69ecca3b2998334dfbc91a6bbb8cbc729c1a8",
+      "executable": false
+    },
+    "migrations/core/0083_buoy_portal_attachment_holds.sql": {
+      "sha256": "64cf9165214c85706fcc974d89f8fb3f305358f159d9537e966717e7fe38b965",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2248,7 +2252,7 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "30c0a097a7fa1821f40f27cadbec5147fe68e54e23c8fbf38fcb22eea0384d20",
+      "sha256": "c761155067d166315b0d1b075efdb38ab9f21c03aae95c97bbbcc6f6451cf568",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
@@ -5520,7 +5524,7 @@
       "executable": false
     },
     "tests/portal-journey.mjs": {
-      "sha256": "018f47d0441e2634acc3fa1b906edc307fc2f5d05f0672846e2f2bcd64ba7c65",
+      "sha256": "a16ab32be10018d5d65a20a31a412df2211a86ac4a9294101349cca172800639",
       "executable": false
     },
     "tests/privacy-browser.mjs": {

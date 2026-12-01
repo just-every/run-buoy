@@ -528,6 +528,12 @@
       "name": "0082_buoy_portal_attachments.sql",
       "sha256": "6d13c8dcbc9ac7bd167a2ffa18c69ecca3b2998334dfbc91a6bbb8cbc729c1a8",
       "sql": "CREATE TABLE buoy_portal_attachments (\n id TEXT PRIMARY KEY,\n account_id TEXT NOT NULL REFERENCES buoy_accounts(id) ON DELETE CASCADE,\n plan_id TEXT NOT NULL REFERENCES buoy_success_plans(id) ON DELETE CASCADE,\n person_id TEXT NOT NULL REFERENCES buoy_customer_people(id) ON DELETE CASCADE,\n -- Provenance only. Installation archives retain evidence without restoring grants.\n grant_id TEXT NOT NULL,\n filename TEXT NOT NULL CHECK(length(filename) BETWEEN 1 AND 180),\n byte_size INTEGER NOT NULL CHECK(byte_size BETWEEN 1 AND 262144),\n content BLOB NOT NULL CHECK(typeof(content)='blob' AND length(content)=byte_size),\n recorded_at TEXT NOT NULL\n);\nCREATE INDEX buoy_portal_attachments_account ON buoy_portal_attachments(account_id,plan_id);\nCREATE INDEX buoy_portal_attachments_plan ON buoy_portal_attachments(plan_id,grant_id,recorded_at,id);\nCREATE INDEX buoy_portal_attachments_person ON buoy_portal_attachments(person_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0083_buoy_portal_attachment_holds.sql",
+      "sha256": "64cf9165214c85706fcc974d89f8fb3f305358f159d9537e966717e7fe38b965",
+      "sql": "-- A plan can outlast the customer grant and change its customer owner.\nCREATE VIEW buoy_portal_attachment_hold_dependencies AS\n SELECT DISTINCT p.customer_owner_id AS person_id, p.id AS plan_id, h.subject AS held_subject\n FROM buoy_success_plans p JOIN buoy_portal_attachments a ON a.plan_id=p.id\n JOIN buoy_privacy_holds h ON h.person_id=a.person_id\n WHERE p.customer_owner_id IS NOT NULL AND p.customer_owner_id<>a.person_id;\n\nCREATE TRIGGER buoy_portal_attachment_hold_guard BEFORE DELETE ON buoy_portal_attachments\n WHEN EXISTS(SELECT 1 FROM buoy_privacy_holds WHERE person_id=OLD.person_id)\n BEGIN SELECT RAISE(ABORT,'Attachment belongs to held customer records'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
