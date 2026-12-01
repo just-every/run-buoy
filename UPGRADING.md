@@ -28,8 +28,10 @@ when your application patch applies cleanly. Preserve all already-applied
 migration filenames and bytes, including business migrations. If two pending
 migrations collide, rename or rewrite only one that has never been applied.
 Resolve conflicts file by file and inspect the result against both parents
-before committing. If `sources.lock.json` conflicts, retain one generated
-version temporarily, then regenerate it from the resolved source with
+before committing. When the setup manifest changes, set `setup.sha256` in
+`rer-project.json` to the digest of the resolved `rer-setup.json` and run
+`rer check`. If `sources.lock.json` conflicts, retain one generated version
+temporarily, then regenerate it from the resolved source with
 `node scripts/edition-authoring/cli.mjs lock` and check it with
 `node scripts/edition-authoring/cli.mjs check`. Use `git merge --abort` to
 abandon a merge still in progress.

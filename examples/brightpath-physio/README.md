@@ -13,6 +13,7 @@ Use a separate checkout containing this example. From that checkout's root:
 ```sh
 git apply --check examples/brightpath-physio/installation.patch
 git apply examples/brightpath-physio/installation.patch
+node scripts/edition-authoring/cli.mjs lock
 rer dev
 ```
 
