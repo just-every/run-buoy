@@ -10,9 +10,11 @@ import {scopedReportsPage} from './scoped-reports'
 import type {ScopedRetentionReport} from '../roles/reports'
 import type {ScopedWorkspaceHome} from '../roles/workspace'
 import {scopedWorkspacePage} from './scoped-workspace'
+import {scopedMeetingPanels,type MeetingPage} from './meetings'
+import type {accountActivity} from '../activity'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
-import {section} from './html'
+import {escape,section} from './html'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -25,7 +27,21 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
- if(request.method==='POST'&&selected&&(await request.clone().formData()).get('action')==='plan-save'){
+ const accountForm=request.method==='POST'&&selected?await request.clone().formData():null
+ const action=accountForm?.get('action'),meetingAction=action==='meeting-create'||action==='meeting-log'
+ if(meetingAction&&accountForm){
+  try{
+   fields=Object.fromEntries([...accountForm].map(([key,value])=>[key,typeof value==='string'?value:'']))
+   const result=await mutate(api,request,path,fields,accountId)
+   if(result.redirect){
+    const target=new URL(result.redirect,request.url)
+    if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
+    if(result.message)target.searchParams.set('success',result.message)
+    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
+   }
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The meeting could not be saved.'}
+ }
+ if(action==='plan-save'&&selected){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
   const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans')
@@ -51,7 +67,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:'/app/approvals?recorded=1#scoped-renewal-approvals','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The renewal outcome could not be approved.'}
  }
- if(request.method==='POST'&&selected?.canEdit){
+ if(request.method==='POST'&&selected?.canEdit&&!meetingAction){
   try{
    if(request.headers.get('origin')!==url.origin)throw new ApiError('Submit this form from this installation.',403)
    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
@@ -64,7 +80,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Renewal reviews'
   try{body=scopedRenewalApprovalPage(await apiCall<ScopedRenewalApprovals>(api,request,'/api/buoy/renewals/approvals'),fields)}
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Review unavailable','<p>Your current profile cannot review renewal decisions.</p>')}
- }else if(request.method==='POST'&&selected?.canEdit){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
+ }else if(request.method==='POST'&&selected&&(selected.canEdit||meetingAction)){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
   status=403;body=section('Action unavailable','<p>This action is not available to your assigned profile.</p>')
  }else if(path==='/app/revenue'){
   title='Retention'
@@ -85,6 +101,22 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  if(selected&&['GET','HEAD'].includes(request.method)){
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
- const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success:path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':undefined,backToAccounts:path.startsWith('/app/accounts/')})
+ if(selected&&(['GET','HEAD'].includes(request.method)||meetingAction)){
+  const meetingId=url.searchParams.get('meeting'),base='/api/buoy/accounts/'+encodeURIComponent(accountId)
+  try{
+   const meetings=await apiCall<MeetingPage>(api,request,base+'/meetings'+(meetingId?'?meeting='+encodeURIComponent(meetingId):''))
+   const query=new URLSearchParams({kind:'meeting'}),cursor=url.searchParams.get('activityCursor')
+   if(cursor)query.set('cursor',cursor)
+   const activity=await apiCall<Awaited<ReturnType<typeof accountActivity>>>(api,request,base+'/activity?'+query)
+   body+=scopedMeetingPanels(meetings,activity,selected,fields)
+  }catch(caught){
+   if(!(caught instanceof ApiError))throw caught
+   if(meetingId||caught.status!==403){status=caught.status;body+=section('Meeting unavailable','<p>'+escape(caught.message)+'</p>','meeting-brief')}
+  }
+ }
+ const notice=url.searchParams.get('success')
+ const success=selected&&status===200&&(notice==='Meeting scheduled.'||notice==='Meeting logged.')?notice:
+  path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':undefined
+ const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,backToAccounts:path.startsWith('/app/accounts/')})
  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
 }

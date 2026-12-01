@@ -3,7 +3,7 @@ import type {Bindings} from '../auth.server'
 import {digest,jsonBody} from './access'
 import {auditIfChanged} from './audit-records'
 import {date,guard,id,insist,now,stmt,text,type Actor} from './core'
-import {roleAccess,roleFence} from './roles/access'
+import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './roles/access'
 import {localTime} from './settings'
 
 const contactMembership = `SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id
@@ -26,21 +26,25 @@ const meetingScope = `SELECT a.id, o.owner_id=? AS assigned, ${managedBy} AS man
  FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id WHERE a.id=?`
 const managesAll = (actor:Actor)=>['owner','admin'].includes(actor.role)
 
-export async function meetingReadScope(db:D1Database,actor:Actor,accountId:string){
- const role=await roleAccess(db,actor)
- if(role.restricted)return null
+export const supportsScopedMeetings = (role:RoleAccess)=>!role.stale&&role.commercial==='full'&&['csm','cs-manager'].includes(role.roleId)
+
+export async function meetingReadScope(db:D1Database,actor:Actor,accountId:string,role:RoleAccess){
+ const image=role.restricted&&supportsScopedMeetings(role)?await scopeImage(db):null
+ if(role.restricted&&(!image||!readableIds(image.value,actor,role).includes(accountId)))return null
  const args=[actor.id,actor.id,actor.id,accountId]
  const scope=await stmt(db,meetingScope,...args).first<{assigned:number|null;managed:number}>()
  insist(scope,'Account not found.',404)
  const canManage=managesAll(actor)||scope.assigned===1
- if(!canManage&&scope.managed!==1)return null
+ const canReadManaged=(!role.restricted||role.roleId==='cs-manager')&&scope.managed===1
+ if(!canManage&&!canReadManaged)return null
  const fences=[roleFence(db,actor,role),guard(db,`EXISTS(SELECT 1 FROM (${meetingScope})
-  WHERE ? OR assigned=1 OR (? AND managed=1))`,...args,managesAll(actor)?1:0,canManage?0:1)]
- return {canManage,fences}
+  WHERE ? OR assigned=1 OR (? AND managed=1))`,...args,managesAll(actor)?1:0,!canManage&&canReadManaged?1:0)]
+ if(image)fences.push(scopeFence(db,image))
+ return {canManage,fences,scoped:role.restricted}
 }
 
 async function meetingAccess(db:D1Database,actor:Actor,accountId:string,write=false){
- const scope=await meetingReadScope(db,actor,accountId)
+ const scope=await meetingReadScope(db,actor,accountId,await roleAccess(db,actor))
  insist(scope&&(!write||scope.canManage),'This meeting is outside your assigned book or workspace authority.',403)
  return scope
 }
@@ -49,40 +53,54 @@ export type Meeting = {id:string;accountId:string;contactId:string;contactName:s
 
 export type HomeMeeting = Pick<Meeting,'id'|'accountId'|'contactName'|'title'|'startsAt'|'status'>&{accountName:string}
 
-export async function meetingsToday(db:D1Database,actor:Actor,ownerId:string,on:string,timeZone:string|null){
- const role=await roleAccess(db,actor)
- insist(!role.restricted,'Native meetings require workspace access.',403)
+export async function meetingsToday(db:D1Database,actor:Actor,ownerId:string,on:string,timeZone:string|null,
+ scope?:{role:RoleAccess;image:Awaited<ReturnType<typeof scopeImage>>;bookIds:string[]}){
+ const role=scope?.role??await roleAccess(db,actor)
+ insist(!role.restricted||(scope&&supportsScopedMeetings(role)),'Native meetings require workspace access.',403)
  const day=Date.parse(on),dayMs=86400000
  const lower=new Date(day-dayMs).toISOString(),upper=new Date(day+2*dayMs).toISOString()
- const [,rows]=await db.batch<HomeMeeting>([
-  roleFence(db,actor,role),
+ const fences=[roleFence(db,actor,role),...(scope?[scopeFence(db,scope.image)]:[])]
+ const result=await db.batch<HomeMeeting>([
+  ...fences,
   stmt(db,`SELECT m.id,m.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,
    ${contactName},m.title,m.starts_at AS startsAt,m.status
    FROM buoy_meetings m JOIN buoy_accounts a ON a.id=m.account_id
    JOIN buoy_account_owners o ON o.account_id=a.id ${currentContact}
-   WHERE o.owner_id=? AND m.starts_at>=? AND m.starts_at<? AND (? OR o.owner_id=? OR ${managedBy})
-   ORDER BY m.starts_at,m.id`,ownerId,lower,upper,managesAll(actor)?1:0,actor.id,actor.id,actor.id),
+   WHERE o.owner_id=? AND m.starts_at>=? AND m.starts_at<?
+   AND (? OR o.owner_id=? OR (? AND ${managedBy}))
+   ${scope?'AND m.account_id IN(SELECT value FROM json_each(?))':''}
+   ORDER BY m.starts_at,m.id`,ownerId,lower,upper,managesAll(actor)?1:0,actor.id,
+   !role.restricted||role.roleId==='cs-manager'?1:0,actor.id,actor.id,...(scope?[JSON.stringify(scope.bookIds)]:[])),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
- return rows.results.filter(meeting=>localTime(timeZone,new Date(meeting.startsAt)).date===on)
+ return result[fences.length].results.filter(meeting=>localTime(timeZone,new Date(meeting.startsAt)).date===on)
 }
 
 export async function accountMeetings(db:D1Database,actor:Actor,accountId:string,selectedId?:string){
- const {canManage,fences}=await meetingAccess(db,actor,accountId)
+ const {canManage,fences,scoped}=await meetingAccess(db,actor,accountId)
  const columns=`m.id,m.account_id AS accountId,m.contact_id AS contactId,${contactName},
   m.title,m.starts_at AS startsAt,m.status,m.notes`
  const from=`FROM buoy_meetings m ${currentContact} WHERE m.account_id=?`
- const rows=await db.batch([
+ const [records,selection,contacts,tasks,renewal]= (await db.batch([
   ...fences,
   stmt(db,`SELECT ${columns} ${from} ORDER BY m.starts_at DESC,m.id LIMIT 100`,accountId),
   stmt(db,`SELECT ${columns} ${from} AND m.id=?`,accountId,selectedId??null),
   stmt(db,`SELECT p.id,p.name FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id
    WHERE m.account_id=? AND p.kind='contact' ORDER BY p.name,p.id`,accountId),
+  ...(selectedId&&scoped?[
+   stmt(db,`SELECT title,due_date AS dueDate FROM buoy_tasks WHERE account_id=? AND completed_at IS NULL ORDER BY due_date,id`,accountId),
+   stmt(db,`SELECT json_extract(document,'$.renewalDate') AS renewalDate,json_extract(document,'$.renewalEvidence') AS renewalEvidence
+    FROM buoy_accounts WHERE id=?`,accountId),
+  ]:[]),
   stmt(db,'DELETE FROM buoy_assertions'),
- ])
- const selected=rows[3].results[0] as unknown as Meeting|undefined
+ ])).slice(fences.length,-1)
+ const selected=selection.results[0] as unknown as Meeting|undefined
  insist(!selectedId||selected,'Meeting not found.',404)
- return {canManage,records:rows[2].results as unknown as Meeting[],selected:selected??null,contacts:rows[4].results as unknown as {id:string;name:string}[]}
+ const brief=tasks&&renewal?{
+  tasks:tasks.results as unknown as {title:string;dueDate:string}[],
+  renewal:renewal.results[0] as unknown as {renewalDate:string;renewalEvidence:string|null},
+ }:null
+ return {canManage,records:records.results as unknown as Meeting[],selected:selected??null,contacts:contacts.results as unknown as {id:string;name:string}[],brief}
 }
 
 function meetingInstant(value:unknown){
@@ -121,7 +139,7 @@ async function createMeeting(db:D1Database,actor:Actor,accountId:string,input:Re
   stmt(db,priorSql,accountId,key),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
- const saved=rows[5].results[0] as {id:string;hash:string}
+ const saved=rows.at(-2)!.results[0] as {id:string;hash:string}
  insist(saved.hash===hash,'This operation key already belongs to a different meeting.',409)
  return {id:saved.id,replayed:saved.id!==meetingId}
 }
@@ -138,7 +156,7 @@ async function logMeeting(db:D1Database,actor:Actor,accountId:string,meetingId:s
   stmt(db,'SELECT status,notes FROM buoy_meetings WHERE account_id=? AND id=?',accountId,meetingId),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
- const saved=rows[4].results[0] as Pick<Meeting,'status'|'notes'>|undefined
+ const saved=rows.at(-2)!.results[0] as Pick<Meeting,'status'|'notes'>|undefined
  insist(saved,'Meeting not found.',404)
  insist(saved.status==='logged','Log a meeting that has already started.')
  insist(notes===null||saved.notes===notes,'This meeting has already been logged.',409)

@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ecede12911c29861dfef0601912ec37ca3241dd572be64ed20a7f2684341fdf8",
+      "sha256": "86988561ee2c587473604c63e87c6c56acac3156c7739e66bcc0a485e0962676",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "850c53dfe63628845e93b43497e708e46e3391952ebe55d9f8f0a9669bc54345",
+      "sha256": "bb82ff3503d04f5387dc686d38e3aa442614a73bbd897634ff3c3ab2d68d0891",
       "executable": false
     },
     "DEMO.md": {
@@ -1784,7 +1784,7 @@
       "executable": false
     },
     "src/buoy/activity.ts": {
-      "sha256": "f7cc0fffb8dda46c6951fb1f350ca72dc2f9d1989605cfe9e856b6f1e14bf3db",
+      "sha256": "0b47a8b3ad6b45f0ff7fac840fb27491f4e9497442ce14c824e2f6e7a4cb9bdd",
       "executable": false
     },
     "src/buoy/adoption/consumers-alerts.ts": {
@@ -1896,7 +1896,7 @@
       "executable": false
     },
     "src/buoy/api.ts": {
-      "sha256": "fb73dcc17e1b5862bf6e42f01012567b4c40155639c6ec7dd4f3a75ffa887a9d",
+      "sha256": "4cb3d76a759391d47eff5cb6f419d5d3a0616f897498218824f970cb819f19c0",
       "executable": false
     },
     "src/buoy/audit-records.ts": {
@@ -2116,7 +2116,7 @@
       "executable": false
     },
     "src/buoy/meetings.ts": {
-      "sha256": "a029cd2fdafcadb26f839158b5125c50723afa7b74f621c764f038ac613243b9",
+      "sha256": "56b44bd5bf235443d226c6760865ab67690557c23750cdab5e8f68831c3aeb95",
       "executable": false
     },
     "src/buoy/migrate/churnzero-api.ts": {
@@ -2412,7 +2412,7 @@
       "executable": false
     },
     "src/buoy/roles/workspace.ts": {
-      "sha256": "37185c0d5e6a4610dba951fb8fa29fa010d095191ab789ebe8965d999ae9ef1d",
+      "sha256": "5980c4bcaa53ac846fb485b34bd098a7462d94d83c038908b4cedf27fe9401d3",
       "executable": false
     },
     "src/buoy/scale/archive.mjs": {
@@ -2560,7 +2560,7 @@
       "executable": false
     },
     "src/buoy/ui/actions.ts": {
-      "sha256": "dc8d98dfaeb1e4ae2ac4fa4001c99363538109b69c7b07d2570fb2805ec93a4b",
+      "sha256": "5b65a2ef9a82334e718c9072ef1c19eaf7dcb79eb9e6271c71bdd13b67a24c31",
       "executable": false
     },
     "src/buoy/ui/adoption-consumers.ts": {
@@ -2660,7 +2660,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "4d4493b37a630ec20eb51d62cff48d96889f49bb9be33735c6887d0359c38bab",
+      "sha256": "72db15ee055fd58ace835dd4b39f1dc29a4b2d80007bba5bd9114296760391cc",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2668,7 +2668,7 @@
       "executable": false
     },
     "src/buoy/ui/meetings.ts": {
-      "sha256": "087600673cbdfbf47722ba63d202097cae6734d6b51d9c3c53a0b68ec2a66457",
+      "sha256": "02feeca8baa37f5b5dbe8fedc057789b0b507d88a7bbdbe2d8ca91489f7a2be2",
       "executable": false
     },
     "src/buoy/ui/monthly-revenue.ts": {
@@ -2752,11 +2752,11 @@
       "executable": false
     },
     "src/buoy/ui/scoped-workspace.ts": {
-      "sha256": "5e6383c8514d498fbfa6e3b5076f9e30f982fc2a19de4311b1cab56cfdd0d866",
+      "sha256": "147326a78e3dab395cd9b8e774b70ce9ab9434f89e3ef192b0855d4ff580b372",
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
-      "sha256": "156c00a32944526524f84ab04307948d585cda6cb9b8831254f1b8adb530ca4c",
+      "sha256": "a1658ea676d80e3ce5b590bf54728561679916e3da2d400aba5553f4312ddf53",
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {
-      "sha256": "e5e86ad1e6d23ae6f6b61a40dd654056ef8ad70840fbbed04211c5d20cec2c6c",
+      "sha256": "5128f3a6ae47c44b6b7e984df1839842c53d74c006cd79f4871994e798b707ce",
       "executable": false
     },
     "src/buoy/usage/admin.ts": {
@@ -5472,7 +5472,7 @@
       "executable": false
     },
     "tests/meetings-browser.mjs": {
-      "sha256": "638efaf338871a344fe9955a93c9dfbfcbb641559aacec48083eccd562793446",
+      "sha256": "89d8fbcae34698e39d15643b4d9f44b8c98ac7e8c39c69101e6680c68b63afef",
       "executable": false
     },
     "tests/migrate-journey.mjs": {
@@ -5616,7 +5616,7 @@
       "executable": false
     },
     "tests/roles-workspace.mjs": {
-      "sha256": "b07205dfbc374d1e413d768bb37a46ffb8719fe982028045199c89c695acaa70",
+      "sha256": "9e5d8ee26d9fad78aa056283df2ba48ccf5004d258ae368b879112eab98cf659",
       "executable": false
     },
     "tests/runway-keyboard.mjs": {

@@ -160,7 +160,7 @@ Core · target · **partial** · Cites BASE-ROLE-001
 1. As a CSM, open the home, then save a filtered view of at-risk accounts renewing in 90 days, share it, bulk-assign three accounts and enroll them in a playbook; the home lists exactly that CSM's tasks due today, open alerts, renewals within 90 days and today's customer meetings, a manager opening that CSM's home sees the same list, a second CSM sees the shared view, and the assignments and enrollments are recorded once each.
 
 **Evidence.** `src/buoy/workspace.ts`; `src/buoy/ui/workspace.ts`; `migrations/core/0048_buoy_workspaces.sql`; `tests/workspace-journey.mjs`; `tests/flows.test.mjs`; `tests/workspace-browser.mjs`; `tests/record-browser.mjs`; `tests/record-portability.mjs`; `tests/portable.mjs`
-**Gap.** Current native account/user filters, columns, sorting, personal/shared live definitions, reviewed idempotent assignment/one-step and multi-step enrollment/static-segment actions and CSM/manager home now ship. The native home includes today’s customer meetings and source-linked briefs. Calendar sync, delegated profile meeting authority and new PLAY-001 step kinds remain outstanding.
+**Gap.** Current native account/user filters, columns, sorting, personal/shared live definitions, reviewed idempotent assignment/one-step and multi-step enrollment/static-segment actions and CSM/manager home now ship. The native home includes today’s customer meetings and source-linked briefs for the assigned CSM and named same-team manager, including their built-in profiles with full commercial visibility in scope. Calendar sync and new PLAY-001 step kinds remain outstanding.
 
 #### ACCOUNT-004 — Custom fields, calculated fields and field history
 
@@ -774,10 +774,10 @@ Core · target · **partial**
 
 **Acceptance.**
 1. Connect both calendars, create a past and a future meeting with a customer contact and an internal-only meeting; the customer meetings appear on the account, the future one on the home with a brief, and the internal one does not appear.
-2. In the native workspace, schedule and log meetings against an account contact as its assigned CSM. A logged meeting appears on the account timeline with a source link, and a meeting scheduled for today in the installation time zone appears on the CSM home with a prep brief linking to current health, open tasks and renewal evidence. A same-team manager can read the brief for a direct report, and an unrelated CSM is denied access.
+2. In the native workspace, schedule and log meetings against an account contact as its assigned CSM. A logged meeting appears on the account timeline with a source link, and a meeting scheduled for today in the installation time zone appears on the CSM home with a prep brief linking to current health, open tasks and renewal evidence. A same-team manager can read the brief for a direct report, and an unrelated CSM is denied access. Repeat with the built-in CSM and CS manager profiles. Meeting narratives and the source-linked brief require full commercial visibility within the caller's current record scope.
 
-**Evidence.** `src/buoy/meetings.ts`; `src/buoy/workspace.ts`; `src/buoy/activity.ts`; `src/buoy/ui/meetings.ts`; `migrations/core/0082_buoy_meetings.sql`; `tests/record-browser.mjs` meetings
-**Gap.** Native scheduling and logging with an account contact, the account timeline, and current evidence briefs on the assigned CSM home ship. Authorized staff can inspect the same meetings. Google and Outlook calendar capture, Dial and Calendly booking links, and assigned ROLE-001 profile meeting access remain outstanding.
+**Evidence.** `src/buoy/meetings.ts`; `src/buoy/workspace.ts`; `src/buoy/activity.ts`; `src/buoy/ui/meetings.ts`; `migrations/core/0082_buoy_meetings.sql`; `tests/record-browser.mjs` meetings; `tests/portable.mjs`
+**Gap.** Native meeting scheduling, logging, the account timeline and source-linked home briefs ship for the assigned CSM and authorized staff, including the built-in CSM and CS manager profiles within their account and field scope. Native records and replay fields restore from the installation archive. Google and Outlook calendar capture and Dial and Calendly booking links remain outstanding.
 
 #### MEET-002 — Call recordings and transcripts
 

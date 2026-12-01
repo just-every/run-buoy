@@ -62,7 +62,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   }
   if(accountId&&action==='meeting-log'){
     const result=await send<{id:string}>(accountPath+'/meetings/'+encodeURIComponent(fields.meetingId),{notes:fields.notes},'PUT');
-    return {redirect:path+'?meeting='+encodeURIComponent(result.id)+'#meeting-brief',message:'Meeting logged.',saved:'meeting-log'};
+    return {redirect:path+'?meeting='+encodeURIComponent(result.id)+'#meeting-brief',message:'Meeting logged.',saved:'meeting-log-'+result.id};
   }
   if(path==='/app/reviews') {
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};

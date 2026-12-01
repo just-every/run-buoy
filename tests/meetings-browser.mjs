@@ -140,6 +140,61 @@ export async function meetingsBrowser(browser,evidence){
    assert.deepEqual(logged.map(row=>row.id),['meeting:'+today.id,'meeting:'+past.id])
    await api(meetingPath+'/'+today.id,'PUT',{},csm.cookie)
    assert.equal((await api(meetingPath+'?meeting='+today.id,'GET',undefined,csm.cookie)).selected.notes,'Confirmed follow-up and dates.')
+
+   const assign=async(person,roleId,commercial='full')=>api('/roles/assignments','PUT',{
+    revision:(await api('/roles')).revision,personId:person.id,roleId,commercial,
+   })
+   await assign(csm,'csm')
+   await assign(manager,'cs-manager')
+   await assign(peer,'csm')
+   const scoped=await saveMeeting('Scoped CSM customer planning',at(8),'scheduled')
+   const second=await api(meetingPath,'POST',{title:'Independent customer check-in',contactId:contact.id,
+    startsAt:at(8.5)+'Z',status:'scheduled',notes:'Separate agenda',operationKey:'independent-check-in'},csm.cookie)
+   const lateTask=await api('/proposals','POST',{accountId,kind:'playbook',payload:{title:'Check newly submitted customer evidence',dueDate:utcDate,ownerId:csm.id}})
+   await api('/proposals/'+lateTask.id+'/approve','POST',{})
+   assert.equal((await page.goto(home)).status(),200)
+   const scopedHome=page.locator('#workspace-meetings')
+   assert.doesNotMatch(await scopedHome.innerText(),/Tomorrow customer planning/)
+   await scopedHome.getByRole('link',{name:'Open prep brief for Scoped CSM customer planning'}).click()
+   const scopedBrief=page.locator('#meeting-brief')
+   assert.match(await scopedBrief.innerText(),/Review new onboarding evidence/)
+   assert.match(await scopedBrief.innerText(),/Check newly submitted customer evidence/)
+   assert.match(await scopedBrief.innerText(),/Confirmed by signed renewal terms/)
+   for(const [label,anchor] of [['Current health','scoped-account'],['Open tasks','tasks'],['Renewal evidence','evidence']]){
+    await scopedBrief.getByRole('link',{name:label}).click()
+    assert.equal(new URL(page.url()).hash,'#'+anchor)
+    assert.ok(await page.locator('#'+anchor).isVisible())
+    await page.goBack()
+   }
+   await scan(page,'MEET-001 assigned CSM profile at 390 px')
+   const managedScopedHome=await api('/workspace/home?person='+csm.id,'GET',undefined,manager.cookie)
+   assert.deepEqual(managedScopedHome.meetings.records,(await api('/workspace/home','GET',undefined,csm.cookie)).meetings.records)
+   assert.equal((await api(meetingPath+'?meeting='+scoped.id,'GET',undefined,manager.cookie)).selected.id,scoped.id)
+   assert.equal((await app.request('/api/buoy'+meetingPath+'/'+scoped.id,{method:'PUT',body:{},cookie:manager.cookie})).status,403)
+   assert.equal((await app.request('/api/buoy'+meetingPath+'?meeting='+scoped.id,{cookie:peer.cookie})).status,403)
+   assert.equal((await app.request('/api/buoy'+account+'/activity',{cookie:csm.cookie})).status,403)
+   assert.equal((await app.request('/api/buoy'+account+'/activity?kind=meeting',{cookie:peer.cookie})).status,403)
+   await assign(manager,'cs-manager','band')
+   assert.equal((await api('/workspace/home?person='+csm.id,'GET',undefined,manager.cookie)).meetings.status,'unavailable')
+   assert.equal((await app.request('/api/buoy'+meetingPath+'?meeting='+scoped.id,{cookie:manager.cookie})).status,403)
+
+   instant=midnight+9*hour
+   await context.setExtraHTTPHeaders({'x-buoy-test-time':String(instant)})
+   await page.goto(url+'?meeting='+scoped.id+'#meeting-brief')
+   assert.equal((await page.reload()).status(),200)
+   const logNotes=page.locator('#meeting-log').getByLabel('Meeting notes (optional)')
+   await logNotes.fill('Draft notes for the scoped CSM meeting.')
+   await page.goto(url+'?meeting='+second.id+'#meeting-brief')
+   assert.equal(await logNotes.inputValue(),'Separate agenda','An unsent draft stays with its own meeting')
+   await page.goto(url+'?meeting='+scoped.id+'#meeting-brief')
+   assert.equal(await logNotes.inputValue(),'Draft notes for the scoped CSM meeting.')
+   await submit(page,page.locator('#meeting-log').getByRole('button',{name:'Log meeting',exact:true}))
+   assert.match(await page.locator('#meeting-brief').innerText(),/Draft notes for the scoped CSM meeting/)
+   await page.locator('#record-activity').getByRole('link',{name:'Scoped CSM customer planning'}).click()
+   assert.equal(new URL(page.url()).searchParams.get('meeting'),scoped.id)
+   assert.deepEqual((await api(account+'/activity?kind=meeting','GET',undefined,csm.cookie)).records.map(row=>row.id),
+    ['meeting:'+scoped.id,'meeting:'+today.id,'meeting:'+past.id])
+
    const person=(await api('/customer-people')).records.find(person=>person.id===contact.id)
    await api('/customer-people/'+contact.id,'PUT',{kind:person.kind,name:'New account contact name',revision:person.revision,accountIds:[otherId],source:'Reviewed new affiliation'})
    const historical=(await api(meetingPath+'?meeting='+today.id,'GET',undefined,csm.cookie)).selected

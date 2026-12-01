@@ -27,7 +27,7 @@ import {accountActivity} from './activity'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
-import {meetingsApi} from './meetings'
+import {meetingsApi,supportsScopedMeetings} from './meetings'
 import {renewalsApi,generateRenewals} from './renewals'
 import {refreshRenewalFields} from './renewals/fields'
 import {privacyApi} from './privacy'
@@ -98,7 +98,9 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  }
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
  const profile=await roleAccess(c.env.DB,actor)
+ if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
  if(profile.restricted){
+  if(c.req.method==='GET'&&supportsScopedMeetings(profile)&&c.req.query('kind')==='meeting'&&/^\/api\/buoy\/accounts\/[^/]+\/activity$/.test(c.req.path))return next()
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -118,7 +120,6 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
   throw new Problem(403,'This door is not available to assigned profiles yet. Scoped account reads, permitted edits, home, search, reports and renewal reviews use their own permissions.')
  }
- if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
  await generateRenewals(c.env.DB)
  await refreshPeople(c.env.DB,actor)
  await refreshFields(c.env.DB,actor)
