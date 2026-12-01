@@ -10,7 +10,7 @@ const exponents = new Map<string, number>([[EXPONENT_0, 0], [EXPONENT_2, 2], [EX
 export const minorUnitDigits = (currency: string) => exponents.get(currency)
 export const isCurrency = (currency: string) => exponents.has(currency)
 /** Exact decimal text for integer minor units, e.g. KWD 1500 -> "1.500", JPY 1500 -> "1500". */
-export function majorAmount(minor: number, currency: string) {
- const digits = minorUnitDigits(currency) ?? 2, sign = minor < 0 ? '-' : '', text = String(Math.abs(minor)).padStart(digits + 1, '0')
+export function majorAmount(minor: number | bigint, currency: string) {
+ const digits = minorUnitDigits(currency) ?? 2, sign = minor < 0 ? '-' : '', text = String(minor < 0 ? -minor : minor).padStart(digits + 1, '0')
  return digits ? `${sign}${text.slice(0, -digits)}.${text.slice(-digits)}` : `${sign}${text}`
 }

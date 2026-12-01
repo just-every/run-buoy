@@ -24,6 +24,7 @@ import {playIngest} from './play/intake'
 import {playApi} from './play'
 import {runPlaybooks,alertFailures} from './play/engine'
 import {accountActivity} from './activity'
+import {linkedIssues,linkIssue,releaseIssue} from './issues'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
@@ -214,6 +215,9 @@ buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB,
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/sentiment', async c => c.json(await recordSentiment(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
 buoyApi.get('/api/buoy/accounts/:id/activity',async c=>c.json(await accountActivity(c.env.DB,c.get('actor'),c.req.param('id'),new URL(c.req.url).searchParams)))
+buoyApi.get('/api/buoy/accounts/:id/issues',async c=>c.json(await linkedIssues(c.env.DB,c.get('actor'),c.req.param('id'))))
+buoyApi.post('/api/buoy/accounts/:id/issues',async c=>c.json(await linkIssue(c.env.DB,c.get('actor'),c.req.param('id'),(await jsonBody(c.req.raw)).url),201))
+buoyApi.post('/api/buoy/accounts/:id/issues/:issueId/release',async c=>c.json(await releaseIssue(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('issueId'),(await jsonBody(c.req.raw)).shippedOn)))
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.

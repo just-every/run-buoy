@@ -48,6 +48,25 @@ export async function approve(db: D1Database, actor: Actor, proposalId: string) 
  requirePerson(actor)
  return applyApproval(db,actor,proposalId)
 }
+
+// The staff action recording a shipped fix authorizes its internal follow-ups.
+// The link ID is the durable key for both the approved work and the task.
+export function issueFollowUps(db:D1Database,actor:Actor,url:string,stamp:string,dueDate:string){
+ const label=`person:${actor.id}:${actor.displayName}`
+ const title='Tell your customer the fix shipped'
+ const linked=`FROM buoy_issues i JOIN buoy_issue_links l ON l.issue_id=i.id
+  JOIN buoy_accounts a ON a.id=l.account_id
+  WHERE i.url=? AND i.shipped_on IS NOT NULL`
+ return [
+  stmt(db,`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at)
+   SELECT l.id,a.id,'playbook',a.revision,a.document,json_object('title',?,'dueDate',?,'priority','medium','type','general','issueId',i.id),
+    'approved',?,?,?,? ${linked} ON CONFLICT(id) DO NOTHING`,title,dueDate,label,stamp,label,stamp,url),
+  stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
+   SELECT l.id,a.id,l.id,?, ?,COALESCE((SELECT o.id FROM buoy_account_owners c JOIN oa_operators o ON o.id=c.owner_id
+    WHERE c.account_id=a.id AND o.status='active'),?),'medium','general'
+   ${linked} ON CONFLICT(id) DO NOTHING`,title,dueDate,actor.id,url),
+ ]
+}
 /** Internal alternate authority door. Its callback must authorize the actual
  * actor and return transaction fences; all native domain checks stay here. */
 export async function approveWithAuthorization(db:D1Database,actor:Actor,proposalId:string,authorize:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>){
