@@ -22,6 +22,7 @@ const stores:readonly (readonly [key:string,table:string,filter:string,extra?:st
  ['calculatedFields','buoy_customer_results','person_id=?'],['fieldHistory','buoy_customer_history','person_id=?'],
  ['businessReviewHolds','buoy_review_hold_dependencies','person_id=?'],
  ['businessReviews','buoy_reviews','id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
+ ['customerMeetings','buoy_meetings','contact_id=?'],
  ['reviewMeetings','buoy_review_meetings','review_id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['surveyResponses','buoy_survey_responses','person_id=?'],
  ['npsInvitations','buoy_nps_invitations','person_id=?',`'recipient',(SELECT json_extract(k.message,'$.to[0]') FROM buoy_nps_reply_keys k WHERE k.invitation_id=t.id)`],

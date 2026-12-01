@@ -1,6 +1,7 @@
 import {state} from '../accounts'
 import {guard,insist,now,stmt,text,type Actor} from '../core'
 import {HANDLER,ISSUE_FOLLOW_UP_TITLE} from '../tasks'
+import {meetingsToday,supportsScopedMeetings,type HomeMeeting} from '../meetings'
 import {localTime,taskTiming} from '../settings'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 import {projectState,type ProjectedAccount} from './projection'
@@ -12,7 +13,7 @@ export interface ScopedWorkspaceHome {
  tasks:{id:string;accountId:string;accountName:string;dueDate:string;priority:string;type:string;title:string}[];
  alerts:{id:string;accountId:string;accountName:string;createdAt:string;title:string;departureId?:string}[];
  renewals:{accountId:string;name:string;renewalDate:string;opportunities:{id:string}[]}[];
- meetings:{status:'unavailable';reason:string};interpretation:string
+ meetings:{status:'available';timeZone:string;records:HomeMeeting[]}|{status:'unavailable';reason:string};interpretation:string
 }
 type Person={id:string;displayName:string;version:number}
 type Task={id:string;accountId:string;dueDate:string;priority:string;type:string;handlerId:string;issueFollowUp:number}
@@ -62,6 +63,10 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
  const people=(rows[4].results as unknown as {id:string;displayName:string}[]).filter(candidate=>candidate.id===actor.id||candidate.id===targetId||(inspectOthers&&image.value.accounts.some(account=>account.ownerId===candidate.id&&visible.has(account.id)))).map(safePerson)
  const accountName=(accountId:string)=>book.find(account=>account.id===accountId)!.name
  const opportunities=rows[7].results as unknown as Renewal[]
+ const meetings:ScopedWorkspaceHome['meetings']=supportsScopedMeetings(access)?{
+  status:'available',timeZone:timing.timeZone??'UTC',
+  records:await meetingsToday(db,actor,targetId,on,timing.timeZone,{role:access,image,bookIds}),
+ }:{status:'unavailable',reason:'Native customer meetings are outside your profile’s access. Calendar sync is unavailable.'}
  return {person:safePerson(person),people,on,readOnly:true,book,
   tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:task.issueFollowUp?ISSUE_FOLLOW_UP_TITLE:'Task due today'})),
   alerts:(rows[6].results as unknown as Alert[]).map(({departureId,...alert})=>({
@@ -69,7 +74,7 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
    ...(departureId&&targetId===actor.id?{title:'Champion departure confirmed',departureId}:{title:'Account alert'}),
   })),
   renewals:book.filter(account=>account.renewalDate>=on&&account.renewalDate<=end).map(account=>({accountId:account.id,name:account.name,renewalDate:account.renewalDate,opportunities:opportunities.filter(row=>row.accountId===account.id&&row.renewalDate===account.renewalDate).map(row=>({id:row.id}))})),
-  meetings:{status:'unavailable',reason:'Calendar capture is not connected; meeting information is unavailable.'},
+  meetings,
   interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Custom task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
  }
 }

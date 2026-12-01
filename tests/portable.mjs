@@ -149,11 +149,17 @@ try{
  const heldPerson=await call('/customer-people','POST',{kind:'contact',name:'synthetic-buoy-374',accountIds:['synthetic-buoy-375'],source:'Verified retention request'})
  const heldCurrent=async()=>(await call('/customer-people')).records.find(p=>p.id===heldPerson.id)
  await call('/customer-people/'+heldPerson.id+'/privacy/hold','POST',{revision:(await heldCurrent()).revision,confirmation:'synthetic-buoy-374',operation:'set',reason:'legal-obligation'})
+ const meetingPath='/accounts/synthetic-buoy-375/meetings'
+ const meetingInput={contactId:heldPerson.id,title:'Portable customer check-in',startsAt:new Date(configurationClock-86400000).toISOString().slice(0,16)+'Z',status:'logged',notes:'Reviewed the original plan and next steps.',operationKey:'portable-meeting'}
+ const {id:meetingId}=await call(meetingPath,'POST',meetingInput)
+ const meetingBefore=(await call(meetingPath+'?meeting='+meetingId)).selected
  for(const portable_seats of [4,8])await call('/customer-people/'+heldPerson.id+'/fields','PUT',{revision:(await heldCurrent()).revision,values:{portable_seats},source:'Held customer revision'})
  const heldBody={revision:(await heldCurrent()).revision,confirmation:'synthetic-buoy-374',request:{verificationMethod:'verified-offline',receivedDate:new Date().toISOString().slice(0,10),requesterReference:randomUUID()}}
  const heldExport=await call('/customer-people/'+heldPerson.id+'/privacy/export','POST',heldBody)
  let heldVersionsBefore=heldExport.records.heldVersions
  assert.ok(heldVersionsBefore.some(v=>v.record_kind==='buoy_customer_values'&&JSON.parse(JSON.parse(v.document).document).portable_seats===4),'The intermediate held version is exported before backup')
+ assert.deepEqual(heldExport.records.customerMeetings.map(row=>row.id),[meetingId])
+ assert.ok(heldVersionsBefore.some(v=>v.record_kind==='buoy_meetings'&&JSON.parse(v.document).notes===meetingInput.notes),'The meeting recorded during the hold is captured')
 
  let privacyRequestsBefore=await call('/privacy/requests');
  let privacyReceiptsBefore=await call('/privacy/receipts');
@@ -385,6 +391,12 @@ try{
   ['buoy_playbook_runs','id',departure.runId],
  ].map(([table,key,value])=>({table,key,value,row:archiveRows.find(item=>item.table===table&&item.row[key]===value)?.row}))
  assert.ok(departureRows.every(record=>record.row),'The archive keeps the departure, inbox receipt, dismissal and run')
+ const archivedMeeting=archiveRows.find(item=>item.table==='buoy_meetings'&&item.row.id===meetingId)?.row
+ assert.deepEqual(archivedMeeting,{
+  id:meetingId,account_id:meetingBefore.accountId,contact_id:heldPerson.id,title:meetingInput.title,
+  starts_at:meetingBefore.startsAt,status:meetingInput.status,notes:meetingInput.notes,operation_key:meetingInput.operationKey,
+  request_hash:createHash('sha256').update(JSON.stringify([heldPerson.id,meetingInput.title,meetingBefore.startsAt,meetingInput.status,meetingInput.notes])).digest('hex'),
+ })
  assertConfigurationArchive(archiveRows,configurationHistory)
  assert.ok(!archiveRows.some(item=>['buoy_configuration_drafts','buoy_configuration_accounts'].includes(item.table)),'Unpublished drafts and approval authority never enter an archive')
  assert.ok(archiveRows.some(item=>item.table==='buoy_configuration_signals'&&JSON.parse(item.row.document).name==='Portable approved configuration'),'Approved deterministic definitions are retained')
@@ -486,6 +498,8 @@ try{
  assert.deepEqual(after.accounts.find(a=>a.id===accountId).support,before.accounts.find(a=>a.id===accountId).support,'The current snapshot keeps its active defect IDs on restore')
  assert.deepEqual(await call(draftPath),draftsBefore,'The pinned template, contact and pending draft review survive archive restore')
  assert.equal((await running.request('/api/buoy'+draftPath,{cookie:originalDraftSession})).status,401,'The archived draft grants no authority to the source session')
+ assert.deepEqual((await call(meetingPath+'?meeting='+meetingId)).selected,meetingBefore,'Meeting data returns unchanged after restore')
+ assert.deepEqual(await call(meetingPath,'POST',meetingInput),{id:meetingId,replayed:true},'Restored operation key and request hash still deduplicate the original write')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');

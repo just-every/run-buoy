@@ -1,4 +1,6 @@
-import {authority,insist,stmt,type Actor} from './core'
+import {insist,stmt,type Actor} from './core'
+import {meetingReadScope} from './meetings'
+import {roleAccess,roleFence} from './roles/access'
 import {ATTRIBUTED,MAPPED_JOIN} from './usage/mappings'
 export function activityParts(mode:'account'|'search'){
  const filter=(account:string)=>mode==='account'?' AND '+account+'=?':''
@@ -36,10 +38,13 @@ export function activityParts(mode:'account'|'search'){
 export async function accountActivity(db:D1Database,actor:Actor,accountId:string,query:URLSearchParams){
  insist(actor.kind==='person','Record activity requires a staff session.',403)
  insist([...query.keys()].every(key=>['cursor','limit','kind','personId','source','entry'].includes(key)),'Unsupported activity filter.')
- const exists=await stmt(db,'SELECT id FROM buoy_accounts WHERE id=?',accountId).first();insist(exists,'Account not found.',404)
  const limit=Number(query.get('limit')??50);insist(Number.isInteger(limit)&&limit>=1&&limit<=200,'Activity page size must be 1–200.')
- const parts=activityParts('account')
- const onboarding=['owner','admin'].includes(actor.role)
+ const role=await roleAccess(db,actor),meeting=await meetingReadScope(db,actor,accountId,role)
+ insist(!role.restricted||(meeting&&query.get('kind')==='meeting'),'Meeting activity is outside your current scope.',403)
+ const parts=role.restricted?[]:activityParts('account')
+ if(meeting)parts.push(`SELECT 'meeting:'||id,'meeting',starts_at,contact_id,title,'Logged customer meeting',
+  '?meeting='||id||'#meeting-brief','native',account_id FROM buoy_meetings WHERE status='logged' AND account_id=?`)
+ const onboarding=!role.restricted&&['owner','admin'].includes(actor.role)
  if(onboarding)parts.push(`SELECT 'onboarding:'||p.id||':'||json_extract(t.value,'$.id'),'onboarding-task-completed',
   json_extract(t.value,'$.completedAt'),NULL,json_extract(t.value,'$.title'),json_extract(p.document,'$.name'),
   '#onboarding',CASE WHEN json_extract(t.value,'$.side')='customer' THEN 'customer-portal' ELSE 'native' END,p.account_id
@@ -55,12 +60,15 @@ export async function accountActivity(db:D1Database,actor:Actor,accountId:string
  // reads in the same batch transaction; limit+1 from every shard is sufficient
  // to merge an exact global page, including its next-page indicator.
  const groups:string[][]=[];for(let i=0;i<parts.length;i+=3)groups.push(parts.slice(i,i+3))
- const sourceQuery=stmt(db,"SELECT DISTINCT 'usage:'||s.id AS id,s.name FROM buoy_usage_sources s JOIN buoy_usage_mappings m ON m.source_id=s.id JOIN buoy_customer_memberships c ON c.person_id=m.person_id AND c.account_id=m.account_id WHERE m.account_id=? ORDER BY s.name,s.id",accountId)
- const results=await db.batch([authority(db,actor),...groups.map(group=>stmt(db,`WITH activity(id,kind,occurredAt,personId,title,reference,fragment,source,accountId) AS(${group.join(' UNION ALL ')}) SELECT * FROM activity ${clauses.length?'WHERE '+clauses.join(' AND '):''} ORDER BY occurredAt DESC,id DESC LIMIT ?`,...group.map(()=>accountId),...params,limit+1)),sourceQuery,stmt(db,'DELETE FROM buoy_assertions')])
- const rows=results.slice(1,-2).flatMap(result=>result.results) as {accountId:string;id:string;kind:string;occurredAt:string;personId:string|null;title:string;reference:string;fragment:string;source:string}[]
+ const sourceQuery=role.restricted?[]:[stmt(db,"SELECT DISTINCT 'usage:'||s.id AS id,s.name FROM buoy_usage_sources s JOIN buoy_usage_mappings m ON m.source_id=s.id JOIN buoy_customer_memberships c ON c.person_id=m.person_id AND c.account_id=m.account_id WHERE m.account_id=? ORDER BY s.name,s.id",accountId)]
+ const fences=meeting?.fences??[roleFence(db,actor,role)]
+ const results=await db.batch([...fences,...groups.map(group=>stmt(db,`WITH activity(id,kind,occurredAt,personId,title,reference,fragment,source,accountId) AS(${group.join(' UNION ALL ')}) SELECT * FROM activity ${clauses.length?'WHERE '+clauses.join(' AND '):''} ORDER BY occurredAt DESC,id DESC LIMIT ?`,...group.map(()=>accountId),...params,limit+1)),...sourceQuery,stmt(db,'DELETE FROM buoy_assertions')])
+ const rows=results.slice(fences.length,fences.length+groups.length).flatMap(result=>result.results) as {accountId:string;id:string;kind:string;occurredAt:string;personId:string|null;title:string;reference:string;fragment:string;source:string}[]
  const compare=(a:string,b:string)=>a===b?0:a>b?1:-1;rows.sort((a,b)=>compare(b.occurredAt,a.occurredAt)||compare(b.id,a.id))
  const records=rows.slice(0,limit).map(({fragment,accountId:_accountId,...r})=>({...r,href:fragment.startsWith('/app/')?fragment:r.kind==='field-change'?'/app/fields?account='+encodeURIComponent(accountId)+'#field-history':fragment.startsWith('renewal:')?'/app/renewals?renewal='+encodeURIComponent(fragment.slice(8))+'#renewal-history':'/app/accounts/'+encodeURIComponent(accountId)+fragment})),last=records.at(-1)
- const sources=[{id:'native',name:'Native actions'},{id:'customer-portal',name:'Customer portal'},{id:'manual',name:'Manual observations and fields'},{id:'received-survey',name:'Received customer surveys'},{id:'person-confirmed-contract',name:'Confirmed recurring contracts'},...results.at(-2)!.results as {id:string;name:string}[]],kinds=Object.entries({'custom-object-created':'Custom object created','custom-object-updated':'Custom object updated','customer-risk-confirmation':'Customer confirmed feature recovery','success-plan':'Success plan updated','business-review':'Business review prepared','review-meeting':'Business review meeting','playbook-step':'Playbook run step','playbook-prepared':'Playbook prepared','renewal-prepared':'Renewal prepared','playbook-approved':'Playbook approved','renewal-approved':'Renewal approved','task-created':'Task created','task-completed':'Task completed','issue-released':'Product fix shipped','renewal-outcome':'Renewal outcome',sentiment:'CSM sentiment','survey-response':'Survey response','recurring-contract':'Recurring contract','field-change':'Custom field change','organization-change':'Organization and stakeholders','person-license':'Customer license','usage-event':'Product usage','account.created':'Account created','account.updated':'Account sources refreshed','account.reassigned':'CSM reassigned','health.scorecard-assigned':'Scorecard assigned','renewal-source':'Renewal sources refreshed','renewal-pipeline':'Renewal pipeline change','renewal-field':'Renewal field change'}).map(([id,name])=>({id,name}))
+ const native={id:'native',name:'Native actions'},meetingKind={id:'meeting',name:'Customer meeting'}
+ const sources=role.restricted?[native]:[native,{id:'customer-portal',name:'Customer portal'},{id:'manual',name:'Manual observations and fields'},{id:'received-survey',name:'Received customer surveys'},{id:'person-confirmed-contract',name:'Confirmed recurring contracts'},...results.at(-2)!.results as {id:string;name:string}[]],kinds=role.restricted?[meetingKind]:Object.entries({'custom-object-created':'Custom object created','custom-object-updated':'Custom object updated','customer-risk-confirmation':'Customer confirmed feature recovery','success-plan':'Success plan updated','business-review':'Business review prepared','review-meeting':'Business review meeting','playbook-step':'Playbook run step','playbook-prepared':'Playbook prepared','renewal-prepared':'Renewal prepared','playbook-approved':'Playbook approved','renewal-approved':'Renewal approved','task-created':'Task created','task-completed':'Task completed','issue-released':'Product fix shipped','renewal-outcome':'Renewal outcome',sentiment:'CSM sentiment','survey-response':'Survey response','recurring-contract':'Recurring contract','field-change':'Custom field change','organization-change':'Organization and stakeholders','person-license':'Customer license','usage-event':'Product usage','account.created':'Account created','account.updated':'Account sources refreshed','account.reassigned':'CSM reassigned','health.scorecard-assigned':'Scorecard assigned','renewal-source':'Renewal sources refreshed','renewal-pipeline':'Renewal pipeline change','renewal-field':'Renewal field change'}).map(([id,name])=>({id,name}))
+ if(meeting&&!role.restricted)kinds.unshift(meetingKind)
  if(onboarding)kinds.push({id:'onboarding-task-completed',name:'Onboarding task completed'})
  return {accountId,records,filters:{sources,kinds},nextCursor:rows.length>limit&&last?btoa(JSON.stringify([last.occurredAt,last.id])):null,interpretation:'Current native record activity, newest observation/action first, with links to the native source section. Connected email, calendar, CRM and support timelines remain ACCOUNT-002 work.'}
 }

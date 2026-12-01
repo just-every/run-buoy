@@ -29,6 +29,7 @@ import {linkedIssues,linkIssue,releaseIssue} from './issues'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
+import {meetingsApi,supportsScopedMeetings} from './meetings'
 import {renewalsApi,generateRenewals} from './renewals'
 import {expansionsApi} from './expansions'
 import {refreshRenewalFields} from './renewals/fields'
@@ -106,6 +107,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  // These routes enforce account and configuration authority in their own handlers.
  if(c.req.path==='/api/buoy/custom-objects'||/^\/api\/buoy\/accounts\/[^/]+\/custom-objects(?:\/[^/]+)?$/.test(c.req.path))return next()
  const profile=await roleAccess(c.env.DB,actor)
+ if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
  if(profile.restricted){
   if((c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/issues$/.test(c.req.path))||
    (c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/issues(?:\/[^/]+\/release)?$/.test(c.req.path)))return next()
@@ -118,6 +120,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/expansions')||(c.req.method==='PUT'&&/^\/api\/buoy\/expansions\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/plans\/[^/]+\/onboarding-approval$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/notifications'||c.req.method==='POST'&&/^\/api\/buoy\/notifications\/[^/]+\/read$/.test(c.req.path))return next()
+  if(c.req.method==='GET'&&supportsScopedMeetings(profile)&&c.req.query('kind')==='meeting'&&/^\/api\/buoy\/accounts\/[^/]+\/activity$/.test(c.req.path))return next()
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -178,6 +181,7 @@ buoyApi.route('/',forecastApi)
 buoyApi.route('/',renewalsApi)
 buoyApi.route('/',expansionsApi)
 buoyApi.route('/',workspaceApi)
+buoyApi.route('/',meetingsApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)
 buoyApi.route('/',usageAdmin)

@@ -25,7 +25,8 @@ export async function roleWorkspaceJourney(){
   await app.scheduled('0 * * * *',Date.parse(on+'T12:00:00Z'))
   await assign(csm,'csm');await assign(manager,'cs-manager');await assign(finance,'finance');await assign(peer,'csm')
   const mine=await home(csm),managed=await home(manager,csm),executive=await home(finance,csm)
-  assert.deepEqual(mine.book.map(row=>row.id),[a,b]);assert.deepEqual(mine.tasks.map(row=>row.id),[due.id]);assert.equal(mine.alerts.length,2);assert.equal(mine.renewals.length,2);assert.equal(mine.renewals.find(row=>row.accountId===a).opportunities.length,1);assert.equal(mine.meetings.status,'unavailable')
+  assert.deepEqual(mine.book.map(row=>row.id),[a,b]);assert.deepEqual(mine.tasks.map(row=>row.id),[due.id]);assert.equal(mine.alerts.length,2);assert.equal(mine.renewals.length,2);assert.equal(mine.renewals.find(row=>row.accountId===a).opportunities.length,1)
+  assert.deepEqual(mine.meetings,{status:'available',timeZone:'UTC',records:[]});assert.deepEqual(managed.meetings,mine.meetings);assert.equal(executive.meetings.status,'unavailable')
   for(const field of ['book','tasks','alerts','renewals']){assert.deepEqual(managed[field],mine[field],'A manager sees the target’s same scoped '+field);assert.deepEqual(executive[field],mine[field],'A finance reader sees the target’s same scoped '+field)}
   assert.equal(executive.readOnly,true)
   for(const reader of [csm,peer])assert.equal((await request('/workspace/home?person='+manager.id,'GET',undefined,{cookie:reader.cookie})).status,403,'A CSM cannot inspect another home')

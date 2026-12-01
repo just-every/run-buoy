@@ -22,7 +22,7 @@ export async function workspaceJourney(){
   await app.scheduled()
   const homeA=await api('/workspace/home','GET',undefined,{cookie:people.a.cookie}),managed=await api('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.manager.cookie}),homeB=await api('/workspace/home','GET',undefined,{cookie:people.b.cookie})
   for(const key of ['book','tasks','alerts','renewals'])assert.deepEqual(managed[key],homeA[key],'Manager sees the same '+key)
-  assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.equal(homeA.meetings.status,'unavailable');assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
+  assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.deepEqual(homeA.meetings.records,[]);assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
   assert.equal((await request('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/home?person='+people.b.id,'GET',undefined,{cookie:people.manager.cookie})).status,403)
   const category=['Ship, "North"','=1+1','＋1+1']
@@ -113,6 +113,6 @@ export async function workspaceJourney(){
   const agent=await api('/agent-tokens','POST',{label:'Workspace authority probe'});assert.equal((await request('/workspace','GET',undefined,{cookie:undefined,token:agent.token})).status,403)
   assert.equal((await request(exportPath,'GET',undefined,{token:agent.token})).status,403,'A bearer grant cannot use the owner session to download')
   await api('/agent-tokens/'+agent.id,'DELETE')
-  console.log('ACCOUNT-003 live account/user filters, columns and sorting, private/shared definitions, target CSM/manager home, reviewed atomic/replayed assignment/enrollment/segment operations and scoped privacy custody passed; calendar meetings remain unavailable.')
+  console.log('ACCOUNT-003 live account/user filters, columns and sorting, private/shared definitions, target CSM/manager home, reviewed atomic/replayed assignment/enrollment/segment operations and scoped privacy custody passed; calendar sync remains unavailable.')
  }finally{await app.close()}
 }

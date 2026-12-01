@@ -16,7 +16,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 8 | The agent checks support, usage, engineering issues, billing and email before calling a problem fixed. | `AGENT-001` partial; `PRODUCT-001` partial; `ACCOUNT-002` partial | partial |
 | 9 | A remedy has three owners, overdue steps are chased and the risk closes on customer data and words. | `AGENT-001` partial; `PLAY-002` done | partial |
 | 10 | A released fix creates tell-your-customer tasks for the linked CSMs. | `PRODUCT-001` partial | partial |
-| 11 | Champion-change playbooks find existing contacts, book introductions and capture meeting commitments. | `PLAY-001` partial; `MEET-001` missing; `MEET-002` missing; `AI-002` done | partial |
+| 11 | Champion-change playbooks find existing contacts, book introductions and capture meeting commitments. | `PLAY-001` partial; `MEET-001` partial; `MEET-002` missing; `AI-002` done | partial |
 | 12 | In-app onboarding walkthroughs target identified users and record completion. | `INAPP-001` done; `JOURNEY-001` partial | partial |
 | 13 | Onboarding projects track customer and internal tasks, dependencies and go-live risk. | `ONBOARD-001` partial; `PORTAL-001` partial | partial |
 | 14 | Plain-English portfolio questions return accounts, citations and missing evidence, then draft introductions. | `AI-001` done; `AI-005` done; `EMAIL-001` missing | partial |

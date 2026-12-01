@@ -16,6 +16,8 @@ import {scopedReportsPage} from './scoped-reports'
 import type {ScopedRetentionReport} from '../roles/reports'
 import type {ScopedWorkspaceHome} from '../roles/workspace'
 import {scopedWorkspacePage} from './scoped-workspace'
+import {scopedMeetingPanels,type MeetingPage} from './meetings'
+import type {accountActivity} from '../activity'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
 import {date,escape,pathId,section} from './html'
@@ -116,6 +118,19 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The custom object record could not be saved.'}
  }
+ const action=accountForm?.get('action'),meetingAction=action==='meeting-create'||action==='meeting-log'
+ if(meetingAction&&accountForm){
+  try{
+   fields=Object.fromEntries([...accountForm].map(([key,value])=>[key,typeof value==='string'?value:'']))
+   const result=await mutate(api,request,path,fields,accountId)
+   if(result.redirect){
+    const target=new URL(result.redirect,request.url)
+    if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
+    if(result.message)target.searchParams.set('success',result.message)
+    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
+   }
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The meeting could not be saved.'}
+ }
  if(selected&&['plan-save','onboarding-approve'].includes(String(accountForm?.get('action')))){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
@@ -142,7 +157,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:'/app/approvals?recorded=1#scoped-renewal-approvals','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The renewal outcome could not be approved.'}
  }
- if(request.method==='POST'&&selected?.canEdit&&!customRecordPost){
+ if(request.method==='POST'&&selected?.canEdit&&!customRecordPost&&!meetingAction){
   try{
    if(request.headers.get('origin')!==url.origin)throw new ApiError('Submit this form from this installation.',403)
    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
@@ -166,7 +181,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Renewal reviews'
   try{body=scopedRenewalApprovalPage(await apiCall<ScopedRenewalApprovals>(api,request,'/api/buoy/renewals/approvals'),fields)}
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Review unavailable','<p>Your current profile cannot review renewal decisions.</p>')}
- }else if(request.method==='POST'&&selected&&(selected.canEdit||customRecordPost)){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
+ }else if(request.method==='POST'&&selected&&(selected.canEdit||customRecordPost||meetingAction)){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
   status=403;body=section('Action unavailable','<p>This action is not available to your assigned profile.</p>')
  }else if(path==='/app/revenue'){
   title='Retention'
@@ -225,11 +240,25 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    body+=section('Custom objects unavailable','<p>Reload the account to read its custom objects.</p>')
   }
  }
+ if(selected&&(['GET','HEAD'].includes(request.method)||meetingAction)){
+  const meetingId=url.searchParams.get('meeting'),base='/api/buoy/accounts/'+encodeURIComponent(accountId)
+  try{
+   const meetings=await apiCall<MeetingPage>(api,request,base+'/meetings'+(meetingId?'?meeting='+encodeURIComponent(meetingId):''))
+   const query=new URLSearchParams({kind:'meeting'}),cursor=url.searchParams.get('activityCursor')
+   if(cursor)query.set('cursor',cursor)
+   const activity=await apiCall<Awaited<ReturnType<typeof accountActivity>>>(api,request,base+'/activity?'+query)
+   body+=scopedMeetingPanels(meetings,activity,selected,fields)
+  }catch(caught){
+   if(!(caught instanceof ApiError))throw caught
+   if(meetingId||caught.status!==403){status=caught.status;body+=section('Meeting unavailable','<p>'+escape(caught.message)+'</p>','meeting-brief')}
+  }
+ }
  const saved=url.searchParams.get('saved')
  const issueSuccess=url.searchParams.get('success')
  const success=path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':
   selected&&saved?.startsWith(path+'|custom-object-save-')?'Custom object record saved.':
-  selected&&(issueSuccess==='Issue linked.'||issueSuccess==='Release recorded.')?issueSuccess:undefined
+  selected&&(issueSuccess==='Issue linked.'||issueSuccess==='Release recorded.')?issueSuccess:
+  selected&&status===200&&(issueSuccess==='Meeting scheduled.'||issueSuccess==='Meeting logged.')?issueSuccess:undefined
  const response=await shell({title,body,state,style:selected?linkedIssuesStyle:undefined,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,playbookCopy,backToAccounts:path.startsWith('/app/accounts/')})
  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
 }
