@@ -10,11 +10,78 @@ import { button, date, day, details, disclosure, escape, field, form, hidden, mo
 import { runway } from './runway';
 import { canManage, personName, type Account, type Fields, type State, type Task } from './types';
 import type { View } from './work';
+import { RISK_TEAMS, type riskChecklist } from '../risk-evidence';
+
+type RiskChecklist = Awaited<ReturnType<typeof riskChecklist>>;
+
+export function riskPanel(account: {health: {status: string}}, checklist: RiskChecklist, values: Fields | undefined, base: string) {
+  const showSetup = checklist.canApprove && account.health.status === 'at-risk' && checklist.risks.every(risk => risk.closedAt);
+  if (!showSetup && !checklist.risks.length) return '';
+  const path = base + '#risk-checklist';
+  const support = (entry: NonNullable<Account['support']>) =>
+    `${escape(entry.reference)} · ${date(entry.observedAt)} · ${entry.openTickets} open and ${entry.urgentTickets} urgent tickets reported`;
+  const cards = checklist.risks.map(risk => {
+    const status = risk.closedAt ? 'Resolved' : 'Unresolved';
+    const progress = risk.closedAt ? `Resolved on ${date(risk.closedAt)}`
+      : !risk.approvedAt ? (risk.needsReview ? 'Account evidence changed. Review the current evidence before approving.' : 'Awaiting CSM approval')
+      : risk.tasks.length !== RISK_TEAMS.length || risk.tasks.some(task => !task.completedAt) ? 'Awaiting remedy task completion'
+      : (risk.usage?.count ?? 0) < risk.target ? 'Awaiting fresh feature usage'
+      : 'Awaiting customer confirmation';
+    const usage = risk.usage
+      ? `Latest observed ${date(risk.usage.observedAt)} · ${escape(risk.usage.sourceSystem)} · ${escape(risk.usage.sourceReference)}`
+      : `No qualifying observations recorded in this window. Source reference ${escape(risk.sourceReference)}.`;
+    const tasks = risk.tasks.map((task, index) => {
+      const status = task.completedAt ? 'Completed' : !task.taskId ? 'Proposed' : task.dueDate < checklist.taskDay ? 'Overdue' : 'Open';
+      const draft = values?.action === 'risk-complete' && values.id === task.taskId ? values : undefined;
+      const complete = task.taskId && !task.completedAt && task.canComplete ? disclosure('Record completion', task.title,
+        form('risk-complete-' + task.taskId, path, hidden('action', 'risk-complete') + hidden('id', task.taskId)
+          + textarea('outcome', 'Outcome reason', valueOf(draft, 'outcome')) + textarea('evidence', 'Completion evidence', valueOf(draft, 'evidence'))
+          + button('Record completion')), 'complete-remedy-' + task.taskId, !!draft) : '';
+      return `<li><strong>${RISK_TEAMS[index]}</strong> · ${escape(task.title)} · ${escape(task.ownerName ?? 'A former team member')} · Due ${date(task.dueDate)} · ${status}${complete}</li>`;
+    }).join('');
+    const confirmation = risk.confirmation
+      ? `<p>Customer confirmed on ${date(risk.confirmation.recordedAt)} through ${escape(risk.planName)}.</p><blockquote>${escape(risk.confirmation.statement)}</blockquote>`
+      : risk.closedAt ? '<p>The customer confirmation record is unavailable.</p>'
+      : `<p>The installation owner can request customer confirmation by selecting this risk in <a href="#success-plan-${escape(risk.planId)}">${escape(risk.planName)}</a>’s sharing settings after approval.</p>`;
+    const approve = !risk.approvedAt && checklist.canApprove
+      ? form('risk-approve', path, hidden('action', 'risk-approve') + hidden('id', risk.id) + hidden('revision', checklist.revision)
+        + (risk.needsReview ? hidden('reviewChangedEvidence', 'yes') : '')
+        + button(risk.needsReview ? 'Approve remedy using current evidence' : 'Approve and assign remedy'))
+        + form('risk-discard', path, hidden('action', 'risk-discard') + hidden('id', risk.id) + button('Discard unapproved checklist', true))
+      : '';
+    return `<article class="record"><h3>${escape(risk.eventName)} · ${status}</h3><p>${progress}</p><dl><dt>Support at opening</dt><dd>${support(risk.support)}</dd>`
+      + (!risk.closedAt ? `<dt>Current support snapshot</dt><dd>${checklist.support ? support(checklist.support) : 'No current support snapshot recorded.'}</dd>` : '')
+      + `<dt>Feature usage from ${escape(risk.sourceName)}</dt><dd>${risk.usage?.count ?? 0} of ${risk.target} fresh observations since ${risk.approvedAt ? 'approval' : 'opening'}. ${usage}</dd></dl>`
+      + `<h4>Remedy</h4><ul>${tasks}</ul>${approve}${confirmation}</article>`;
+  }).join('');
+  let setup = '';
+  if (showSetup) {
+    if (!checklist.support || !checklist.sources.length || !checklist.plans.length || checklist.owners.length < RISK_TEAMS.length) {
+      setup = '<p>To open a risk, record support evidence, configure a usage source, create a success plan with an account contact, and make sure three staff members are available.</p>';
+    } else {
+      const draft = values?.action === 'risk-open' ? values : undefined;
+      const v = (key: string, fallback = '') => valueOf(draft, key, fallback);
+      const choice = (key: string, label: string, options: {id:string;name:string}[]) =>
+        `<label>${label}<select name="${key}" required><option value="">Choose one</option>${options.map(option =>
+          `<option value="${escape(option.id)}"${v(key) === option.id ? ' selected' : ''}>${escape(option.name)}</option>`).join('')}</select></label>`;
+      const remedy = RISK_TEAMS.map((team, i) => `<fieldset><legend>${team}</legend>`
+        + field(`riskTitle${i}`, `${team} task`, v(`riskTitle${i}`), 'text', true, 'maxlength="500"')
+        + choice(`riskOwner${i}`, `${team} owner`, checklist.owners)
+        + field(`riskDue${i}`, `${team} due date`, v(`riskDue${i}`), 'date') + '</fieldset>').join('');
+      setup = disclosure('Open a risk checklist', 'Use the event that records successful use of the affected feature.', form('risk-open', path,
+        hidden('action', 'risk-open') + choice('sourceId', 'Usage source', checklist.sources)
+        + field('eventName', 'Exact recovery event name', v('eventName'), 'text', true, 'maxlength="200"')
+        + field('target', 'Minimum fresh observations after approval', v('target', '1'), 'number', true, 'min="1" max="10000" step="1"')
+        + choice('planId', 'Success plan for customer confirmation', checklist.plans) + remedy + button('Open risk checklist')), 'open-risk', !!draft);
+    }
+  }
+  return section('Verified risk checklist', cards + setup, 'risk-checklist');
+}
 
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const select = (name: string, label: string, options: string[], chosen: string, prompt: string) => `<label>${escape(label)}<select name="${name}" required><option value="">${escape(prompt)}</option>${options.map(option => `<option value="${option}"${chosen === option ? ' selected' : ''}>${capital(option)}</option>`).join('')}</select></label>`;
 
-export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[]): View {
+export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string, issues: LinkedIssue[], risks: RiskChecklist): View {
   const base = `/app/accounts/${pathId(account.id)}`;
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
   const mine = (action: string) => values?.action === action;
@@ -36,7 +103,8 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const health = section('Health', `<p>${escape(account.health.interpretation)}</p><p>${pill(account.health.status)}</p><ul class="reasons">${account.health.reasons.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul>${judgment}${account.health.communication&&canManage(state)?`<h3>Communication sentiment</h3><p>${account.health.communication.score} of 100 · ${escape(account.health.communication.band)}</p><ul>${account.health.communication.citations.map(c=>`<li><a href="${escape(c.citation)}">Source message</a></li>`).join('')}</ul>`:''}${account.health.scorecard?scorecardBreakdown(account.health.scorecard):''}<p><a href="/app#health-scorecard">Weighted health configuration and history</a></p>`, 'health');
 
   const accountProposals = state.proposals.filter(p => p.accountId === account.id);
-  const proposals = accountProposals.filter(proposal => !proposal.payload.issueId);
+  const proposals = accountProposals.filter(proposal => !proposal.payload.issueId && !proposal.payload.riskId);
+  const riskProposalIds = new Set(state.proposals.filter(p => p.accountId === account.id && p.payload.riskId).map(p => p.id));
   const proposalList = proposals.length ? proposals.map(proposal => {
     const stale = proposal.status === 'prepared' && proposal.accountRevision !== account.revision;
     const action = proposal.approvedAt ? `<p>Approved by ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
@@ -49,6 +117,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   // PLAY-002: owner, today's handler (the cover while the owner is away), priority and type; completion records an outcome reason and evidence.
   const handling = (task: Task) => task.handlerId && task.handlerId !== task.ownerId ? ` · Covered today by ${escape(personName(state, task.handlerId))}` : '';
   const completion = (task: Task) => task.completedAt ? `<p>Outcome: ${escape(task.outcome ?? 'Not recorded (completed before outcomes were recorded)')}</p><p>Completion evidence: ${escape(task.evidence)}</p>`
+    : riskProposalIds.has(task.proposalId) ? '<p><a href="#risk-checklist">Record completion in the risk checklist</a></p>'
     : canManage(state) ? form(`complete-${task.id}`, base, hidden('action', 'complete') + hidden('id', task.id) + textarea('outcome', 'Outcome reason', mine('complete') && values?.id === task.id ? v('outcome') : '') + textarea('evidence', 'Completion evidence', mine('complete') && values?.id === task.id ? v('evidence') : '') + button('Record completion')) : '<p>An owner or administrator can record completion.</p>';
   const taskList = tasks.length ? tasks.map(task => {
     const issueId = accountProposals.find(proposal => proposal.id === task.proposalId)?.payload.issueId;
@@ -68,6 +137,6 @@ export function accountPage(state: State, account: Account, values: Fields | und
     state.operator.role === 'owner' ? disclosure('Delete account', 'Removes this account’s domain records.', `<p>Deleting this account removes its domain records. Export a backup first if they need to be retained.</p>${form('delete', base, hidden('action', 'delete') + field('confirmation', `Type ${account.name} to confirm deletion`, mine('delete') ? v('confirmation') : '', 'text', true, 'autocomplete="off"') + button('Delete account', true))}`, 'delete-account', mine('delete'), 'danger') : '',
   ].join('');
 
-  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
+  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
   return { head, body, style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
 }

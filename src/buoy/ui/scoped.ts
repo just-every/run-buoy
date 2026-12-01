@@ -1,5 +1,7 @@
 import {plansPanel,type PlansPage} from './plans'
 import type {State} from './types'
+import {riskPanel} from './account'
+import type {riskChecklist} from '../risk-evidence'
 import {retainedReviewsPage} from './scoped-plan-reviews'
 import {reportsPage,type ReportsPage,type ReportResult} from './reports'
 import {forecastPage,type ForecastPage} from './forecast'
@@ -63,6 +65,11 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
     if(result.message)target.searchParams.set('success',result.message)
     return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
    }
+   if(['risk-open','risk-approve','risk-discard','risk-complete'].includes(fields.action)){
+    const result=await mutate(api,request,path,fields,accountId)
+    const target=new URL(result.redirect??path,url);if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
+    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
+   }
    if(fields.action!=='scoped-account-edit')throw new ApiError('This action is unavailable.',403)
    await apiCall(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId),'PATCH',{revision:fields.revision,name:fields.name,renewalDate:fields.renewalDate,noticeDays:fields.noticeDays?Number(fields.noticeDays):null,renewalEvidence:fields.renewalEvidence})
    return new Response(null,{status:303,headers:{location:path+'?saved='+encodeURIComponent(path+'|scoped-account-edit')+'#scoped-account','cache-control':'no-store'}})
@@ -94,6 +101,12 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   try{
    const issues=await apiCall<LinkedIssue[]>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/issues')
    body+=linkedIssuesPanel(path,issues,fields,selected.canEdit,undefined,true)
+  }catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
+ }
+ if(selected?.canEdit&&selected.commercialAccess==='full'){
+  try{
+   const risks=await apiCall<Awaited<ReturnType<typeof riskChecklist>>>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/risks')
+   body+=riskPanel(selected,risks,fields,path)
   }catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
  if(selected&&['GET','HEAD'].includes(request.method)){

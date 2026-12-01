@@ -537,9 +537,21 @@
     },
     {
       "binding": "DB",
+      "name": "0082_buoy_verified_risks.sql",
+      "sha256": "3135694eb4d1026496debbdaebddd31c7b2d889bde93bdd90c987777de0edc03",
+      "sql": "CREATE TABLE buoy_verified_risks (\n id TEXT PRIMARY KEY,\n account_id TEXT NOT NULL REFERENCES buoy_accounts(id) ON DELETE CASCADE,\n plan_id TEXT NOT NULL,\n plan_name TEXT NOT NULL,\n source_id TEXT NOT NULL,\n source_name TEXT NOT NULL,\n source_reference TEXT NOT NULL,\n event_name TEXT NOT NULL,\n recovery_target INTEGER NOT NULL CHECK(recovery_target BETWEEN 1 AND 10000),\n support TEXT NOT NULL CHECK(json_valid(support)),\n proposal_ids TEXT NOT NULL CHECK(json_valid(proposal_ids) AND json_array_length(proposal_ids)=3),\n opened_at TEXT NOT NULL,\n approved_at TEXT,\n closed_at TEXT,\n recovery TEXT CHECK(recovery IS NULL OR json_valid(recovery)),\n confirmation_id TEXT,\n CHECK((closed_at IS NULL AND recovery IS NULL AND confirmation_id IS NULL) OR\n       (closed_at IS NOT NULL AND approved_at IS NOT NULL AND recovery IS NOT NULL AND confirmation_id IS NOT NULL))\n);\nCREATE UNIQUE INDEX buoy_one_open_verified_risk ON buoy_verified_risks(account_id) WHERE closed_at IS NULL;\nCREATE INDEX buoy_verified_risks_history ON buoy_verified_risks(account_id,opened_at,id);\n\nCREATE INDEX buoy_risk_feature_usage ON buoy_usage_events(source_id,event,observed_at);\n\n-- A risk has one approval for all three tasks. Ordinary proposals retain their\n-- usual individual notice.\nDROP TRIGGER buoy_approval_notice;\nCREATE TRIGGER buoy_approval_notice AFTER INSERT ON buoy_proposals\nWHEN json_extract(NEW.payload,'$.riskId') IS NULL BEGIN\n INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)\n SELECT lower(hex(randomblob(16))),o.id,NEW.account_id,'approval','proposal:'||NEW.id,'Review '||NEW.kind||' proposal','A prepared proposal awaits owner or administrator approval.',NEW.prepared_at\n FROM oa_operators o WHERE o.status='active' AND o.role IN ('owner','admin');\nEND;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0083_buoy_onboarding_recipients.sql",
       "sha256": "2fcb7c266b3170bb607fda69d83df5cb3157827a99361047dd4760981069803f",
       "sql": "-- An onboarding invitation identifies the customer contact before sign-in.\n-- Keep the portal-only restriction if the contact is erased.\nALTER TABLE buoy_portal_recipients ADD COLUMN onboarding_person_id TEXT\n REFERENCES buoy_customer_people(id) ON DELETE SET NULL;\nCREATE INDEX buoy_portal_recipients_onboarding_person ON buoy_portal_recipients(onboarding_person_id)\n WHERE onboarding_person_id IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0083_buoy_portal_risk_scope.sql",
+      "sha256": "ced90255eb7a75a48ba7c1b09a88529fe349e2e73168d29c818c073099ba4741",
+      "sql": "-- Existing grants continue sharing only their reviewed plan and tasks.\nALTER TABLE buoy_portal_grants ADD COLUMN risk_ids TEXT NOT NULL DEFAULT '[]'\n CHECK(json_valid(risk_ids) AND json_type(risk_ids)='array');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

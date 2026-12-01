@@ -1323,8 +1323,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 **Acceptance.**
 1. Seed an account whose urgent ticket is marked solved but whose feature usage is still zero and whose engineering issue is open; the agent reports the problem as unresolved with citations, proposes a remedy with three owners, chases overdue steps, and marks it resolved only after usage recovers and the customer confirms; under the held company policy the CSM approves the standard remedy and each external message before it is sent.
 
-**Evidence.** `src/buoy/work.ts`; `tests/flows.test.mjs`
-**Gap.** Cross-source verification, multi-owner remedies and customer-confirmed outcomes are absent.
+**Evidence.** `src/buoy/work.ts`; `src/buoy/ui/account.ts`; `tests/risk-journey.mjs` (Worker journey in `tests/flows.test.mjs`)
+**Gap.** The account checklist cites support snapshots and reviewed feature usage, assigns a three-owner remedy after the CSM reviews the current account revision, and records one closure after staff complete the tasks, feature usage recovers, and the customer confirms through an explicitly shared plan. Engineering issue, billing and email verification, agent-driven follow-up and the MCP journey remain owed.
 
 #### AGENT-002 — Retention interventions measured against comparable accounts
 

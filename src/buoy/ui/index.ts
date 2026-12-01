@@ -43,6 +43,7 @@ import { segmentsPage, type SegmentsPage } from './segments';
 import type { Bindings } from '../../auth.server';
 import { auditPage, type AuditPage } from './audit';
 import { accountPage } from './account';
+import type { riskChecklist } from '../risk-evidence';
 import { ApiError, apiCall, mutate } from './actions';
 import { escape, section, button } from './html';
 import { backupsPage, importsPage, importsStyle } from './imports';
@@ -180,8 +181,9 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   } else if (path === '/app/backups') {
     title = 'Backups'; body = backupsPage(state.operator.role === 'owner');
   } else if (account) {
+    const risks = await apiCall<Awaited<ReturnType<typeof riskChecklist>>>(api, request, `/api/buoy/accounts/${encodeURIComponent(account.id)}/risks`);
     const issues=await apiCall<LinkedIssue[]>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/issues');
-    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today, issues));
+    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today, issues, risks));
     if(canManage(state)){
       const onboarding=await apiCall<OnboardingState>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/onboarding');
       body='<p><a href="#onboarding">Onboarding projects</a></p>'+body+onboardingPanel(onboarding,account.id,state.operator.role==='owner',fields);

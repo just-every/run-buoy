@@ -17,6 +17,7 @@ import { mutateTeam } from './team-actions';
 import type { TeamPreview } from './team';
 import { onboardingMessages } from './onboarding';
 import { accountBody } from './account-form';
+import { RISK_TEAMS } from '../risk-evidence';
 import type { Api, Fields, Job } from './types';
 
 export class ApiError extends Error {
@@ -47,7 +48,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   if(fields.action==='portal-invite'){await send('/api/buoy/portal-invitations',{email:fields.email,displayName:fields.displayName});return {redirect:path+'#success-plans',message:'Customer invitation requested. Share the reviewed plan after the recipient confirms their email.'}}
   if(accountId&&fields.action==='plan-milestone-start'){await send('/api/buoy/outcomes',{name:fields.name,kind:'plan-objective',planIds:[fields.planId],objectiveId:fields.objectiveId,segmentId:fields.segmentId,windowDays:Number(fields.windowDays),operationKey:fields.operationKey});return {redirect:path+'#success-plans',message:'Objective outcome report started. Link it to this plan as a milestone.'}}
   if(accountId&&fields.action==='plan-share'){
-   await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing',{planId:fields.planId,planRevision:fields.planRevision,email:fields.email,days:Number(fields.days),taskIds:Object.keys(fields).filter(k=>k.startsWith('customerTask:')&&fields[k]==='on').map(k=>k.slice(13))});return {redirect:path+'#success-plans',message:'Plan shared. Give the recipient their portal sign-in address.'}
+   await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing',{planId:fields.planId,planRevision:fields.planRevision,email:fields.email,days:Number(fields.days),taskIds:Object.keys(fields).filter(k=>k.startsWith('customerTask:')&&fields[k]==='on').map(k=>k.slice(13)),riskIds:Object.keys(fields).filter(k=>k.startsWith('customerRisk:')&&fields[k]==='on').map(k=>k.slice(13))});return {redirect:path+'#success-plans',message:'Plan shared. Give the recipient their portal sign-in address.'}
   }
   if(accountId&&fields.action==='plan-revoke'){
    await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing/'+encodeURIComponent(fields.grantId),{revision:fields.revision},'DELETE');return {redirect:path+'#success-plans',message:'Customer access revoked.'}
@@ -284,6 +285,23 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     return { redirect: '/app', message: 'Away period and cover saved.', saved: 'away' };
   }
   if (accountId) {
+    if (action === 'risk-open') {
+      const tasks = RISK_TEAMS.map((_, index) => ({ title: fields[`riskTitle${index}`], ownerId: fields[`riskOwner${index}`], dueDate: fields[`riskDue${index}`] }));
+      await send(`${accountPath}/risks`, { planId: fields.planId, sourceId: fields.sourceId, eventName: fields.eventName, target: Number(fields.target), tasks });
+      return { redirect: path + '#risk-checklist', message: 'Risk opened. Review and approve the assigned remedy.', saved: action };
+    }
+    if (action === 'risk-approve') {
+      await send(`${accountPath}/risks/${encodeURIComponent(fields.id)}/approve`, { revision: fields.revision, reviewChangedEvidence: fields.reviewChangedEvidence === 'yes' });
+      return { redirect: path + '#risk-checklist', message: 'Remedy approved and tasks assigned.', saved: action };
+    }
+    if (action === 'risk-discard') {
+      await send(`${accountPath}/risks/${encodeURIComponent(fields.id)}/discard`, {});
+      return { redirect: path + '#risk-checklist', message: 'Unapproved risk draft discarded.', saved: action };
+    }
+    if (action === 'risk-complete') {
+      await send(`/api/buoy/tasks/${encodeURIComponent(fields.id)}/complete`, { outcome: fields.outcome, evidence: fields.evidence });
+      return { redirect: path + '#risk-checklist', message: 'Remedy task completed.', saved: `risk-complete-${fields.id}` };
+    }
     if (action === 'account-update') {
       await send(accountPath, accountBody(fields, accountId), 'PUT');
       return { redirect: path, message: 'Account source refresh saved.', saved: 'account-update' };
