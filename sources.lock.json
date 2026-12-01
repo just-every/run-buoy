@@ -2508,7 +2508,7 @@
       "executable": false
     },
     "src/buoy/surveys/invitations.ts": {
-      "sha256": "83372f7e3a1559c643a23494e84dff95d43c27ac92324b2ead8a175e32b5d4de",
+      "sha256": "e305fe0ca888453dbf6cb855a9b302e4f95312bb0ed4c11580ae1abbf852f20d",
       "executable": false
     },
     "src/buoy/surveys/model.ts": {
@@ -5648,7 +5648,7 @@
       "executable": false
     },
     "tests/survey-invitations.mjs": {
-      "sha256": "956e0ab5de077fdb4d198443722a7d2045b3dc9c2c5d430fcd033104ecacb14f",
+      "sha256": "525f9f87a5a9af6199276e3f1d5672cd828a7aa1ba4a6c29c9ca12e90b9777e0",
       "executable": false
     },
     "tests/survey-scorecard-browser.mjs": {

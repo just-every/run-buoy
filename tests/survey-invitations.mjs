@@ -7,7 +7,10 @@ test('EMAIL-002 local survey invitations honor opt-out after the 90-day cooldown
  let instant = Date.now()
  const {app, api, create} = await playFixture({
   clock: () => instant,
-  bindings: () => ({AUTH_LOCAL: 'true', MAIL_PROVIDER: 'development'}),
+  bindings: origin => ({
+   AUTH_LOCAL: 'true', MAIL_PROVIDER: 'development',
+   AUTH_ORIGIN: 'http://127.0.0.1:8787', RER_DEV_ORIGIN: origin,
+  }),
  })
  try {
   const account = await create('survey-customer'), otherAccount = await create('other-survey-customer')
@@ -60,7 +63,11 @@ test('EMAIL-002 local survey invitations honor opt-out after the 90-day cooldown
 
   const concurrent = await Promise.all([invite(morgan), invite(morgan)])
   assert.deepEqual(concurrent.map(attempt => attempt.status).sort(), ['captured', 'cooldown'])
-  assert.deepEqual((await outbox()).map(message => message.to[0]), [avery.email, morgan.email])
+  const initialMessages = await outbox()
+  assert.deepEqual(initialMessages.map(message => message.to[0]), [avery.email, morgan.email])
+  const apiLink = new URL(initialMessages[1].headers['List-Unsubscribe'].slice(1, -1))
+  assert.equal(apiLink.origin, app.origin, 'API invitations use the running dev origin')
+  assert.equal((await app.request(apiLink.pathname)).status, 200)
   const oneClick = new URLSearchParams({'List-Unsubscribe': 'One-Click'})
   const optedOutResponse = await post(link.pathname, oneClick, {origin: 'https://mail.example.test'})
   assert.equal(optedOutResponse.status, 200)

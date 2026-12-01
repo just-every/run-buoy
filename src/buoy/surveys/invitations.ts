@@ -1,4 +1,4 @@
-import type { Bindings } from '../../auth.server'
+import { runtimeBindings, type Bindings } from '../../auth.server'
 // @ts-expect-error The vendored mail facade has no TypeScript declaration.
 import { applyUnsubscribeHeaders } from '../../modules/mail/index.mjs'
 import { createD1DevelopmentOutbox, type DevelopmentMessage } from '../../modules/mail/src/development/index.mjs'
@@ -29,8 +29,9 @@ export async function invitationState(env: Bindings, actor: Actor, accountId: st
  return { canCapture, invitations: results }
 }
 
-export async function captureInvitation(env: Bindings, actor: Actor, accountId: string, input: Record<string, unknown>) {
+export async function captureInvitation(original: Bindings, actor: Actor, accountId: string, input: Record<string, unknown>) {
  requirePerson(actor)
+ const env = runtimeBindings(original)
  insist(localOutbox(env), 'Survey invitations are available in the local development outbox.', 409)
  const db = env.DB
  const personId = text(input.personId, 'Survey contact', 100)
