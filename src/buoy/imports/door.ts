@@ -11,6 +11,7 @@ import { gainsightCompanies, gainsightFieldMappings } from '../migrate/gainsight
 
 // Stable across deployment, claim modes and archive recovery.
 export const DOOR_KEY = 'buoy:accounts'
+const gainsightNamespace = migrationNamespace('gainsight')
 export async function importOwner(request: Request, original: Bindings): Promise<D1Sql | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  if (request.headers.has('authorization') || url.origin !== env.AUTH_ORIGIN || (request.headers.has('host') && request.headers.get('host') !== url.host)
@@ -47,20 +48,22 @@ export async function importDoorResponse(request: Request, original: Bindings): 
  if (request.headers.has('x-buoy-import-source') && !selected) return json({error:'unknown_import_source'},400)
  const snapshot = {namespace:NAMESPACE,format:'json' as const,parse,mapping:doorMapping,limits:{maxBytes:256000,maxRecords:50}}
  const migrationLimits = {maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}
- const source = selected === 'gainsight' ? {namespace:migrationNamespace(selected),...gainsightCompanies,limits:migrationLimits}
+ const source = selected === 'gainsight' ? {namespace:gainsightNamespace,...gainsightCompanies,limits:migrationLimits}
   : selected ? {namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected),mapping:migrationMapping,limits:migrationLimits}
   : snapshot
  const runtime = {database:env.DB, targets:accountTargets, destination:DESTINATION, ownerPrincipalId:'role:owner'}
  try {
   if (path.startsWith('/api/rer/import/')) {
    if (!env.RER_OWNER_CLAIM_PUBLIC_KEYS || !env.RER_OWNER_CLAIM_ISSUER || !env.RER_OWNER_CLAIM_INSTALLATION_ID) return json({error:'not_found'},404)
-   return createImportDoorHandler({...runtime,...snapshot, installationId:DOOR_KEY, claim:{issuer:env.RER_OWNER_CLAIM_ISSUER,installationId:env.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin:env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN, expectedEmail:env.OWNER_EMAIL,publicKeys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS)}})(request)
+   return createImportDoorHandler({...runtime,format:snapshot.format,limits:snapshot.limits,
+    source:namespace=>namespace===gainsightNamespace?null:snapshot,
+    installationId:DOOR_KEY, claim:{issuer:env.RER_OWNER_CLAIM_ISSUER,installationId:env.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin:env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN, expectedEmail:env.OWNER_EMAIL,publicKeys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS)}})(request)
   }
   if (path.startsWith('/api/operator/import/')) {
    const response = await createImportOperatorHandler({...runtime,...source,installationId:DOOR_KEY,appOrigin:env.AUTH_ORIGIN,ownerEmail:env.OWNER_EMAIL,authorize:req => importOwner(req,env)})(request)
    if (selected !== 'gainsight' || path !== '/api/operator/import/plan' || !response?.ok) return response
    const preview = await response.json() as Record<string, unknown>
-   return json({...preview,fieldMappings:gainsightFieldMappings})
+   return Response.json({...preview,fieldMappings:gainsightFieldMappings},{headers:response.headers})
   }
   if (!['/api/operator/import-settings','/api/operator/import-history'].includes(path)) return null
   if ((path.endsWith('history') && request.method !== 'GET') || !['GET','POST'].includes(request.method)) return json({error:'method_not_allowed'},405)

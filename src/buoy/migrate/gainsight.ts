@@ -20,7 +20,8 @@ export const gainsightCompanies: ImportDoorRawSource = {
   readRaw({ bytes }) {
     const [header, ...rows] = csvRows(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
     const missing = headers.filter(field => !header.includes(field))
-    const ids = rows.map(row => row[header.indexOf('GSID')] ?? '')
+    const idColumn = header.indexOf('GSID')
+    const ids = rows.map(row => row[idColumn] ?? '')
     const occurrences = new Map<string, number>()
     for (const id of ids) occurrences.set(id, (occurrences.get(id) ?? 0) + 1)
 

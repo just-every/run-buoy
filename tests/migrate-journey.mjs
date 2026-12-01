@@ -35,6 +35,9 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
   try {
    const context = await browser.newContext({viewport:{width:390,height:1000},ignoreHTTPSErrors:true})
    await context.addCookies(app.cookie.split('; ').map(pair=>{const [name,...value]=pair.split('=');return {name,value:value.join('='),url:app.origin}}))
+   const existing = await app.request('/api/buoy/accounts',{method:'POST',cookie:app.cookie,
+    body:{id:'already-in-buoy',name:'Existing account',renewalDate:'2027-03-01',noticeDays:10,renewalEvidence:'Order 001',billing:null,support:null}})
+   assert.equal(existing.status,201)
    const page = await context.newPage(), before = await state(app), door = client(app,'gainsight')
    await page.goto(app.origin+'/app/imports',{waitUntil:'networkidle'})
    await page.waitForFunction(()=>!document.getElementById('import-settings-fields').disabled)
@@ -90,6 +93,8 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    const report = await door.json('reconcile',{planId:plan.planId})
    assert.equal(report.ok,true)
    assert.equal(report.bundleSha256,plan.bundleSha256)
+   assert.equal(report.counts.nativeTargets,2)
+   assert.deepEqual(report.sourceIds.filter(row=>row.kind==='customer-account').map(row=>row.sourceId).sort(),['000G-ABC','000G-BAD','000G-abc'])
 
    const replay = await upload()
    assert.equal(replay.planId,plan.planId)

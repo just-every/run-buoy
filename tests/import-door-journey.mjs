@@ -115,6 +115,11 @@ export async function importDoorJourney() {
    assert.equal((await door.send('uploads',{}, {cookie:member})).status,401)
    assert.equal((await request('/app/imports',{cookie:member})).status,403)
    assert.equal((await business('status',{})).status,provisioned?400:404,'IMPORT-001 disabled grants stay closed')
+   if (provisioned) {
+    const blocked=await business('uploads',importChunks(input)[0],{namespace:'buoy-migrate-gainsight-v1'})
+    assert.equal(blocked.status,403)
+    assert.equal((await blocked.json()).error,'unknown_import_source','Gainsight CSV custody is reserved for the owner-session door')
+   }
    const secondCookie=await app.signIn(ownerEmail), session=await (await request('/auth/session',{cookie:secondCookie})).json()
    assert.equal((await request('/auth/session/revoke',{method:'POST',cookie,body:{sessionId:session.id}})).status,204)
    const authority=importAuthority({request,cookie,door,member,revoked:secondCookie})

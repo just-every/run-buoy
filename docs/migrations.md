@@ -27,11 +27,27 @@ Choose `iso` (the default), `day-first` or `month-first`. ISO calendar dates are
 
 Optional invoice columns are `invoiceTotal`, `invoiceCurrency`, `invoiceObservedAt` and `invoiceDueDate`. Supply all four, or leave all four empty. Amounts are exact decimal text with a dot and no grouping separators or currency symbols. Currency codes are trimmed and uppercased; precision follows the installation's ISO minor-unit table. No rounding or conversion occurs. Credits and allocations start at zero. Invoice observations are source-referenced snapshots, never recurring revenue or health configuration.
 
-The original UTF-8 CSV or incumbent export text, including its byte-order mark and line endings, is embedded losslessly in the JSON bundle with its SHA-256 digest. The server verifies that digest before parsing. The shared door uploads and retains the original JSON bundle bytes and therefore the embedded source text; it does not accept a bare CSV file. Bundle output is a new private file and never overwrites an existing file. Keep source and bundle files private.
+The original UTF-8 CSV or incumbent export text, including its byte-order mark and line endings, is embedded losslessly in the JSON bundle with its SHA-256 digest. The server verifies that digest before parsing. For this preparation flow, the shared door uploads and retains the original JSON bundle bytes, including the embedded source text. Bundle output is a new private file and never overwrites an existing file. Keep source and bundle files private.
 
 Upload `reviewed.json` in Imports. Inspect counts, every rejected row, every unmapped field and collection, and the exact fingerprint. Explicit approval applies valid account rows only. Source IDs are trimmed text or exact integers rendered as decimal text, stable and namespaced by source; the native ID is a deterministic digest of source and original ID. Imports are inert. Reconciliation reads actual native accounts; strict undo refuses later native edits and dependent work. History and reload retain the selected source namespace. Business grants retain their existing Buoy JSON source and quota; these migration mappings are owner-session only.
 
 The parser accepts up to 2,000 CSV data rows, 2,100 total source records and a 2 MB bundle. The existing installation limit is still 500 accounts. A full 2,000-valid-account migration is unproved and unsupported at that bound; split files alone does not increase installation capacity. Conflicts in a later catch-up remain protected by the existing door. Reviewer-selected replacement, deletion proposals, cutover ownership and full delta undo acceptance remain MIGRATE-006 work.
+
+## Gainsight Company CSV
+
+In **Imports**, upload a UTF-8 Company export with a `.csv` extension. Include these headers in any order. Use confirmed contract values for the notice period and evidence reference, adding or renaming columns in the export if needed.
+
+| CSV header | Buoy destination |
+| --- | --- |
+| `GSID` | Exact company source ID, used to derive the native account ID |
+| `Name` | Account name |
+| `Renewal Date` | Renewal date in `YYYY-MM-DD` |
+| `Notice Days` | Whole notice period in days |
+| `Renewal Evidence` | Contract or order reference |
+
+The preview lists the mappings, unmapped columns, and rejected rows. Approve the fingerprint to create the valid accounts. Re-uploading and applying the same bytes reuses the import. Open the Gainsight entry in **Import history** to reconcile the accounts or undo the import. Strict undo protects later edits and dependent work. The installation supports up to 500 accounts.
+
+The browser and Worker/D1 journey uses a synthetic Company export. MIGRATE-001 remains partial pending verification with a live Gainsight export and support for the remaining object types and workflows.
 
 ## Totango account segment CSV
 

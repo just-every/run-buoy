@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "c4150edcb0dbfddda7ca9a799c4f2ec8287d865471195d0d9e7dff83bce31e48",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "5e3c2c4c57afa8f8f560365b6407761be001c383bdde569f902748d186243e90",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a9a991e995cd4de58db97e99a92ecaeee5c99545dfff8f9f157ad391c1f0b26c",
+      "sha256": "33485cc20cb326b9a618a389ff59acd64789d561fd8f13db547758b2f1168015",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -220,7 +220,7 @@
       "executable": false
     },
     "docs/migrations.md": {
-      "sha256": "095db20d1b9f4d61fe1c003db56874567384a913bf0f744da898f3165208a4f7",
+      "sha256": "9d99d7e4dcf3091a2689c83a373e5b6b486316d6b5b87a526facd0bba7aceb17",
       "executable": false
     },
     "docs/move-in.md": {
@@ -2060,7 +2060,7 @@
       "executable": false
     },
     "src/buoy/imports/door.ts": {
-      "sha256": "d1def1c003fb7168c34ef9d96c19297cc0a2985ddabc8fc46cc377d5eef1d2b5",
+      "sha256": "74ec5c3e0652bc80936df02dde84f3eb88b81be0c8fb30a397b84928a26eff5f",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
@@ -2132,7 +2132,7 @@
       "executable": false
     },
     "src/buoy/migrate/gainsight.ts": {
-      "sha256": "361ee171a59fd9597890ac5027434259d38c126d7dfe8d3988538df36a104cf3",
+      "sha256": "73177d06f4c5762e47a8b7977f8e94a03e200d56a35ba3d10419ae1b6355a55e",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -5428,7 +5428,7 @@
       "executable": false
     },
     "tests/import-door-journey.mjs": {
-      "sha256": "d54692110dd2f75ad65efef0c8dd05b423699d2a931f6825675898221b4e113f",
+      "sha256": "d85990cd7fc3320eaec31e39fd1b4e115fe7e9d9c613799d4f7a365559131e9c",
       "executable": false
     },
     "tests/inapp-browser.mjs": {
@@ -5460,7 +5460,7 @@
       "executable": false
     },
     "tests/migrate-journey.mjs": {
-      "sha256": "e7117b39d78ad65d57646e2e4bf0314d0a689da7a408ecfd4c7e17f13fb9fb82",
+      "sha256": "d92729a846497afe8c235e73ecb0cb86020e7022998d7d4f80b7fe934f50e105",
       "executable": false
     },
     "tests/notifications.mjs": {
