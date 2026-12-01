@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "d8627f3a759a58a525df7a5c6931c7a6da4460bb6cb61b3b1555c46c859e5223",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "709cb97145b7106537c569ace589a42b968e924329380f2c235a5be2c0b011df",
       "executable": false
     },
     "DEMO.md": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "d49cbaaa5ef74b1139531abe68cde5fcf4fdeb406f84ea85d0a47210cad5ebec",
+      "sha256": "8c5269d92dce98b5d51f56122d5c5bd58a18b77c7148c82271d71c02db2f3a73",
       "executable": false
     },
     "docs/revenue-reporting.md": {
@@ -732,7 +732,7 @@
       "executable": false
     },
     "public/buoy-reporting.css": {
-      "sha256": "77bd167755f3aab24c59f615d1c91cc140431554c3bb87dd0ad3e0da0296a7d3",
+      "sha256": "f022710d2e3941f1d6fc1e584e3a555d6cfa15c77fc8d7d32b4d98b792f6e79c",
       "executable": false
     },
     "public/buoy-runway.css": {
@@ -2288,7 +2288,7 @@
       "executable": false
     },
     "src/buoy/reports/portfolio-health.ts": {
-      "sha256": "901bb326eaff8da2f8d2f99d40eea48f62aba0c559906d9e03c19db599347eed",
+      "sha256": "c3f10e3e0d9c6780dcddf40eaa111dae17e738485b5b2d16f04fc219a8bebc18",
       "executable": false
     },
     "src/buoy/reports/presets.ts": {
@@ -5356,7 +5356,7 @@
       "executable": false
     },
     "tests/dashboard-journey.mjs": {
-      "sha256": "5220be374dc9330bab8e05ad5165bb74b1093d5f795399013ffa39cf79a40a65",
+      "sha256": "239b3ea475ae0e97b769ccf2476c5f7e20ceec2442f25b8bd197bb6b7d3cc0bf",
       "executable": false
     },
     "tests/email-link.mjs": {
@@ -5384,7 +5384,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "e18876ccac5a2a5aae7728f6938fd2fabdb1938bca5b3881130ea191f6e42766",
+      "sha256": "fc465821f7b0daa351d45c09ea2da06f2478c09bbf617e70439eefec6aef0241",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
@@ -5532,7 +5532,7 @@
       "executable": false
     },
     "tests/record-browser.mjs": {
-      "sha256": "1c059e25d94df999b5f63d6e1a655d063c9258f42fb4eb97ce4f272512f3f91c",
+      "sha256": "c3ca819f1e23667ccbd0bbec005e8d279fdbb9edfeb3442abd316acfb6ccff59",
       "executable": false
     },
     "tests/record-portability.mjs": {

@@ -23,6 +23,20 @@ CSV rather than invented groups. Both starters reevaluate membership, ownership
 and source evidence on each read. They describe current evidence, not historical
 trends or predictions. No role share, schedule or outbound delivery is created.
 
+Open **Portfolio health over time** under **Prebuilt dashboards** to see weekly
+health-band counts from retained scorecards. The default range is the last 28
+UTC dates, including today. You can select an inclusive range of up to 366 days
+and optionally filter it by a current segment.
+
+Weeks run Monday through Sunday in UTC, clipped to the selected dates. Each
+week uses the last scorecard retained through that week's selected end date,
+including a scorecard from before the range if it was still the latest one.
+The chart, table and CSV all distinguish an explicitly recorded **Unknown**
+band from **Missing history**. These are observations with no churn prediction.
+Each read uses current account permissions and current segment membership.
+CSMs see their own book, managers with team export see their team's accounts,
+and report-only viewers see the accounts they are currently authorized to read.
+
 Dashboards collect saved reports. Explicit role sharing applies separately to the
 dashboard and its reports. Sharing a definition grants no account or commercial
 permission. Assigned profiles receive only their current permitted account
@@ -55,8 +69,8 @@ grant read access. An identity filter retains its erasure linkage after an accou
 leaves the author’s book, including after a later definition edit. Restored role
 assignments and report shares remain inactive.
 
-This is a partial implementation of REPORT-002. Other object kinds, the complete
-prebuilt dashboard catalog beyond these two starters, historical health trends,
+This is a partial implementation of REPORT-002. Other object kinds, the rest of
+the prebuilt dashboard catalog beyond the two starters and portfolio health trend,
 engagement and onboarding measures, delegated access to fields outside the native
 account allowlist and scheduled email or
 Slack delivery remain required. Creating a report never sends anything. RL-105

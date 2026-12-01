@@ -17,7 +17,9 @@
 .head-row { flex-wrap: wrap; }
 .page-head { flex: 1 1 320px; }
 
-.portfolio-health-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+#portfolio-health .portfolio-health-filters {
+ grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end;
+}
 .portfolio-health-scroll { max-width: 100%; overflow-x: auto; }
 .portfolio-health-weeks {
  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(10rem, 1fr); gap: 12px;

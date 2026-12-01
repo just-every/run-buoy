@@ -2,7 +2,7 @@ import {trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey
 import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
 import {integrationJourney} from './integration-journey.mjs'
 import {reviewJourney} from './review-journey.mjs'
-import {dashboardJourney} from './dashboard-journey.mjs'
+import {dashboardJourney,portfolioHealthJourney} from './dashboard-journey.mjs'
 import {planAttainmentJourney,planAuthorityJourney,planCustodyJourney} from './plan-journey.mjs'
 import {roleRenewalApprovalJourney} from './roles-renewal-approval.mjs'
 import {roleReportsJourney} from './roles-reports.mjs'
@@ -651,6 +651,7 @@ test('ROLE-001 financial reports and CSV contain only permitted records', roleRe
 test('ROLE-001 renewal approvals retain current team, grants and native source authority',roleRenewalApprovalJourney)
 
 test('REPORT-002 saved report calculations and scoped dashboard sharing',dashboardJourney)
+test('REPORT-002 weekly portfolio health from retained scoped scorecards',()=>portfolioHealthJourney())
 
 test('REVIEW-001 native source-linked decks, local exports and meeting follow-ups',reviewJourney)
 test('PLAN-001 observed source goals and honest customer confirmation',planAttainmentJourney)

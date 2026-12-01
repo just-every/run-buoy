@@ -60,7 +60,7 @@ export async function portfolioHealth(db: D1Database, actor: Actor, query: URLSe
   stmt(db, `SELECT w.key AS week,(
     SELECT json_extract(h.document,'$.band') FROM buoy_scorecard_history h
     WHERE h.account_id=a.value AND h.calculated_at<w.value
-    ORDER BY h.calculated_at DESC,h.id DESC LIMIT 1
+    ORDER BY h.calculated_at DESC,h.observed_seq DESC,h.id DESC LIMIT 1
    ) AS band,COUNT(*) AS count
    FROM json_each(?) w CROSS JOIN json_each(?) a GROUP BY week,band`,
    JSON.stringify(boundaries), JSON.stringify(accounts)),
