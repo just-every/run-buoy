@@ -9,7 +9,6 @@ const tenureKey = 'door_customer_since'
 export default async function prepare(context) {
  const call = personApi(context), stamp = randomUUID(), today = new Date().toISOString().slice(0, 10)
  const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
- const contractEnd = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10)
  const fields = await call('/fields')
  if (!fields.definitions.some(field => field.key === tenureKey)) {
   await call('/fields', 'POST', {key: tenureKey, label: 'Customer since', type: 'date'}, 201)
@@ -17,6 +16,9 @@ export default async function prepare(context) {
  const ids = []
  for (let i = 0; i < 4; i++) {
   const id = `door-${stamp}-${i}`
+  // Keep one renewal inside the lead window so the shared MCP journey follows
+  // a native resource link under both company policies.
+  const contractEnd = i === 0 ? dueDate : new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10)
   const account = await call('/accounts', 'POST', {
    id, name: `Door customer ${stamp.slice(0, 8)} ${i + 1}`, renewalDate: contractEnd, noticeDays: 30,
    renewalEvidence: `Synthetic signed order ${id}`,
@@ -42,6 +44,7 @@ export default async function prepare(context) {
  }, 201)
  const state = await call('/state'), account = state.accounts.find(row => row.id === ids[0])
  for (const id of ids) assert.equal(state.accounts.find(row => row.id === id)?.health.status, 'at-risk', 'Native source evidence creates a matching at-risk cohort')
+ assert.ok((await call('/renewals')).records.some(row => row.accountId === account.id), 'The MCP fixture has a native renewal record')
  return {values: {
   account,
   playbook: {title: 'Review the cited incident with the customer', dueDate},

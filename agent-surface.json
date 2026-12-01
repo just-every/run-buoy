@@ -2,13 +2,14 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Native preparation subset: account reads, inert work and experiment drafts, retained reports and a read-only witness. This declaration does not claim the complete target customer-success registry or seeded week.",
+  "description": "Native account reads, source-linked renewal and Stripe billing evidence, inert work and experiment drafts, retained reports and a read-only witness.",
   "capabilities": [
     "tools",
     "policy",
     "pause",
     "audit",
-    "idempotency"
+    "idempotency",
+    "resources"
   ],
   "tools": [
     {
@@ -21,7 +22,8 @@
       "clauses": [
         "AGENT-003",
         "RENEW-001",
-        "SURFACE-001"
+        "SURFACE-001",
+        "SURFACE-007"
       ]
     },
     {
@@ -130,7 +132,11 @@
       "reason": "device"
     }
   ],
-  "resources": [],
+  "resources": [
+    "buoy://renewals/{id}",
+    "buoy://observations/{id}",
+    "buoy://experiments/{id}"
+  ],
   "journey": [
     {
       "id": "accounts",
@@ -218,6 +224,16 @@
     {
       "id": "experiment",
       "tool": "buoy.experiment.prepare",
+      "resource": {
+        "uriTemplate": "buoy://experiments/{id}",
+        "state": {
+          "id": {
+            "$from": "experiment",
+            "pointer": "/id"
+          },
+          "status": "proposed"
+        }
+      },
       "args": {
         "$fixture": "experiment",
         "pointer": ""

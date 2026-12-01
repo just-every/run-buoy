@@ -9,9 +9,9 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 26 | 52 | 27 | 105 |
-| Agent surface | 0 | 19 | 3 | 22 |
+| Agent surface | 0 | 20 | 2 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 71 | 30 | 127 |
+| Full target | 26 | 72 | 29 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1448,7 +1448,7 @@ Agent surface · target · **partial**
 6. An oversized body returns 413 with no effect.
 
 **Evidence.** `tests/agent-door-journey.mjs` (run by the agent-door verify suite, 2026-10-29): released rer 0.2.91, runtime 2135c394939f4a737adabdc8003b0e667b31ac5a, 588/588 BASE-AGENT points and native specialist journey passed; build, site build, typecheck and native governance passed
-**Gap.** CORE transport is proved. Resources and prompts are undeclared and refused; the full canonical surface remains partial.
+**Gap.** CORE transport is proved. Renewal and billing observation resources use the same door. Prompts and the full resource catalogue remain owed.
 
 #### BASE-AGENT-002 — The seed's jobs are tools, through the UI's own actions
 
@@ -1481,8 +1481,8 @@ Agent surface · target · **partial**
 5. Bytes over budget return `budget_exhausted` and no partial content.
 6. Customer-sourced text carries the untrusted marker.
 
-**Evidence.** `tests/agent-door-journey.mjs` (run by the agent-door verify suite, 2026-10-29): released rer 0.2.91, runtime 2135c394939f4a737adabdc8003b0e667b31ac5a, 588/588 BASE-AGENT points and native specialist journey passed; build, site build, typecheck and native governance passed
-**Gap.** UNDECLARED family: resources. Empty catalogues and typed refusals are proved; native resource readers and custody remain owed.
+**Evidence.** `tests/renewal-journey.mjs`; `agent-surface.json`; `src/buoy/door/resources.ts`
+**Gap.** Renewal list links read back as untrusted native records under the current sponsor and credential grants. Out-of-grant records and missing ids produce the same response. An experiment draft links its written report for credentials with report scope. The full record catalogue and file budgets remain owed.
 
 #### BASE-AGENT-004 — Business identity and short-lived, audience-bound tokens
 
@@ -1655,7 +1655,7 @@ Agent surface · target · **partial**
 5. A stranger agent given only the seed URL completes the specialist journey through MCP.
 
 **Evidence.** `tests/agent-door-journey.mjs` (run by the agent-door verify suite, 2026-10-29): released rer 0.2.91, runtime 2135c394939f4a737adabdc8003b0e667b31ac5a, 588/588 BASE-AGENT points and native specialist journey passed; build, site build, typecheck and native governance passed
-**Gap.** The normal installed CLI proves the declared CORE journey. Resources, prompts, events and subscriptions are undeclared; the full SURFACE-009 week and outside MCP-client receipts remain owed.
+**Gap.** The normal installed CLI proves the documented CORE journey. The local renewal journey also exercises the two resource templates. Prompts, events and subscriptions are undeclared; the full SURFACE-009 week and outside MCP-client receipts remain owed.
 
 ### Agent surface
 
@@ -1741,7 +1741,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 
 #### SURFACE-007 — Source-linked customer resources
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-003
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-003
 
 **Requirement.** The customer-success resource set includes the records behind health, commercial facts and observed outcomes.
 
@@ -1749,8 +1749,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-003
 1. Every resource template listed in this section is discoverable, including custom-object records, opportunities, segments, scorecards, signals, observational outcomes, experiments, outreach, meetings, model drafts and role definitions.
 2. A sourced health or revenue read links to the exact retained observation; missing inputs and unresolved monetary variance remain explicit.
 
-**Evidence.** None.
-**Gap.** Resources are undeclared and refused with capability_not_declared. All target templates, scoped resource reads, exact retained observation links and resource read-back proof remain owed. Tool-returned account evidence is not a resource implementation.
+**Evidence.** `agent-surface.json`; `src/buoy/door/resources.ts`; `tests/renewal-journey.mjs`
+**Gap.** Renewal and Stripe observation templates are discoverable. The renewal list links the frozen amount source and exact provider comparison observation, and read-back retains revision, missing input and variance details. The remaining resource templates and sourced health links are still owed.
 
 #### SURFACE-008 — Outcome events and specialist handoffs
 

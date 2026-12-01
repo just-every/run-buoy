@@ -4,6 +4,8 @@ import { createAgentDoor, type Trust } from '../../modules/agent-door/index.ts'
 import { businessSettings } from './business'
 import { buoyPeople } from './people'
 import { currentDoorScopes, doorLocalCredentials, finishLocalDoorRequest, finalizeLocalDoorResponse } from './credentials'
+import { experimentResource } from './experiments'
+import { buoyResources } from './resources'
 import { buoyTools } from './tools'
 
 export function ownerClaimTrust(original: Bindings): Trust | null {
@@ -18,8 +20,8 @@ export function buoyDoor(original: Bindings, name = branding.name) {
  const env = runtimeBindings(original)
  return createAgentDoor({
   seed: 'buoy', name, specialist: 'customer success operator', origin: env.AUTH_ORIGIN, db: env.DB,
-  capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency'],
-  trust: ownerClaimTrust(env), tools: buoyTools(env), people: buoyPeople(env),
+  capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources'],
+  trust: ownerClaimTrust(env), tools: buoyTools(env), resources: [...buoyResources(env), experimentResource(env)], people: buoyPeople(env),
   notTools: [
    {clauses:['HTTP-001'],reason:'installation'},
    {clauses:['DATA-001','IMPORT-001'],reason:'import-door'},

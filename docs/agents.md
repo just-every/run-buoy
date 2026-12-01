@@ -10,7 +10,7 @@ identify a sponsoring native person and an agent; existing local credentials
 retain their issuing-owner, command and data-class limits. Neither credential
 grants more native authority than the sponsor currently holds.
 
-- `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001.
+- `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
 - `buoy.experiment.prepare` uses scope `experiment.prepare`. Class: standard. Clauses: AGENT-002, SURFACE-001, SURFACE-002.
@@ -43,11 +43,29 @@ preparations can bind the account's exact opaque string `expected_revision`;
 changed evidence refuses a stale call. Experiment preparation additionally
 requires its native `operationKey`.
 
-The declared capabilities are tools, policy, pause, audit and idempotency.
-Resources, prompts, events and subscriptions are undeclared and return
-`capability_not_declared` when called. This is a preparation subset of the
-contracted customer-success surface. The repository’s `docs/agent-door.md` guide
-describes transport limits, source versions and the remaining contract gaps.
+The declared capabilities are tools, policy, pause, audit, idempotency and
+resources. Prompts, events and subscriptions are undeclared and return
+`capability_not_declared` when called. The repository’s `docs/agent-door.md`
+guide describes transport limits and source versions.
+
+## Follow renewal evidence
+
+Call `buoy.renewals.list` and follow its MCP resource links with `resources/read`.
+
+- `buoy://renewals/{id}` returns the renewal amount, its exact contract version
+  or Stripe observation link, and the latest retained comparison when available.
+  A provider comparison includes the expected ARR, observed ARR and difference in
+  native minor units.
+- `buoy://observations/{id}` returns the specific Stripe billing observation,
+  including the account revision and billing amounts captured by that sync.
+
+Both templates use scope `renewals.list` and class `standard`. For a local
+credential, `account` grants links to confirmed-contract renewals, and `billing`
+grants links to Stripe observations. Stripe-backed renewal records require both.
+
+The experiment preparation tool also links to `buoy://experiments/{id}` for
+agents with `experiment.report`. That resource reads the retained experiment
+report under the same scope and class as the report tool.
 
 ## Create a credential
 

@@ -14,12 +14,10 @@ Migrations `0078_business_settings.sql`, `0079_business_people.sql` and
 
 ## Declared capabilities
 
-`agent-surface.json` declares `tools`, `policy`, `pause`, `audit` and `idempotency`.
-Resources, prompts, events and subscriptions are undeclared. Their lists expose
-no items; attempts to use those families return `capability_not_declared`.
-There is no `buoy.events.list`, resource reader or specialist prompt in this
-subset. Native audit records are available through person-session doors; they
-are not an MCP event stream.
+`agent-surface.json` declares `tools`, `policy`, `pause`, `audit`,
+`idempotency` and `resources`. Prompts, events and subscriptions remain
+undeclared and return `capability_not_declared` on use. Native audit records
+are available through person-session doors.
 
 The transport accepts MCP 2026-07-28 and the 2025-11-25 initialize path. Discovery
 names the installation, supported capabilities and limits. Current runtime
@@ -36,12 +34,34 @@ or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
-| `buoy.renewals.list` | `renewals.list` | Read current account/renewal evidence within current sponsor and data-class limits | AGENT-003, RENEW-001, SURFACE-001 |
+| `buoy.renewals.list` | `renewals.list` | Read current account evidence and link to retained renewal and billing records | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | Read visible account revisions and proposal/experiment identities, statuses and preparers | AUDIT-001, GOVERN-001, SURFACE-001 |
+
+### Renewal evidence resources
+
+Follow the MCP resource links in `buoy.renewals.list` using `resources/read`.
+`buoy://renewals/{id}` carries the renewal revision, expected ARR in native
+currency, and the exact confirmed contract version or linked Stripe observation
+used to compute it. If a subsequent Stripe observation was used to reconcile an
+approved outcome, the renewal includes that observation's URI alongside the
+expected amount, observed amount, and difference. The comparison URI is null
+while provider evidence is pending.
+
+`buoy://observations/{id}` reads a specific retained Stripe snapshot with its
+original account revision, source reference and billing document. The previous
+snapshot remains readable after a later sync. Both templates use
+`renewals.list`, company policy and native staff access. Local credentials
+need the `account` data class for confirmed-contract renewal records and the
+`billing` class for Stripe observations. A billing-only credential discovers
+the observation links. Stripe-backed renewal records require both classes.
+
+`buoy://experiments/{id}` reads the native report under `experiment.report`.
+Preparation includes this link when the current credential also grants report
+access. The report shows the draft's actual status immediately after preparation.
 
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
