@@ -113,7 +113,7 @@ export async function fieldJourney({call,json,request,cookie,member,account,sign
  state=await read();assert.ok(!state.accounts.some(a=>a.id==='field-0'));assert.ok(!state.history.some(h=>h.accountId==='field-0'));assert.equal(JSON.stringify(state).includes('Field customer 0 private license reference'),false,'ACCOUNT-004 ERASE-001 portfolio history retains no erased source details')
 
  const initial = {...account('field-at-creation'), name: 'One-step account'}
- for (const customFields of [{plan: 'Unknown'}, {unknown: 'Starter'}, {utilization: 1}, null]) {
+ for (const customFields of [{plan: 'Unknown'}, {unknown: 'Starter'}, {utilization: 1}, {utilization: null}, null]) {
   assert.equal((await call('/accounts', 'POST', {...initial, customFields})).status, 400)
  }
  assert.deepEqual(await read(), state, 'Invalid initial values leave accounts and field history unchanged.')

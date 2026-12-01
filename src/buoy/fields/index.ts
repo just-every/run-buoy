@@ -70,7 +70,7 @@ export async function prepareInitialValues(db: D1Database, actor: Actor, created
  const raw = object(input)
  if (!Object.keys(raw).length) return null
  const data = await image(db)
- const manual = manualValues(data.value.definitions, raw)
+ const manual = manualValues(data.value.definitions.filter(field => field.type !== 'formula'), raw)
  const accounts = [...data.value.accounts, {...created, manual, previous: {}}]
  accounts.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
  const next = {...data.value, accounts}

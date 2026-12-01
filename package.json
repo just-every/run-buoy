@@ -43,6 +43,7 @@
     "test:runway-keyboard": "perl -e 'setpgrp(0,0); exec @ARGV' -- node tests/runway-keyboard.mjs",
     "test:governance": "node tests/governance.mjs",
     "test:governance-browser": "node tests/governance-browser.mjs",
+    "test:fields": "node tests/fields.mjs",
     "test:fields-browser": "node tests/fields-browser.mjs",
     "test:a11y": "node tests/a11y.mjs",
     "test:customer-people-browser": "node tests/customer-people-browser.mjs",

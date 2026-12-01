@@ -61,7 +61,8 @@ must be satisfied by the same related record, including currency and amount.
 An edition can set `accountPicklist` in `src/buoy/customization.json` to an
 account picklist key. Once the matching definition is saved in **Fields**, its
 options appear on **Create account** and its current value appears on the runway.
-Leave the selection blank if the value is unknown. Owner and admin account
+The runway field uses the standard unscoped account view. Leave the selection
+blank if the value is unknown. Owner and admin account
 creation requests to `POST /api/buoy/accounts` can also send a `customFields`
 object keyed by existing editable field keys. Values are validated and saved in
 the same transaction as the account, with an account-creation history entry.

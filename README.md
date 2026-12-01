@@ -32,7 +32,9 @@ export PATH="$HOME/.local/bin:$PATH"
 rer dev
 ```
 
-`rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private `RER_OPEN` link on the computer running Buoy, confirm the owner at **Finish setup**, then select **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the link private. A first run can take a few minutes. See [runtime download recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download) if it fails to acquire Node or pnpm.
+If that checkout is on a machine without Node 22 or newer, install the CLI with `curl -fsSL https://runeditrun.com/install.sh | sh` before adding it to `PATH`.
+
+`rer dev` installs the pinned dependencies, selects Node 22.20.0 and pnpm 10.12.4, migrates local D1 and prepares a local owner. Open the private `RER_OPEN` link on the computer running Buoy, confirm the owner at **Finish setup**, then select **Accounts**. No Cloudflare account or mail provider is needed locally. Keep the link private. A first run can take a few minutes. See [runtime download recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download) if it cannot acquire Node or pnpm, or [container setup recovery](RUN-LOCALLY.md#recover-first-run-setup-in-a-linux-container) if setup fails after owner claim.
 
 To choose your own owner mailbox on a fresh checkout, run `rer install`, `rer setup --owner-email you@example.com`, then `rer dev`. Local sign-in uses the private `RER_OPEN` link or `rer dev --as PERSONA`. Buoy's local runtime suppresses email delivery.
 
@@ -102,7 +104,7 @@ rer dev --stop
 rer verify
 ```
 
-Verify builds, typechecks, and runs the public Worker/D1 and browser suites, ordinary email-link sign-in and an installation export/restore journey. Install the checkout's Chromium with `pnpm exec playwright install chromium` if Playwright reports it is missing. [ACCEPTANCE.md](ACCEPTANCE.md) is the release scope.
+Verify builds, typechecks, and runs the public Worker/D1 and browser suites, ordinary email-link sign-in and an installation export/restore journey. For a quick iteration, run `rer check`, `rer run typecheck` and the relevant test script from [package.json](package.json). Install the checkout's Chromium with `pnpm exec playwright install chromium` if a browser test reports it is missing. [ACCEPTANCE.md](ACCEPTANCE.md) is the release scope.
 
 ## Run site and owner guides
 

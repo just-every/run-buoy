@@ -113,3 +113,14 @@ provider delivery or hosted acceptance.
 Finish owner setup at `/setup` and verify the resulting journey from **Accounts**.
 Keep reusable example JSON and installation steps together, as in
 [Kettle & Crumb](examples/kettle-and-crumb/README.md).
+
+For field changes, stop the development server and build the Worker before
+running the targeted tests. These tests exercise the emitted app in `dist/`.
+
+```sh
+rer dev --stop
+rer build
+rer run test:fields
+rer run test:fields-browser
+rer check
+```

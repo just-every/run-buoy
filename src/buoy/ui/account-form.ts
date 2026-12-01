@@ -5,7 +5,7 @@ import customization from '../customization.json';
 export function accountForm(account?: Account, values?: Fields, picklist?: State['accountPicklist']): string {
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
   const choice = !account && picklist
-    ? `<label>${escape(picklist.label)}<select name="accountPicklist"><option value="">Choose ${escape(picklist.label.toLowerCase())} (optional)</option>${picklist.options.map(option => `<option${v('accountPicklist') === option ? ' selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`
+    ? `<label>${escape(picklist.label)}<select name="accountPicklist"><option value="">Choose ${escape(picklist.label.toLowerCase())} (optional)</option>${picklist.options.map(option => `<option value="${escape(option)}"${v('accountPicklist') === option ? ' selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`
     : '';
   const source = (kind: 'billing' | 'support') => {
     const data = account?.[kind];

@@ -34,6 +34,23 @@ rer dev
 Keep the relevant `PATH` entries for subsequent RER commands or new shells.
 This leaves global installations and the checkout's pins intact.
 
+### Recover first-run setup in a Linux container
+
+If `rer dev` reports `Your application is running locally failed (Error).`
+after claiming the owner, check whether the container leaves exited
+`workerd` processes unreaped (`ps -eo stat,comm` shows `Z` for them). With
+Tini available in that container, retry from the same checkout:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Tini reaps the temporary setup Worker's exited children so RER can finish
+setup and publish readiness. Keep that foreground command running while using
+the app and stop it with `rer dev --stop` from another shell. A container with
+a process-reaping init can use the ordinary `rer dev` command. Use a reaping
+init for other bounded lifecycle commands in the same container as well.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -125,15 +142,15 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when it reaches the configured slot or memory limit. The defaults
+are three jobs and a 2 GiB memory floor. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes, with 0 turning it off). A first
+`rer dev` can wait for a slot while it installs or sets up the checkout. Once
+that work is done, dev and preview use their own server and memory limits.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those

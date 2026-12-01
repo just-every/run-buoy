@@ -30,7 +30,8 @@ accent. The signed-in footer describes the wholesale workspace.
 2. Open **Accounts → Evidence freshness**. Keep billing at **30** days and
    set support to **7** days. The wholesale coordinator checks delivery
    issues weekly, so an older support snapshot should be marked stale before
-   it is used in a renewal review.
+   it is used in a renewal review. [evidence-freshness.json](evidence-freshness.json)
+   is the request body for authenticated `PUT /api/buoy/settings/staleness`.
 3. Open **Accounts → Create account**. Create **Fernlight Café**, with renewal
    date **31 March 2027**, **30** days' notice and evidence reference
    `Wholesale supply agreement KC-017, clause 8`. Choose **North Shore** as the
