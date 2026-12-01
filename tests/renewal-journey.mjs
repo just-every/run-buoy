@@ -168,7 +168,8 @@ export async function providerRenewalJourney({browser,evidence}={}){
   assert.match(billingCheck(omitted).message,/latest Stripe snapshot does not verify this renewal/)
   assert.equal(billingCheck(omitted).evidence[1].href,'/app/billing#billing-history-record-'+lastVerified.snapshotId)
   const second=source.rows[1]
-  clock+=31*86400000
+  await api(base+'/settings','PUT',{staleDays:1})
+  clock+=2*86400000
   const stale=await current(second)
   assert.equal(stale.billingReconciliation,'matched','Staleness preserves recorded reconciliation')
   assert.equal(billingCheck(stale).status,'unavailable')
