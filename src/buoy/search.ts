@@ -1,4 +1,5 @@
 import {activityParts} from './activity'
+import {meetingAccess} from './meetings'
 import { authority, insist, stmt, text, type Actor } from './core'
 
 // Search the same live records and native timeline projections staff can read.
@@ -45,12 +46,12 @@ export async function search(db:D1Database,actor:Actor,query:URLSearchParams){
   after=cursor.slice(1)
  }
  const activity=activityParts('search'),queries=[RECORDS]
- for(let i=0;i<activity.length;i+=3)queries.push(`WITH activity(id,kind,occurredAt,personId,title,reference,fragment,source,accountId) AS (${activity.slice(i,i+3).join(' UNION ALL ')}) SELECT 'activity',id,COALESCE(title,kind),json_array(accountId),id||char(10)||kind||char(10)||COALESCE(title,'')||char(10)||COALESCE(reference,'') FROM activity`)
- const result=await db.batch([authority(db,actor),...queries.map(sql=>stmt(db,`WITH records(kind,id,title,account_ids,search_text) AS (${sql}),matches AS (
+ for(let i=0;i<activity.length;i+=3)queries.push(`WITH activity(id,kind,occurredAt,personId,title,reference,fragment,source,accountId) AS (${activity.slice(i,i+3).join(' UNION ALL ')}) SELECT 'activity',id,COALESCE(title,kind),json_array(accountId),id||char(10)||kind||char(10)||COALESCE(title,'')||char(10)||COALESCE(reference,'') FROM activity WHERE kind!='customer-meeting' OR ${meetingAccess('activity.accountId')}`)
+ const result=await db.batch([authority(db,actor),...queries.map((sql,index)=>stmt(db,`WITH records(kind,id,title,account_ids,search_text) AS (${sql}),matches AS (
  SELECT *,instr(lower(search_text),lower(?)) AS position FROM records
  ) SELECT kind,id,title,account_ids AS accountIds,
  CASE WHEN position>51 THEN '…' ELSE '' END||substr(search_text,max(1,position-50),250)||CASE WHEN length(search_text)>max(1,position-50)+249 THEN '…' ELSE '' END AS excerpt
- FROM matches WHERE position>0 AND (kind,id)>(?,?) ORDER BY kind,id LIMIT ?`,q,...after,limit+1)),stmt(db,'DELETE FROM buoy_assertions')])
+ FROM matches WHERE position>0 AND (kind,id)>(?,?) ORDER BY kind,id LIMIT ?`,...(index?[actor.id]:[]),q,...after,limit+1)),stmt(db,'DELETE FROM buoy_assertions')])
  const rows=result.slice(1,-1).flatMap(r=>r.results) as unknown as {kind:SearchResult['kind'];id:string;title:string;accountIds:string;excerpt:string}[]
  rows.sort((a,b)=>a.kind===b.kind?(a.id===b.id?0:a.id>b.id?1:-1):a.kind>b.kind?1:-1)
  const results:SearchResult[]=rows.slice(0,limit).map(row=>{

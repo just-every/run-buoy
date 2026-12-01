@@ -265,6 +265,16 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     return { redirect: '/app', message: 'Away period and cover saved.', saved: 'away' };
   }
   if (accountId) {
+    if (action === 'meeting-create') {
+      const meeting = await send<{id:string}>(accountPath+'/meetings',{
+        operationKey:fields.operationKey,title:fields.title,contactId:fields.contactId,startsAt:fields.startsAt+'Z',status:fields.status,
+      });
+      return {redirect:path+'?meeting='+encodeURIComponent(meeting.id)+'#meeting-brief',message:fields.status==='scheduled'?'Customer meeting scheduled.':'Customer meeting logged.',saved:action};
+    }
+    if (action === 'meeting-log') {
+      const meeting = await send<{id:string}>(accountPath+'/meetings/'+encodeURIComponent(fields.meetingId)+'/log',{});
+      return {redirect:path+'?meeting='+encodeURIComponent(meeting.id)+'#meeting-brief',message:'Customer meeting logged.',saved:action};
+    }
     if (action === 'account-update') {
       await send(accountPath, accountBody(fields, accountId), 'PUT');
       return { redirect: path, message: 'Account source refresh saved.', saved: 'account-update' };

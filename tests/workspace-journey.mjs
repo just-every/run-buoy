@@ -21,8 +21,8 @@ export async function workspaceJourney(){
   const firstHome=await api('/workspace/home','GET',undefined,{cookie:people.a.cookie})
   await app.scheduled()
   const homeA=await api('/workspace/home','GET',undefined,{cookie:people.a.cookie}),managed=await api('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.manager.cookie}),homeB=await api('/workspace/home','GET',undefined,{cookie:people.b.cookie})
-  for(const key of ['book','tasks','alerts','renewals'])assert.deepEqual(managed[key],homeA[key],'Manager sees the same '+key)
-  assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.equal(homeA.meetings.status,'unavailable');assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
+  for(const key of ['book','tasks','alerts','renewals','meetings'])assert.deepEqual(managed[key],homeA[key],'Manager sees the same '+key)
+  assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.deepEqual(homeA.meetings.records,[]);assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
   assert.equal((await request('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/home?person='+people.b.id,'GET',undefined,{cookie:people.manager.cookie})).status,403)
   const view={name:'At risk renewing in 90 days',kind:'account',shared:false,rules:{match:'all',conditions:[{field:'health.status',op:'eq',value:'at-risk'},{field:'daysToRenewal',op:'gte',value:0},{field:'daysToRenewal',op:'lte',value:90}]},columns:['name','health.status','renewalDate','ownerId'],sort:{field:'name',direction:'desc'}}
@@ -79,6 +79,6 @@ export async function workspaceJourney(){
   assert.equal((await request('/workspace','GET',undefined,{cookie:undefined})).status,401)
   assert.equal((await request('/workspace/views','POST',{view},{headers:{origin:'https://foreign.invalid'}})).status,403)
   const agent=await api('/agent-tokens','POST',{label:'Workspace authority probe'});assert.equal((await request('/workspace','GET',undefined,{cookie:undefined,token:agent.token})).status,403);await api('/agent-tokens/'+agent.id,'DELETE')
-  console.log('ACCOUNT-003 live account/user filters, columns and sorting, private/shared definitions, target CSM/manager home, reviewed atomic/replayed assignment/enrollment/segment operations and scoped privacy custody passed; calendar meetings remain unavailable.')
+  console.log('ACCOUNT-003 live account/user filters, columns and sorting, private/shared definitions, target CSM/manager home, reviewed atomic/replayed assignment/enrollment/segment operations and scoped privacy custody passed.')
  }finally{await app.close()}
 }
