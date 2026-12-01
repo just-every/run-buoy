@@ -732,7 +732,7 @@
       "executable": false
     },
     "public/buoy-reporting.css": {
-      "sha256": "1cea147f1e5f9e872952e78e928d6cddac071bcae252de23fd3aaa5496c9f2fb",
+      "sha256": "77bd167755f3aab24c59f615d1c91cc140431554c3bb87dd0ad3e0da0296a7d3",
       "executable": false
     },
     "public/buoy-runway.css": {
@@ -2280,11 +2280,15 @@
       "executable": false
     },
     "src/buoy/reports/index.ts": {
-      "sha256": "d3b736f7c1cdd9ac7e69535e77fad75b19fcecead3685ff1e8785083243808cb",
+      "sha256": "22811ffae58091fbb869ef89913459c8dc9dd99978a7ef737e8063727e289590",
       "executable": false
     },
     "src/buoy/reports/model.ts": {
       "sha256": "412be85a4d204c0f7a039684bafcd82e58d7d6f201e9469fc73f00a5aa7f3c54",
+      "executable": false
+    },
+    "src/buoy/reports/portfolio-health.ts": {
+      "sha256": "901bb326eaff8da2f8d2f99d40eea48f62aba0c559906d9e03c19db599347eed",
       "executable": false
     },
     "src/buoy/reports/presets.ts": {
@@ -2648,7 +2652,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "68957db4db08705e4c1ee2080406b6e71f15a9af5414ae623596fd6132a2382c",
+      "sha256": "2107df05e6c6bd92b7dbe05dfec2f33b52968f693b181c40eb81cf7e201fbba6",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2692,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/ui/reports.ts": {
-      "sha256": "fc39dff87e8c8c03fda5d4a914cee0d5e2c7122087baeeff583b9bd89fcd5196",
+      "sha256": "8e87441b587897d6170ac9bc2d6c1691142beed6eb790d779e74c368e1a010e2",
       "executable": false
     },
     "src/buoy/ui/revenue-reconciliation.ts": {

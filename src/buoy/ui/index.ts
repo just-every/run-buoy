@@ -6,7 +6,7 @@ import type {TrustPage} from '../data-trust';
 import {portalPage} from './portal';
 import {aiPage} from './ai';
 import {reviewsPage,type ReviewsPage} from './reviews';
-import {reportsPage,type ReportsPage,type ReportResult} from './reports';
+import {portfolioHealthPage,reportsPage,type ReportsPage,type ReportResult} from './reports';
 import {forecastPage,type ForecastPage} from './forecast';
 import {plansPanel,type PlansPage} from './plans';
 import {connectedBillingPanel} from './connected-billing';
@@ -63,6 +63,10 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   }
   if(path==='/app/ai/configuration')return configurationPage(request,api,state);
   if(['/app/ai','/app/settings/ai'].includes(path))return aiPage(request,api,state);
+  if(path==='/app/reports'&&url.searchParams.get('view')==='portfolio-health'&&['GET','HEAD'].includes(request.method)){
+    const response=await portfolioHealthPage(request,api,state);
+    return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
+  }
   if('roleAccess' in state)return scopedPage(request,api,state as unknown as ProjectedState);
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
     const response = await shell({ title: 'Action unavailable', body: section('Action unavailable', '<p>This request method is not supported. <a href="/app">Return to accounts</a>.</p>'), state, current: '/app', status: 405 });
