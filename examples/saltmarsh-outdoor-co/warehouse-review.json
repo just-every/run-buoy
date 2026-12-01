@@ -1,0 +1,16 @@
+{
+  "name": "Direct outfitter renewals in 45 days",
+  "mode": "dynamic",
+  "rules": {
+    "match": "all",
+    "conditions": [
+      { "field": "custom.fulfillment_program", "op": "eq", "value": "Direct to outfitter" },
+      { "field": "daysToRenewal", "op": "gte", "value": 0 },
+      { "field": "daysToRenewal", "op": "lte", "value": 45 }
+    ]
+  },
+  "accountIds": [],
+  "tier": null,
+  "stage": null,
+  "playbook": { "title": "Check guide-season stock and shipping capacity", "dueDays": 2 }
+}

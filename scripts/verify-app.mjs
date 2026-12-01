@@ -22,7 +22,7 @@ const suites={
  'accessibility-browser':['test:runway-keyboard','test:a11y'],
  'settings-browser':['test:integration-browser','test:trust-browser','test:governance-browser','test:fields-browser','test:connections-browser'],
  'intake-browser':['test:usage-browser','test:adoption-browser','test:inapp-browser','test:boundary'],
- archive:['test:nps-portable','test:portable'],
+ archive:['test:nps-portable','test:portable','test:saltmarsh-portable'],
 }
 // The released planner keeps every existing Buoy partition. Only one shard
 // needs rer's additional hosted-output and hydration checks.

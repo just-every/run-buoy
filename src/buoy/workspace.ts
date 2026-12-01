@@ -13,6 +13,7 @@ import {people,tasksOn,taskToday} from './tasks'
 import {renewalsState} from './renewals'
 import {digest} from './usage/model'
 import {DEPARTURE_DISMISSAL_JOIN,DEPARTURE_HISTORY_JOIN} from './notify'
+import {roleAccess,roleFence} from './roles/access'
 
 interface ViewInput {name:string;kind:'account'|'user';shared:boolean;rules:Rules;columns:string[];sort:{field:string;direction:'asc'|'desc'}}
 const keys=(body:Record<string,unknown>,allowed:string[])=>insist(Object.keys(body).every(k=>allowed.includes(k)),'Unsupported workspace property.')
@@ -29,9 +30,36 @@ function list(view:ViewInput,image:Awaited<ReturnType<typeof listImage>>){
  records.sort((a,b)=>{const av=a.values[view.sort.field]??null,bv=b.values[view.sort.field]??null;if(av===null||bv===null)return av===bv?a.id.localeCompare(b.id):av===null?1:-1;return (view.sort.direction==='asc'?1:-1)*cmp(av,bv)||a.id.localeCompare(b.id)})
  return records
 }
+async function readableViews(db:D1Database,actor:Actor){
+ const {results}=await stmt(db,'SELECT id,owner_id AS ownerId,shared,document,revision FROM buoy_workspace_views WHERE owner_id=? OR shared=1 ORDER BY created_at,id',actor.id).all<{id:string;ownerId:string;shared:number;document:string;revision:string}>()
+ return results.map(({document,...row})=>({...JSON.parse(document) as ViewInput,...row,shared:!!row.shared}))
+}
 export async function workspaceState(db:D1Database,actor:Actor,viewId?:string){
- staff(actor);const image=await listImage(db),rows=(await stmt(db,'SELECT id,owner_id AS ownerId,shared,document,revision FROM buoy_workspace_views WHERE owner_id=? OR shared=1 ORDER BY created_at,id',actor.id).all<{id:string;ownerId:string;shared:number;document:string;revision:string}>()).results,views=rows.map(({document,...row})=>({...JSON.parse(document) as ViewInput,...row,shared:!!row.shared}));const selected=viewId?views.find(v=>v.id===viewId):undefined;insist(!viewId||selected,'View not found.',404);const view=selected??{name:'All accounts',kind:'account',shared:false,rules:{match:'all',conditions:[]},columns:['name','health.status','renewalDate','ownerId'],sort:{field:'renewalDate',direction:'asc'}} as ViewInput
+ staff(actor);const image=await listImage(db),views=await readableViews(db,actor);const selected=viewId?views.find(v=>v.id===viewId):undefined;insist(!viewId||selected,'View not found.',404);const view=selected??{name:'All accounts',kind:'account',shared:false,rules:{match:'all',conditions:[]},columns:['name','health.status','renewalDate','ownerId'],sort:{field:'renewalDate',direction:'asc'}} as ViewInput
  return {views,selected:selected??null,view,records:list(view,image),catalog:image.catalog,playbooks:['owner','admin'].includes(actor.role)?(await db.prepare("SELECT id,revision,json_extract(document,'$.name') AS name FROM buoy_playbooks WHERE enabled=1 ORDER BY published_at,id").all<{id:string;revision:string;name:string}>()).results:[],staticSegments:image.value.segments.map(s=>({id:s.id,...JSON.parse(s.document) as {name:string;mode:string}})).filter(s=>s.mode==='static').map(s=>({id:s.id,name:s.name})),interpretation:'Views save definitions, not copied records or new access rights. Personal views belong to their creator; sharing publishes the definition to current staff. Only the creator edits a view. Filters and results use current records. Missing sorts last in either direction; equal values use native ID. Related multi-values sort as their displayed JSON. Current owner/admin approval is required for every bulk change; ROLE-001 inherits record/field scope before its new roles ship.'}
+}
+function workspaceCsvCell(value:unknown){
+ const content=value==null?'':typeof value==='object'?JSON.stringify(value):String(value)
+ const protect=typeof value==='string'&&/^[\t\r\n]|^\s*[=+@-]/u.test(content.normalize('NFKC'))
+ return '"'+(protect?"'":'')+content.replaceAll('"','""')+'"'
+}
+async function exportView(db:D1Database,actor:Actor,key:string,headOnly:boolean){
+ insist(actor.kind==='person'&&['owner','admin'].includes(actor.role),'Only an owner or administrator can export Workspace views.',403)
+ const access=await roleAccess(db,actor)
+ const view=(await readableViews(db,actor)).find(candidate=>candidate.id===key)
+ insist(view,'View not found.',404)
+ if(headOnly)return ''
+ const image=await listImage(db)
+ const rows=[['Record ID','Record name',...view.columns],...list(view,image).map(record=>[record.id,record.name,...view.columns.map(column=>record.values[column])])]
+ const csv=rows.map(row=>row.map(workspaceCsvCell).join(',')).join('\r\n')+'\r\n'
+ await db.batch([
+  roleFence(db,actor,access),
+  guard(db,'EXISTS(SELECT 1 FROM buoy_workspace_views WHERE id=? AND revision=? AND (owner_id=? OR shared=1))',key,view.revision,actor.id),
+  guard(db,`(${image.sql})=?`,image.raw),
+  auditRecord(db,actor,'data.exported','workspace-view:'+key),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ return csv
 }
 export async function previewList(db:D1Database,actor:Actor,input:Record<string,unknown>){staff(actor);const image=await listImage(db),view=viewInput(input,image);return {view,records:list(view,image),catalog:image.catalog,unsaved:true}}
 export async function saveView(db:D1Database,actor:Actor,input:Record<string,unknown>){
@@ -83,6 +111,9 @@ export async function applyBulk(db:D1Database,actor:Actor,input:Record<string,un
 async function settleBulk<T extends {runIds?:string[]}>(db:D1Database,receipt:T){for(const runId of receipt.runIds??[])await advance(db,runId);return receipt}
 export const workspaceApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 workspaceApi.get('/api/buoy/workspace',async c=>c.json(await workspaceState(c.env.DB,c.get('actor'),c.req.query('view'))))
+workspaceApi.get('/api/buoy/workspace/views/:id/export.csv',async c=>c.body(await exportView(c.env.DB,c.get('actor'),c.req.param('id'),c.req.method==='HEAD'),200,{
+ 'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-workspace.csv','cache-control':'no-store','x-content-type-options':'nosniff',
+}))
 workspaceApi.get('/api/buoy/workspace/home',async c=>c.json(await csmHome(c.env.DB,c.get('actor'),c.req.query('person'))))
 workspaceApi.post('/api/buoy/workspace/lists/preview',async c=>c.json(await previewList(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
 workspaceApi.post('/api/buoy/workspace/views',async c=>c.json(await saveView(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))

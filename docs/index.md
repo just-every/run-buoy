@@ -22,8 +22,8 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 - [Playbooks](/docs/playbooks) — prepare, approve and complete follow-up work.
 - [Renewal decisions](/docs/renewals) — retain the outcome, reason, evidence and approver.
 - [Agents](/docs/agents) — give an assistant a credential for listing and preparation.
-- [Move in](/docs/move-in) — review a Gainsight Company CSV or account JSON upload, apply it and understand undo.
-- [Backup and restore](/docs/backups) — save domain records and restore an empty installation.
+- [Move in](/docs/move-in) — review a Gainsight Company CSV, Planhat Company workbook or account JSON upload, apply it and understand undo.
+- [Backup, restore and upgrade](/docs/backups) — save an adapted installation and rehearse recovery in a separate checkout.
 - [Providers and data flows](/docs/providers) — every provider an installation talks to, what it receives and the terms that govern it.
 
 ## One installation, one team

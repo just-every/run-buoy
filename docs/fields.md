@@ -13,6 +13,40 @@ The screen displays ten accounts from the preview; the HTTP response covers the
 whole current portfolio. Re-saving a key edits its label, choices or formula;
 changing its type requires a new key. A choice in use cannot be removed.
 
+## Record a category on a new account
+
+Define the picklist once in **Fields**. Create the account in **Accounts** and then
+follow **Custom field values** on its account page. Under **Edit field values**,
+add the picklist key and its exact choice to the prefilled JSON object and cite
+the record that confirms it. For a new account with no other manual values,
+`{"fulfillment_program":"Direct to outfitter"}` is a complete example. Keep
+existing entries when adding a key to an established account.
+
+The same operations are available from an authenticated owner or admin session.
+Use `POST /api/buoy/fields` to define the picklist, `POST /api/buoy/accounts` to
+create the account and `PUT /api/buoy/accounts/<id>/fields` with its current
+revision, full manual `values` object and `source` to record the category.
+
+## List, search and export values
+
+1. Open **Your workspace** from the Accounts page. Under **Filter, sort and
+   save a view**, choose **account** and add `custom.<key>` on its own line in
+   **Columns**. An empty condition list includes every current account. Save
+   the view to reuse its filters, columns and order.
+2. In **Search**, enter the current picklist value. For example, search for
+   `Direct to outfitter` to find the accounts that currently carry that value.
+3. Open the saved view and choose **Download current view (CSV)**. An owner
+   or admin can download a personal view they created or a shared view they
+   can open. The file starts with record IDs and names, followed by the
+   selected columns, in the view's order. Unset values are blank. Text that
+   could run as a spreadsheet formula is prefixed with an apostrophe.
+
+Use a Workspace CSV for account-level rows, Reports for grouped counts, or an
+installation archive to transport the definitions, values, history and saved
+configuration. [Reports](reports.md) · [Backup and restore](backups.md).
+
+## Calculate values
+
 Reference custom values with `custom.seats_used`, and native inputs with paths
 such as `support.openTickets`, `noticeDays` or `renewalDate`. Formula examples:
 

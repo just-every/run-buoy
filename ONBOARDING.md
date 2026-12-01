@@ -1,11 +1,9 @@
-# Buoy setup adapter
+# Buoy setup and adaptation
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+From an existing checkout, run `rer dev` for a local review or follow
+the [local operations guide](RUN-LOCALLY.md) to set up a real owner.
 
-```text
-/app/imports
-```
+Open **Imports** at `/app/imports` on the destination installation.
 
 Upload a supported source export, review the plan and its differences, then
 approve that exact plan to apply it. Reconcile the result against native data;
@@ -126,3 +124,5 @@ rer run test:fields
 rer run test:fields-browser
 rer check
 ```
+
+The [Saltmarsh Outdoor Co. example](examples/saltmarsh-outdoor-co/README.md) uses Fields, Segments, and Workspace to configure a seasonal supply workflow. The [backup and upgrade guide](docs/backups.md) covers rehearsing an archive restore after an edition change.

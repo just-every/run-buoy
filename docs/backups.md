@@ -1,50 +1,119 @@
-# Backup and restore
+# Backup, restore and upgrade
 
-The owner creates a local archive from the checkout’s command line. Opening **Backups** in the app explains the commands; it does not create an archive.
+The owner creates an installation archive from the checkout’s command line.
+Download a Workspace CSV when you need current rows for a spreadsheet. Use an
+installation archive when you need to restore records, their history and
+configuration. Use the reviewed **Move in** screen for supported JSON source
+formats. [Export current rows from a saved view](https://github.com/just-every/run-buoy/blob/main/docs/fields.md#list-search-and-export-values).
 
-## Save a backup
+## Save the adapted installation
 
-Stop the local app so nothing can write during export. If preview is running, stop it with `rer preview --stop` too. From the checkout root:
+Stop local writers. If preview is running, stop it with
+`rer preview --stop`. From the checkout root:
 
 ```sh
 rer dev --stop
 rer export --output exports/buoy.rer
+git rev-parse HEAD
+git status --short
 ```
 
-Keep the archive private and record the release commit beside it. Store a copy outside the checkout before losing or replacing the computer. Exports belong under `exports/` in the checkout, or at an absolute path outside it; do not put an archive in a publicly served directory.
+Keep the archive private in `exports/` or at an absolute path outside the
+checkout. Store a copy away from the computer. Record the full commit ID
+of the adapted edition beside the archive. Preserve that commit in a private
+repository or Git bundle. If the source is dirty, capture the intended source
+changes on a private branch before treating the archive as reproducible.
+Keep uncommitted example overlays or equivalent versioned inputs with the
+edition source. Keep deployment and local secrets in your secret manager.
 
-## Know what the archive includes
+## Know what travels
 
-The archive contains domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. Evidence references are retained; documents held in other systems are not copied. Original upload byte formatting is not retained.
+The archive carries account data, field definitions and values with history,
+segments and their membership history, approved tasks, historical approval
+labels, saved view definitions, import custody, undo history and erasure
+tombstones. Import artifacts that the installation still retains can include
+the original uploaded bytes. Keep required external documents and artifacts
+separately. Treat the archive as sensitive customer data.
 
-It excludes native operators, sessions, agent credentials, outbox mail and private settings. Restoring establishes a new owner and fresh local configuration; historical approval labels remain as part of the domain record. Recreate required agent access deliberately after restoration.
+Source branding, styles, wording and custom source code travel with the Git
+revision. Private settings, native operators, sessions, outbox mail and
+credentials are excluded. Establish the new owner and recreate the invitations,
+roles, provider settings and credentials the restored installation needs.
+Historical labels record prior actions. Workspace views still refer to their
+original creators. A fresh owner can read shared views and can recreate the
+personal or shared definitions they need to manage. Before export, keep a
+private copy of the filters, columns and sort order of any personal view
+you plan to recreate.
 
-## Restore into an empty installation
+## Restore into an empty checkout
 
-Use a fresh clone of the same release commit, before starting `dev`. Put the private archive at the path you will import, then run from that fresh checkout:
+From a clone with access to the saved revision, use a detached worktree. Replace
+the placeholders with the saved commit and absolute archive path.
 
 ```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
-rer import --input /path/to/buoy.rer --yes
-rer setup
+git worktree add --detach ../buoy-recovery <saved-commit>
+cd ../buoy-recovery
+rer install
+rer import --input /absolute/path/to/buoy.rer --yes
+rer setup --owner-email owner@example.com
 rer dev
 ```
 
-Replace `/path/to/buoy.rer` with the saved archive’s actual path. Enter the new owner mailbox in the setup prompt, or use the documented `--owner-email` flag. Open the private **RER_OPEN** link, confirm **Finish setup**, then inspect the restored accounts and historical decisions.
+Restore any separately saved source overlays before running `rer setup`. Import
+before setup or dev creates the owner. Confirm first-run setup and compare the
+restored records, custom field values and history, workflow rules and approvals
+to the saved installation. Recreate the viewers and operator-owned views the
+team needs. Compare a new CSV to the pre-backup CSV if one was saved as a
+reconciliation check.
 
-Import validates the archive and requires an empty destination. Damaged archives and nonempty destinations are refused. Restoration does not merge the archive into an active installation. Local transfer is supported; remote transfer is unsupported and fails visibly.
+Import validates the archive and requires an empty destination. Damaged archives
+and nonempty destinations are refused. Local transfer is supported. For an older
+backup, inspect the [erasure guidance below](#account-deletion-and-old-backups)
+before restoring.
+
+## Rehearse a source upgrade
+
+1. Save the archive and adapted source revision. Keep the original checkout and
+   archive available while you test.
+2. Prepare a separate worktree for the candidate edition. Merge the upstream
+   revision into a private copy of your adapted source branch and reconcile
+   customizations against the candidate. Keep the product and D1 binding
+   identifiers and previously applied migration files intact. Add schema
+   changes as new numbered migrations. If your work changes edition-owned files,
+   regenerate `sources.lock.json` with `node scripts/edition-authoring/cli.mjs lock`
+   and check it with the same CLI's `check` command.
+3. In the empty candidate checkout, run the restore sequence above starting
+   with `rer install`. Check the branding, records, current picklist values,
+   search, exports, membership and previously approved work. Run targeted
+   tests and `rer verify` with dev stopped.
+4. If the archive is refused for migration history, schema or data changes,
+   repeat recovery at the saved source revision. For a migration that
+   changes existing rows, rehearse the candidate source and migrations in that
+   restored checkout, verify the results, then export a new archive from the
+   migrated installation. Preserve the original archive and source while you
+   resolve a refusal.
+5. If the original installation accepted writes during rehearsal, take a
+   final backup with its writers stopped and repeat the validated procedure
+   against that backup before switching users.
 
 ## Reset only after saving what matters
 
-`rer reset --yes` is destructive. It removes local database and storage state, owner and sessions, outbox, private settings and local installer bookkeeping. It retains source, dependencies and exported archives. Review the command’s declared inventory and export any records you need before confirming reset.
-
-For a deliberate replacement of the current local installation, stop the app, export, reset, import the saved archive, then run setup and dev again. A fresh clone is the clearer restoration path when you want to preserve the current installation for comparison.
+`rer reset --yes` removes local database and storage state, the owner and
+sessions, outbox, private settings and installer bookkeeping. It retains
+source, dependencies and exported archives. Review the inventory and save
+anything you need before confirming reset.
 
 ## Account deletion and old backups
 
-Deleting an account removes its live work, decisions and retained normalized import evidence. Nonpersonal erasure receipts and replay tombstones remain. Deletion cannot remove copies that were already exported or documents in other systems.
+Deleting an account removes its live work, decisions and retained normalized
+import evidence. Nonpersonal erasure receipts and replay tombstones remain.
+Keep older exports under your team’s retention policy.
 
-Keep old archives under your team’s retention policy. Restoring an older archive into a different empty installation restores its historical contents, including records that existed at the time of export.
+An old backup can contain records erased after it was taken. Where a later
+archive of the same installation carries erasures, use
+`rer import --input /path/to/older.rer --journal /path/to/later.rer --yes`.
+If the journal refuses the older archive, use a later backup that reflects
+those erasures.
 
-The repository’s [local operations guide](https://github.com/just-every/run-buoy/blob/main/RUN-LOCALLY.md) explains supported transfer paths, private state and reset behavior.
+For transfer flags and private state, see the
+[local operations guide](https://github.com/just-every/run-buoy/blob/main/RUN-LOCALLY.md).

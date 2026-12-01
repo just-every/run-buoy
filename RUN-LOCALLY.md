@@ -53,6 +53,11 @@ init for other bounded lifecycle commands in the same container as well.
 
 ## Launch with one command
 
+If this checkout already exists and `rer` is missing, install the CLI with
+`npx -y @runeditrun/rer cli install` on Node 22 or later, or run
+`curl -fsSL https://runeditrun.com/install.sh | sh`. Add its directory to
+your shell with `export PATH="$HOME/.local/bin:$PATH"`.
+
 From a runnable edition's root, `rer dev` is the whole launch. It installs
 locked dependencies when they are missing or older than the lockfile. On a
 checkout that is not set up it sets up a local owner
@@ -88,6 +93,25 @@ with exit 3 and a message naming the field.
   `rer build --site` writes the same site to its declared folder and names it;
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
+
+### Recover a runtime download or container setup failure
+
+If automatic Node or pnpm acquisition fails and npm reaches your configured
+registry, run the command below from this checkout. These versions match
+`engines.node`, `packageManager` and the RER pin in `package.json`.
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev
+```
+
+In Linux containers where PID 1 leaves exited `workerd` processes unreaped,
+setup can stall after the owner is claimed. Check for `Z` in the status column of
+`ps -eo stat,comm`. Stop the incomplete launch with `rer dev --stop`, then
+retry in the same checkout with `tini -s -- rer dev --foreground` if Tini is
+available. With the npm fallback above, replace its final `rer dev` with
+`tini -s -- rer dev --foreground`. Keep the foreground launch running while
+you use the app. From another shell, stop it with `rer dev --stop`, using
+the same npm prefix if `rer` is unavailable on your PATH.
 
 ## Install for a real owner
 
@@ -239,6 +263,21 @@ setup then establishes the owner and private local configuration excluded from
 the archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
+
+### Run a browser suite directly
+
+From the checkout root, stop dev and preview, then run:
+
+```sh
+rer build
+pnpm exec playwright install chromium
+pnpm run test:workspace-browser
+pnpm run test:fields-browser
+```
+
+The tests use the Playwright version in this checkout. If Chromium is reported
+missing after RER installed a browser, the explicit install above selects the
+revision required by this checkout's tests.
 
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
 `rer verify`, `rer reset` and data transfer. Reset removes only the

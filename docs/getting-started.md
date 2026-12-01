@@ -33,11 +33,11 @@ rer dev
 
 Enter the mailbox in the setup prompt. Setup also supports `rer setup --owner-email you@example.com`. Repeating setup preserves an existing owner and data; it does not replace the owner with a different identity.
 
-## Switch local users
+## Sign in and switch local users
 
 Use the private `RER_OPEN` link from `rer dev` to open as the owner. To try
 another local persona, stop the server with `rer dev --stop` and start it with
-`rer dev --as PERSONA`. The local runtime suppresses email delivery.
+`rer dev --as PERSONA`. Run `rer dev` again from the same checkout to reprint the link. The local runtime suppresses email delivery.
 
 ## Stop and return later
 
