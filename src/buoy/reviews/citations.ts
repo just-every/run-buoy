@@ -12,13 +12,14 @@ export interface CitationDocument {
 export interface MeetingCitation extends CitationDocument {
  id: string
  meetingId: string
+ accountRevision: string | null
  recordedBy: string
  recordedAt: string
  taskId: string | null
 }
 
 export async function reviewCitations(db: D1Database, reviewId: string): Promise<MeetingCitation[]> {
- const {results} = await stmt(db, `SELECT c.id, c.meeting_id AS meetingId, c.document, c.recorded_by AS recordedBy,
+ const {results} = await stmt(db, `SELECT c.id, c.meeting_id AS meetingId, c.document, c.account_revision AS accountRevision, c.recorded_by AS recordedBy,
    c.recorded_at AS recordedAt, c.task_id AS taskId FROM buoy_meeting_citations c
    JOIN buoy_review_meetings m ON m.id=c.meeting_id WHERE m.review_id=? ORDER BY c.recorded_at,c.id`, reviewId)
   .all<Omit<MeetingCitation,keyof CitationDocument> & {document: string}>()
@@ -49,8 +50,8 @@ export async function attachCitation(db: D1Database, actor: Actor, accountId: st
  const document = JSON.stringify(selectedEvidence(input))
  insist(await stmt(db, 'SELECT 1 FROM buoy_review_meetings WHERE id=? AND account_id=?', meetingId, accountId).first(), 'Meeting unavailable.', 404)
  await db.batch([authority(db, actor, true),
-  stmt(db, `INSERT INTO buoy_meeting_citations(id,meeting_id,document,recorded_by,recorded_at)
-   VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, key, meetingId, document, actor.id, now()),
+  stmt(db, `INSERT INTO buoy_meeting_citations(id,meeting_id,document,recorded_by,recorded_at,account_revision)
+   VALUES(?,?,?,?,?,(SELECT revision FROM buoy_accounts WHERE id=?)) ON CONFLICT(id) DO NOTHING`, key, meetingId, document, actor.id, now(), accountId),
   auditIfChanged(db, actor, 'meeting.citation-attached', 'citation:'+key),
   guard(db, 'EXISTS(SELECT 1 FROM buoy_meeting_citations WHERE id=? AND meeting_id=? AND document=? AND recorded_by=?)', key, meetingId, document, actor.id),
   clearGuards(db)])
@@ -75,10 +76,11 @@ export async function decideCitation(db: D1Database, actor: Actor, accountId: st
  insist(input.action === 'approve' || input.action === 'discard', 'Choose approve or discard.')
  const row = await stmt(db, `SELECT c.*,m.review_id FROM buoy_meeting_citations c JOIN buoy_review_meetings m
   ON m.id=c.meeting_id WHERE c.id=? AND m.account_id=?`, key, accountId)
-  .first<{document:string; task_id:string|null; recorded_by:string; recorded_at:string; review_id:string}>()
+  .first<{document:string; account_revision:string|null; task_id:string|null; recorded_by:string; recorded_at:string; review_id:string}>()
  insist(row, 'Meeting citation unavailable.', 404)
  if (row.task_id) {
   insist(input.action === 'approve', 'This follow-up was already approved.', 409)
+  await db.batch([authority(db, actor, true), clearGuards(db)])
   return {taskId: row.task_id}
  }
  const statements = [authority(db, actor, true), guard(db, 'EXISTS(SELECT 1 FROM buoy_meeting_citations WHERE id=? AND task_id IS NULL)', key)]
@@ -89,6 +91,7 @@ export async function decideCitation(db: D1Database, actor: Actor, accountId: st
   return {discarded:true}
  }
  const current = await account(db, accountId)
+ insist(current.revision === row.account_revision, 'Account evidence changed. Propose a new follow-up from the meeting.', 409)
  insist(current.revision === input.accountRevision, 'Account changed. Reload the timeline before approving.', 409)
  const taskId = id(), task = JSON.parse(row.document) as CitationDocument
  await db.batch([...statements, guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, current.revision),

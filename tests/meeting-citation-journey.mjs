@@ -23,6 +23,7 @@ export async function meetingCitationJourney({browser} = {}) {
   for (const [id, label] of [[a,name],[b,'Other example']]) {
    await api('/accounts','POST',{id,name:label,renewalDate:'2026-12-31',noticeDays:30,renewalEvidence:'Synthetic order',billing:null,support:null})
   }
+  const person = await api('/customer-people','POST',{kind:'contact',name:'Synthetic attendee',accountIds:[a],source:'Reviewed roster'})
   const {id:deck} = await api('/reviews','POST',{kind:'QBR',name:'Synthetic sponsor review',accountId:a})
   const {selected} = await review(deck)
   await api('/reviews/'+deck+'/review','POST',{revision:selected.revision,confirmation:'reviewed'})
@@ -65,6 +66,11 @@ export async function meetingCitationJourney({browser} = {}) {
   assert.equal(stored[0].consent,'confirmed')
   assert.equal(stored[0].source,input.source)
   assert.equal(stored[0].meetingId,meeting.id)
+  const citationEntry = 'meeting-citation:'+input.operationKey
+  assert.equal((await api(accountPath+'/activity?entry='+citationEntry,'GET',undefined,member)).records.length,0)
+  const lookup = '/search?q='+encodeURIComponent(input.source)
+  assert.deepEqual((await api(lookup)).results.map(r=>[r.id,r.accountIds]),[[citationEntry,[a]]])
+  assert.deepEqual((await api(lookup,'GET',undefined,member)).results,[])
   assert.equal((await state()).tasks.length,0)
   const pending = await api(accountPath+'/activity?kind=meeting-follow-up-pending')
   assert.equal(pending.records.length,1)
@@ -95,6 +101,16 @@ export async function meetingCitationJourney({browser} = {}) {
   assert.equal((await api(accountPath+'/activity?kind=meeting-follow-up-approved')).records[0].href,citationLink)
   assert.equal((await request(decision,'POST',{action:'discard'})).status,409)
   const discard = await api(attach,'POST',{...input,operationKey:randomUUID()})
+  await api(accountPath,'PUT',{revision:await revision(),name,renewalDate:'2027-01-31',noticeDays:30,
+   renewalEvidence:'Updated synthetic order',billing:null,support:null})
+  const refreshedRevision = await revision()
+  const staleDecision = accountPath+'/meeting-citations/'+discard.id+'/decision'
+  assert.equal((await request(staleDecision,'POST',{action:'approve',accountRevision:refreshedRevision})).status,409,
+   'Reloading after a source refresh cannot authorize an earlier proposal')
+  const staleTimeline = await (await app.request(accountPage+'?activityEntry=meeting-citation:'+discard.id,{cookie:app.cookie})).text()
+  assert.doesNotMatch(staleTimeline,/>Approve follow-up</)
+  assert.match(staleTimeline,/>Discard follow-up</)
+  assert.equal((await state()).tasks.length,1)
   await api(accountPath+'/meeting-citations/'+discard.id+'/decision','POST',{action:'discard'})
   assert.equal((await request(attach,'POST',{...input,operationKey:discard.id})).status,409,'A delayed attach cannot restore discarded text')
   assert.equal((await review(deck)).citations.length,1)
@@ -123,6 +139,23 @@ export async function meetingCitationJourney({browser} = {}) {
    await journal.getByRole('button',{name:'Approve follow-up'}).click()
    assert.equal((await state()).tasks.filter(t=>t.title==='Prepare agenda').length,1)
   }
+  const privacy = '/customer-people/'+person.id+'/privacy'
+  async function personRevision() {
+   return (await api('/customer-people')).records.find(row=>row.id===person.id).revision
+  }
+  await api(privacy+'/hold','POST',{revision:await personRevision(),confirmation:'Synthetic attendee',operation:'set',reason:'legal-obligation'})
+  const underHold = await api(attach,'POST',{...input,operationKey:randomUUID()})
+  const heldDecision = accountPath+'/meeting-citations/'+underHold.id+'/decision'
+  assert.equal((await request(heldDecision,'POST',{action:'discard'})).status,409)
+  const heldTask = await api(heldDecision,'POST',{action:'approve',accountRevision:await revision()})
+  const exported = await api(privacy+'/export','POST',{revision:await personRevision(),confirmation:'Synthetic attendee',
+   request:{verificationMethod:'verified-offline',receivedDate:on,requesterReference:randomUUID()}})
+  const versions = exported.records.heldVersions.filter(v=>v.record_kind==='buoy_meeting_citations' && JSON.parse(v.record_key)[0]===underHold.id)
+   .map(v=>JSON.parse(v.document))
+  assert.deepEqual(versions.map(v=>v.task_id).sort(),[null,heldTask.taskId].sort())
+  for (const v of versions) assert.deepEqual(JSON.parse(v.document).lines,stored[0].lines)
+  assert.ok(!JSON.stringify(exported.records).includes(omitted))
+  await api(privacy+'/hold','POST',{revision:await personRevision(),confirmation:'Synthetic attendee',operation:'release',reason:'review-completed'})
   await api(accountPath,'DELETE',{confirmation:name})
   assert.equal((await request('/reviews?id='+deck)).status,404)
   assert.equal((await request(decision,'POST',{action:'approve',accountRevision})).status,404)

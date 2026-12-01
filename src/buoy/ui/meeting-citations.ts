@@ -26,9 +26,9 @@ export function citedFollowup(c: MeetingCitation, accountId: string) {
   '</ol><a href="'+escape(timeline)+'">'+(c.taskId?'View approved follow-up':'Review follow-up on account timeline')+'</a></li>'
 }
 
-export function citationDecision(accountId: string, accountRevision: string, citationId: string) {
+export function citationDecision(accountId: string, accountRevision: string, citationId: string, canApprove: boolean) {
  return form('decide-'+citationId, '/app/accounts/'+encodeURIComponent(accountId),
   hidden('action','meeting-follow-up') + hidden('citationId',citationId) + hidden('accountRevision',accountRevision) +
-  '<button type="submit" name="decision" value="approve">Approve follow-up</button> ' +
+  (canApprove ? '<button type="submit" name="decision" value="approve">Approve follow-up</button> ' : '') +
   '<button type="submit" name="decision" value="discard">Discard follow-up</button>').replace(' data-draft','')
 }

@@ -1,6 +1,7 @@
 import {ratesFixture} from './reporting-journey.mjs'
 import {playConfig} from './play-fixture.mjs'
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 // Public-door fixtures and comparisons for the real rer archive journey.
 export async function seedRecordPortability(call,fixture,personId){
  const parent='synthetic-buoy-1400',child='synthetic-buoy-1401',on=new Date().toISOString().slice(0,10)
@@ -39,6 +40,14 @@ export async function seedRecordPortability(call,fixture,personId){
  const dashboard=await call('/dashboards','POST',{name:'Portable reviewed dashboard',sharedRoles:['finance'],reportIds:[report.id]})
  const deck=await call('/reviews','POST',{accountId:child,name:'Portable retained QBR',kind:'QBR'})
  const prepared=(await call('/reviews?id='+deck.id)).selected;await call('/reviews/'+deck.id+'/review','POST',{revision:prepared.revision,confirmation:'reviewed'})
+ const meeting = await call('/reviews/'+deck.id+'/meetings','POST',{revision:prepared.revision,accountRevision:await revision(child),
+  operationKey:randomUUID(),heldOn:on,evidence:'Portable meeting receipt',followups:[]})
+ const attach = '/accounts/'+child+'/meetings/'+meeting.id+'/citations'
+ const followup = {source:'Portable meeting notes',excerpt:'Unselected portable aside\n  Cited portable commitment  ',lineNumbers:[2],
+  consent:'confirmed',title:'Send the portable checklist',dueDate:on}
+ const approved = await call(attach,'POST',{...followup,operationKey:randomUUID()})
+ await call('/accounts/'+child+'/meeting-citations/'+approved.id+'/decision','POST',{action:'approve',accountRevision:await revision(child)})
+ await call(attach,'POST',{...followup,title:'Review the portable checklist',operationKey:randomUUID()})
  return {reportId:report.id,dashboardId:dashboard.id,reviewId:deck.id,playbook,playRun,parent,child,viewId:view.id,bulk,card,personId,forecastSnapshotId:forecastSnapshot.id}
 }
 export async function recordPortabilityImage(call,ids){
@@ -47,7 +56,15 @@ export async function recordPortabilityImage(call,ids){
  assert.equal(relationship.link.kind,'relationship');assert.ok(relationship.stakeholders.find(p=>p.id===ids.personId).roles.includes('champion'))
  const renewals=await call('/renewals');assert.equal(renewals.records.find(r=>r.accountId===ids.child).outcome,'renewed-with-expansion')
  const forecast=await call('/renewals/forecast?period=quarter&start=2027-01-01&snapshotId='+ids.forecastSnapshotId);assert.ok(forecast.baseline.some(r=>r.accountId===ids.child&&r.nativeArrMinor===120000&&r.actualNativeMinor===180000))
- return {report:{...(await call('/reports/'+ids.reportId)),spec:{...(await call('/reports/'+ids.reportId)).spec,sharedRoles:[]}},review:(await call('/reviews?id='+ids.reviewId)).selected,forecast:{snapshot:forecast.snapshot,baseline:forecast.baseline,previous:forecast.previous},rates:await call('/revenue/rates'),retention:await call('/revenue/retention?period=quarter&end=2026-06-30'),plays:await call('/playbooks?accountId='+ids.child),hierarchy,relationship,view:workspace.selected,records:workspace.records,renewals,fields:await call('/fields'),assignments:cards.assignments}
+ const {selected,meetings,citations}=await call('/reviews?id='+ids.reviewId)
+ assert.equal(meetings.length,1)
+ assert.equal(citations.length,2)
+ assert.equal(citations.filter(c=>c.taskId).length,1)
+ for(const citation of citations){
+  assert.equal(citation.meetingId,meetings[0].id)
+  assert.deepEqual(citation.lines,[{number:2,text:'  Cited portable commitment  '}])
+ }
+ return {meetings,citations,report:{...(await call('/reports/'+ids.reportId)),spec:{...(await call('/reports/'+ids.reportId)).spec,sharedRoles:[]}},review:selected,forecast:{snapshot:forecast.snapshot,baseline:forecast.baseline,previous:forecast.previous},rates:await call('/revenue/rates'),retention:await call('/revenue/retention?period=quarter&end=2026-06-30'),plays:await call('/playbooks?accountId='+ids.child),hierarchy,relationship,view:workspace.selected,records:workspace.records,renewals,fields:await call('/fields'),assignments:cards.assignments}
 }
 export async function assertRecordPortability(call,request,ids,before){
  assert.deepEqual(await recordPortabilityImage(call,ids),before,'ACCOUNT-001 RENEW-001 ACCOUNT-003 full native records, sources, fields/formulas/history, independent card, shared view and expanded outcome restore exactly')

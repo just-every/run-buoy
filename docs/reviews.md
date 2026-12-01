@@ -40,6 +40,8 @@ to retain those lines. Buoy saves the selected text with its original line numbe
 and takes you to the account timeline. Open the follow-up title to check its
 citation at the meeting. **Approve follow-up** assigns one task to the account
 owner (or the approving staff member if the account has no owner).
+If the account changes after attachment, open the meeting and propose the follow-up
+again against the current evidence. The earlier citation stays available to review or discard.
 **Discard follow-up** removes the pending citation, subject to linked customer
 holds. Account erasure removes the saved citations with their meetings.
 
