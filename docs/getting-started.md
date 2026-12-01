@@ -36,7 +36,7 @@ Enter the mailbox in the setup prompt. Setup also supports `rer setup --owner-em
 ## Sign in locally
 
 Open the private owner link printed by `rer dev`. To try a second staff member,
-follow the [local sign-in picker walkthrough](/docs/roles#add-a-narrower-staff-member).
+follow the [local sign-in picker walkthrough](https://github.com/just-every/run-buoy/blob/main/docs/roles.md#add-a-narrower-staff-member).
 Development mail is suppressed.
 
 ## Stop and return later

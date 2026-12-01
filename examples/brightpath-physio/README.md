@@ -43,7 +43,7 @@ migrations and archive policy.
 3. Open `/app/workspace` and expand **Filter, sort and save a view**. Name the
    account view **Clinic partnerships**, keep filter rules
    `{"match":"all","conditions":[]}`, use columns `name`, `custom.lead_clinic`
-   and `renewalDate` on separate lines, and sort by `name`. Choose **Shared** if the fresh owner should
+   and `renewalDate` on separate lines, and sort by `name`. Select **Share this view definition with staff** if the fresh owner should
    be able to open the view after a restore. Preview or save the view. Confirm the four clinics appear next to their partnerships.
 4. In **Search**, enter **Headingley**. The owner should find **Northbank
    Cycle Works** by its current field value.

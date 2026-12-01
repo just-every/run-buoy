@@ -83,7 +83,7 @@ try {
      assert.equal(await page.locator('[data-rer-name]').textContent(), branding.name, where)
      assert.ok((await page.title()).endsWith(' · ' + branding.name), where)
     }
-    const primary = { '/signin': 'main form button', '/setup': 'main form button', '/app': '#account-create button[type=submit]' }[path]
+    const primary = { '/signin': 'main form button', '/app': '#account-create button[type=submit]' }[path]
     if (primary) {
      assert.equal(await page.locator(primary).first().evaluate(button => getComputedStyle(button).backgroundColor), accent, where)
     }

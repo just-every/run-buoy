@@ -6,7 +6,7 @@ Buoy can run on your own Cloudflare account or through Run Edit Run Managed host
 
 SOC 2 or similar attestations cover your deployment, not the Buoy source code. Prepare them with Evidence or your auditor. Each provider's network, terms and data-processing agreement still apply to the data it handles, so include the providers you enable in that scope.
 
-Local sign-in uses the private owner link printed by `rer dev` and the [local staff picker](/docs/roles#add-a-narrower-staff-member). Development email is suppressed.
+Local sign-in uses the private owner link printed by `rer dev` and the [local staff picker](https://github.com/just-every/run-buoy/blob/main/docs/roles.md#add-a-narrower-staff-member). Development email is suppressed.
 
 ## Hosting
 

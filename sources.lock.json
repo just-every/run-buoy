@@ -200,7 +200,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "3bf3e4d219444e04ee51da9e970e411713425c4987c7c9487cec5cee2771b382",
+      "sha256": "bee4aad1514a9ce21e6b9fd846f7ea6f45200084a3930fb0ce5404a559328ece",
       "executable": false
     },
     "docs/health.md": {
@@ -240,7 +240,7 @@
       "executable": false
     },
     "docs/providers.md": {
-      "sha256": "ce3037617cb645162701d03d215d3aa5dcc649437aa942cf9b8822deb6388f81",
+      "sha256": "30cb8062c9c88a01aa587ccbfb756c8d71593682190dae6a24fb6d429c71213a",
       "executable": false
     },
     "docs/renewals.md": {
@@ -304,7 +304,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "93e41e65cf7d5525bdfca91eba473f518ea37f868be123f71425b8e78a84cdcf",
+      "sha256": "a9e06cf0637d37321d0dfee32edccdf86a3df5800cd1efbc777cfe835574f272",
       "executable": false
     },
     "fixtures/move-in/accounts-synthetic.json": {
@@ -5596,7 +5596,7 @@
       "executable": false
     },
     "tests/roles-journey.mjs": {
-      "sha256": "242483fcaaf60eb73fc7cca25f6a56c251459db7326d0d97b612a465accb6b45",
+      "sha256": "6fe4fb146ad6333a867c07ea31c567beae179174fef7157de17908944a1298af",
       "executable": false
     },
     "tests/roles-renewal-approval.mjs": {
@@ -5644,7 +5644,7 @@
       "executable": false
     },
     "tests/style.mjs": {
-      "sha256": "4355be876d304fadf862c439eba76656d1984b24a677bd89019bfa7ea9725f0e",
+      "sha256": "5bec3fa3839daf756443655f8f9510e577c7081c5ef08e26f99c1ed939e03afc",
       "executable": false
     },
     "tests/survey-scorecard-browser.mjs": {

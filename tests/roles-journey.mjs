@@ -18,7 +18,9 @@ export async function roleConfigurationJourney(){
  const f=await fixture(),{app,api,request,invite,assign,json}=f
  try{
   const member=await invite('configuration'),admin=await invite('administrator','admin'),owner=(await api('/state')).operator
-  await f.account('synthetic-buoy-2100','Role configuration account')
+  const first='synthetic-buoy-2100',outside='synthetic-buoy-2101'
+  await f.account(first,'Role configuration account')
+  await f.account(outside,'Outside invitation scope')
   assert.ok((await f.read(member)).accounts[0].billing,'Unassigned native members retain their current read behavior')
   const original=await api('/roles')
   const custom=await api('/roles/definitions','POST',{revision:original.revision,name:'Reviewed account reader',permissions:{read:'scope',commercialRead:'none',users:'except-owner'},scope:{kind:'own'},commercial:'none'})
@@ -37,11 +39,16 @@ export async function roleConfigurationJourney(){
   await f.access('/auth/invite',{email:pendingEmail,displayName:'Pending scoped member',role:'member'})
   const pending=(await api('/roles')).people.find(p=>p.displayName==='Pending scoped member')
   assert.equal(pending?.status,'invited')
-  await assign(pending,custom.id)
+  const segment=await api('/segments','POST',{name:'Pending invitation scope',mode:'static',accountIds:[first],rules:{match:'all',conditions:[]},tier:null,stage:null,playbook:null})
+  const scoped=await api('/roles/definitions','POST',{revision:(await api('/roles')).revision,name:'Pending segment reader',permissions:{read:'scope'},scope:{kind:'segment',segmentId:segment.id},commercial:'none'})
+  await assign(pending,scoped.id)
   const firstSession=await app.signIn(pendingEmail)
   const firstState=await f.read({cookie:firstSession})
-  assert.equal(firstState.roleAccess.roleId,custom.id,'The first active session already has the pending profile')
-  assert.deepEqual(firstState.accounts,[],'No other books are visible on the first sign-in')
+  assert.equal(firstState.roleAccess.roleId,scoped.id,'The first active session already has the pending profile')
+  assert.deepEqual(firstState.accounts.map(account=>account.id),[first],'Only the granted segment is visible on the first sign-in')
+  assert.equal(firstState.accounts[0].billing,undefined,'The first session excludes commercial evidence')
+  assert.deepEqual((await api('/search?q=Outside','GET',undefined,{cookie:firstSession})).results,[])
+  assert.equal((await app.request('/app/accounts/'+outside,{cookie:firstSession})).status,404)
   assert.equal((await request('/fields','GET',undefined,{cookie:firstSession})).status,403)
 
   const canceledEmail='roles-canceled@example.test'
