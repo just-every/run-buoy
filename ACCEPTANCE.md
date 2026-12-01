@@ -592,7 +592,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-
 1. Build a playbook triggered by health falling below 50 with a task, a wait, a branch on whether usage recovered, an approval-gated email and a Slack post; push three accounts through both branches and a fourth that recovers mid-way; steps run in order, the recovered account exits, no account enrolls twice inside the limit and every step is on the timeline.
 
 **Evidence.** `src/buoy/play/`; `src/buoy/ui/playbooks.ts`; `migrations/core/0052_buoy_playbooks.sql`; `tests/play-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
-**Gap.** Automatic email/Slack/Teams/webhook/Crank delivery, email drafts, onboarding/general event triggers remain required. The exact health-below-50, usage-recovery, approval-gated send and Slack-post acceptance is not fully proved. Receipt recording never claims provider verification. Full inherited PLAY-004 acceptance for every automated step remains unproved. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
+**Gap.** Owner-approved webhook delivery ships. Automatic email/Slack/Teams/Crank delivery, email drafts and onboarding/general event triggers remain required. The exact health-below-50, usage-recovery, approval-gated send and Slack-post acceptance is not fully proved. Receipt recording never claims provider verification. Full inherited PLAY-004 acceptance for every automated step remains unproved. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
 
 #### PLAY-002 — Tasks, reminders and escalation
 
@@ -615,8 +615,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-OPS-00
 **Acceptance.**
 1. Break a webhook step, run a playbook for ten accounts, cross the threshold, fix the step and retry; admins are notified once, the log shows the failures, and retry completes only the failed steps. Manual reports remain labelled unverified; uncertain external results are resolved before retry, completed effects are not duplicated, and history access follows ROLE-001 (RL-104).
 
-**Evidence.** `src/buoy/play/engine.ts`; `tests/play-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
-**Gap.** Real webhook transport failure/retry, Slack threshold delivery, unified journey/connector logs and connector retry/threshold integration remain unproved. External-work receipts are manual reports, not executed webhook calls. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
+**Evidence.** `src/buoy/play/engine.ts`; `src/buoy/play/webhook.ts`; `src/buoy/ui/playbooks.ts`; `tests/play-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
+**Gap.** The Worker exercises ten real HTTP failures, a single threshold notice per recipient, and successful retries with stable delivery IDs and one prior task per account. Run history displays the receiver response and unverified human reports. Slack threshold delivery, unified journey/connector logs, connector retry/threshold integration and broader delegated access remain unproved.
 
 #### PLAY-004 — Outcome tracking for playbooks
 

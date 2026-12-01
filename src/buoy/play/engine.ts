@@ -9,6 +9,8 @@ import {auditRecord,accountAudit} from '../audit-records'
 import {snapshot,evaluated,fence} from '../segments/snapshot'
 import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
+import type {Bindings} from '../../auth.server'
+import {deliverWebhook,unconfirmedWebhook,webhookEndpoint,type WebhookBindings,type WebhookResult} from './webhook'
 type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
@@ -17,13 +19,28 @@ const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playboo
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
 const inputs=(s:Step|undefined,values:Record<string,unknown>)=>Object.fromEntries((s?.rules?.conditions??[]).map(c=>[c.field,values[c.field]??null]))
 const event=(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number)=>stmt(db,'INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(max(event_seq),0)+1 FROM buoy_playbook_events WHERE run_id=?))',id(),r.id,r.cursor,attempt,status,JSON.stringify(values),JSON.stringify(result),at,r.id)
-async function transition(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null){
- await db.batch([enabled(db,r),...extra,event(db,r,status,at,values,result,attempt),stmt(db,'UPDATE buoy_playbook_runs SET status=?,cursor=?,revision=?,updated_at=?,due_at=?,error=? WHERE id=?',status,cursor,id(),at,due,error,r.id),stmt(db,'DELETE FROM buoy_assertions')])
+async function transition(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null,eventStatus=status){
+ const revision=id()
+ const runFence=eventStatus==='webhook-result' ? guard(db,'EXISTS(SELECT 1 FROM buoy_playbook_runs WHERE id=? AND revision=?)',r.id,r.revision) : enabled(db,r)
+ await db.batch([runFence,...extra,event(db,r,eventStatus,at,values,result,attempt),stmt(db,'UPDATE buoy_playbook_runs SET status=?,cursor=?,revision=?,updated_at=?,due_at=?,error=? WHERE id=?',status,cursor,revision,at,due,error,r.id),stmt(db,'DELETE FROM buoy_assertions')])
+ return revision
 }
-export async function publish(db:D1Database,actor:Actor,input:Record<string,unknown>,effects?:(key:string)=>D1PreparedStatement[]){
+export async function publish(db:D1Database,actor:Actor,input:Record<string,unknown>,effects?:(key:string)=>D1PreparedStatement[],webhook?:WebhookBindings){
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['id','revision','config'].includes(k)),'Unsupported publish field.')
  const validationImage=await snapshot(db),d=definition(input.config,segmentFields(validationImage.value)),bookId=input.id===undefined?id():text(input.id,'Playbook id',100),version=id(),at=now()
+ const old=await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
+ insist(old?input.revision===old.revision:input.revision==null,'Playbook changed. Reload before publishing.',409)
+ const webhooks=d.steps.filter(step=>step.kind==='webhook')
+ const ownerApproval=webhooks.length>0||(old&&d.enabled&&await stmt(db,`SELECT 1 FROM buoy_playbook_versions v, json_each(v.document,'$.steps') s
+  WHERE v.playbook_id=? AND json_extract(s.value,'$.kind')='webhook' LIMIT 1`,bookId).first())
+ if(ownerApproval)requirePerson(actor,true)
+ const ownerFence=ownerApproval?[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)]:[]
+ for(const step of webhooks){
+  const url=webhookEndpoint(step.url,webhook)
+  insist(url,'Use the exact configured playbook webhook endpoint (HTTPS, without credentials, query or fragment).')
+  step.url=url
+ }
  for(const step of d.steps){
   if(step.kind==='fields')step.values=checkedValues(validationImage.value.custom.definitions,step.values!)
   if(step.kind==='playbook'){
@@ -33,11 +50,9 @@ export async function publish(db:D1Database,actor:Actor,input:Record<string,unkn
    insist(await stmt(db,'SELECT id FROM buoy_playbook_versions WHERE id=? AND playbook_id=?',step.playbookVersion,step.playbookId).first(),'Choose a version belonging to the child playbook.')
   }
  }
- const old=await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
- insist(old?input.revision===old.revision:input.revision==null,'Playbook changed. Reload before publishing.',409)
  insist((await stmt(db,'SELECT count(*) AS n FROM buoy_playbooks').first<{n:number}>())!.n<50||old,'At most 50 playbooks fit this installation.',409)
  if(d.trigger.kind==='segment')insist(await stmt(db,'SELECT id FROM buoy_segments WHERE id=?',d.trigger.segmentId).first(),'Entry segment not found.')
- await db.batch([authority(db,actor,true),fence(db,validationImage),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,old?'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId,...(old?[old.revision]:[])),stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,document=excluded.document,enabled=excluded.enabled,published_at=excluded.published_at',bookId,version,JSON.stringify(d),Number(d.enabled),at),stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,JSON.stringify(d),'person:'+actor.id,at),...(effects?effects(bookId):[]),auditRecord(db,actor,'playbook.published',bookId),stmt(db,'DELETE FROM buoy_assertions')])
+ await db.batch([authority(db,actor,true),...ownerFence,fence(db,validationImage),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,old?'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId,...(old?[old.revision]:[])),stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,document=excluded.document,enabled=excluded.enabled,published_at=excluded.published_at',bookId,version,JSON.stringify(d),Number(d.enabled),at),stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,JSON.stringify(d),'person:'+actor.id,at),...(effects?effects(bookId):[]),auditRecord(db,actor,'playbook.published',bookId),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:bookId,revision:version,config:d}
 }
 export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book){
@@ -62,7 +77,44 @@ export async function enroll(db:D1Database,actor:Actor|undefined,bookId:string,i
  await db.batch([...intakeFence,...plan.guards,...plan.statements.slice(0,-1),...(effects?effects(plan.id):[]),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:plan.id,replayed:false}
 }
-export async function advance(db:D1Database,runId:string,clock=new Date()){
+async function advanceWebhook(env:Bindings,r:Run,step:Step,attempt:number,image:Awaited<ReturnType<typeof snapshot>>){
+ const {DB:db}=env,at=now(),deliveryId=r.id+'.'+step.id
+ const delivery={deliveryId,playbookId:r.playbook_id,versionId:r.version_id,runId:r.id,stepId:step.id,accountId:r.account_id}
+ const result=(run:Run,outcome:WebhookResult,afterDispatch:boolean)=>{
+  const accepted=outcome.webhookOutcome==='accepted'
+  return transition(db,run,accepted?'running':'failed',now(),{}, {step:step.id,deliveryId,...outcome},attempt,[],accepted?step.next:r.cursor,null,outcome.error??null,afterDispatch?'webhook-result':'failed')
+ }
+ try {
+  // A persisted claim is the only path to fetch. If the Worker stopped
+  // before recording the result, a later advance marks it unconfirmed.
+  if(r.due_at){
+   if(at>=r.due_at)await result(r,unconfirmedWebhook,true)
+   return false
+  }
+  const url=webhookEndpoint(step.url,env)
+  const permission=`EXISTS(SELECT 1 FROM buoy_playbook_versions v JOIN oa_operators o ON v.published_by='person:'||o.id
+   JOIN oa_operators holder ON holder.id=? AND holder.status='active'
+   WHERE v.id=? AND o.status='active' AND o.role='owner')`
+  const {allowed}=(await stmt(db,'SELECT '+permission+' AS allowed',r.owner_id,r.version_id).first<{allowed:number}>())!
+  if(!url||!allowed){
+   const error=url?'Webhook requires an active run owner and approving installation owner.':'The approved webhook endpoint is unavailable in this installation.'
+   await result(r,{webhookOutcome:'blocked',error},false)
+   return false
+  }
+  const deadline=new Date(Date.now()+30000).toISOString()
+  const revision=await transition(db,r,'running',at,{}, {step:step.id,deliveryId,webhookOutcome:'dispatching'},attempt,[fence(db,image),guard(db,permission,r.owner_id,r.version_id)],r.cursor,deadline,null,'webhook-dispatching')
+  const outcome=await deliverWebhook(url,delivery)
+  await result({...r,revision},outcome,true)
+  return outcome.webhookOutcome==='accepted'
+ } catch(error) {
+  // A concurrent advance, evidence update, disable or erasure can win the
+  // guard. Its revision is authoritative. A subsequent advance can recheck.
+  if(error instanceof Error&&/CHECK constraint failed: ok=1/i.test(error.message))return false
+  throw error
+ }
+}
+export async function advance(env:Bindings,runId:string,clock=new Date()){
+ const db=env.DB
  const at=clock.toISOString()
  for(let tick=0;tick<33;tick++){
   const r=await getRun(db,runId)
@@ -71,10 +123,12 @@ export async function advance(db:D1Database,runId:string,clock=new Date()){
   const version=await stmt(db,'SELECT document FROM buoy_playbook_versions WHERE id=?',r.version_id).first<{document:string}>(),d=JSON.parse(version!.document) as Definition
   const image=await snapshot(db),a=evaluated(image.value,at.slice(0,10)).find(a=>a.account.id===r.account_id);if(!a)return
   const attempt=(await stmt(db,'SELECT COALESCE(max(attempt),1) AS n FROM buoy_playbook_events WHERE run_id=? AND step_index=?',r.id,r.cursor).first<{n:number}>())!.n
+  const s=d.steps[r.cursor]
+  if(s?.kind==='webhook'&&r.due_at){await advanceWebhook(env,r,s,attempt,image);return}
   if(d.exit&&matches(d.exit,a.values,a.people)){await transition(db,r,'exited',at,inputs({rules:d.exit} as Step,a.values),{reason:'Exit criteria satisfied'},attempt,[fence(db,image)]);return}
   if(r.status==='failed')return
-  const s=d.steps[r.cursor]
   if(!s){await transition(db,r,'completed',at,{}, {reason:'All selected steps completed'},attempt,[fence(db,image)]);return}
+  if(s.kind==='webhook'){if(await advanceWebhook(env,r,s,attempt,image))continue;return}
   const values=inputs(s,a.values)
   const finish=async(result:Record<string,unknown>,next=s.next)=>transition(db,r,'running',at,values,{step:s.id,...result},attempt,[fence(db,image)],next)
   if(s.kind==='branch'){const matched=matches(s.rules!,a.values,a.people);await finish({matched,next:matched?s.next:s.otherwise},matched?s.next:s.otherwise);continue}
@@ -106,7 +160,8 @@ export async function advance(db:D1Database,runId:string,clock=new Date()){
   }
  }
 }
-export async function act(db:D1Database,actor:Actor,runId:string,input:Record<string,unknown>){
+export async function act(env:Bindings,actor:Actor,runId:string,input:Record<string,unknown>){
+ const db=env.DB
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['revision','action','reference','outcome','ownerId'].includes(k)),'Unsupported run action field.')
  const r=await getRun(db,runId);insist(input.revision===r.revision,'Run changed. Reload before acting.',409)
@@ -120,7 +175,9 @@ export async function act(db:D1Database,actor:Actor,runId:string,input:Record<st
  }else if(input.action==='retry'){
   insist(r.status==='failed','Only a failed step can be retried.',409)
   const ownerId=input.ownerId===undefined?r.owner_id:text(input.ownerId,'Run owner',100)
-  await transition(db,r,'running',at,{}, {retriedBy:'person:'+actor.id,previousAttempt:attempt},attempt+1,[...extra,guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",ownerId),stmt(db,'UPDATE buoy_playbook_runs SET owner_id=? WHERE id=?',ownerId,r.id)])
+  const last=s.kind==='webhook'?await stmt(db,'SELECT status FROM buoy_playbook_events WHERE run_id=? AND step_index=? ORDER BY event_seq DESC LIMIT 1',r.id,r.cursor).first<{status:string}>():null
+  const reference=last?.status==='webhook-result'?text(input.reference,'Receiver evidence confirming it is safe to retry',1000):undefined
+  await transition(db,r,'running',at,{}, {retriedBy:'person:'+actor.id,previousAttempt:attempt,reference},attempt+1,[...extra,guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",ownerId),stmt(db,'UPDATE buoy_playbook_runs SET owner_id=? WHERE id=?',ownerId,r.id)])
  }else{
   insist((input.action==='approve'&&(s.kind==='approval'||s.kind==='fields'||s.kind==='playbook')&&r.status==='approval')||(input.action==='receipt'&&s.kind==='external'&&r.status==='receipt'),'This step does not accept that action.',409)
   insist(a.account.revision===r.account_revision,'Account evidence changed. Review current inputs before acting.',409)
@@ -138,7 +195,7 @@ export async function act(db:D1Database,actor:Actor,runId:string,input:Record<st
   }else await transition(db,r,failed?'failed':'running',at,inputs(s,a.values),{step:s.id,recordedBy:'person:'+actor.id,reference,outcome:input.outcome??'approved',providerVerified:false,...(s.kind==='fields'?{changedFields:Object.keys(s.values!)}:{})},attempt,extra,failed?r.cursor:s.next,null,failed?'External work was reported failed. Review the recorded evidence before retrying.':null)
  }
  if(s.kind==='fields'&&input.action==='approve'){const {recalculateScorecards}=await import('../scorecards');const {reconcile}=await import('../segments');await recalculateScorecards(db);await reconcile(db,actor)}
- await advance(db,runId)
+ await advance(env,runId)
  return getRun(db,runId)
 }
 export async function alertFailures(db:D1Database){
@@ -151,7 +208,8 @@ export async function alertFailures(db:D1Database){
   await db.batch([stmt(db,'UPDATE buoy_playbook_alerts SET opened=1,episode=episode+1 WHERE version_id=? AND opened=0',row.id),stmt(db,`INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) SELECT lower(hex(randomblob(16))),o.id,?,'signal','playbook-failure:'||a.version_id||':'||a.episode,'Playbook failure threshold crossed',?,? FROM buoy_playbook_alerts a CROSS JOIN oa_operators o WHERE a.version_id=? AND a.opened=1 AND o.status='active' AND o.role IN('owner','admin')`,row.accountId,`${d.name}: ${row.n} unresolved failed runs; threshold ${d.failureThreshold}. Review Playbooks on the account. Slack delivery is unavailable.`,now(),row.id)])
  }
 }
-export async function runPlaybooks(db:D1Database,clock=new Date()){
+export async function runPlaybooks(env:Bindings,clock=new Date()){
+ const db=env.DB
  const books=(await db.prepare('SELECT * FROM buoy_playbooks WHERE enabled=1 ORDER BY id').all<Book>()).results
  if(!books.length)return
  const image=await snapshot(db),accounts=evaluated(image.value,clock.toISOString().slice(0,10)),calendar=localTime((await taskTiming(db)).timeZone,clock).date
@@ -171,7 +229,7 @@ export async function runPlaybooks(db:D1Database,clock=new Date()){
   }
  }
  const runs=(await db.prepare(`SELECT id FROM buoy_playbook_runs WHERE ${active} ORDER BY COALESCE(checked_at,''),updated_at,id LIMIT 100`).all<{id:string}>()).results
- for(const run of runs){await advance(db,run.id,clock);await stmt(db,'UPDATE buoy_playbook_runs SET checked_at=? WHERE id=?',clock.toISOString(),run.id).run()}
+ for(const run of runs){await advance(env,run.id,clock);await stmt(db,'UPDATE buoy_playbook_runs SET checked_at=? WHERE id=?',clock.toISOString(),run.id).run()}
  await alertFailures(db)
 }
 export async function playState(db:D1Database,actor:Actor,accountId?:string){
@@ -181,5 +239,5 @@ export async function playState(db:D1Database,actor:Actor,accountId?:string){
  const events=await Promise.all(runs.map(async r=>({runId:r.id,events:(await stmt(db,'SELECT step_index AS stepIndex,attempt,status,inputs,result,recorded_at AS recordedAt FROM buoy_playbook_events WHERE run_id=? ORDER BY event_seq',r.id).all<{stepIndex:number;attempt:number;status:string;inputs:string;result:string;recordedAt:string}>()).results.map(e=>({...e,inputs:JSON.parse(e.inputs),result:JSON.parse(e.result)}))})))
  const versions=(await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(runs.map(r=>r.version_id))).all<{id:string;document:string}>()).results
  const links=(await db.prepare('SELECT * FROM buoy_playbook_proposals').all<{run_id:string;step_index:number;proposal_id:string}>()).results
- return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'External work is performed outside Buoy and recorded by an owner/admin. A receipt is not provider verification or automatic delivery. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
+ return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
 }

@@ -83,7 +83,7 @@ export async function playJourney(){
   assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);assert.equal((await run(pinned.id)).status,'receipt')
   // Account erasure cascades private run inputs/results while opaque publish audit remains.
   await api('/accounts/'+pin,'DELETE',{confirmation:customer(pin).name});assert.ok(!(await state()).runs.some(r=>r.id===pinned.id))
-  console.log('PLAY-001/003 public HTTP: health-score entry, both branches, waits, mid-run exit, stale review, pinned versions, re-enrollment, timeline, ten manual external failures, one admin episode/email, retry without duplicate completed steps, freeze and erasure passed. Automatic outbound/provider delivery remains unimplemented.')
+  console.log('PLAY-001/003 public HTTP: health-score entry, both branches, waits, mid-run exit, stale review, pinned versions, re-enrollment, timeline, ten manual external failures, one admin episode/email, retry without duplicate completed steps, freeze and erasure passed.')
  }finally{await app.close()}
 }
 

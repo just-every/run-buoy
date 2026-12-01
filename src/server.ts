@@ -73,7 +73,7 @@ export default withDemo({
     await snapshotForecast(env.DB,at)
     await recalculateScorecards(env.DB,at)
     await scheduledSegments(env.DB, at)
-    await runPlaybooks(env.DB,at)
+    await runPlaybooks(env,at)
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)
