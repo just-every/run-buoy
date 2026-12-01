@@ -7,7 +7,8 @@ export async function deliveries(db:D1Database,sourceId:string,m:Mapping|null,cr
  const raw=m?await stmt(db,`SELECT ${CAMPAIGN_COLUMNS},j.campaign_id IS NOT NULL AS journey
   FROM buoy_inapp_campaigns LEFT JOIN buoy_inapp_journeys j ON j.campaign_id=buoy_inapp_campaigns.id
   WHERE source_id=? AND enabled=1 AND (j.campaign_id IS NULL OR EXISTS(
-   SELECT 1 FROM buoy_inapp_journey_runs r WHERE r.campaign_id=j.campaign_id AND r.account_id=? AND r.person_id=?
+   SELECT 1 FROM buoy_inapp_journey_runs r JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=r.campaign_id
+   WHERE r.campaign_id=j.campaign_id AND r.account_id=? AND r.person_id=?
    AND r.adopted=1 AND r.exited_at IS NULL)) ORDER BY created_at,id`,sourceId,m.accountId,m.personId).all():{results:[]}
  const candidates=raw.results.map(c=>({...c,steps:JSON.parse(String(c.steps)),enabled:!!c.enabled,deliveryId:id()})) as unknown as (Campaign&{deliveryId:string;journey:number})[]
  const statements=[credentialGuard,mappingGuard,erasureGuard]
@@ -16,7 +17,8 @@ export async function deliveries(db:D1Database,sourceId:string,m:Mapping|null,cr
   const after=new Date(Date.parse(stamp)-c.windowHours*3600000).toISOString()
   deliveryIndexes.push(statements.length)
   const audience = c.journey ? `EXISTS(
-   SELECT 1 FROM buoy_inapp_journey_runs run WHERE run.campaign_id=c.id AND run.account_id=? AND run.person_id=?
+   SELECT 1 FROM buoy_inapp_journey_runs run JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=run.campaign_id
+   WHERE run.campaign_id=c.id AND run.account_id=? AND run.person_id=?
    AND run.adopted=1 AND run.exited_at IS NULL
    AND NOT EXISTS(SELECT 1 FROM buoy_inapp_deliveries d WHERE d.campaign_id=c.id
     AND d.account_id=run.account_id AND d.person_id=run.person_id
@@ -29,7 +31,7 @@ export async function deliveries(db:D1Database,sourceId:string,m:Mapping|null,cr
    SELECT ?,c.id,?,?,?,?,?,? FROM buoy_inapp_campaigns c WHERE c.id=? AND c.enabled=1
    AND EXISTS(SELECT 1 FROM buoy_segment_entries se WHERE se.segment_id=c.segment_id AND se.account_id=? AND se.exited_at IS NULL)
    AND ${audience}`,c.deliveryId,m.accountId,m.personId,sourceId,m.claimKey,stamp,expires,c.id,m.accountId,...args))
-  if(c.journey)statements.push(auditIfChanged(db,{kind:'agent',id:'inapp-journey'},'journey.guide-delivered','inapp-delivery:'+c.deliveryId))
+  if(c.journey)statements.push(auditIfChanged(db,{kind:'system',id:'inapp-journey'},'journey.guide-delivered','inapp-delivery:'+c.deliveryId))
  }
  statements.push(stmt(db,'UPDATE buoy_inapp_credentials SET last_used_at=? WHERE id=?',stamp,credentialId),stmt(db,'DELETE FROM buoy_assertions'))
  const results=await db.batch(statements)

@@ -14,7 +14,7 @@ interface Credential {
 export interface InappCredential { credential: Credential; secret: string }
 interface Journey {
   id: string; name: string; featureName: string; waitSeconds: number; guideTitle: string; taskTitle: string;
-  enabled: number; sourceId: string; segmentId: string;
+  enabled: number; authorized: number; sourceId: string; segmentId: string;
 }
 interface JourneyRun {
   id: string; accountId: string; personId: string; personName: string; enrolledAt: string; dueAt: string; branchAt: string | null;
@@ -22,7 +22,8 @@ interface JourneyRun {
   reservations: number; views: number; completions: number; dismissals: number;
 }
 export interface JourneyReport {
-  journey: Journey; counts: Record<string, number>; runs: JourneyRun[]; nextCursor: string | null;
+  journey: Journey; definition: {guideBody: string; steps: string[]; featureEvents: string[]};
+  counts: Record<string, number>; runs: JourneyRun[]; nextCursor: string | null;
 }
 export interface InappPage {
   campaigns: Campaign[];
@@ -131,11 +132,16 @@ function journeyList(data: InappPage) {
   const label = (choices: { id: string; name: string }[], id: string) => choices.find(choice => choice.id === id)?.name ?? id;
   return section('Lifecycle journeys', data.journeys.length ? `<ul class="records">${data.journeys.map(journey =>
     `<li class="record"><h3><a href="/app/inapp?journey=${pathId(journey.id)}#journey-report">${escape(journey.name)}</a></h3>`
-    + `<p>${journey.enabled ? 'Published' : 'Paused'} · ${escape(label(data.segments, journey.segmentId))} · ${escape(label(data.sources, journey.sourceId))}</p>`
+    + `<p>${journey.enabled && journey.authorized ? 'Published' : journey.authorized ? 'Paused' : 'Needs authorization'} · ${escape(label(data.segments, journey.segmentId))} · ${escape(label(data.sources, journey.sourceId))}</p>`
     + `<p>Wait ${escape(journey.waitSeconds)}s for ${escape(journey.featureName)} adoption. Show “${escape(journey.guideTitle)}” or assign “${escape(journey.taskTitle)}”.</p>`
-    + form(`inapp-journey-toggle-${journey.id}`, '/app/inapp', hidden('action', 'inapp-journey-toggle') + hidden('id', journey.id)
-      + hidden('enabled', String(!journey.enabled)) + button(`${journey.enabled ? 'Pause' : 'Resume'} ${journey.name}`))
+    + (journey.authorized ? journeyToggle(journey, !journey.enabled) : '')
     + '</li>').join('')}</ul>` : '<p>No lifecycle journeys published.</p>', 'lifecycle-journeys');
+}
+
+function journeyToggle(journey: Journey, enabled: boolean) {
+  const action = enabled ? journey.authorized ? 'Resume' : 'Authorize' : 'Pause';
+  return form(`inapp-journey-toggle-${journey.id}`, '/app/inapp', hidden('action', 'inapp-journey-toggle') + hidden('id', journey.id)
+    + hidden('enabled', String(enabled)) + button(`${action} ${journey.name}`));
 }
 
 function journeyRunStatus(run: JourneyRun) {
@@ -151,8 +157,13 @@ function journeyLog(report: JourneyReport, state: State) {
     ['Tasks assigned', 'tasks'], ['Needs an active CSM', 'needsCsm'], ['Exited', 'exited'],
     ['Delivery reservations', 'reservations'], ['Views', 'views'], ['Completions', 'completions'], ['Dismissals', 'dismissals'],
   ];
-  return section(report.journey.name + ' run log',
-    '<dl>' + counts.map(([label, key]) => `<dt>${label}</dt><dd>${escape(report.counts[key])}</dd>`).join('') + '</dl>'
+  const {journey, definition} = report;
+  return section(journey.name + ' run log',
+    `<h3>Published walkthrough</h3><p>${escape(journey.guideTitle)}</p><p>${escape(definition.guideBody)}</p><ol>`
+    + definition.steps.map(step => `<li>${escape(step)}</li>`).join('') + '</ol>'
+    + `<p>Adoption events: ${escape(definition.featureEvents.join(', '))}</p>`
+    + (journey.authorized ? '' : '<p>Review this journey and its audience before authorizing it to run.</p>' + journeyToggle(journey, true))
+    + '<dl>' + counts.map(([label, key]) => `<dt>${label}</dt><dd>${escape(report.counts[key])}</dd>`).join('') + '</dl>'
     + (report.runs.length ? `<ul class="journal">${report.runs.map(run => {
       const accountName = state.accounts.find(account => account.id === run.accountId)?.name ?? run.accountId;
       return `<li class="record"><h3><a href="/app/accounts/${pathId(run.accountId)}">${escape(accountName)}</a></h3>`

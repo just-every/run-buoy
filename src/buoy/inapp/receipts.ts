@@ -13,7 +13,7 @@ export async function receipt(db:D1Database,sourceId:string,userId:string,groupI
  const statements=[credentialGuard,mappingGuard,erasureGuard]
  if(m&&!existing){
   statements.push(guard(db,`EXISTS(SELECT 1 FROM buoy_inapp_deliveries d JOIN buoy_inapp_campaigns c ON c.id=d.campaign_id JOIN buoy_segment_entries se ON se.segment_id=c.segment_id AND se.account_id=d.account_id AND se.exited_at IS NULL WHERE d.id=? AND d.campaign_id=? AND d.source_id=? AND d.claim_key=? AND d.person_id=? AND d.account_id=? AND c.enabled=1
-   AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_inapp_journey_runs run WHERE run.campaign_id=d.campaign_id
+   AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_inapp_journey_runs run JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=run.campaign_id WHERE run.campaign_id=d.campaign_id
     AND run.account_id=d.account_id AND run.person_id=d.person_id AND run.adopted=1 AND run.exited_at IS NULL))
    AND (?<>'view' OR d.expires_at>?) AND (?='view' OR EXISTS(SELECT 1 FROM buoy_inapp_receipts r WHERE r.delivery_id=d.id AND r.kind='view')))`,deliveryId,campaignId,sourceId,m.claimKey,m.personId,m.accountId,campaign.journey,kind,stamp,kind))
  }

@@ -18,8 +18,8 @@ In **In-app**, select **Publish a lifecycle journey**. Choose the product source
 the account segment, a configured [adoption feature](adoption.md), and a wait in
 seconds. Author the walkthrough for people who adopt the feature and the task
 for people who need help. Each reviewed person in the segment enrolls once per
-account. The wait starts when the journey is published and the person's mapped
-account is in the segment.
+account. The wait starts when the published journey, reviewed identity and
+current segment entry first coexist.
 
 Buoy checks the selected product for feature events observed during the wait.
 If it finds one, the next eligible relay request can reserve the walkthrough.
@@ -28,10 +28,16 @@ one task to the account's current active CSM. The hourly schedule checks for tas
 even when the customer stays away from the product. A handoff without an active
 CSM waits for an assignment.
 
-A lifecycle change or segment exit ends the run. Open the journey from the list
-to see the selected branch, any exit reason, assigned tasks, delivery reservations,
-and receipts. You can pause and resume the journey. The wait is measured from
-enrollment, and elapsed time continues while a journey is paused.
+A lifecycle change, segment exit or loss of the last reviewed product mapping
+ends an open run. Open the journey from the list to see the selected branch,
+exit reasons, assigned tasks, delivery reservations, and receipts. You can
+pause and resume the journey. The wait is measured from enrollment, and elapsed
+time continues while a journey is paused.
+
+An installation archive carries journey definitions, run history, and receipts.
+After restoration or a change to the authorizing staff member's role or status,
+a current owner or admin must review the journey and select **Authorize** in its
+run log before it can resume.
 
 ## Review identity before targeting
 
@@ -150,14 +156,14 @@ verified or hosted delivery.
 ## Management API
 
 Management uses the installation's owner/admin session and exact Origin for
-writes.
+writes. Resource paths below are relative to `/api/buoy/inapp`.
 
 - `GET /api/buoy/inapp` returns campaigns, journeys, sources, segments, adoption features and credential metadata.
 - `POST /campaigns`: sourceId, segmentId, kind, title, body, steps, positive integer maxViews, windowHours (1–8760), and enabled.
 - `PUT /campaigns/:id`: `{ "enabled": true }` or `{ "enabled": false }` only.
 - `POST /journeys` publishes a journey with name, sourceId, segmentId, waitSeconds, featureKey, guideTitle, guideBody, steps and taskTitle.
 - `GET /journeys/:id` returns summary counts and the run log. Pass `after` with the previous response's `nextCursor` to page through the log.
-- `PUT /journeys/:id` pauses or resumes the journey using the same enabled flag as campaigns.
+- `PUT /journeys/:id` with `{ "enabled": false }` pauses the journey. An enabled value of `true` authorizes it under the current owner/admin's authority and resumes it.
 - `POST /credentials`: sourceId and label; returns credential metadata and the secret once.
 - `DELETE /credentials/:id`: revoke that credential.
 

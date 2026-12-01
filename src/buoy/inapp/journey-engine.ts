@@ -20,6 +20,7 @@ export function enrollJourneys(db: D1Database, at: string, audience?: Audience) 
   SELECT c.id AS campaignId,m.account_id AS accountId,m.person_id AS personId,se.id AS entryId,
    max(c.created_at,se.entered_at,min(m.reviewed_at)) AS enrolledAt,j.wait_seconds AS waitSeconds
   FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id
+  JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=c.id
   JOIN buoy_segment_entries se ON se.segment_id=c.segment_id AND se.exited_at IS NULL
   JOIN buoy_usage_mappings m ON m.source_id=c.source_id AND m.account_id=se.account_id AND m.user_id IS NOT NULL
   JOIN buoy_customer_memberships cm ON cm.account_id=m.account_id AND cm.person_id=m.person_id
@@ -37,7 +38,8 @@ export function enrollJourneys(db: D1Database, at: string, audience?: Audience) 
 
 const RUNS = `FROM buoy_inapp_journey_runs r
  JOIN buoy_inapp_journeys j ON j.campaign_id=r.campaign_id
- JOIN buoy_inapp_campaigns c ON c.id=r.campaign_id`
+ JOIN buoy_inapp_campaigns c ON c.id=r.campaign_id
+ JOIN buoy_inapp_authorized_journeys auth ON auth.campaign_id=c.id`
 
 const ELIGIBLE = `r.exited_at IS NULL AND c.enabled=1
  AND EXISTS(SELECT 1 FROM buoy_segment_entries se WHERE se.id=r.entry_id AND se.exited_at IS NULL)
@@ -55,7 +57,7 @@ const ADOPTED = `EXISTS(SELECT 1 FROM buoy_usage_mappings m
 
 export async function advanceJourneys(db: D1Database, clock: Date, audience?: Extract<Audience, { sourceId: string }>, fences: D1PreparedStatement[] = []) {
  const at = clock.toISOString()
- const configured = await stmt(db, `SELECT 1 FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id
+ const configured = await stmt(db, `SELECT 1 FROM buoy_inapp_authorized_journeys auth JOIN buoy_inapp_campaigns c ON c.id=auth.campaign_id
   WHERE c.enabled=1 ${audience ? 'AND c.source_id=?' : ''} LIMIT 1`, ...(audience ? [audience.sourceId] : [])).first()
  if (!configured) return
  await db.batch([...fences, enrollJourneys(db, at, audience), stmt(db, 'DELETE FROM buoy_assertions')])
@@ -89,7 +91,7 @@ export async function advanceJourneys(db: D1Database, clock: Date, audience?: Ex
    ${RUNS} JOIN buoy_proposals p ON p.id=r.id
    WHERE r.task_at IS NULL AND r.adopted=0 AND r.exited_at IS NULL ${filter}`, dueDate, ...args),
   stmt(db, `INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at)
-   SELECT lower(hex(randomblob(16))),'agent:inapp-journey','journey.task-assigned','journey-run:'||r.id,'',?
+   SELECT lower(hex(randomblob(16))),'system:inapp-journey','journey.task-assigned','journey-run:'||r.id,'',?
    ${RUNS} JOIN buoy_tasks t ON t.id=r.id WHERE r.task_at IS NULL AND r.exited_at IS NULL ${filter}`, at, ...args),
   stmt(db, `UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN (
    SELECT r.account_id ${RUNS} JOIN buoy_tasks t ON t.id=r.id WHERE r.task_at IS NULL AND r.exited_at IS NULL ${filter})`, ...args),

@@ -62,6 +62,7 @@ export async function lifecycleJourney() {
   assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member,method:'PUT',body:{}})).status,403)
   assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member})).status,403)
   const report = () => api('/inapp/journeys/'+id)
+  assert.equal((await report()).journey.authorized,1)
   assert.equal((await report()).counts.waiting,3)
   assert.deepEqual(await delivered('adopter'),[])
   assert.deepEqual(await delivered('unknown'),[])
@@ -93,6 +94,7 @@ export async function lifecycleJourney() {
    assert.equal(response.status,202,await response.clone().text())
    return response.json()
   }
+  assert.equal((await post(inappRelay,'churn',{action:'receipt',campaignId:id,deliveryId:guides[0].deliveryId,kind:'view',messageId:'foreign-account-view'})).status,409)
   assert.equal((await receipt('view','journey-view')).accepted,1)
   assert.equal((await receipt('view','journey-view-retry')).duplicates,1)
   assert.equal((await receipt('completion','journey-completion')).accepted,1)
@@ -112,7 +114,8 @@ export async function lifecycleJourney() {
   assert.deepEqual(log.counts,{enrolled:4,waiting:1,guideBranch:1,taskBranch:1,tasks:1,needsCsm:0,exited:1,reservations:1,views:1,completions:1,dismissals:0})
   const timeline=await api('/customer-people/'+people[0].id+'/timeline')
   assert.deepEqual(timeline.events.filter(e=>e.kind).map(e=>e.kind).sort(),['completion','view'])
-  assert.deepEqual((await api('/audit?action=journey.guide-delivered')).entries.map(entry=>entry.subject),['inapp-delivery:'+guides[0].deliveryId])
+  assert.deepEqual((await api('/audit?action=journey.guide-delivered')).entries.map(entry=>[entry.actor,entry.subject]),
+   [['system:inapp-journey','inapp-delivery:'+guides[0].deliveryId]])
   await changeSegment([accounts[1].id])
   await changeSegment(accounts.map(a=>a.id))
   clock = started+180000
@@ -139,5 +142,39 @@ export async function lifecycleJourney() {
   assert.equal((await tasks()).filter(task=>task.id===scheduledRun.taskId && task.ownerId===owner.id).length,1)
   assert.equal((await report()).counts.needsCsm,0)
   assert.equal((await tasks()).length,2)
+
+  const adminEmail = 'journey-admin@example.test'
+  assert.equal((await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:adminEmail,displayName:'Journey admin',role:'member'}})).status,202)
+  await app.signIn(adminEmail)
+  const operators = await (await app.request('/auth/operators',{cookie:app.cookie})).json()
+  const operatorId = operators.find(operator => operator.email === adminEmail).id
+  const setRole = async role => assert.equal((await app.request('/auth/operator/role',{cookie:app.cookie,method:'POST',body:{operatorId,role}})).status,200)
+  await setRole('admin')
+  const admin = await app.signIn(adminEmail)
+  const revoked = await api('/inapp/journeys','POST',{...config,name:'Publisher authority',waitSeconds:1},admin)
+  const authorityReport = () => api('/inapp/journeys/'+revoked.id)
+  clock += 500
+  await useFeature('adopter','adoption-before-revocation')
+  clock += 1000
+  await app.scheduled('0 * * * *',clock)
+  assert.equal((await authorityReport()).runs.find(run=>run.personId===people[0].id).adopted,1)
+  await setRole('member')
+  await setRole('admin')
+  assert.equal((await authorityReport()).journey.authorized,0)
+  assert.deepEqual(await delivered('adopter'),[],'A former grant cannot deliver a decided guide after the publisher loses authority')
+  await api('/inapp/journeys/'+revoked.id,'PUT',{enabled:true})
+  assert.equal((await authorityReport()).journey.authorized,1)
+  assert.ok((await delivered('adopter')).some(message=>message.id===revoked.id),'A current admin can authorize the retained guide')
+
+  const removed = await api('/inapp/journeys','POST',{...config,name:'Mapping removal'})
+  const changeMapping = async personId => {
+   const claim={sourceId:source.id,...identity,accountId:accounts[0].id,personId}
+   const review=await api('/usage/mappings/preview','POST',claim)
+   await api('/usage/mappings','POST',{...claim,fingerprint:review.fingerprint})
+  }
+  await changeMapping(nonAdopter.person.id)
+  await changeMapping(people[0].id)
+  const removedRun=(await api('/inapp/journeys/'+removed.id)).runs.find(run=>run.personId===people[0].id)
+  assert.equal(removedRun.exitReason,'Product identity mapping removed')
  } finally { await app.close() }
 }

@@ -3,6 +3,12 @@ import { guard, id, insist, now, requirePerson, stmt, text, type Actor } from '.
 import { adminRead, adminWrite, only } from './model'
 import { enrollJourneys } from './journey-engine'
 
+function authorizeJourney(db: D1Database, actor: Actor, journeyId: string) {
+ return stmt(db, `INSERT INTO buoy_inapp_journey_authority(campaign_id,operator_id,operator_version)
+  SELECT ?,id,version FROM oa_operators WHERE id=?
+  ON CONFLICT(campaign_id) DO UPDATE SET operator_id=excluded.operator_id,operator_version=excluded.operator_version`, journeyId, actor.id)
+}
+
 export async function publishJourney(db: D1Database, actor: Actor, input: Record<string, unknown>) {
  requirePerson(actor)
  only(input, ['name', 'sourceId', 'segmentId', 'waitSeconds', 'featureKey', 'guideTitle', 'guideBody', 'steps', 'taskTitle'])
@@ -29,6 +35,7 @@ export async function publishJourney(db: D1Database, actor: Actor, input: Record
    VALUES(?,?,?,'walkthrough',?,?,?,1,24,1,?)`, key, sourceId, segmentId, guideTitle, guideBody, JSON.stringify(cleanSteps), at),
   stmt(db, 'INSERT INTO buoy_inapp_journeys(campaign_id,name,feature_name,feature_events,wait_seconds,task_title) VALUES(?,?,?,?,?,?)',
    key, name, feature.name, feature.events, waitSeconds, taskTitle),
+  authorizeJourney(db, actor, key),
   enrollJourneys(db, at, { campaignId: key }),
   auditRecord(db, actor, 'journey.published', 'journey:' + key)
  ])
@@ -36,6 +43,7 @@ export async function publishJourney(db: D1Database, actor: Actor, input: Record
 }
 
 export const JOURNEY_STATE = `SELECT c.id,c.source_id AS sourceId,c.segment_id AS segmentId,c.enabled,c.created_at AS publishedAt,
+ EXISTS(SELECT 1 FROM buoy_inapp_authorized_journeys a WHERE a.campaign_id=c.id) AS authorized,
  j.name,j.feature_name AS featureName,j.wait_seconds AS waitSeconds,j.task_title AS taskTitle,c.title AS guideTitle
  FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id`
 
@@ -45,6 +53,7 @@ export async function toggleJourney(db: D1Database, actor: Actor, journeyId: str
  insist(typeof input.enabled === 'boolean', 'Choose whether the journey is enabled.')
  await adminWrite(db, actor, [
   guard(db, 'EXISTS(SELECT 1 FROM buoy_inapp_journeys WHERE campaign_id=?)', journeyId),
+  ...(input.enabled ? [authorizeJourney(db, actor, journeyId)] : []),
   stmt(db, 'UPDATE buoy_inapp_campaigns SET enabled=? WHERE id=?', Number(input.enabled), journeyId),
   auditRecord(db, actor, input.enabled ? 'journey.resumed' : 'journey.paused', 'journey:' + journeyId)
  ])
@@ -69,8 +78,10 @@ const RUN_LOG = `WITH deliveries AS (
 )`
 
 export async function journeyReport(db: D1Database, actor: Actor, journeyId: string, after: string | undefined) {
- const [journeys, totals, log] = await adminRead(db, actor, [
+ const [journeys, definitions, totals, log] = await adminRead(db, actor, [
   stmt(db, JOURNEY_STATE + ' WHERE c.id=?', journeyId),
+  stmt(db, `SELECT c.body AS guideBody,c.steps,j.feature_events AS featureEvents
+   FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id WHERE c.id=?`, journeyId),
   stmt(db, RUN_LOG + `SELECT count(*) AS enrolled,sum(branchAt IS NULL AND exitedAt IS NULL) AS waiting,
    sum(adopted=1) AS guideBranch,sum(adopted=0) AS taskBranch,sum(taskAt IS NOT NULL) AS tasks,
    sum(adopted=0 AND taskAt IS NULL AND exitedAt IS NULL) AS needsCsm,sum(exitedAt IS NOT NULL) AS exited,
@@ -78,6 +89,8 @@ export async function journeyReport(db: D1Database, actor: Actor, journeyId: str
   stmt(db, RUN_LOG + 'SELECT * FROM log WHERE id>? ORDER BY id LIMIT 101', journeyId, journeyId, after ?? '')
  ])
  insist(journeys.results.length, 'Journey not found.', 404)
+ const definition = definitions.results[0] as {guideBody:string;steps:string;featureEvents:string}
  return { journey: journeys.results[0], counts: Object.fromEntries(Object.entries(totals.results[0] as Record<string, number | null>).map(([key, value]) => [key, value ?? 0])),
+  definition: {guideBody:definition.guideBody, steps:JSON.parse(definition.steps), featureEvents:JSON.parse(definition.featureEvents)},
   runs: log.results.slice(0, 100), nextCursor: log.results.length > 100 ? (log.results[99] as {id:string}).id : null }
 }

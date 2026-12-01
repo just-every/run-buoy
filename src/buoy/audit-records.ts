@@ -9,9 +9,9 @@ export function auditRecord(db: D1Database, actor: AuditActor, action: string, s
 }
 
 // Recorded only when the statement just before it in the same batch changed one row.
-export function auditIfChanged(db: D1Database, actor: AuditActor, action: string, subject: string, detail = '') {
+export function auditIfChanged(db: D1Database, actor: AuditActor | { kind: 'system'; id: string }, action: string, subject: string, detail = '') {
  return db.prepare('INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,?,?,?,? WHERE changes()=1')
-  .bind(crypto.randomUUID(), identity(actor), action, subject, detail, new Date().toISOString())
+  .bind(crypto.randomUUID(), actor.kind === 'system' ? 'system:' + actor.id : identity(actor), action, subject, detail, new Date().toISOString())
 }
 
 export function accountAudit(db: D1Database, actor: AuditActor, accountId: string, action: string) {
