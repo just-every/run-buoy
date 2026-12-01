@@ -9,7 +9,7 @@ import {snapshot,evaluated} from '../segments/snapshot'
 import {segmentFields} from '../segments'
 import {SAFE_FIELDS,calculateReport,reportCsv,reportInput,requiredFields,type Catalog,type ReportSpec,type ReportRow} from './model'
 import {dashboardPresets,presetReport} from './presets'
-import {canViewPortfolioHealth,portfolioHealth,portfolioHealthCsv} from './portfolio-health'
+import {canViewPortfolioHealth,portfolioHealth,portfolioHealthCsv,portfolioHealthPath} from './portfolio-health'
 export interface SavedReport {id:string;revision:string;spec:ReportSpec}
 export interface Dashboard {id:string;revision:string;name:string;sharedRoles:string[];reportIds:string[]}
 export const reportInterpretation='Current account evidence, not a historical reconstruction or guaranteed prediction. Saved definitions grant no record or commercial authority. Filters and current segment membership apply before grouping, formulas, charts and CSV. Native money is grouped separately by currency; missing inputs make the group value unavailable. Calculated columns show their formula and inputs. Owners, administrators and explicitly assigned authors create definitions within their current account and field permissions.'
@@ -98,9 +98,9 @@ async function savePresetDashboard(db:D1Database,actor:Actor,input:Record<string
 }
 export const reportsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 reportsApi.get('/api/buoy/reports',async c=>c.json(await savedReports(c.env.DB,c.get('actor'))))
-reportsApi.get('/api/buoy/reports/portfolio-health',async c=>c.json(await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
-reportsApi.get('/api/buoy/reports/portfolio-health/export.csv',async c=>{
- const report=await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)
+reportsApi.get(portfolioHealthPath,async c=>c.json(await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
+reportsApi.get(portfolioHealthPath+'/export.csv',async c=>{
+ const report=await portfolioHealth(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams,{recordExport:c.req.method==='GET'})
  return c.body(portfolioHealthCsv(report),200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename=buoy-portfolio-health.csv'})
 })
 reportsApi.get('/api/buoy/reports/:id',async c=>c.json(await runReport(c.env.DB,c.get('actor'),c.req.param('id'))))

@@ -176,7 +176,7 @@ export async function portfolioHealthJourney({browser} = {}) {
  const app = await startWorker({clock: () => clock})
  let owner = app.cookie
  const viewerEmail = 'portfolio-viewer@example.test'
- const reportPath = '/reports/portfolio-health'
+ const reportPath = '/reports/prebuilt/portfolio-health'
  const request = (path, method = 'GET', body, cookie = owner) => app.request('/api/buoy' + path, {method, body, cookie})
  const api = async (path, method, body, cookie) => {
   const result = await request(path, method, body, cookie)
@@ -251,12 +251,32 @@ export async function portfolioHealthJourney({browser} = {}) {
   const segment = await staticSegment('Reviewed portfolio cohort', [changing, outsideScope, unknown, late])
   const hidden = await staticSegment('Unassigned portfolio cohort', [outsideScope])
   const empty = await staticSegment('Empty portfolio cohort', [])
+  const savedName = 'Restored health report'
+  const saved = await api('/reports', 'POST', {spec: {
+   name: savedName, object: 'account', rules: {match: 'all', conditions: []},
+   segmentId: null, groupBy: 'health.status', measure: 'name', operation: 'count',
+   formula: null, chart: 'table', sharedRoles: [],
+  }})
+  // Installation restores preserve opaque saved report IDs.
+  await app.db.prepare('UPDATE buoy_reports SET id=? WHERE id=?').bind('portfolio-health', saved.id).run()
+  assert.equal((await api('/reports/portfolio-health')).spec?.name, savedName)
+  const savedCsv = await request('/reports/portfolio-health/export.csv')
+  assert.equal(savedCsv.status, 200)
+  const [savedHeader, ...savedRows] = csvCells(await savedCsv.text())
+  assert.equal(savedHeader[0], 'Report')
+  assert.ok(savedRows.length && savedRows.every(row => row[0] === savedName))
+
   const ownerCounts = [[1, 1, 0, 1, 1], [1, 1, 0, 1, 1], [0, 1, 1, 1, 1]]
   const viewerCounts = [[0, 1, 0, 1, 1], [1, 0, 0, 1, 1], [0, 0, 1, 1, 1]]
   await verifyResult(owner, segment.id, ownerCounts)
   await verifyResult(owner, null, ownerCounts.map(([healthy, ...other]) => [healthy + 1, ...other]))
   await verifyResult(owner, empty.id, dates.map(() => [0, 0, 0, 0, 0]))
   const scoped = await verifyResult(viewer, segment.id, viewerCounts)
+  const exportReceipts = async (personId) => (await api('/audit?' + new URLSearchParams({action: 'data.exported', actor: 'person:' + personId}))).entries
+  const receipts = await exportReceipts(viewerId)
+  assert.equal(receipts.length, 1, 'One successful CSV download creates one export receipt')
+  assert.match(receipts[0].subject, /^report:[0-9a-f-]+$/)
+  assert.equal(receipts[0].detail, '')
   assert.deepEqual(scoped.segments, [{id: segment.id, name: 'Reviewed portfolio cohort'}])
   await verifyResult(viewer, null, viewerCounts.map(([healthy, ...other]) => [healthy + 1, ...other]))
   for (const endpoint of [reportPath, reportPath + '/export.csv']) {
@@ -268,6 +288,12 @@ export async function portfolioHealthJourney({browser} = {}) {
   }
   const defaultReport = await api(reportPath)
   assert.deepEqual([defaultReport.start, defaultReport.end], ['2026-09-25', '2026-10-22'])
+  const ownerId = (await api('/state')).operator.id
+  const beforeHead = (await exportReceipts(ownerId)).length
+  const csvMetadata = await request(reportPath + '/export.csv?' + filter(segment.id), 'HEAD')
+  assert.equal(csvMetadata.status, 200)
+  assert.equal(await csvMetadata.text(), '')
+  assert.equal((await exportReceipts(ownerId)).length, beforeHead, 'A metadata request does not download or audit a CSV')
 
   if (browser) for (const [width, cookie, expected] of [[1440, owner, ownerCounts], [390, viewer, viewerCounts]]) {
    const context = await browser.newContext({viewport: {width, height: 1000}, ignoreHTTPSErrors: true})
@@ -301,9 +327,16 @@ export async function portfolioHealthJourney({browser} = {}) {
     await scan(page, 'REPORT-002 portfolio health ' + width)
    } finally { await context.close() }
   }
-  await api('/accounts/' + changing + '/owner', 'PUT', {ownerId: (await api('/state')).operator.id})
+  await api('/accounts/' + changing + '/owner', 'PUT', {ownerId})
   await verifyResult(viewer, segment.id, [[0, 0, 0, 1, 1], [0, 0, 0, 1, 1], [0, 0, 0, 1, 1]])
   await verifyResult(owner, segment.id, ownerCounts)
+  const beforeRefusal = (await exportReceipts(viewerId)).length
+  assert.equal((await request(reportPath + '/export.csv?' + filter(hidden.id), 'GET', undefined, viewer)).status, 404)
+  await api('/roles/assignments', 'PUT', {revision: (await api('/roles')).revision, personId: viewerId, roleId: 'support'})
+  assert.equal((await api('/state', 'GET', undefined, viewer)).accounts.length, 5)
+  assert.equal((await request(reportPath, 'GET', undefined, viewer)).status, 403)
+  assert.equal((await request(reportPath + '/export.csv', 'GET', undefined, viewer)).status, 403)
+  assert.equal((await exportReceipts(viewerId)).length, beforeRefusal, 'Refused downloads create no successful export receipt')
   console.log('REPORT-002 portfolio health reconciled UTC boundaries, retained bands, missing history, current segment and viewer scope with CSV' + (browser ? ', chart and table at 1440 and 390 pixels.' : '.'))
  } finally { await app.close() }
 }

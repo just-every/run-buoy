@@ -1,8 +1,10 @@
-import {date, insist, stmt, type Actor} from '../core'
+import {auditRecord} from '../audit-records'
+import {date, id, insist, stmt, type Actor} from '../core'
 import {readableIds, roleAccess, roleFence, scopeFence, scopeImage} from '../roles'
 import type {Band} from '../scorecards/types'
 
 type Bucket = Band | 'missing'
+export const portfolioHealthPath = '/api/buoy/reports/prebuilt/portfolio-health'
 export const portfolioHealthBands: {key: Bucket; label: string}[] = [
  {key: 'healthy', label: 'Healthy'}, {key: 'watch', label: 'Watch'}, {key: 'at-risk', label: 'At risk'},
  {key: 'unknown', label: 'Unknown'}, {key: 'missing', label: 'Missing history'},
@@ -33,7 +35,7 @@ function reportingWeeks(query: URLSearchParams) {
  return {start, end, segmentId: query.get('segmentId') || null, weeks}
 }
 
-export async function portfolioHealth(db: D1Database, actor: Actor, query: URLSearchParams) {
+export async function portfolioHealth(db: D1Database, actor: Actor, query: URLSearchParams, {recordExport = false} = {}) {
  const access = await roleAccess(db, actor)
  insist(canViewPortfolioHealth(access), 'Your profile cannot access portfolio health reports.', 403)
  const {start, end, segmentId, weeks} = reportingWeeks(query)
@@ -73,6 +75,12 @@ export async function portfolioHealth(db: D1Database, actor: Actor, query: URLSe
   const bucket = band && Object.hasOwn(totals, band) ? band as Bucket : 'missing'
   totals[bucket] += count
  }
+ if (recordExport) await db.batch([
+  roleFence(db, actor, access),
+  scopeFence(db, scope),
+  auditRecord(db, actor, 'data.exported', 'report:' + id()),
+  stmt(db, 'DELETE FROM buoy_assertions'),
+ ])
  return {start, end, segmentId, segments: options, accountCount: accounts.length, weeks}
 }
 

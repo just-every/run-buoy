@@ -36,6 +36,7 @@ band from **Missing history**. These are observations with no churn prediction.
 Each read uses current account permissions and current segment membership.
 CSMs see their own book, managers with team export see their team's accounts,
 and report-only viewers see the accounts they are currently authorized to read.
+Each CSV download records a data export in the audit log.
 
 Dashboards collect saved reports. Explicit role sharing applies separately to the
 dashboard and its reports. Sharing a definition grants no account or commercial

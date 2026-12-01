@@ -1,5 +1,5 @@
 import type {savedReports,runReport} from '../reports'
-import {portfolioHealthBands,type PortfolioHealth} from '../reports/portfolio-health'
+import {portfolioHealthBands,portfolioHealthPath,type PortfolioHealth} from '../reports/portfolio-health'
 import {ApiError,apiCall} from './actions'
 import {button,disclosure,escape,field,form,hidden,section,textarea} from './html'
 import {shell} from './shell'
@@ -8,7 +8,6 @@ export type ReportsPage=Awaited<ReturnType<typeof savedReports>>
 export type ReportResult=Awaited<ReturnType<typeof runReport>>
 const path='/app/reports'
 const portfolioPath=path+'?view=portfolio-health'
-const portfolioApi='/api/buoy/reports/portfolio-health'
 const select=(name:string,label:string,choices:{id:string;name:string}[],value:string)=>'<label>'+escape(label)+'<select name="'+name+'" aria-label="'+escape(label)+'">'+choices.map(c=>'<option value="'+escape(c.id)+'"'+(c.id===value?' selected':'')+'>'+escape(c.name)+'</option>').join('')+'</select></label>'
 const list=(text:string|undefined)=>text??''
 const fieldLabel=(key:string)=>({'ownerId':'CSM','health.status':'Health band','revenue.arrMinor':'Contracted ARR (native minor units)','revenue.mrrMinor':'Contracted MRR (native minor units)','revenue.currency':'Contract currency','name':'Account name','renewalDate':'Renewal date'} as Record<string,string>)[key]??key
@@ -37,7 +36,7 @@ export async function portfolioHealthPage(request: Request, api: Api, state: Sta
  query.delete('view')
  let body: string, status = 200
  try {
-  const report = await apiCall<PortfolioHealth>(api, request, portfolioApi + '?' + query)
+  const report = await apiCall<PortfolioHealth>(api, request, portfolioHealthPath + '?' + query)
   body = portfolioHealthPanel(report)
  } catch (error) {
   status = error instanceof ApiError ? error.status : 503
@@ -78,6 +77,6 @@ function portfolioHealthPanel(report: PortfolioHealth) {
  return section('Weekly health bands', `<p><a href="${path}">Back to reports</a></p>${filters}
   <p>${accountCount === 0 ? 'No accounts match these filters.' : `${accountCount} ${accountCount === 1 ? 'account matches' : 'accounts match'} these filters.`}</p>
   <p>Each Monday–Sunday UTC week uses the latest scorecard retained through the last selected day of that week. Counts use current account access and current segment membership. Missing history means no retained band was available by that date. Unknown is a band recorded by a scorecard. These observations do not predict churn.</p>
-  <p><a href="${portfolioApi}/export.csv?${escape(query)}">Export portfolio health to CSV</a></p>
+  <p><a href="${portfolioHealthPath}/export.csv?${escape(query)}">Export portfolio health to CSV</a></p>
   <h3>Weekly health chart</h3>${chart}<h3>Weekly health table</h3>${table}`, 'portfolio-health')
 }

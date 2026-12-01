@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "d8627f3a759a58a525df7a5c6931c7a6da4460bb6cb61b3b1555c46c859e5223",
+      "sha256": "c5c50e56927d64456d3f3de1180d6d9eb5e86ecd8d4dd191946be8d7e33760e5",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "709cb97145b7106537c569ace589a42b968e924329380f2c235a5be2c0b011df",
+      "sha256": "80ab6e3a23a306674f4a855746aa6a145086fac7cb78204cebd476551a56c3aa",
       "executable": false
     },
     "DEMO.md": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "8c5269d92dce98b5d51f56122d5c5bd58a18b77c7148c82271d71c02db2f3a73",
+      "sha256": "ddac7e76532b0dcd8f8e17fb40d16139a7231d99eb6984ed894d6807cb6aa1a1",
       "executable": false
     },
     "docs/revenue-reporting.md": {
@@ -2280,7 +2280,7 @@
       "executable": false
     },
     "src/buoy/reports/index.ts": {
-      "sha256": "22811ffae58091fbb869ef89913459c8dc9dd99978a7ef737e8063727e289590",
+      "sha256": "1cdb4ffe153b5fecf454770a2aad98e059374c821078980e4c7224ee14274b51",
       "executable": false
     },
     "src/buoy/reports/model.ts": {
@@ -2288,7 +2288,7 @@
       "executable": false
     },
     "src/buoy/reports/portfolio-health.ts": {
-      "sha256": "c3f10e3e0d9c6780dcddf40eaa111dae17e738485b5b2d16f04fc219a8bebc18",
+      "sha256": "f4160e5b59bb0b89ccc14b365524ad1a6553e294d4d7c6ad159c2e52f18a18db",
       "executable": false
     },
     "src/buoy/reports/presets.ts": {
@@ -2696,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/ui/reports.ts": {
-      "sha256": "8e87441b587897d6170ac9bc2d6c1691142beed6eb790d779e74c368e1a010e2",
+      "sha256": "8f9d328f16f7c8972c963f4cb5054e2e7a30637c45cbc6f43f42cb6826f3865d",
       "executable": false
     },
     "src/buoy/ui/revenue-reconciliation.ts": {
@@ -5356,7 +5356,7 @@
       "executable": false
     },
     "tests/dashboard-journey.mjs": {
-      "sha256": "239b3ea475ae0e97b769ccf2476c5f7e20ceec2442f25b8bd197bb6b7d3cc0bf",
+      "sha256": "ba6e323d8b0c85bf0532497852b88e6429963f68d843be88fe30baf32dc62774",
       "executable": false
     },
     "tests/email-link.mjs": {
