@@ -178,13 +178,13 @@ Core · target · **done** · Cites BASE-INPUT-001, BASE-DATA-003
 
 Core · target · **partial** · Cites BASE-ROLE-001
 
-**Requirement.** One search finds accounts, contacts, users, timeline entries, tasks, plans and opportunities by name, domain, email, external ID and text, respecting the reader's permissions. It matches a literal substring, folds ASCII case only, and pages live records by kind and native ID; percent and underscore are not wildcards. It grants the existing account/customer read authority only and preserves the full acceptance below as remaining work.
+**Requirement.** One search finds accounts, contacts, users, timeline entries, tasks, plans and opportunities by name, domain, email, external ID and text, respecting the reader's permissions. It matches a literal substring, folds ASCII case only, and pages live records by kind and native ID; percent and underscore are not wildcards. It uses the existing read permissions for each record. Success plans match by name, objective title or milestone title and link to the matching plan on its account. The full acceptance below remains open.
 
 **Acceptance.**
 1. Seed 5,000 accounts, search by a contact email, a Salesforce ID and a phrase from an email body; each result appears within one second and a restricted read-only user does not see accounts outside their scope.
 
-**Evidence.** `src/buoy/search.ts`; `src/buoy/api.ts`; `docs/search.md`; `tests/search-journey.mjs`; `tests/flows.test.mjs`; `src/buoy/ui/search.ts`; `tests/record-browser.mjs`
-**Gap.** Connected email-body search, plans and custom objects, connected Salesforce identities, ROLE-001 scoped read-only and commercial-field permissions, and the original 5,000-account/one-second acceptance remain unimplemented or unproven. The installation remains capped at 500 accounts.
+**Evidence.** `src/buoy/search.ts`; `src/buoy/api.ts`; `docs/search.md`; `tests/search-journey.mjs`; `tests/flows.test.mjs`; `src/buoy/ui/search.ts`; `tests/record-browser.mjs`; `src/buoy/roles/search.ts`; `tests/plan-search-journey.mjs` (paginated plan lookup, scoped excerpts and direct links)
+**Gap.** Connected email-body search, custom objects, connected Salesforce identities, scoped search across the remaining record kinds, and the original 5,000-account/one-second acceptance remain unimplemented or unproven. The installation remains capped at 500 accounts.
 
 #### ACCOUNT-006 — Custom objects
 

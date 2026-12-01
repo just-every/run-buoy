@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "12c4d767c7f39476759917706626bf025e5efde0c40ade60201a73e26fdfccf5",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "a5360e0dbda3facb02050b137353bec534a027b37374e0ec73be16808cbef116",
       "executable": false
     },
     "DEMO.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/roles.md": {
-      "sha256": "5e9a2ec8ba4ed64bfa72f792331ee899af20d35eecdf3e77faab5f7fb14fafd2",
+      "sha256": "e6ea75bd7dce95205427ea3cd2818116ac776e60caf6fb77be1f8d8d550b80d6",
       "executable": false
     },
     "docs/scale.md": {
@@ -268,7 +268,7 @@
       "executable": false
     },
     "docs/search.md": {
-      "sha256": "16c72d816f3563c45f24eae3ca132c7427db88ce84151e9f0f2c9131ad48b910",
+      "sha256": "b179eb110b737656bfe975022d6da53ec884bdd934d7aa7049a0b1bc924e582c",
       "executable": false
     },
     "docs/segments.md": {
@@ -5492,7 +5492,7 @@
       "executable": false
     },
     "tests/plan-search-journey.mjs": {
-      "sha256": "69c3818cac4202f9619a1f914ecaf51bc0ccb46c19d419a87e3d5b55284252c9",
+      "sha256": "ddc71ece91d6408bdb215cd5d4d4ac8b595803644c12426cd21054eb817eec70",
       "executable": false
     },
     "tests/play-browser.mjs": {

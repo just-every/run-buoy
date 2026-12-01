@@ -124,11 +124,11 @@ dates, line items, discounts and forecasts are absent from this account/search
 projection. CSM commercial reads are
 limited to their own book, even when the record is shared with them.
 
-`GET /api/buoy/search` matches only this permitted projection, before matching,
-pagination, result counts and excerpts. Hidden accounts, source text and exact
-commercial values cannot produce a result or disclose a value through an excerpt.
-Current assigned-profile search covers accounts only. Native unassigned staff
-retain the existing broader record search.
+`GET /api/buoy/search` applies record and field permissions before matching,
+pagination, result counts and excerpts.
+Assigned staff can also find a success plan by name, objective or milestone on
+a readable account with full commercial-field access. The result opens that
+plan on the account page. Unassigned members retain their existing record search.
 
 Existing immediate internal notices and task reminder emails apply the recipient's
 current account scope before sending. An assigned profile receives only the
