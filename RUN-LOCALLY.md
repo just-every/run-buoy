@@ -51,6 +51,32 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a container launch
+
+If downloads of the declared Node or pnpm versions fail but the npm registry is
+reachable, run the same launch with the pinned executables on PATH:
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
+```
+
+Use the versions in this checkout’s `.node-version` and
+`package.json` if they have changed. Have rer installed and on PATH first.
+
+If setup times out stopping a Worker, check its reported process. An exited
+`workerd` with state `Z` and parent PID 1 indicates that the container's init
+is failing to reap children. Run the container with an init process (for
+example, Docker's `--init`) or start the retry under the installed Tini
+subreaper in the same checkout:
+
+```sh
+tini -s -- rer dev
+```
+
+If the runtime download also needs the npm fallback, put the same
+`npm exec` invocation after `tini -s --`. The retry resumes setup with the
+saved owner and port. Keep the checkout's local state and private settings.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -80,18 +106,11 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
-After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
-and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
-as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
-open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
-key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. A fresh browser needs that exchange before the outbox can open.
-For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
-In the outbox, follow the newest ordinary sign-in link and finish first-run setup
-at `/setup`. Until first-run completion is stored durably, app routes send the
-signed-in owner to `/setup`; signed-out visitors sign in and return there.
-Once complete, `/setup` opens the app or settings. The local outbox sends no
-external email.
+After `RER_READY`, Buoy prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
+Open the private link on this computer. It signs in the owner and opens
+`/setup` until first-run completion is saved. For additional local users,
+follow the [sign-in picker walkthrough](docs/roles.md#add-a-narrower-staff-member).
+Development mail is suppressed and the historical outbox route returns 404.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -134,8 +153,7 @@ Queue waits report their reason and live position while the command waits. Packa
 
 For the real owner mailbox, `rer setup` can prompt instead of receiving
 `--owner-email` on the command line. Setup builds the app, applies local
-migrations, prepares the first owner, requests an ordinary sign-in message and
-stops its temporary app before it exits. Existing owner data and private
+migrations, prepares the first owner and stops its temporary app before it exits. Existing owner data and private
 settings are preserved on a repeated setup.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
@@ -144,13 +162,9 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. A dev-only badge switches between the owner, signed out and the
-seed's personas (`admin@dev.localhost` and so on). `rer dev --as PERSONA` starts as
-another persona or `signed-out`; `rer dev --login` turns dev identity off and uses
-the outbox: it prints `RER_SIGN_IN URL` and a `RER_OPEN` URL that opens that
-outbox. Choose the newest ordinary sign-in message and follow its link. No
-external email is sent. A successful sign-in consumes the link once. Seeds
-without dev identity print only `RER_SIGN_IN URL` for the local outbox.
+computer. The local sign-in picker offers the seed's personas and invited or
+active local staff. Keep local dev identity enabled for this workflow.
+
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -246,7 +260,7 @@ installer state is `.seed/installer`, and the default private settings file is
 `.dev.vars` with mode 0600. Setup writes this checkout's dev key to
 `.rer/local/dev-key.env` (mode 0600); a repeat setup keeps it and reset removes
 it, which also ends every browser's earlier dev cookie. Dev sign-in, personas
-and the development outbox answer only a request holding that key's cookie, so
+answer only a request holding that key's cookie, so
 a tunnel or local proxy to the app cannot reach them; anything else returns 404.
 Any local user or process that can read the checkout can read the key and sign
 in as the owner. `rer deploy` refuses the key, and `rer build` refuses output

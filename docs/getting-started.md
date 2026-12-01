@@ -33,16 +33,11 @@ rer dev
 
 Enter the mailbox in the setup prompt. Setup also supports `rer setup --owner-email you@example.com`. Repeating setup preserves an existing owner and data; it does not replace the owner with a different identity.
 
-## Use ordinary email-link sign-in locally
+## Sign in locally
 
-Stop development, then start with the local outbox sign-in flow:
-
-```sh
-rer dev --stop
-rer dev --login
-```
-
-Open the outbox link RER prints. Request sign-in for the saved owner email on the app’s sign-in page, then follow the newest ordinary sign-in message in the outbox and confirm it. Local mail stays on this computer. A successful sign-in consumes the link once.
+Open the private owner link printed by `rer dev`. To try a second staff member,
+follow the [local sign-in picker walkthrough](/docs/roles#add-a-narrower-staff-member).
+Development mail is suppressed.
 
 ## Stop and return later
 

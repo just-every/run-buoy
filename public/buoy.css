@@ -65,14 +65,19 @@ html.rer-themed .buoy-app .notice.error h2, .error-text { color: var(--buoy-red-
 .status.failed, .status.rolled_back, .status.rolling_back { background: var(--buoy-red-soft); color: var(--buoy-red-ink); border-color: var(--buoy-finding-line); }
 .stale .status { background: var(--buoy-red-soft); color: var(--buoy-red-ink); border-color: var(--buoy-finding-line); }
 
-/* Buttons: the ink button and the outlined one. */
-html.rer-themed .buoy-app button, .buoy-app a.button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 44px; padding: 10px 20px; border: 1px solid var(--buoy-ink); border-radius: 11px; background: var(--buoy-ink); color: #fff; font: 650 15px/1.3 var(--buoy-font); text-align: center; text-decoration: none; cursor: pointer; box-shadow: 0 2px 5px rgba(36, 48, 75, 0.08); filter: none; }
-html.rer-themed .buoy-app a.button { color: #fff; }
-html.rer-themed .buoy-app button:hover, html.rer-themed .buoy-app a.button:hover { background: #26263f; }
+html.rer-themed:has(body.buoy-app) {
+  --app-accent: var(--rer-accent, var(--rer-brand-accent, var(--buoy-ink)));
+  --app-accent-text: var(--rer-accent-text, var(--rer-brand-accent-text, #fff));
+}
+
+/* Filled and outlined controls. */
+html.rer-themed .buoy-app button, .buoy-app a.button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 44px; padding: 10px 20px; border: 1px solid var(--app-accent); border-radius: 11px; background: var(--app-accent); color: var(--app-accent-text); font: 650 15px/1.3 var(--buoy-font); text-align: center; text-decoration: none; cursor: pointer; box-shadow: 0 2px 5px rgba(36, 48, 75, 0.08); filter: none; }
+html.rer-themed .buoy-app a.button { color: var(--app-accent-text); }
+html.rer-themed .buoy-app button:hover, html.rer-themed .buoy-app a.button:hover { box-shadow: inset 0 0 0 1px currentColor; }
 html.rer-themed .buoy-app button.secondary, html.rer-themed .buoy-app a.button.secondary { background: #fff; color: var(--buoy-ink); }
 html.rer-themed .buoy-app button.secondary:hover, html.rer-themed .buoy-app a.button.secondary:hover { background: var(--buoy-panel); }
 html.rer-themed .buoy-app button.details-button { margin-top: 8px; min-height: 30px; padding: 3px 12px; border-color: var(--buoy-line-strong); border-radius: 999px; color: var(--buoy-body); font-size: 13px; font-weight: 600; box-shadow: none; }
-html.rer-themed .buoy-app button.danger { border-color: var(--buoy-red-ink); background: var(--buoy-red-ink); }
+html.rer-themed .buoy-app button.danger { border-color: var(--buoy-red-ink); background: var(--buoy-red-ink); color: #fff; }
 html.rer-themed .buoy-app button:disabled, html.rer-themed .buoy-app input:disabled, html.rer-themed .buoy-app select:disabled, html.rer-themed .buoy-app textarea:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Forms: thin quiet borders and a clear plum focus ring. */

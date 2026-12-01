@@ -30,13 +30,13 @@
       "label": "Brand colour",
       "kind": "colour",
       "required": true,
-      "default": "#1E2428",
+      "default": "#0B0B1F",
       "group": "application"
     },
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "Local development opens the owner through the private link printed by rer dev.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",
@@ -77,7 +77,7 @@
       "options": [
         {
           "value": "development",
-          "label": "Local development outbox"
+          "label": "Local development (mail suppressed)"
         },
         {
           "value": "rer",

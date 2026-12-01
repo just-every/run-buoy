@@ -4,11 +4,14 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 import { startWorker } from './worker.mjs'
+
+const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url), 'utf8'))
+const accent = 'rgb(' + branding.primaryColor.slice(1).match(/../g).map(channel => parseInt(channel, 16)).join(', ') + ')'
 
 async function startSite() {
  const directory = await mkdtemp(join(tmpdir(), 'buoy-style-'))
@@ -75,6 +78,16 @@ try {
      if (element) await document.fonts.load('16px ' + getComputedStyle(element).fontFamily.split(',')[0])
     }
    })
+   if (origin === app.origin) {
+    if (path === '/' || path === '/app') {
+     assert.equal(await page.locator('[data-rer-name]').textContent(), branding.name, where)
+     assert.ok((await page.title()).endsWith(' · ' + branding.name), where)
+    }
+    const primary = { '/signin': 'main form button', '/setup': 'main form button', '/app': '#account-create button[type=submit]' }[path]
+    if (primary) {
+     assert.equal(await page.locator(primary).first().evaluate(button => getComputedStyle(button).backgroundColor), accent, where)
+    }
+   }
    const seen = await page.evaluate(inspect)
    controls += seen.controls; forms += seen.forms.length
    check(() => { assert.ok(seen.theme.includes('/rer-theme.css'), `${where} uses the one theme file: ${seen.theme}`) })

@@ -109,7 +109,7 @@ html.rer-themed .buoy-app .rw-proposal { flex-basis: 100%; margin: 0 4px 2px; co
 .rw-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .rw-actions form { display: contents; }
 html.rer-themed .buoy-app .rw-actions button, html.rer-themed .buoy-app .rw-actions .button { min-height: 46px; padding: 10px 12px; font-size: 14px; font-weight: 700; }
-html.rer-themed .buoy-app .rw-actions button, html.rer-themed .buoy-app .rw-actions .button:not(.secondary) { flex: 1 1 auto; background: linear-gradient(#0b0b1f, #15152a); }
+html.rer-themed .buoy-app .rw-actions button, html.rer-themed .buoy-app .rw-actions .button:not(.secondary) { flex: 1 1 auto; background: var(--app-accent); }
 .rw-side { position: relative; display: grid; gap: 24px; padding-top: 4px; justify-items: start; }
 html.rer-themed .buoy-app .rw-sticky { margin: 0 0 0 26px; padding: 14px 16px 16px; max-width: 150px; background: var(--buoy-sticky); color: #1d1a08; font: 700 23px/1.05 var(--buoy-font-hand); transform: rotate(-7deg); box-shadow: 0 10px 18px -12px rgba(60, 50, 0, 0.55), 0 1px 2px rgba(60, 50, 0, 0.12); }
 html.rer-themed .buoy-app .rw-card { display: grid; grid-template-columns: 42px minmax(0, 1fr) 14px; gap: 12px; align-items: center; width: 100%; padding: 12px 14px 12px 12px; border: 1px solid #dce2ec; border-radius: 13px; background: #fff; box-shadow: 0 4px 10px rgba(53, 65, 92, 0.05); color: var(--buoy-ink); text-decoration: none; }

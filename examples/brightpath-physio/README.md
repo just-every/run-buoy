@@ -4,31 +4,30 @@ Brightpath is an invented group of 30 physiotherapists across four Leeds
 clinics. This installation tracks employer service agreements and community
 referral partnerships. Keep patient records, appointment details and clinical
 notes in the clinic's clinical system. The [sample configuration](clinic-configuration.json)
-contains four invented organisations and no patient information.
+lists four invented organisations to enter by hand. It contains no patient information.
 
 ## Install the example
 
-Use a separate checkout at the seed revision you are adapting. From its root,
-apply this example's source patch and start the app:
+Use a separate checkout containing this example. From that checkout's root:
 
 ```sh
-git apply --check /path/to/installation.patch
-git apply /path/to/installation.patch
+git apply --check examples/brightpath-physio/installation.patch
+git apply examples/brightpath-physio/installation.patch
 rer dev
 ```
 
-Use the patch supplied with this example. Commit the application changes in
-your business repository. Open the private owner link, confirm the owner on
-**Finish setup**, and open **Accounts**. The Lobby, sign-in and signed-in
-header should show **Brightpath Physio**. The header and buttons use a teal
-accent, and the create form asks for an employer or referral partner and a
-signed service agreement reference.
+If rer is missing, follow [Run locally](../../README.md#run-locally). Commit the
+applied changes in your business repository. Open the private owner link,
+confirm the owner on **Finish setup**, and open **Accounts**. The Lobby,
+sign-in and signed-in header should show **Brightpath Physio**, and the
+primary controls use a teal accent. The create form asks for an employer or
+referral partner and a signed service agreement reference.
 
-The native installer reads `src/branding.json`. This example also patches the
-application shell, edition wording, theme tokens and create-form copy, where
-the seed has no installation-level wording setting. The patch leaves the
-package, database and edition identifiers alone, so the existing migrations
-and archive policy still apply.
+The patch sets the setup defaults in `rer-setup.json` and the current name
+and colour in `src/branding.json`. The installer writes those branding
+values on first setup. The patch also adjusts Lobby and account form copy.
+Package, database and edition identifiers remain compatible with seed
+migrations and archive policy.
 
 ## Record and use the lead clinic
 
@@ -44,8 +43,8 @@ and archive policy still apply.
 3. Open `/app/workspace` and expand **Filter, sort and save a view**. Name the
    account view **Clinic partnerships**, keep filter rules
    `{"match":"all","conditions":[]}`, use columns `name`, `custom.lead_clinic`
-   and `renewalDate` on separate lines, and sort by `name`. Preview or save
-   the view. Confirm the four clinics appear next to their partnerships.
+   and `renewalDate` on separate lines, and sort by `name`. Choose **Shared** if the fresh owner should
+   be able to open the view after a restore. Preview or save the view. Confirm the four clinics appear next to their partnerships.
 4. In **Search**, enter **Headingley**. The owner should find **Northbank
    Cycle Works** by its current field value.
 5. In **Reports → Build a report**, name the report **Partnerships by clinic**.
@@ -97,9 +96,9 @@ Recreate the invitation and assignment for Casey, then repeat the sign-in
 checks. Use [Track and upgrade a Buoy adaptation](../../UPGRADING.md)
 to review an incoming seed release against the applied patch.
 
-### v0.1.4 to v0.1.5 rehearsal
+### Original v0.1.4 to v0.1.5 rehearsal
 
-The Brightpath patch and generated source inventory merged cleanly into
+The original Brightpath patch and generated source inventory merged cleanly into
 `v0.1.5`. The incoming release changed mail configuration and the archive
 policy and added `0081_agent_door_relay.sql`. Running `rer setup` on the
 upgraded checkout applied that one migration. The clinic values, reminder

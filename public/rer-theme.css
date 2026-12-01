@@ -83,7 +83,6 @@
   --rer-link: #0b0b1f;
   --rer-focus: #6e1d93;
   --rer-radius: 12px;
-  --rer-accent: #0b0b1f;
-  --rer-accent-text: #ffffff;
+  /* The installed frames supply the accent and its contrasting text from branding.json. */
   --rer-logo: url('/brand/mark.svg');
 }

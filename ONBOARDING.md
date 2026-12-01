@@ -1,35 +1,23 @@
-# Foundation setup adapter
+# Buoy setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+Run `rer dev` from an existing Buoy checkout to install the pinned
+dependencies, prepare the local owner and start the app. For a real owner,
+follow [Run it locally](RUN-LOCALLY.md#install-for-a-real-owner).
 
-```text
-/app/import
-```
+For business data move-in, sign in as the owner and open **Imports** at
+`/app/imports`. Upload a supported source file, review the plan and its
+differences, then approve that exact plan to apply it. Reconcile the result
+against native data and use Undo from the same history when needed. See
+[Move into Buoy](docs/move-in.md) for supported formats and
+[Backup and restore](docs/backups.md) for installation `.rer` archives.
 
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
-
-First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
-Inside the checkout, the bare `rer setup` does the same. The public
-command's flags, effects, state handling and exits are defined in
-`SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
-onboarding package supplies the shared lifecycle used by the command adapter.
-It is not a separate first-party setup command.
+First-party setup runs through `rer setup` using the shared onboarding
+lifecycle. The public command's flags, effects, state handling and exits are
+defined in [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md).
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Buoy owns these setup inputs:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -39,11 +27,12 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
+The manifest includes `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
+`SESSION_SECRET`, `SETUP_TOKEN` and mail settings. The owner email is required; the local CLI
 may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
+are kept private. The branding hook writes the resolved name and colour to `src/branding.json`
+before the real build. For a source adaptation, keep the branded defaults in
+`rer-setup.json` and the checked-in `src/branding.json` in sync; the owner-claim step uses the declared owner and setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points

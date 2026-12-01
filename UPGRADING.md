@@ -49,8 +49,8 @@ local migrations while keeping the existing owner and data. A normal `rer dev`
 on an already configured checkout does not repeat setup. Compare the accounts,
 custom fields, workflow settings and recorded decisions with the original.
 Sign in as a narrower staff identity and check both permitted and denied
-access. Test a separate fresh restore to exercise recovery without old
-operators and sessions. See
+access. Test a separate fresh restore to exercise recovery with a new owner and regranted
+staff access. See
 [backup and restore](docs/backups.md) and [scoped staff profiles](docs/roles.md).
 Keep the previous source and archive together until the upgraded installation
 passes those checks. If you have already applied newer migrations, use the

@@ -28,7 +28,9 @@ needed. For a location-based reader, give the definition **Read accounts**
 Invite the person with the native **member** role. The installation's native
 invitation endpoint is `POST /auth/invite` with `email`, `displayName` and
 `role: "member"`. Use the signed-in owner or admin session and the installation
-Origin. Coordinate with the recipient to accept only after the profile is saved.
+Origin. These are separate operations. In a live installation, coordinate
+with the recipient before sending the invitation. An acceptance before the
+assignment is saved gives the person ordinary member access.
 Refresh **Assign a profile** and select the entry marked **invitation pending**.
 Choose the profile, narrow the scope and visibility as needed, and save. The
 assignment takes effect from the first accepted sign-in. If you cancel and

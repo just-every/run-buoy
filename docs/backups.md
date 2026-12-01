@@ -24,7 +24,7 @@ Keep the archive private and record the release commit beside it. Store a copy o
 The installation archive is the domain-data handoff. Use an account or report
 CSV separately when the recipient needs spreadsheet rows. CSV covers the chosen
 report and cannot restore an installation. An archive retains native records,
-settings and custom field history, decisions and their recorded actors, import
+business settings such as reminder timing, custom field history, decisions and their recorded actors, import
 custody (including originals still retained by Imports), undo history and
 erasure tombstones. Evidence references travel with the archive. Collect any
 referenced files you need from the systems that hold them.
@@ -73,9 +73,17 @@ rer dev
 
 Replace `/path/to/buoy.rer` with the saved archive’s actual path. Enter the new owner mailbox in the setup prompt, or use the documented `--owner-email` flag. Open the private **RER_OPEN** link, confirm **Finish setup**, then inspect the restored accounts, field values, workflow settings and
 historical decisions. Review staff scopes and external integrations before
-using the restored installation. Re-export to a new archive and compare the
-table inventory and representative records with the original; export dates,
-integrity receipts and first-run records can differ.
+using the restored installation. Read the import receipt for any tables skipped or safety changes applied.
+To compare every archived table and its rows after re-export, run:
+
+```sh
+rer dev --stop
+rer export --output exports/restored.rer
+rer archive diff /path/to/buoy.rer exports/restored.rer
+```
+
+Review each reported difference. A fresh installation can add its own audit
+records, and newer source can add tables or migrations.
 
 Import validates the archive and requires an empty destination. Damaged archives and nonempty destinations are refused. Restoration does not merge the archive into an active installation. Local transfer is supported; remote transfer is unsupported and fails visibly.
 
