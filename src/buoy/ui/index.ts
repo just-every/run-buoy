@@ -40,6 +40,7 @@ import { segmentsPage, type SegmentsPage } from './segments';
 import type { Bindings } from '../../auth.server';
 import { auditPage, type AuditPage } from './audit';
 import { accountPage } from './account';
+import type { HealthHistory } from './health-history';
 import { ApiError, apiCall, mutate } from './actions';
 import { escape, section, button } from './html';
 import { backupsPage, importsPage, importsStyle } from './imports';
@@ -177,7 +178,17 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   } else if (path === '/app/backups') {
     title = 'Backups'; body = backupsPage(state.operator.role === 'owner');
   } else if (account) {
-    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today));
+    const before = url.searchParams.get('healthBefore'), selection = url.searchParams.get('healthCalculation');
+    const historyQuery = new URLSearchParams();
+    if (before !== null) historyQuery.set('before', before);
+    if (selection !== null) historyQuery.set('calculation', selection);
+    let history: HealthHistory | undefined;
+    try {
+      history = await apiCall<HealthHistory>(api, request, `/api/buoy/accounts/${encodeURIComponent(account.id)}/health/history?${historyQuery}`);
+    } catch (caught) {
+      if (!(caught instanceof ApiError)) throw caught;
+    }
+    title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today, {data: history, before, selection}));
     body+=connectedBillingPanel(account.stripeBilling,today);
     if(canManage(state))body+=plansPanel(await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/plans'),state,account.id,(await apiCall<CustomerPeoplePage>(api,request,'/api/buoy/customer-people')).records,fields);
 

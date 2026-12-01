@@ -1,4 +1,5 @@
 import {scorecardBreakdown} from './scorecards';
+import {healthHistoryPanel, type HealthHistory} from './health-history';
 import {importedJourneys} from './imported-journeys';
 import {importedHealth} from './imported-health';
 import { accountForm } from './account-form';
@@ -11,7 +12,8 @@ import type { View } from './work';
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const select = (name: string, label: string, options: string[], chosen: string, prompt: string) => `<label>${escape(label)}<select name="${name}" required><option value="">${escape(prompt)}</option>${options.map(option => `<option value="${option}"${chosen === option ? ' selected' : ''}>${capital(option)}</option>`).join('')}</select></label>`;
 
-export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string): View {
+export function accountPage(state: State, account: Account, values: Fields | undefined, open: string | null | undefined, today: string,
+  history: { data?: HealthHistory; before: string | null; selection: string | null }): View {
   const base = `/app/accounts/${pathId(account.id)}`;
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
   const mine = (action: string) => values?.action === action;
@@ -58,6 +60,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
     state.operator.role === 'owner' ? disclosure('Delete account', 'Removes this account’s domain records.', `<p>Deleting this account removes its domain records. Export a backup first if they need to be retained.</p>${form('delete', base, hidden('action', 'delete') + field('confirmation', `Type ${account.name} to confirm deletion`, mine('delete') ? v('confirmation') : '', 'text', true, 'autocomplete="off"') + button('Delete account', true))}`, 'delete-account', mine('delete'), 'danger') : '',
   ].join('');
 
-  const body = `${view.html}<div class="workbench"><div class="work-records">${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
+  const historyPanel = healthHistoryPanel(base, history.data, history.before, history.selection);
+  const body = `${view.html}<div class="workbench"><div class="work-records">${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Approved tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', decisionList, 'decisions')}</div><div class="work-facts">${health}${historyPanel}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
   return { head, body, style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }` };
 }
