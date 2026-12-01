@@ -1,5 +1,5 @@
 import {Hono} from 'hono'
-import {registerOnboardingPortal} from './onboarding'
+import {onboardingInvitation,registerOnboardingPortal} from './onboarding'
 import {actorFor,jsonBody} from '../access'
 import {operatorAuth,type Bindings} from '../../auth.server'
 import {accountAudit,auditRecord} from '../audit-records'
@@ -62,9 +62,18 @@ portalApi.post('/api/buoy/portal-invitations',async c=>{
  const actor=await actorFor(c.req.raw,c.env);requirePerson(actor,true)
  const input=await jsonBody(c.req.raw),email=text(input.email,'Customer email',254).toLowerCase(),displayName=text(input.displayName,'Customer name',100)
  insist(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'Enter a valid customer email.')
- insist(!await stmt(c.env.DB,'SELECT 1 FROM oa_operators WHERE email=?',email).first(),'This email already has access. Confirm its identity before sharing a plan.',409)
+ const onboarding=input.projectId===undefined?null:await onboardingInvitation(c.env.DB,input)
+ const existing=await stmt(c.env.DB,'SELECT status FROM oa_operators WHERE email=?',email).first<{status:string}>()
+ const pendingId='pending:'+email
+ const matchingInvitation=onboarding&&await stmt(c.env.DB,'SELECT 1 FROM buoy_portal_recipients WHERE operator_id=? AND onboarding_person_id=?',pendingId,onboarding.personId).first()
+ insist(!existing || existing.status==='invited' && matchingInvitation,'This email already has access. Use the confirmed email for the assigned contact.',409)
  // Reserve customer-only separation before the native invitation can be consumed.
- await c.env.DB.batch([authority(c.env.DB,actor,true),guard(c.env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),stmt(c.env.DB,'INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,?)','pending:'+email,email),auditRecord(c.env.DB,actor,'portal.invitation-requested','portal-invitation:'+id()),stmt(c.env.DB,'DELETE FROM buoy_assertions')])
+ await c.env.DB.batch([authority(c.env.DB,actor,true),guard(c.env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),
+  ...(onboarding?[onboarding.fence,
+   guard(c.env.DB,'NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE email=? AND onboarding_person_id IS NOT ?)',email,onboarding.personId),
+   stmt(c.env.DB,'INSERT OR IGNORE INTO buoy_portal_recipients(operator_id,email,onboarding_person_id) VALUES(?,?,?)',pendingId,email,onboarding.personId)]
+   :[stmt(c.env.DB,'INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,?)',pendingId,email)]),
+  auditRecord(c.env.DB,actor,'portal.invitation-requested','portal-invitation:'+id()),stmt(c.env.DB,'DELETE FROM buoy_assertions')])
  await operatorAuth(c.env).invite(c.req.raw,{email,displayName,role:'member',returnTo:'/portal'})
  return c.json({invited:true},202)
 })

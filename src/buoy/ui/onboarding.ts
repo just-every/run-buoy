@@ -9,6 +9,7 @@ export const onboardingMessages = {
  share:'Onboarding tasks shared with the customer.',
  revoke:'Customer onboarding access revoked.',
  'assign-customer':'Customer task owner assigned.',
+ 'assign-staff':'Internal task owner assigned.',
  invite:'Customer invitation requested.',
 }
 
@@ -55,10 +56,24 @@ export function onboardingPanel(data: OnboardingState, accountId: string, isOwne
     (task.overdue ? ' · Overdue' : '')+'</p>'+
     (dependencies.length ? '<p>Depends on '+escape(dependencies.join(', '))+'</p>' : '')+scheduleForm+completeForm+'</li>'
   }).join('')
-  const assignment = !project.customerOwnerId && data.contacts.length
-   ? form('onboarding-assign-'+project.id,path,action('assign-customer')+contactSelect()+button('Assign customer task owner')) : ''
-  const share = isOwner && project.customerOwnerId && project.percentComplete !== 100
-   ? '<p>After '+escape(contact)+' accepts a portal invitation, confirm their email to share their assigned tasks.</p>'+
+  const staffOpen = project.tasks.some(task => task.side === 'internal' && !task.completedAt)
+  const customerOpen = project.tasks.some(task => task.side === 'customer' && !task.completedAt)
+  const staffChoices = data.staff.filter(person => person.id !== project.staffOwnerId)
+  const contactChoices = data.contacts.filter(person => person.id !== project.customerOwnerId)
+  const staffAssignment = staffOpen && staffChoices.length
+   ? form('onboarding-staff-'+project.id,path,action('assign-staff')+
+    select('staffOwnerId','New internal task owner',staffChoices)+button('Change internal task owner')) : ''
+  const customerAssignment = customerOpen && contactChoices.length
+   ? form('onboarding-assign-'+project.id,path,action('assign-customer')+
+    select('customerOwnerId','New customer task owner',contactChoices)+button('Assign customer task owner')) : ''
+  const invitation = isOwner && project.customerOwnerId && customerOpen && !project.grant?.active
+   ? '<details'+(fields?.action === 'onboarding-invite' && fields.projectId === project.id ? ' open' : '')+
+     '><summary>Invite '+escape(contact)+' to the portal</summary>'+
+     form('onboarding-invite-'+project.id,path,action('invite')+hidden('displayName',contact.slice(0,100))+
+      field('email','Email for '+contact,fields?.action === 'onboarding-invite' && fields.projectId === project.id ? fields.email : '','email')+
+      button('Email customer invitation'))+'</details>' : ''
+  const share = isOwner && project.customerOwnerId && customerOpen && !project.grant?.active
+   ? '<p>Share after '+escape(contact)+' accepts this invitation or already has a shared plan on this account.</p>'+
      form('onboarding-share-'+project.id,path,action('share')+
       field('email','Confirmed customer email',fields?.action === 'onboarding-share' && fields.projectId === project.id ? fields.email : '','email')+
       field('days','Access days',30,'number',true,'min="1" max="365"')+button('Share assigned customer tasks')) : ''
@@ -68,14 +83,10 @@ export function onboardingPanel(data: OnboardingState, accountId: string, isOwne
   return '<article class="record"><h3>'+escape(project.name)+'</h3><p>'+escape(project.templateName)+' · Target go-live '+date(project.targetOn)+'</p>'+
    '<p><strong>'+state+'</strong> · '+project.percentComplete+'% complete ('+project.completed+' of '+project.tasks.length+' tasks)</p>'+
    (reasons.length ? '<ul class="reasons">'+reasons.map(reason => '<li>'+escape(reason)+'</li>').join('')+'</ul>' : '')+
-   '<ul class="records">'+tasks+'</ul>'+assignment+grant+share+'</article>'
+   '<ul class="records">'+tasks+'</ul>'+staffAssignment+customerAssignment+grant+invitation+share+'</article>'
  }).join('')
 
- const invitation = isOwner && data.projects.some(project => project.customerOwnerId && !project.grant?.active && project.percentComplete !== 100)
-  ? '<details><summary>Invite a customer to the portal</summary>'+
-    form('onboarding-invite',path,hidden('action','onboarding-invite')+
-     field('displayName','Customer name','','text',true,'maxlength="100"')+field('email','Customer email','','email')+button('Email customer invitation'))+'</details>' : ''
  return section('Onboarding projects',
-  (projects || '<p>No onboarding projects for this account yet.</p>')+invitation+
+  (projects || '<p>No onboarding projects for this account yet.</p>')+
   '<details'+(!projects || startValues ? ' open' : '')+'><summary>Start from a template</summary>'+start+'</details>', 'onboarding')
 }

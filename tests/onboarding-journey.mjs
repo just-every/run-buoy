@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import {playFixture} from './play-fixture.mjs'
 
 export async function onboardingJourney() {
- const {app, api, create, ownerId} = await playFixture({clock:Date.UTC(2026,9,27,12)})
+ const initialClock = Date.UTC(2026,9,27,12)
+ let clock = initialClock
+ const {app, api, create, ownerId} = await playFixture({clock:()=>clock})
  try {
   const accountId = await create('onboarding-harbour')
   const otherId = await create('onboarding-other')
@@ -64,7 +66,14 @@ export async function onboardingJourney() {
   await expectStatus(form(page,{...staffAction(other),dueOn:'2026-10-21'}),404)
   await expectStatus(form(page,{...staffAction(initial),taskId:'configure',dueOn:'2026-10-28'}),400)
 
-  await expectStatus(form(page,{...staffAction(initial),dueOn:'2026-11-11'}),303)
+  await expectStatus(form(page,{...staffAction(initial),dueOn:'2026-10-24'}),303)
+  await api('/settings/tasks','PUT',{remindDaysBefore:1,escalateAfterDays:1,timeZone:'America/Los_Angeles'})
+  clock = Date.UTC(2026,9,28,2)
+  assert.deepEqual((await current()).overdueCustomerTasks,[],'Work due today stays open through local midnight')
+  clock = Date.UTC(2026,9,28,7)
+  assert.deepEqual((await current()).overdueCustomerTasks,['Confirm workspace setup'],'Local midnight makes customer work overdue')
+  clock = initialClock
+  await expectStatus(form(page,{...staffAction(await current()),dueOn:'2026-11-11'}),303)
   const slipped = await current()
   assert.deepEqual(dueDates(slipped),['2026-11-11','2026-11-14','2026-11-18'])
   assert.equal(slipped.status,'at-risk')
@@ -84,7 +93,11 @@ export async function onboardingJourney() {
 
   const email = 'harbour-onboarding@example.test'
   const share = {action:'onboarding-share',projectId:initial.id,revision:overdue.revision,email,days:30}
-  await expectStatus(form(page,{action:'onboarding-invite',displayName:'Harbour champion',email}),303)
+  const invite = (onPage, project, displayName, email) => form(onPage,{
+   action:'onboarding-invite',projectId:project.id,revision:project.revision,displayName,email,
+  })
+  await expectStatus(invite(page,other,'Other champion',email),409)
+  await expectStatus(invite(page,overdue,'Harbour champion',email),303)
   await expectStatus(form(page,share),409)
   const customer = await app.signIn(email)
   await expectStatus(form(page,share),303)
@@ -99,8 +112,10 @@ export async function onboardingJourney() {
   await expectStatus(request(portalApi+'/complete',customer,'POST',{revision:waiting.revision,taskId:'configure'}),409)
 
   const otherEmail = 'other-onboarding@example.test'
-  await api('/portal-invitations','POST',{displayName:'Other champion',email:otherEmail})
+  await expectStatus(invite('/app/accounts/'+otherId,other,'Other champion',otherEmail),303)
   const otherCustomer = await app.signIn(otherEmail)
+  await expectStatus(form(page,{...share,revision:(await current()).revision,email:otherEmail}),409)
+  assert.equal((await current()).grant.id,grant.id,'A mismatched recipient leaves the correct grant live')
   const otherShare = await api(endpoint(otherId)+'/'+otherProject.id+'/action','POST',{
    action:'share',revision:other.revision,email:otherEmail,days:30,
   })
@@ -137,6 +152,11 @@ export async function onboardingJourney() {
   assert.equal(updated.status,'on-track')
   assert.match(await html(page),/On track<\/strong> · 67% complete/)
   assert.match(await html(portalPage,customer),/Completed/)
+  const activity = await api('/accounts/'+accountId+'/activity?kind=onboarding-task-completed')
+  assert.deepEqual(activity.records.map(record=>[record.title,record.source]),[
+   ['Prepare the workspace','native'],['Confirm workspace setup','customer-portal'],
+  ])
+  assert.ok(activity.records.every(record=>record.href===page+'#onboarding'))
   await completeInternal('review')
   assert.equal((await current()).status,'complete')
   assert.match(await html(page),/100% complete/)
@@ -148,6 +168,30 @@ export async function onboardingJourney() {
   await expectStatus(request(portalApi,customer),403)
   assert.equal((await current()).customerOwnerId,null)
   assert.doesNotMatch(await html('/portal',customer),/Harbour workspace launch/)
+
+  const otherPerson = (await api('/customer-people')).records.find(person=>person.id===outsider.id)
+  const privacy = '/customer-people/'+outsider.id+'/privacy'
+  const verified = {
+   revision:otherPerson.revision,confirmation:otherPerson.name,
+   request:{verificationMethod:'verified-offline',receivedDate:'2026-10-27',requesterReference:crypto.randomUUID()},
+  }
+  const exported = await api(privacy+'/export','POST',verified)
+  assert.equal(exported.records.onboardingProjects[0].id,otherProject.id)
+  assert.equal(exported.records.onboardingGrants[0].id,otherShare.id)
+  assert.equal(exported.records.onboardingRecipients[0].email,otherEmail)
+  const beforeErase = (await api(endpoint(otherId))).projects[0]
+  await api(endpoint(otherId)+'/'+otherProject.id+'/action','POST',{
+   action:'revoke',revision:beforeErase.revision,grantId:otherShare.id,
+  })
+  await expectStatus(request('/api/buoy'+otherShare.path,otherCustomer),403)
+  const {fingerprint} = await api(privacy+'/preview','POST',{revision:verified.revision})
+  const {receipt} = await api(privacy+'/erase','POST',{...verified,fingerprint})
+  assert.equal(receipt.counts.onboardingProjects,1)
+  assert.equal(receipt.counts.onboardingGrants,1)
+  assert.equal(receipt.counts.onboardingRecipients,1)
+  assert.deepEqual((await api(endpoint(otherId))).projects,[])
+  await expectStatus(request('/api/buoy'+otherShare.path,otherCustomer),403)
+  await expectStatus(request('/api/buoy'+endpoint(otherId),otherCustomer),403)
  } finally {
   await app.close()
  }

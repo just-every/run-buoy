@@ -3,6 +3,7 @@ import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {commit, date, guard, id, insist, now, requirePerson, stmt, text, type Actor} from '../core'
 import {onboardingGrants, revokeOnboarding, shareOnboarding, type OnboardingGrant} from '../portal/onboarding'
+import {taskToday} from '../tasks'
 import {completeTask, findTask, projectSchedule, startSchedule, templates, type ProjectRow, type Schedule} from './model'
 
 const CONTACT = `SELECT p.id,p.name FROM buoy_customer_people p
@@ -21,7 +22,7 @@ async function onboardingState(db: D1Database, actor: Actor, accountId: string) 
   ...(actor.role === 'owner' ? [onboardingGrants(db, accountId)] : []),
  ])
  insist(account.results.length, 'Account not found.', 404)
- const today = now().slice(0, 10)
+ const today = await taskToday(db)
  const byProject = new Map((grants?.results as OnboardingGrant[] | undefined)?.map(grant => [grant.projectId, grant]))
  return {
   contacts:contacts.results as Person[], staff:staff.results as Person[],
@@ -71,22 +72,35 @@ async function updateProject(db: D1Database, actor: Actor, accountId: string, pr
  if (input.action === 'revoke') return revokeOnboarding(db, actor, row, input)
 
  const fence = guard(db, 'EXISTS(SELECT 1 FROM buoy_onboarding_projects WHERE id=? AND revision=?)', row.id, row.revision)
+ const schedule = JSON.parse(row.document) as Schedule
+ if (input.action === 'assign-staff') {
+  insist(schedule.tasks.some(task => task.side === 'internal' && !task.completedAt), 'Internal tasks are already complete.', 409)
+  const staffId = text(input.staffOwnerId, 'Internal owner', 100)
+  insist(await stmt(db, STAFF+' AND o.id=?', staffId).first(), 'Choose a current owner or administrator for internal tasks.')
+  await commit(db, actor, accountId, 'onboarding.staff-assigned', [
+   fence, guard(db, 'EXISTS('+STAFF+' AND o.id=?)', staffId),
+   stmt(db, 'UPDATE buoy_onboarding_projects SET staff_owner_id=?,revision=? WHERE id=?', staffId, id(), row.id),
+  ], true)
+  return {id:row.id}
+ }
  if (input.action === 'assign-customer') {
-  insist(!row.customer_owner_id, 'This project has a customer owner already.', 409)
+  insist(schedule.tasks.some(task => task.side === 'customer' && !task.completedAt), 'Customer tasks are already complete.', 409)
   const contactId = text(input.customerOwnerId, 'Customer owner', 100)
+  insist(contactId !== row.customer_owner_id, 'Choose a different customer task owner.', 409)
   insist(await stmt(db, CONTACT+' AND p.id=?', accountId, contactId).first(), 'Choose a contact on this account for customer tasks.')
   await commit(db, actor, accountId, 'onboarding.customer-assigned', [
    fence, guard(db, 'EXISTS('+CONTACT+' AND p.id=?)', accountId, contactId),
    stmt(db, 'UPDATE buoy_onboarding_projects SET customer_owner_id=?,revision=? WHERE id=?', contactId, id(), row.id),
+   stmt(db, 'UPDATE buoy_onboarding_grants SET revoked_at=? WHERE project_id=? AND revoked_at IS NULL', now(), row.id),
   ], true)
   return {id:row.id}
  }
 
  const taskId = text(input.taskId, 'Onboarding task', 100)
- const schedule = JSON.parse(row.document) as Schedule
- const stamp = now(), today = stamp.slice(0, 10)
+ const stamp = now()
  let action: string
  if (input.action === 'reschedule') {
+  const today = await taskToday(db)
   const task = findTask(schedule, taskId, today)
   insist(!task.completedAt, 'Completed tasks keep their scheduled dates.', 409)
   const plannedOn = date(input.dueOn, 'Task due date')

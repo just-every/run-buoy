@@ -4,6 +4,7 @@ import {jsonBody} from '../access'
 import {accountAudit} from '../audit-records'
 import {commit, guard, id, insist, now, requirePerson, stmt, text, type Actor} from '../core'
 import {completeTask, projectSchedule, type ProjectRow, type Schedule} from '../onboarding/model'
+import {taskToday} from '../tasks'
 
 const RECIPIENT = `o.role='member' AND o.status='active' AND o.last_signin_at IS NOT NULL
  AND EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.email=o.email)
@@ -13,6 +14,33 @@ const JOIN = `buoy_onboarding_grants g JOIN buoy_onboarding_projects p ON p.id=g
 const LIVE = `g.revoked_at IS NULL AND g.expires_at>? AND p.customer_owner_id=g.person_id
  AND EXISTS(SELECT 1 FROM buoy_customer_memberships m WHERE m.person_id=g.person_id AND m.account_id=p.account_id)
  AND ${RECIPIENT} AND o.version=g.operator_version AND w.role='owner' AND w.status='active' AND w.version=g.owner_version`
+
+// An existing plan grant can attest the same contact on the same account.
+// A confirmed mailbox alone does not identify the project's assigned contact.
+const MATCHED_CONTACT = `(
+ EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.email=o.email AND r.onboarding_person_id=?)
+ OR (
+  NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.email=o.email AND r.onboarding_person_id IS NOT NULL)
+  AND EXISTS(SELECT 1 FROM buoy_portal_grants g JOIN buoy_success_plans s ON s.id=g.plan_id
+   JOIN oa_operators w ON w.id=g.owner_id
+   WHERE g.operator_id=o.id AND g.account_id=? AND g.person_id=? AND g.revoked_at IS NULL AND g.expires_at>?
+   AND s.revision=g.plan_revision AND s.customer_owner_id=g.person_id
+   AND o.version=g.operator_version AND w.role='owner' AND w.status='active' AND w.version=g.owner_version)
+  AND NOT EXISTS(SELECT 1 FROM buoy_portal_grants g WHERE g.operator_id=o.id AND g.person_id<>?)
+ )
+)`
+const PROJECT_CONTACT = `SELECT p.customer_owner_id AS personId FROM buoy_onboarding_projects p
+ JOIN buoy_customer_memberships m ON m.account_id=p.account_id AND m.person_id=p.customer_owner_id
+ WHERE p.account_id=? AND p.id=? AND p.revision=?`
+
+export async function onboardingInvitation(db: D1Database, input: Record<string, unknown>) {
+ const params = [text(input.accountId, 'Account', 100), text(input.projectId, 'Onboarding project', 100),
+  text(input.revision, 'Onboarding revision', 100)]
+ const contact = await stmt(db, PROJECT_CONTACT, ...params).first<{personId:string}>()
+ insist(contact, 'The project or assigned contact changed. Reload before inviting.', 409)
+ return {personId:contact.personId, fence:guard(db, `EXISTS(${PROJECT_CONTACT} AND p.customer_owner_id=?)`,
+  ...params, contact.personId)}
+}
 
 export interface OnboardingGrant {
  id: string
@@ -34,17 +62,19 @@ export async function shareOnboarding(db: D1Database, actor: Actor, project: Pro
  insist(Number.isInteger(days) && days >= 1 && days <= 365, 'Choose 1 to 365 days of access.')
  const personId = project.customer_owner_id
  insist(personId, 'Assign a contact on this account before sharing.', 409)
- const recipient = await stmt(db, `SELECT o.id,o.version FROM oa_operators o WHERE o.email=? AND ${RECIPIENT}`, email)
+ const contact = () => [personId, project.account_id, personId, Date.now(), personId]
+ const recipient = await stmt(db, `SELECT o.id,o.version FROM oa_operators o
+  WHERE o.email=? AND ${RECIPIENT} AND ${MATCHED_CONTACT}`, email, ...contact())
   .first<{id:string; version:number}>()
- insist(recipient, 'Choose a confirmed customer recipient invited through the portal.', 409)
+ insist(recipient, 'Use the confirmed portal email for the assigned contact on this account.', 409)
  const grantId = id()
  await commit(db, actor, project.account_id, 'onboarding.shared', [
   guard(db, "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')", actor.id),
   guard(db, `EXISTS(SELECT 1 FROM buoy_onboarding_projects p JOIN buoy_customer_memberships m
    ON m.account_id=p.account_id AND m.person_id=p.customer_owner_id WHERE p.id=? AND p.revision=? AND m.person_id=?)`,
    project.id, project.revision, personId),
-  guard(db, `EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.email=? AND o.version=? AND ${RECIPIENT})`,
-   recipient.id, email, recipient.version),
+  guard(db, `EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.email=? AND o.version=? AND ${RECIPIENT} AND ${MATCHED_CONTACT})`,
+   recipient.id, email, recipient.version, ...contact()),
   stmt(db, 'UPDATE buoy_onboarding_projects SET revision=? WHERE id=?', id(), project.id),
   stmt(db, 'UPDATE buoy_onboarding_grants SET revoked_at=? WHERE project_id=? AND revoked_at IS NULL', now(), project.id),
   stmt(db, `INSERT INTO buoy_onboarding_grants(id,project_id,person_id,operator_id,operator_version,owner_id,owner_version,expires_at)
@@ -90,7 +120,7 @@ export function registerOnboardingPortal(api: Hono<{Bindings:Bindings; Variables
  })
  api.get('/api/buoy/portal/onboarding/:id', async c => {
   const {row} = await onboardingForCustomer(c.env.DB, c.get('actor'), c.req.param('id'))
-  const project = projectSchedule(JSON.parse(row.document) as Schedule, now().slice(0, 10))
+  const project = projectSchedule(JSON.parse(row.document) as Schedule, await taskToday(c.env.DB))
   return c.json({
    name:project.name, targetOn:project.targetOn, revision:row.revision,
    tasks:project.tasks.filter(task => task.side === 'customer').map(({id,title,dueOn,completedAt,blocked,overdue}) =>

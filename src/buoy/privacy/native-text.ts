@@ -4,7 +4,7 @@ import type {Match} from './discovery'
 
 // Only declared narrative fields are editable. Identity, money, dates, source
 // proofs and routing fields never participate in a text replacement.
-interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string}
+interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string;versioned?:boolean}
 const evidenceFields=['renewalEvidence','billing.reference','support.reference']
 const stores:Store[]=[
  {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference']},
@@ -14,6 +14,7 @@ const stores:Store[]=[
  {kind:'decision',table:'buoy_decisions',columns:['reason','evidence'],jsonColumn:null,fields:[]},
  {kind:'sentiment',table:'buoy_sentiments',columns:['reason'],jsonColumn:null,fields:[]},
  {kind:'handover',table:'buoy_handovers',columns:['note'],jsonColumn:null,fields:[]},
+ {kind:'onboarding-project',table:'buoy_onboarding_projects',columns:['document'],jsonColumn:'document',fields:['name'],versioned:true},
  {kind:'proposal-source',table:'buoy_proposals',columns:['snapshot'],jsonColumn:'snapshot',fields:evidenceFields},
  {kind:'account-source',table:'buoy_accounts',columns:['document'],jsonColumn:'document',fields:evidenceFields,accountColumn:'id'},
 ]
@@ -48,7 +49,8 @@ export async function nativeText(db:D1Database,key:CryptoKey,redact:(value:strin
    if(store.jsonColumn){
     const document=JSON.parse(row.values[store.jsonColumn]!)
     for(const change of chosen){const path=change.field.split('.');let target=document;for(const part of path.slice(0,-1))target=target[part];target[path.at(-1)!]=change.after}
-    statements.push(stmt(db,`UPDATE ${store.table} SET ${store.jsonColumn}=? WHERE id=?`,JSON.stringify(document),row.id))
+    const revision=store.versioned?',revision=lower(hex(randomblob(16)))':''
+    statements.push(stmt(db,`UPDATE ${store.table} SET ${store.jsonColumn}=?${revision} WHERE id=?`,JSON.stringify(document),row.id))
    }else statements.push(stmt(db,`UPDATE ${store.table} SET ${chosen.map(c=>c.field+'=?').join(',')} WHERE id=?`,...chosen.map(c=>c.after),row.id))
    accounts.add(row.accountId)
   }

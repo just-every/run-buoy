@@ -181,6 +181,7 @@ try{
  const onboardingGrant=await call(onboardingAction,'POST',{action:'share',revision:await onboardingRevision(),email:['portable-champion','example.test'].join('@'),days:30})
  const onboardingRead=await running.request('/api/buoy'+onboardingGrant.path,{cookie:portalCookie});assert.equal(onboardingRead.status,200)
  const onboardingProjectBefore=(await call(onboardingPath)).projects[0]
+ const secondOnboarding=await call(onboardingPath,'POST',{operationKey:'portable-onboarding-rollout',templateId:'rollout',name:'Portable rollout',targetOn:'2027-03-01',staffOwnerId:planOwner,customerOwnerId:planChampion.id})
  const portableAuthorEmail=['synthetic-buoy-1997','example.test'].join('@');
  assert.equal((await running.request('/auth/invite',{method:'POST',cookie:running.cookie,body:{email:portableAuthorEmail,displayName:'Synthetic portable plan author',role:'member'}})).status,202);
  const portableAuthorCookie=await running.signIn(portableAuthorEmail),portableAuthor=(await (await running.request('/auth/operators',{cookie:running.cookie})).json()).find(p=>p.email===portableAuthorEmail);
@@ -311,6 +312,9 @@ try{
  assert.ok(!archiveRows.some(item=>['buoy_integration_tokens','buoy_integration_minutes','buoy_integration_receipts'].includes(item.table)),'API-001 integration authority and replay state are excluded from the actual archive');
  assert.ok(!archiveRows.some(item=>item.table==='buoy_role_assignments'),'Restored plan assignments never carry executable staff authority');
  assert.ok(!archiveRows.some(item=>['buoy_portal_grants','buoy_portal_recipients','buoy_onboarding_grants'].includes(item.table)),'Customer access never enters the real archive');
+ const exportedOnboarding=archiveRows.filter(item=>item.table==='buoy_onboarding_projects').map(item=>item.row)
+ assert.equal(exportedOnboarding.length,2)
+ assert.ok(exportedOnboarding.some(row=>row.id===onboarding.id&&row.operation_key==='portable-onboarding'&&row.created_at&&JSON.parse(row.document).tasks.find(task=>task.id==='prepare').completedAt))
  assert.ok(archiveRows.some(item=>item.table==='buoy_plan_confirmations'&&item.row.plan_id===successPlan.id),'Authenticated customer evidence survives without restoring authority');
  assertBillingArchiveRows(archiveRows,billingImage);
  assert.ok(archiveRows.some(item=>item.table==='buoy_success_plans'&&item.row.id===successPlan.id),'The real archive contains the persisted success plan');
@@ -335,9 +339,21 @@ try{
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
  assert.deepEqual(restoredPlans.sharing.grants,[],'Restoration never restores portal authority');
  assert.equal((await running.request('/api/buoy/portal/'+portableGrant.id,{cookie:portalCookie})).status,401,'A former portal session cannot read a restored installation');
- const restoredOnboarding=(await call(onboardingPath)).projects[0]
+ const restoredProjects=(await call(onboardingPath)).projects
+ const restoredOnboarding=restoredProjects.find(project=>project.id===onboarding.id)
  assert.deepEqual(restoredOnboarding,{...onboardingProjectBefore,grant:null},'ONBOARD-001 project schedule and progress survive without portal authority')
+ assert.ok(restoredProjects.some(project=>project.id===secondOnboarding.id))
+ const replayOnboarding=await running.request('/api/buoy'+onboardingPath,{cookie:running.cookie,method:'POST',body:{
+  operationKey:'portable-onboarding',templateId:'implementation',name:'Portable implementation',targetOn:'2027-03-01',
+  staffOwnerId:(await call('/state')).operator.id,customerOwnerId:planChampion.id,
+ }})
+ assert.equal(replayOnboarding.status,409,'Archive restoration preserves the start reference')
  assert.equal((await running.request('/api/buoy'+onboardingGrant.path,{cookie:portalCookie})).status,401)
+ const destinationOwner=(await call('/state')).operator.id
+ await call(onboardingAction,'POST',{action:'assign-staff',revision:restoredOnboarding.revision,staffOwnerId:destinationOwner})
+ const reassigned=(await call(onboardingPath)).projects.find(project=>project.id===onboarding.id)
+ assert.equal(reassigned.staffOwnerId,destinationOwner)
+ assert.deepEqual(reassigned.tasks,restoredOnboarding.tasks)
  await assertBillingPortability(call,running.request,running.cookie,billingImage)
  assert.equal(stripe.calls.length,sourceCallsBeforeRestore,'Restored native reads and rejected source/webhook attempts never call Stripe without fresh authority')
  await assertRecordPortability(call,(path,options)=>running.request(path,{...options,cookie:running.cookie}),recordIds,billingAwareRecordImage(recordImage,before.accounts,after.accounts,billingImage))

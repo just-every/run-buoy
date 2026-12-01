@@ -528,6 +528,12 @@
       "name": "0082_buoy_onboarding.sql",
       "sha256": "b2ee4ec52bcd7d317e3fcc875adf575c851d8835256dabb3aa967164ce3fc5a3",
       "sql": "CREATE TABLE buoy_onboarding_projects (\n id TEXT PRIMARY KEY,\n account_id TEXT NOT NULL REFERENCES buoy_accounts(id) ON DELETE CASCADE,\n operation_key TEXT NOT NULL,\n revision TEXT NOT NULL,\n staff_owner_id TEXT NOT NULL,\n customer_owner_id TEXT REFERENCES buoy_customer_people(id) ON DELETE SET NULL,\n document TEXT NOT NULL CHECK(json_valid(document)),\n created_at TEXT NOT NULL,\n UNIQUE(account_id,operation_key)\n);\n\n-- Customer access is installation-local and excluded from portable archives.\nCREATE TABLE buoy_onboarding_grants (\n id TEXT PRIMARY KEY,\n project_id TEXT NOT NULL REFERENCES buoy_onboarding_projects(id) ON DELETE CASCADE,\n person_id TEXT NOT NULL REFERENCES buoy_customer_people(id) ON DELETE CASCADE,\n operator_id TEXT NOT NULL,\n operator_version INTEGER NOT NULL,\n owner_id TEXT NOT NULL,\n owner_version INTEGER NOT NULL,\n expires_at INTEGER NOT NULL,\n revoked_at TEXT\n);\nCREATE UNIQUE INDEX buoy_onboarding_current_grant ON buoy_onboarding_grants(project_id) WHERE revoked_at IS NULL;\nCREATE INDEX buoy_onboarding_grants_recipient ON buoy_onboarding_grants(operator_id) WHERE revoked_at IS NULL;\n\nCREATE TRIGGER buoy_onboarding_membership_removed AFTER DELETE ON buoy_customer_memberships BEGIN\n UPDATE buoy_onboarding_grants SET revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')\n WHERE person_id=OLD.person_id AND revoked_at IS NULL AND project_id IN (\n  SELECT id FROM buoy_onboarding_projects WHERE account_id=OLD.account_id\n );\n UPDATE buoy_onboarding_projects SET customer_owner_id=NULL,revision=lower(hex(randomblob(16)))\n WHERE customer_owner_id=OLD.person_id AND account_id=OLD.account_id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0083_buoy_onboarding_recipients.sql",
+      "sha256": "2fcb7c266b3170bb607fda69d83df5cb3157827a99361047dd4760981069803f",
+      "sql": "-- An onboarding invitation identifies the customer contact before sign-in.\n-- Keep the portal-only restriction if the contact is erased.\nALTER TABLE buoy_portal_recipients ADD COLUMN onboarding_person_id TEXT\n REFERENCES buoy_customer_people(id) ON DELETE SET NULL;\nCREATE INDEX buoy_portal_recipients_onboarding_person ON buoy_portal_recipients(onboarding_person_id)\n WHERE onboarding_person_id IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

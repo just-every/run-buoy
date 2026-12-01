@@ -643,8 +643,8 @@ Core · target · **partial**
 2. Dates recalculate, the project shows at risk with the overdue customer task named, and the onboarding report shows time to value per account.
 3. Then close-won a Salesforce cross-sell opportunity for a new product on an existing account: a second project starts once from that product's template, beside the first.
 
-**Evidence.** `src/buoy/onboarding/`, `src/buoy/portal/onboarding.ts`, `migrations/core/0082_buoy_onboarding.sql`, `tests/onboarding-journey.mjs` via `tests/flows.test.mjs`
-**Gap.** The account page starts projects manually from built-in templates with phased tasks, a target go-live, internal and customer owners, dependency-based dates, named overdue customer work and progress based on portal completion. Template authoring, automatic starts, milestone outcome evidence, time-to-value and slippage reporting remain required.
+**Evidence.** `src/buoy/onboarding/`, `src/buoy/portal/onboarding.ts`, `migrations/core/0082_buoy_onboarding.sql`, `tests/onboarding-journey.mjs` via `tests/flows.test.mjs`; `tests/portable.mjs`
+**Gap.** Owners and admins start projects manually from built-in templates with phased tasks, a target go-live, internal and customer owners, dependency-based dates and progress based on portal completion. The installation task calendar determines overdue work and go-live risk. Delegated staff access, template authoring, automatic starts, milestone outcome evidence, time-to-value and slippage reporting remain required.
 
 #### PLAN-001 — Shared success plans and goals
 
@@ -669,7 +669,7 @@ Core · target · **partial**
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 
 **Evidence.** `tests/portal-journey.mjs` (portalJourney and portalWithdrawalJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/onboarding-journey.mjs`; `tests/portable.mjs`
-**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. An explicit onboarding grant lets the confirmed recipient complete assigned project tasks. File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
+**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. An explicit onboarding grant binds the confirmed recipient to the assigned contact through a project invitation or a current shared plan on the same account. Completed project tasks appear on the staff account timeline. File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
 
 #### REVIEW-001 — Business review preparation and decks
 

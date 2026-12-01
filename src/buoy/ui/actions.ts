@@ -57,16 +57,16 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   const action = fields.action;
   if(accountId&&action?.startsWith('onboarding-')){
     const endpoint=accountPath+'/onboarding', command=action.slice('onboarding-'.length);
-    const {projectId,revision,taskId,dueOn,customerOwnerId,email,days,grantId}=fields;
+    const {projectId,revision,taskId,dueOn,staffOwnerId,customerOwnerId,email,days,grantId}=fields;
     switch(command){
       case 'start':
         await send(endpoint,{operationKey:fields.operationKey,templateId:fields.templateId,name:fields.name,targetOn:fields.targetOn,staffOwnerId:fields.staffOwnerId,customerOwnerId});
         break;
       case 'invite':
-        await send('/api/buoy/portal-invitations',{email,displayName:fields.displayName});
+        await send('/api/buoy/portal-invitations',{accountId,projectId,revision,email,displayName:fields.displayName});
         break;
-      case 'reschedule': case 'complete': case 'share': case 'revoke': case 'assign-customer':
-        await send(endpoint+'/'+encodeURIComponent(projectId)+'/action',{action:command,revision,taskId,dueOn,customerOwnerId,email,days,grantId});
+      case 'reschedule': case 'complete': case 'share': case 'revoke': case 'assign-customer': case 'assign-staff':
+        await send(endpoint+'/'+encodeURIComponent(projectId)+'/action',{action:command,revision,taskId,dueOn,staffOwnerId,customerOwnerId,email,days,grantId});
         break;
       default:
         throw new ApiError('Choose an onboarding action.');
