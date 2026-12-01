@@ -41,7 +41,8 @@ export async function runReminders(env: Bindings, at = new Date()) {
 }
 async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deliveryId: string, kind: string, personId: string, task: Due) {
  if (!sender || !env.MAIL_FROM) return 'no-provider'
- const recipient = await stmt(env.DB, "SELECT email FROM oa_operators WHERE id=? AND status='active'", personId).first<{email: string}>()
+ const recipient = await stmt(env.DB, `SELECT o.email FROM oa_operators o WHERE o.id=? AND o.status='active'
+  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)`, personId).first<{email: string}>()
  if (!recipient) return 'no-recipient'
  const title = task.title.replace(/\s+/g, ' '), link = `${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(task.accountId)}#tasks`
  let subject = kind === 'due-today' ? `Due today: ${title}` : kind === 'due-soon' ? `Due ${usDay(task.dueDate)}: ${title}` : `Escalated, overdue since ${usDay(task.dueDate)}: ${title}`

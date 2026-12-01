@@ -144,6 +144,10 @@ export async function onboardingJourney(){
   assert.equal((await app.request('/api/buoy/notifications/'+risk[0].id+'/read',{method:'POST',cookie:csm.cookie,body:{}})).status,404)
   assert.equal((await portal(grant)).status,403)
   assert.equal((await app.request('/portal/'+grant.id,{cookie:customer})).status,403)
+  const guestId=(await api('/state')).people.find(person=>person.displayName==='Onboarding customer').id
+  await api('/people/'+teammate.id+'/manager','PUT',{managerId:guestId})
+  await makeTask(other,'Private staff task on another account','2026-11-08')
+  await cron()
   assert.ok(!app.mails.some(mail=>mail.to.includes(email)&&/overdue|go-live/i.test(mail.subject)))
  }finally{await app.close()}
 }
