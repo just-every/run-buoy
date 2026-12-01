@@ -1,5 +1,5 @@
 import { authority, guard, id, insist, now, object, requirePerson, stmt, text, type Actor } from '../core'
-import { definition, evaluate, fieldValue, ordered, type Definition, type Image } from './model'
+import { definition, evaluate, fieldValue, ordered, type Definition, type FieldAccount, type Image } from './model'
 export const FIELD_SNAPSHOT=`SELECT json_object(
  'links',json((SELECT json_group_array(json_object('accountId',account_id,'parentId',parent_id,'kind',kind)) FROM(SELECT * FROM buoy_account_hierarchy ORDER BY account_id))),
  'users',json((SELECT json_group_array(json_object('personId',m.person_id,'accountId',m.account_id)) FROM(SELECT m.person_id,m.account_id FROM buoy_customer_memberships m JOIN buoy_customer_people p ON p.id=m.person_id WHERE p.kind='user' ORDER BY m.person_id,m.account_id) m)),
@@ -57,13 +57,36 @@ export async function saveField(db:D1Database,actor:Actor,input:Record<string,un
  await write(db,actor,data.raw,[stmt(db,'INSERT INTO buoy_fields(key,document,revision) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET document=excluded.document,revision=excluded.revision',next.definition.key,JSON.stringify(next.definition),id()),...changes(db,actor,next.image,`Field definition ${next.definition.key}`)])
  return {key:next.definition.key}
 }
+function manualValues(definitions: Definition[], raw: Record<string, unknown>) {
+ return Object.fromEntries(Object.entries(raw).map(([key, value]) => {
+  const field = definitions.find(field => field.key === key)
+  insist(field, 'Unknown custom field.')
+  return [key, fieldValue(field, value)]
+ }))
+}
+
+/** Fence the same native field snapshot used by the separate field editor. */
+export async function prepareInitialValues(db: D1Database, actor: Actor, created: Omit<FieldAccount, 'manual' | 'previous'>, input: unknown) {
+ const raw = object(input)
+ if (!Object.keys(raw).length) return null
+ const data = await image(db)
+ const manual = manualValues(data.value.definitions.filter(field => field.type !== 'formula'), raw)
+ const accounts = [...data.value.accounts, {...created, manual, previous: {}}]
+ accounts.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+ const next = {...data.value, accounts}
+ return {
+  fence: guard(db, `(${FIELD_SNAPSHOT})=?`, data.raw),
+  statements: [stmt(db, 'INSERT INTO buoy_field_values(account_id,document) VALUES(?,?)', created.id, JSON.stringify(manual)),
+   ...changes(db, actor, next, 'Account creation', created.id)],
+ }
+}
+
 export async function saveValues(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['values','revision','source'].includes(k)),'Unsupported custom value property.')
  const data=await image(db),account=data.value.accounts.find(a=>a.id===accountId)
  insist(account,'Account not found.',404);insist(account.revision===input.revision,'Account changed. Reload before saving.',409)
- const raw=object(input.values),values:Record<string,unknown>={},source=text(input.source,'Field source reference',1000)
- for(const [key,value] of Object.entries(raw)){const d=data.value.definitions.find(x=>x.key===key);insist(d,'Unknown custom field.');values[key]=fieldValue(d,value)}
+ const source=text(input.source,'Field source reference',1000),values=manualValues(data.value.definitions,object(input.values))
  const next={...data.value,accounts:data.value.accounts.map(a=>a.id===accountId?{...a,manual:values}:a)}
  await write(db,actor,data.raw,[stmt(db,'INSERT INTO buoy_field_values(account_id,document) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET document=excluded.document',accountId,JSON.stringify(values)),...changes(db,actor,next,source,accountId)])
  return {accountId}

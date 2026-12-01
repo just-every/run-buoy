@@ -111,4 +111,37 @@ export async function fieldJourney({call,json,request,cookie,member,account,sign
  await save('field-0',confidential,'Field customer 0 private license reference')
  await json(await call('/accounts/field-0','DELETE',{confirmation:'Field customer 0'}))
  state=await read();assert.ok(!state.accounts.some(a=>a.id==='field-0'));assert.ok(!state.history.some(h=>h.accountId==='field-0'));assert.equal(JSON.stringify(state).includes('Field customer 0 private license reference'),false,'ACCOUNT-004 ERASE-001 portfolio history retains no erased source details')
+
+ const initial = {...account('field-at-creation'), name: 'One-step account'}
+ for (const customFields of [{plan: 'Unknown'}, {unknown: 'Starter'}, {utilization: 1}, {utilization: null}, null]) {
+  assert.equal((await call('/accounts', 'POST', {...initial, customFields})).status, 400)
+ }
+ assert.deepEqual(await read(), state, 'Invalid initial values leave accounts and field history unchanged.')
+ const customFields = {plan: 'Starter', seats_used: 12, seats_purchased: 24}
+ assert.equal((await request('/api/buoy/accounts', {method: 'POST', body: {...initial, customFields}})).status, 401)
+ assert.equal((await call('/accounts', 'POST', {...initial, customFields}, {cookie: member})).status, 403)
+ assert.equal((await call('/accounts', 'POST', {...initial, customFields}, {headers: {origin: 'https://foreign.invalid'}})).status, 403)
+ assert.deepEqual(await read(), state, 'Refused initial values leave accounts and field history unchanged.')
+ const created = await json(await call('/accounts', 'POST', {...initial, customFields}), 201)
+ const fieldsAfterCreate = await read()
+ const entry = fieldsAfterCreate.accounts.find(a => a.id === created.id)
+ assert.equal(entry.revision, created.revision)
+ assert.equal(entry.values.plan, 'Starter')
+ assert.equal(entry.values.utilization, .5)
+ assert.ok(fieldsAfterCreate.history.some(h => h.accountId === created.id && h.key === 'plan'
+  && h.oldValue === null && h.newValue === 'Starter' && h.source === 'Account creation'))
+ const search = await json(await call('/search?q=Starter'))
+ assert.ok(search.results.some(r => r.kind === 'account' && r.id === created.id))
+ assert.equal((await call('/accounts', 'POST', {...initial, name: 'Duplicate account', customFields: {plan: 'Enterprise'}})).status, 409)
+ assert.equal((await call('/accounts/' + created.id, 'PUT', {...initial, revision: created.revision, customFields})).status, 400)
+ assert.deepEqual(await read(), fieldsAfterCreate)
+
+ const report = await json(await call('/reports', 'POST', {spec: {
+  name: 'Accounts by plan', object: 'account', groupBy: 'custom.plan',
+  measure: 'count', operation: 'count', chart: 'table', segmentId: null,
+  rules: {match: 'all', conditions: []}, formula: null, sharedRoles: [],
+ }}), 201)
+ const csv = await call('/reports/' + report.id + '/export.csv')
+ assert.equal(csv.status, 200)
+ assert.match(await csv.text(), /"Accounts by plan","Starter","","1","0","1","accounts","count"/)
 }

@@ -14,16 +14,16 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+- `RER_READY` is the address. `RER_OPEN` grants owner access. Keep it private
+  and open it only on the machine running the checkout.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
 Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
 `curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If RER cannot acquire one of the exact runtime pins, follow the [Node and pnpm recovery steps](RUN-LOCALLY.md#recover-a-pinned-runtime-download), then repeat `rer dev`.
+If first-run setup fails after owner claim in a Linux container, see [container setup recovery](RUN-LOCALLY.md#recover-first-run-setup-in-a-linux-container).
 
 ## Run it locally
 
@@ -51,11 +51,9 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+`dev --as PERSONA` starts as a persona or signed out. Until first-run completion
+is stored durably, app routes send the signed-in owner to `/setup`. Once complete,
+`/setup` opens the app or settings. Local Buoy suppresses mail delivery.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -77,9 +75,7 @@ Queue waits report their reason and live position while the command waits. Packa
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
 mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
+signed in as the owner. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -102,9 +98,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Choose and verify the edition UX before changing product functionality. Buoy
+already owns its account and renewal workflows under `src/buoy` and uses Base
+for operator auth, D1 lifecycle, and local identity.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
@@ -117,8 +113,8 @@ Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
 when adding those capabilities. The dispatcher only selects HTTP ownership; it
 does not authenticate or catch failures.
 
-`setup` builds, applies auth/outbox migrations, prepares the explicit first
-owner, checks an ordinary sign-in message and stops its temporary Worker. `dev`
+`setup` builds, applies migrations, prepares the explicit first owner and stops
+its temporary Worker. `dev`
 serves actual Vite HMR with the same auth and data. Managed foreground servers
 remain active in their first invocation; compatible repeated invocations reuse
 the server and exit. Stop before build or verification.
@@ -127,8 +123,8 @@ the server and exit. Stop before build or verification.
 owner-account deploy applies declared D1 migrations and checks health. Local
 validation does not establish provider acceptance or remote health.
 
-Read `ONBOARDING.md` before changing the edition-owned answer manifest, branding
-or installer adapter. Keep `rer-setup.json` as the single setup manifest and
+Read [Adapt Buoy](ONBOARDING.md#adapt-buoy) before changing the branding, account
+category or workflow. Keep `rer-setup.json` as the single setup manifest and
 preserve the shared RER command path. The owner may change any source, core
 schema, UI, framework or infrastructure. Preserve owner requirements and
 applied migration history; choose any integration method and verify the result.

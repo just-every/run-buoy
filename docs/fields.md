@@ -56,6 +56,24 @@ explanations and change history through [Customer people](https://github.com/jus
 segment paths are `people.contact.*` and `people.user.*`; conjunctions for one kind
 must be satisfied by the same related record, including currency and amount.
 
+## Use a picklist on Accounts
+
+An edition can set `accountPicklist` in `src/buoy/customization.json` to an
+account picklist key. Once the matching definition is saved in **Fields**, its
+options appear on **Create account** and its current value appears on the runway.
+The runway field uses the standard unscoped account view. Leave the selection
+blank if the value is unknown. Owner and admin account
+creation requests to `POST /api/buoy/accounts` can also send a `customFields`
+object keyed by existing editable field keys. Values are validated and saved in
+the same transaction as the account, with an account-creation history entry.
+Update existing values separately through **Fields** or the revision-checked
+`PUT /api/buoy/accounts/:id/fields` endpoint.
+
+Search for a current value in **Search**. For a spreadsheet summary, create
+an account-count report grouped by `custom.<key>` and use its CSV export. To
+transfer the exact definitions, per-account values and their history, stop
+the app and use the owner's [installation archive](/docs/backups).
+
 ## Explicit hierarchy formulas
 
 `childrenSum(path)`, `childrenAvg(path)` and `childrenCount(path)` select direct

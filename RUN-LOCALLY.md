@@ -13,6 +13,44 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+### Recover a pinned runtime download
+
+If `rer dev` reports that a pnpm fetch failed or that the exact Node release
+could not be acquired, and npm can access its configured registry, install the
+missing pin in your user directory and put it on `PATH`. Run the relevant pair
+of commands from this checkout. Read `engines.node` and `packageManager` in
+`package.json` if the pins change.
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+export PATH="$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$PATH"
+
+rer dev
+```
+
+Keep the relevant `PATH` entries for subsequent RER commands or new shells.
+This leaves global installations and the checkout's pins intact.
+
+### Recover first-run setup in a Linux container
+
+If `rer dev` reports `Your application is running locally failed (Error).`
+after claiming the owner, check whether the container leaves exited
+`workerd` processes unreaped (`ps -eo stat,comm` shows `Z` for them). With
+Tini available in that container, retry from the same checkout:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Tini reaps the temporary setup Worker's exited children so RER can finish
+setup and publish readiness. Keep that foreground command running while using
+the app and stop it with `rer dev --stop` from another shell. A container with
+a process-reaping init can use the ordinary `rer dev` command. Use a reaping
+init for other bounded lifecycle commands in the same container as well.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -82,16 +120,10 @@ packages from its store.
 
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
-as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
-open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
-key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. A fresh browser needs that exchange before the outbox can open.
-For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
-In the outbox, follow the newest ordinary sign-in link and finish first-run setup
-at `/setup`. Until first-run completion is stored durably, app routes send the
-signed-in owner to `/setup`; signed-out visitors sign in and return there.
-Once complete, `/setup` opens the app or settings. The local outbox sends no
-external email.
+as the owner, at `/setup` until first-run is finished. Treat `RER_OPEN` as a
+credential and keep it private. App routes keep sending the signed-in owner to
+`/setup` until they confirm first-run setup. Once complete, `/setup` opens the
+app or settings. Buoy's local runtime suppresses email delivery.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -110,15 +142,15 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when it reaches the configured slot or memory limit. The defaults
+are three jobs and a 2 GiB memory floor. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes, with 0 turning it off). A first
+`rer dev` can wait for a slot while it installs or sets up the checkout. Once
+that work is done, dev and preview use their own server and memory limits.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
@@ -134,8 +166,8 @@ Queue waits report their reason and live position while the command waits. Packa
 
 For the real owner mailbox, `rer setup` can prompt instead of receiving
 `--owner-email` on the command line. Setup builds the app, applies local
-migrations, prepares the first owner, requests an ordinary sign-in message and
-stops its temporary app before it exits. Existing owner data and private
+migrations, prepares the first owner and stops its temporary app before it
+exits. Existing owner data and private
 settings are preserved on a repeated setup.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
@@ -146,11 +178,7 @@ real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. A dev-only badge switches between the owner, signed out and the
 seed's personas (`admin@dev.localhost` and so on). `rer dev --as PERSONA` starts as
-another persona or `signed-out`; `rer dev --login` turns dev identity off and uses
-the outbox: it prints `RER_SIGN_IN URL` and a `RER_OPEN` URL that opens that
-outbox. Choose the newest ordinary sign-in message and follow its link. No
-external email is sent. A successful sign-in consumes the link once. Seeds
-without dev identity print only `RER_SIGN_IN URL` for the local outbox.
+another persona or `signed-out`.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -245,8 +273,8 @@ Local durable state is `.wrangler/state`; CLI bookkeeping is `.rer/local`,
 installer state is `.seed/installer`, and the default private settings file is
 `.dev.vars` with mode 0600. Setup writes this checkout's dev key to
 `.rer/local/dev-key.env` (mode 0600); a repeat setup keeps it and reset removes
-it, which also ends every browser's earlier dev cookie. Dev sign-in, personas
-and the development outbox answer only a request holding that key's cookie, so
+it, which also ends every browser's earlier dev cookie. Dev sign-in and personas
+answer only a request holding that key's cookie, so
 a tunnel or local proxy to the app cannot reach them; anything else returns 404.
 Any local user or process that can read the checkout can read the key and sign
 in as the owner. `rer deploy` refuses the key, and `rer build` refuses output

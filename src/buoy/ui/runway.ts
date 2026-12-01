@@ -78,7 +78,7 @@ function turns(account: Account): { at: string; reasons: string[]; status: strin
   return account.outlook.slice(1).map(segment => ({ at: segment.from, status: segment.status, reasons: reasons.get(segment.from) ?? [] }));
 }
 
-function lane(account: Account, sheet: Sheet, axis: Axis, open: boolean, openHref: string): string {
+function lane(account: Account, sheet: Sheet, axis: Axis, open: boolean, openHref: string, picklist?: string): string {
   const today = axis.today, href = `/app/accounts/${pathId(account.id)}`, status = account.health.status;
   const marks: string[] = [], said: string[] = [];
   if (account.renewalDate > axis.start) {
@@ -97,7 +97,9 @@ function lane(account: Account, sheet: Sheet, axis: Axis, open: boolean, openHre
   const flag = sheet.place(account.renewalDate);
   marks.push(`<i class="rw-flag ${status} ${flag}" aria-hidden="true"></i><span class="rw-date ${flag}" aria-hidden="true">${day(account.renewalDate)}</span>`);
   const label = `${escape(account.name)}: ${healthLabel(status)}, renews ${day(account.renewalDate)}, notice ${day(account.noticeDate)}. ${escape(account.health.reasons.join('; '))}${said.length ? `. Evidence ahead: ${escape(said.join(' '))}` : '.'}`;
-  return `<div class="rw-row"><div class="rw-who"><span class="rw-initials ${tint(account.id)}" aria-hidden="true">${escape(initials(account.name))}</span><a class="rw-name" href="${href}">${escape(account.name)}</a><span class="rw-money">${account.billing ? money(account.billing.totalMinor, account.billing.currency) : '<span class="rw-none">No invoice</span>'}</span>${pill(status)}<a class="rw-open" data-tooltip="${open ? 'Close account' : 'Open account'}" href="${openHref}" aria-expanded="${open}" aria-label="${open ? 'Close' : 'Open'} ${escape(account.name)} on the runway">${open ? '−' : '+'}</a></div><div class="rw-track"><span class="sr-only">${label}</span><div class="rw-axis">${marks.join('')}</div></div></div>`;
+  const link = `<a class="rw-name" href="${href}">${escape(account.name)}</a>`;
+  const name = picklist ? `<div class="rw-account-name">${link}<span class="rw-picklist">${escape(picklist)}</span></div>` : link;
+  return `<div class="rw-row"><div class="rw-who"><span class="rw-initials ${tint(account.id)}" aria-hidden="true">${escape(initials(account.name))}</span>${name}<span class="rw-money">${account.billing ? money(account.billing.totalMinor, account.billing.currency) : '<span class="rw-none">No invoice</span>'}</span>${pill(status)}<a class="rw-open" data-tooltip="${open ? 'Close account' : 'Open account'}" href="${openHref}" aria-expanded="${open}" aria-label="${open ? 'Close' : 'Open'} ${escape(account.name)} on the runway">${open ? '−' : '+'}</a></div><div class="rw-track"><span class="sr-only">${label}</span><div class="rw-axis">${marks.join('')}</div></div></div>`;
 }
 
 function header(axis: Axis, sheet: Sheet, count: number): string {
@@ -115,11 +117,12 @@ function header(axis: Axis, sheet: Sheet, count: number): string {
 }
 
 /** The visual runway's data in reading order, including projected changes. */
-function textTable(accounts: Account[]): string {
+function textTable(accounts: Account[], labels: Map<string, string>): string {
   const rows = accounts.map(account => {
     const changes = turns(account).map(turn => `<li><time datetime="${escape(turn.at)}">${date(turn.at)}</time>: ${escape([...turn.reasons, `health would read ${healthLabel(turn.status)} until newer evidence is recorded`].join('; '))}</li>`).join('');
     const sources = account.health.evidence.map(item => `${item.kind}: ${item.missing ? 'missing' : item.stale ? 'stale' : 'current'}`).join('; ');
-    return `<tr><th scope="row">${escape(account.name)}</th><td>${account.billing ? money(account.billing.totalMinor, account.billing.currency) : 'No invoice'}</td><td>${healthLabel(account.health.status)}. ${escape(account.health.reasons.join('; '))}</td><td><time datetime="${escape(account.renewalDate)}">${date(account.renewalDate)}</time></td><td><time datetime="${escape(account.noticeDate)}">${date(account.noticeDate)}</time> (${account.noticeDays} days)</td><td>${escape(sources)}${changes ? `<ul>${changes}</ul>` : '; no projected health changes before renewal'}</td></tr>`;
+    const picklist = labels.get(account.id);
+    return `<tr><th scope="row">${escape(account.name)}${picklist ? `<br>${escape(picklist)}` : ''}</th><td>${account.billing ? money(account.billing.totalMinor, account.billing.currency) : 'No invoice'}</td><td>${healthLabel(account.health.status)}. ${escape(account.health.reasons.join('; '))}</td><td><time datetime="${escape(account.renewalDate)}">${date(account.renewalDate)}</time></td><td><time datetime="${escape(account.noticeDate)}">${date(account.noticeDate)}</time> (${account.noticeDays} days)</td><td>${escape(sources)}${changes ? `<ul>${changes}</ul>` : '; no projected health changes before renewal'}</td></tr>`;
   }).join('');
   return `<div class="sr-only"><table><caption>Renewal runway data</caption><thead><tr>${['Account', 'Invoice', 'Health and reasons', 'Renewal date', 'Notice date', 'Evidence and projected changes'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -130,13 +133,15 @@ export function runway(state: State, accounts: Account[], today: string, open: s
   const axis = axisFor(accounts, today), sheet = new Sheet(axis);
   const openId = open === undefined ? accounts.find(account => account.health.status === 'at-risk')?.id : open;
   const rule = sheet.place(today);
+  const picklist = state.accountPicklist;
+  const labels = new Map(picklist ? Object.entries(picklist.values).map(([id, value]) => [id, `${picklist.label}: ${value}`]) : []);
   const lanes = accounts.map(account => {
     const isOpen = account.id === openId;
     const toggle = `${self}?open=${isOpen ? 'none' : encodeURIComponent(account.id)}#lane-${pathId(account.id)}`;
     const inNotice = account.noticeDate < today && account.renewalDate >= today;
-    return `<li class="rw-lane ${account.health.status}${isOpen ? ' is-open' : ''}${inNotice ? ' in-notice' : ''}" id="lane-${escape(account.id)}">${lane(account, sheet, axis, isOpen, toggle)}${isOpen ? band(state, account, sheet, today) : ''}</li>`;
+    return `<li class="rw-lane ${account.health.status}${isOpen ? ' is-open' : ''}${inNotice ? ' in-notice' : ''}" id="lane-${escape(account.id)}">${lane(account, sheet, axis, isOpen, toggle, labels.get(account.id))}${isOpen ? band(state, account, sheet, today) : ''}</li>`;
   }).join('');
-  const html = `<section class="rw" id="accounts" aria-label="Renewal runway">${textTable(accounts)}<div class="rw-scroll" data-scroll-x role="region" tabindex="0" aria-label="Runway, scrolls sideways"><div class="rw-inner">${header(axis, sheet, accounts.length)}<div class="rw-body"><div class="rw-rules" aria-hidden="true"><div class="rw-axis"><i class="rw-rule ${rule}"></i></div></div>${accounts.length ? `<ol class="rw-lanes">${lanes}</ol>` : empty}</div></div></div></section>`;
+  const html = `<section class="rw" id="accounts" aria-label="Renewal runway">${textTable(accounts, labels)}<div class="rw-scroll" data-scroll-x role="region" tabindex="0" aria-label="Runway, scrolls sideways"><div class="rw-inner">${header(axis, sheet, accounts.length)}<div class="rw-body"><div class="rw-rules" aria-hidden="true"><div class="rw-axis"><i class="rw-rule ${rule}"></i></div></div>${accounts.length ? `<ol class="rw-lanes">${lanes}</ol>` : empty}</div></div></div></section>`;
   return { html, css: sheet.css };
 }
 

@@ -33,6 +33,7 @@ export interface Reminder { id: string; kind: 'due-soon' | 'due-today' | 'escala
 export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string }
 export interface State {
   operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null } };
+  accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};
   accounts: Account[]; proposals: Proposal[]; tasks: Task[]; decisions: Decision[]; people: Person[]; notifications: Reminder[];
 }
 export type Api = (request: Request) => Promise<Response>;

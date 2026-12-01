@@ -1,0 +1,6 @@
+{
+  "key": "delivery_route",
+  "label": "Delivery route",
+  "type": "picklist",
+  "options": ["City & Isthmus", "North Shore", "West Auckland", "South & East"]
+}

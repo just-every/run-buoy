@@ -1,8 +1,12 @@
-import { button, field, form, hidden, textarea, valueOf } from './html';
-import type { Account, Fields } from './types';
+import { button, escape, field, form, hidden, textarea, valueOf } from './html';
+import type { Account, Fields, State } from './types';
+import customization from '../customization.json';
 
-export function accountForm(account?: Account, values?: Fields): string {
+export function accountForm(account?: Account, values?: Fields, picklist?: State['accountPicklist']): string {
   const v = (name: string, fallback: unknown = '') => valueOf(values, name, fallback);
+  const choice = !account && picklist
+    ? `<label>${escape(picklist.label)}<select name="accountPicklist"><option value="">Choose ${escape(picklist.label.toLowerCase())} (optional)</option>${picklist.options.map(option => `<option value="${escape(option)}"${v('accountPicklist') === option ? ' selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`
+    : '';
   const source = (kind: 'billing' | 'support') => {
     const data = account?.[kind];
     const enabled = values ? values[`${kind}Enabled`] === 'on' : !!data;
@@ -15,7 +19,7 @@ export function accountForm(account?: Account, values?: Fields): string {
   };
   return form(account ? 'account-update' : 'account-create', account ? `/app/accounts/${encodeURIComponent(account.id)}` : '/app', hidden('action', account ? 'account-update' : 'account-create') + (account ? hidden('revision', v('revision', account.revision)) : '')
     + `<div class="form-grid">${field('name', 'Account name', v('name', account?.name))}${field('renewalDate', 'Renewal date', v('renewalDate', account?.renewalDate), 'date')}${field('noticeDays', 'Notice period (days)', v('noticeDays', account?.noticeDays ?? 30), 'number', true, 'min="0" step="1"')}</div>`
-    + textarea('renewalEvidence', 'Renewal evidence reference', v('renewalEvidence', account?.renewalEvidence))
+    + textarea('renewalEvidence', 'Renewal evidence reference', v('renewalEvidence', account?.renewalEvidence)) + choice
     + '<p>Use the source’s observation date and reference. Amounts are whole minor units: 100 means 1.00 for a two-decimal currency. Missing sources remain unknown.</p>' + source('billing') + source('support')
     + button(account ? 'Save source refresh' : 'Create account'));
 }
@@ -24,5 +28,7 @@ export function accountBody(values: Fields, id?: string): Record<string, unknown
   const number = (key: string) => { const value = values[key]; if (!value?.trim()) throw new Error(`Enter ${key.replaceAll('.', ' ')}.`); const parsed = Number(value); if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error(`${key.replaceAll('.', ' ')} must be a nonnegative whole number.`); return parsed; };
   const billing = values.billingEnabled === 'on' ? { observedAt: values['billing.observedAt'], reference: values['billing.reference'], currency: values['billing.currency']?.toUpperCase(), totalMinor: number('billing.totalMinor'), creditsMinor: number('billing.creditsMinor'), allocatedMinor: number('billing.allocatedMinor'), dueDate: values['billing.dueDate'] } : null;
   const support = values.supportEnabled === 'on' ? { observedAt: values['support.observedAt'], reference: values['support.reference'], openTickets: number('support.openTickets'), urgentTickets: number('support.urgentTickets'), defectIds: (values['support.defectIds'] ?? '').split(',').map(id => id.trim()).filter(Boolean) } : null;
-  return { ...(id ? { id, revision: values.revision } : {}), name: values.name, renewalDate: values.renewalDate, noticeDays: number('noticeDays'), renewalEvidence: values.renewalEvidence, billing, support };
+  const customFields = !id && customization.accountPicklist && values.accountPicklist
+    ? {customFields: {[customization.accountPicklist]: values.accountPicklist}} : {};
+  return { ...(id ? { id, revision: values.revision } : {}), name: values.name, renewalDate: values.renewalDate, noticeDays: number('noticeDays'), renewalEvidence: values.renewalEvidence, billing, support, ...customFields };
 }

@@ -2,6 +2,7 @@ import { accountForm } from './account-form';
 import { button, date, disclosure, escape, field, form, hidden, money, pathId, personSelect, section, titleLine, valueOf } from './html';
 import { axisFor, quarters, runway } from './runway';
 import { canManage, personName, type Account, type Fields, type State } from './types';
+import { identity } from '../../identity';
 
 export interface View { head: string; body: string; style?: string }
 
@@ -30,11 +31,12 @@ export function workPage(state: State, values: Fields | undefined, open: string 
     [`<a href="${href('#prepare-decision')}">Prepare a renewal decision for approval</a>`, state.decisions.length ? 'approved decision recorded' : 'still needed', state.decisions.length > 0],
   ];
   const checklist = `<ol class="checklist">${steps.map(([step, note, done]) => `<li${done ? ' class="done"' : ''}>${step}${note ? ` <span class="step-note">— ${note}</span>` : ''}</li>`).join('')}</ol>`;
-  const intro = `<section class="panel introduction" id="first-use"><div class="intro-head"><h2>First use</h2><a href="/app?intro=hidden">Hide this checklist</a></div><p>Follow the account from source evidence to an approved renewal decision. Health describes the recorded evidence; it is not a churn prediction.</p>${checklist}</section>`;
+  const purpose = identity.purpose.replaceAll('{deployment}', () => identity.deployment);
+  const intro = `<section class="panel introduction" id="first-use"><div class="intro-head"><h2>First use</h2><a href="/app?intro=hidden">Hide this checklist</a></div><p>${escape(purpose)} Health describes the recorded evidence; it is not a churn prediction.</p>${checklist}</section>`;
   const empty = `<div class="rw-empty"><img src="/brand/mark.svg" alt="" width="56" height="56"><p><strong>No accounts yet.</strong> ${manage ? 'Create an account or import your existing source records to begin.' : 'Your owner or administrator adds accounts and their source records.'}</p>${manage ? '<div class="rw-actions"><a class="button" href="#create-account">Create account</a><a class="button secondary" href="/app/imports">Import accounts</a></div>' : ''}</div>`;
   const view = runway(state, state.accounts, today, open, '/app', empty);
   const create = manage
-    ? disclosure('Create account', 'Name, renewal date, notice period and the billing and support evidence you hold.', accountForm(undefined, values), 'create-account', !state.accounts.length || values?.action === 'account-create')
+    ? disclosure('Create account', 'Name, renewal date, notice period and the billing and support evidence you hold.', accountForm(undefined, values, state.accountPicklist), 'create-account', !state.accounts.length || values?.action === 'account-create')
     : '<section class="panel note-panel"><h2>Adding accounts</h2><p>Your owner or administrator can add and refresh account sources. You can prepare work and renewal decisions on an existing account.</p></section>';
   const limits = state.settings.staleness, v = (name: string, fallback: unknown) => values?.action === 'staleness' ? valueOf(values, name, fallback) : fallback;
   const explain = '<p>Billing and support snapshots are entered by hand or moved in from a file. Each source kind goes stale after its own number of days; health then names it as stale.</p>';

@@ -1,26 +1,21 @@
-# Foundation setup adapter
+# Buoy setup adapter
 
 For a product that offers data move-in, sign in as the owner and use its import
 screen. First step: open this path on the destination app:
 
 ```text
-/app/import
+/app/imports
 ```
 
 Upload a supported source export, review the plan and its differences, then
 approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+use Undo from the same history when needed. Buoy mounts the shared import door
+with its own readers and native adapters. See [Move in your data](docs/move-in.md)
+for the supported sources and [Backups](docs/backups.md) for `.rer` archives.
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-buoy` (`dev` in place of
+`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-buoy`).
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +24,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+The Buoy edition owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -60,7 +55,7 @@ rotate secrets. It performs the real build and local migrations, prepares the
 first owner through operator-auth.
 The temporary local Worker stops before setup exits. Local tooling proves
 installation ownership using the session secret, without sending mail.
-Development and demo mail is silently suppressed.
+Development and demo mail is suppressed. Use the private `RER_OPEN` link for local sign-in.
 
 The shared adapter lifecycle captures declared child commands, redacts
 credential values from output and private logs, stops owned descendants on
@@ -73,8 +68,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies archives
+and restores atomically into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.
@@ -89,3 +84,45 @@ For command flags, reset inventory, transfer exclusions, account credentials,
 managed foreground server lifecycle, and verification boundaries, follow
 `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md`. Local checks do not prove
 provider delivery or hosted acceptance.
+
+## Adapt Buoy
+
+1. **Brand the installed app.** Set `name` and `primaryColor` (`#rrggbb`) in
+   `src/branding.json` before `rer dev`. These are also the defaults for `APP_NAME`
+   and `PRIMARY_COLOR` in `rer setup`, which writes the file when applying those
+   answers. The installed lobby, sign-in, setup and signed-in app use that name
+   and accent. Set `purpose` for the Accounts first-use checklist, `footer` for
+   the signed-in footer and `tagline` for public run-site metadata in
+   `src/buoy/customization.json`.
+   The required `{deployment}` in `purpose` expands to the application name.
+   The footer may use the same placeholder.
+   The public run site has additional Buoy-specific landing copy and guides in
+   `src/site/` and `docs/`. The mark is in `public/brand/`.
+2. **Add an account category.** As owner or admin, choose **Fields → Create
+   a field**, give the field a stable key, choose **Picklist**, and enter
+   one option per line. Set `accountPicklist` in `src/buoy/customization.json` to
+   the same key and restart `rer dev` if needed. **Create account** now includes
+   the optional choice, and the Accounts runway shows the saved value beside the
+   account name. Edit an existing value from **Fields**. An empty config key
+   leaves the runway and create form in their default layout. The field must be
+   defined in each installation. See [field use and exports](docs/fields.md#use-a-picklist-on-accounts).
+3. **Use native settings for workflow changes.** In **Accounts → Evidence
+   freshness**, owners and admins can change how many days billing and support
+   observations count as current. **Accounts → Task reminders and cover**
+   controls reminder lead time, escalation and the installation time zone.
+   These settings live in the installation and travel in `.rer` archives.
+
+Finish owner setup at `/setup` and verify the resulting journey from **Accounts**.
+Keep reusable example JSON and installation steps together, as in
+[Kettle & Crumb](examples/kettle-and-crumb/README.md).
+
+For field changes, stop the development server and build the Worker before
+running the targeted tests. These tests exercise the emitted app in `dist/`.
+
+```sh
+rer dev --stop
+rer build
+rer run test:fields
+rer run test:fields-browser
+rer check
+```

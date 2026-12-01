@@ -36,7 +36,7 @@
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "For a local installation, open the private sign-in link printed by rer dev.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",
@@ -77,7 +77,7 @@
       "options": [
         {
           "value": "development",
-          "label": "Local development outbox"
+          "label": "Local development (mail suppressed)"
         },
         {
           "value": "rer",
