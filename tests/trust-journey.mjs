@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {createHmac,randomUUID} from 'node:crypto'
 import {importClient} from './import-door-client.mjs'
 import {startWorker} from './worker.mjs'
-import {billingSource,billingFixtureKey} from './billing-journey.mjs'
+import {billingSource,billingFixtureKey,billingWebhookSecret} from './billing-journey.mjs'
 import {BuoyUsage} from '../sdk/usage.mjs'
 
 export async function trustFixture(){
@@ -22,7 +22,12 @@ export async function trustFixture(){
   const claim={sourceId:usage.id,userId:'synthetic-buoy-7516',groupId:'synthetic-buoy-7510',accountId:first,personId:person.id},preview=await api('/usage/mappings/preview','POST',claim)
   await api('/usage/mappings','POST',{...claim,fingerprint:preview.fingerprint},201)
   const card=await api('/scorecards');await api('/scorecards/publish','POST',{revision:card.revision,config:{name:'Attribution health',measures:[{key:'usage',name:'Recorded events',field:'adoption.current.eventCount',min:0,max:1,weight:1,direction:'higher',missing:'unknown'}],bands:{riskBelow:40,healthyAt:75},segments:[]}},201)
-  return {app,api,call,first,second,target,person,claim,source,sdk,correction:{...claim,accountId:target,reason:'synthetic-buoy-7511: source owner confirms this exact group belongs to the target company'}}
+  const webhook=async(id,customerId,hint,type='customer.updated')=>{
+   const body={id,object:'event',livemode:false,type,data:{object:{id:customerId,object:'customer',metadata:hint?{buoyAccountId:hint}:{}}}}
+   const stamp=Math.floor(instant/1000),signature=createHmac('sha256',billingWebhookSecret).update(stamp+'.'+JSON.stringify(body)).digest('hex')
+   return api('/billing/'+connection.id+'/webhook','POST',body,200,{cookie:undefined,headers:{'stripe-signature':`t=${stamp},v1=${signature}`}})
+  }
+  return {app,api,call,first,second,target,person,claim,source,sdk,connection,webhook,correction:{...claim,accountId:target,reason:'synthetic-buoy-7511: source owner confirms this exact group belongs to the target company'}}
  }catch(error){await app.close();throw error}
 }
 export async function trustJourney(){
@@ -97,6 +102,93 @@ export async function trustJourney(){
   // Erasure removes proposal evidence from either side of the exact correction.
   await api('/accounts/'+target,'DELETE',{confirmation:'Synthetic correct company'})
   assert.equal((await api('/trust')).proposals.filter(row=>row.kind==='mapping').length,0)
+ }finally{await app.close()}
+}
+
+export async function trustIdentityJourney(){
+ const {app,api,first,second,target,sdk,claim,connection,webhook}=await trustFixture()
+ const billing='/billing/'+connection.id,customerId='synthetic-buoy-101'
+ const approve={decision:'approve',reason:'Reviewed the exact source and account'},undo={reason:'Restore the original attribution'}
+ const usage=messageId=>api('/usage/events?sourceId='+claim.sourceId+'&messageId='+messageId).then(result=>result.events[0])
+ try{
+  await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:'synthetic-buoy-7540@example.test',displayName:'Identity member',role:'member'}})
+  await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:'synthetic-buoy-7541@example.test',displayName:'Identity admin',role:'admin'}})
+  const member=await app.signIn('synthetic-buoy-7540@example.test'),admin=await app.signIn('synthetic-buoy-7541@example.test')
+  const group={userId:claim.userId,groupId:claim.groupId}
+  const again='synthetic-buoy-7542',hint='synthetic-buoy-7543',later='synthetic-buoy-7544'
+  await sdk.track({...group,messageId:again,timestamp:'2026-10-27T11:05:00Z',event:'Workspace opened again'})
+  assert.equal((await usage(again)).accountId,first,'Repeated exact Segment IDs reuse the confirmed account')
+  await sdk.group({...group,messageId:hint,timestamp:'2026-10-27T11:10:00Z',traits:{buoyAccountId:target}})
+  await api('/trust/scan','POST',{},201)
+  const segment=(await api('/trust')).proposals.find(row=>row.evidence.sourceClaim?.messageId===hint)
+  assert.equal(segment.relatedAccountId,first);assert.equal(segment.accountId,target)
+  assert.equal((await usage(hint)).accountId,first,'A conflicting group hint waits for a decision')
+  await api('/trust/'+segment.id+'/review','POST',approve,200,{cookie:admin})
+  await sdk.track({...group,messageId:later,timestamp:'2026-10-27T11:15:00Z',event:'Workspace opened after review'})
+  assert.equal((await usage(later)).accountId,target)
+  const beforeUndo=await usage(hint)
+  await api('/trust/'+segment.id+'/undo','POST',undo,403,{cookie:member})
+  await api('/trust/'+segment.id+'/undo','POST',undo,403,{headers:{origin:'https://foreign.invalid'}})
+  await api('/trust/'+segment.id+'/undo','POST',undo,200,{cookie:admin})
+  await api('/trust/'+segment.id+'/undo','POST',undo,200,{cookie:admin})
+  assert.deepEqual(await usage(hint),{...beforeUndo,accountId:first},'Undo preserves the original event and restores its account')
+  assert.equal((await usage(later)).accountId,first,'Observations received after approval follow restored attribution')
+  await api('/trust/'+segment.id+'/review','POST',approve,409,{cookie:admin})
+  assert.equal((await api('/audit?action=trust.undone')).entries.length,1)
+
+  // A first group-only link can use a known group as evidence without inferring a person.
+  const groupOnly='synthetic-buoy-7545'
+  await sdk.track({groupId:claim.groupId,messageId:groupOnly,timestamp:'2026-10-27T11:20:00Z',event:'Workspace opened by group'})
+  assert.equal((await usage(groupOnly)).accountId,null)
+  await api('/trust/scan','POST',{},201)
+  const initial=(await api('/trust')).proposals.find(row=>row.evidence.sourceClaim?.messageId===groupOnly)
+  assert.equal(initial.accountId,first);assert.equal(initial.relatedAccountId,null)
+  await api('/trust/'+initial.id+'/review','POST',approve,200,{cookie:admin})
+  assert.equal((await usage(groupOnly)).accountId,first);assert.equal((await usage(groupOnly)).personId,null)
+  await api('/trust/'+initial.id+'/undo','POST',undo,200,{cookie:admin})
+  assert.equal((await usage(groupOnly)).accountId,null)
+
+  await api(billing+'/webhook-secret','PUT',{secret:billingWebhookSecret})
+  await webhook('synthetic-buoy-7546',customerId,undefined)
+  assert.equal((await api('/trust')).stripeReview.length,0,'Confirmed Stripe customer is reused without another review')
+  assert.equal((await api('/billing')).observations[0].accountId,first)
+  const stripeEvent='synthetic-buoy-7547',newer='synthetic-buoy-7548'
+  await webhook(stripeEvent,customerId,target)
+  const prepare={connectionId:connection.id,customerId,eventId:stripeEvent,accountId:target}
+  const pending=(await api('/trust')).stripeReview[0]
+  assert.equal(pending.currentAccountId,first);assert.equal(pending.claimedAccountId,target)
+  const page=await app.request('/app/audit',{cookie:app.cookie})
+  assert.equal(page.status,200);assert.match(await page.text(),/Stripe customers to review[\s\S]*synthetic-buoy-7547/)
+  await api('/trust/stripe','POST',prepare,401,{cookie:undefined})
+  await api('/trust/stripe','POST',prepare,403,{cookie:member})
+  const stale=await api('/trust/stripe','POST',prepare,201)
+  assert.equal((await api('/billing')).observations[0].accountId,first,'A prepared link leaves billing at the confirmed account')
+  await webhook(newer,customerId,target)
+  await api('/trust/'+stale.id+'/review','POST',approve,409,{cookie:admin})
+  const before=(await api('/billing')).observations[0]
+  const stripe=await api('/trust/stripe','POST',{...prepare,eventId:newer},201)
+  await api('/trust/'+stripe.id+'/review','POST',approve,200,{cookie:admin})
+  assert.equal((await api('/trust')).stripeReview.length,0)
+  assert.deepEqual((await api('/billing')).observations,[],'A move leaves old reads in history until the new account receives a fresh read')
+  await webhook('synthetic-buoy-7549',customerId,target)
+  const moved=(await api('/billing')).observations[0]
+  assert.equal(moved.accountId,target,'The next signed read reuses the approved customer ID')
+  await api('/trust/'+stripe.id+'/undo','POST',undo,200,{cookie:admin})
+  const billingState=await api('/billing')
+  assert.equal(billingState.bindings[0].accountId,first)
+  assert.deepEqual(billingState.observations,[before],'Undo restores the exact previously current billing read')
+  assert.deepEqual(billingState.history.find(row=>row.id===moved.id),moved,'Undo retains observations from the reviewed account')
+  assert.equal((await api('/trust')).proposals.find(row=>row.id===stripe.id).undo.reason,undo.reason)
+
+  const newCustomer='synthetic-buoy-102',newEvent='synthetic-buoy-7550'
+  await webhook(newEvent,newCustomer,undefined,'customer.created')
+  assert.equal((await api('/trust')).stripeReview.find(row=>row.customerId===newCustomer).currentAccountId,null)
+  const newLink=await api('/trust/stripe','POST',{connectionId:connection.id,customerId:newCustomer,eventId:newEvent,accountId:second},201)
+  await api('/trust/'+newLink.id+'/review','POST',approve,200,{cookie:admin})
+  assert.equal((await api('/billing')).bindings.find(row=>row.customerId===newCustomer).accountId,second)
+  await api('/trust/'+newLink.id+'/undo','POST',undo,200,{cookie:admin})
+  assert.ok(!(await api('/billing')).bindings.some(row=>row.customerId===newCustomer),'Undo removes a first link and returns its receipt to review')
+  assert.ok((await api('/trust')).stripeReview.some(row=>row.customerId===newCustomer))
  }finally{await app.close()}
 }
 

@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -221,15 +221,15 @@ Core · target · **partial** · Cites BASE-SECRET-001, BASE-OPS-004, BASE-AUDIT
 
 #### IDENTITY-001 — Identity reconciliation and source authority
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Accounts, contacts and users are matched across systems by external IDs (Salesforce, HubSpot, Stripe, Zendesk, Intercom, Segment group IDs), domain and email, with a review queue for ambiguous matches and an undoable merge. Admins choose, per field, which system is authoritative; writes from a non-authoritative source are recorded but do not overwrite. This includes revenue: an admin chooses whether CRM-contracted ARR (BILLING-005) or billed ARR (BILLING-001, BILLING-002, BILLING-006, BILLING-007) leads, per account segment, and differences between them go to BILLING-003's reconciliation queue.
 
 **Acceptance.**
 1. Sync overlapping accounts from Salesforce, Stripe and Zendesk where one company appears under two domains; exact ID matches link automatically, the ambiguous pair waits in review, a reviewed merge combines timelines, and undo restores both; an ARR field set to billing-authoritative ignores a conflicting CRM value and shows both.
 
-**Evidence.** None.
-**Gap.** No cross-system matching, review queue, merge or source authority.
+**Evidence.** `tests/trust-journey.mjs`; `tests/trust-browser.mjs`
+**Gap.** Reviewed Stripe test-mode customer and exact Segment group links reuse confirmed IDs. Conflicting suggestions require admin review. Undo restores earlier attribution and preserves source observations. Wider connector matching, account merges and per-field source authority remain open.
 
 #### CRM-001 — Salesforce two-way sync
 

@@ -3,14 +3,16 @@ import type {Bindings} from '../auth.server'
 import {jsonBody} from './access'
 import {account,state} from './accounts'
 import {accountAudit} from './audit-records'
+import {approveStripeReview,prepareStripeReview,stripeClaim,stripeIdentityQueue,undoStripeReview,type StripeApplied,type StripeClaim,type StripeReview} from './billing/identity'
 import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from './core'
 import {revenueState} from './revenue'
-import {previewMapping,approveMapping} from './usage/mappings'
+import {previewMapping,approveMapping,undoMapping,type MappingPreview} from './usage/mappings'
 import {digest,only} from './usage/model'
 
 interface Finding {kind:'duplicate'|'arr'|'stale'|'mapping';accountId:string;relatedAccountId:string|null;title:string;fix:string;evidence:Record<string,unknown>}
-export interface TrustProposal extends Finding {id:string;fingerprint:string;status:string;preparedAt:string;reviewedAt:string|null;reviewedBy:string|null;reason:string|null}
-export interface TrustPage {findings:Finding[];proposals:TrustProposal[]}
+interface Undo {at:string;by:string;reason:string}
+export interface TrustProposal extends Finding {id:string;fingerprint:string;status:string;preparedAt:string;reviewedAt:string|null;reviewedBy:string|null;reason:string|null;canUndo:boolean;undo?:Undo}
+export interface TrustPage {findings:Finding[];proposals:TrustProposal[];stripeReview:StripeClaim[]}
 const normalized=(name:string)=>name.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US')
 async function findings(db:D1Database,actor:Actor):Promise<Finding[]>{
  const native=await state(db,actor),revenue=await revenueState(db,actor),result:Finding[]=[],names=new Map<string,typeof native.accounts[number]>()
@@ -26,33 +28,40 @@ async function findings(db:D1Database,actor:Actor):Promise<Finding[]>{
  return result
 }
 const fingerprint=(finding:Finding)=>digest(JSON.stringify(finding))
+const segmentEvidence="(type='group' OR (type='track' AND user_id IS NULL AND group_id IS NOT NULL))"
 async function segmentFindings(db:D1Database,actor:Actor):Promise<Finding[]>{
- // A source claim is a review hint, never identity authority. Only the newest
- // stored group observation can propose a correction to an existing mapping.
+ // The newest group observation can suggest an account. User attribution
+ // still requires an existing reviewed person on the exact claim.
  const rows=(await db.prepare(`WITH claims AS (
   SELECT e.*,row_number() OVER(PARTITION BY source_id,user_id,group_id ORDER BY observed_at DESC,received_at DESC,id DESC) AS ordinal
-  FROM buoy_usage_events e WHERE type='group'
+  FROM buoy_usage_events e WHERE ${segmentEvidence}
  ) SELECT e.id,e.message_id,e.source_id,e.user_id,e.group_id,e.source_reference,e.observed_at,e.payload,
-  json_extract(e.payload,'$.traits.buoyAccountId') AS target_id,m.person_id
+  a.id AS target_id,m.person_id
  FROM claims e JOIN buoy_usage_sources s ON s.id=e.source_id AND s.kind='segment'
- JOIN buoy_usage_mappings m ON m.source_id=e.source_id AND m.user_id IS e.user_id AND m.group_id IS e.group_id
- JOIN buoy_accounts a ON a.id=json_extract(e.payload,'$.traits.buoyAccountId')
- WHERE e.ordinal=1 AND e.group_id IS NOT NULL AND json_type(e.payload,'$.traits.buoyAccountId')='text'
- AND NOT EXISTS(SELECT 1 FROM buoy_usage_mappings other WHERE other.source_id=e.source_id AND other.claim_key<>m.claim_key AND ((e.user_id IS NOT NULL AND other.user_id=e.user_id AND other.person_id IS NOT m.person_id) OR (other.group_id=e.group_id AND other.account_id<>a.id)))
- AND m.account_id<>a.id AND (e.user_id IS NULL OR EXISTS(SELECT 1 FROM buoy_customer_memberships WHERE account_id=a.id AND person_id=m.person_id))
+ LEFT JOIN buoy_usage_mappings m ON m.source_id=e.source_id AND m.user_id IS e.user_id AND m.group_id IS e.group_id
+ JOIN buoy_accounts a ON a.id=CASE WHEN json_type(e.payload,'$.traits.buoyAccountId')='text' THEN json_extract(e.payload,'$.traits.buoyAccountId')
+  WHEN json_type(e.payload,'$.traits.buoyAccountId') IS NULL THEN
+   (SELECT other.account_id FROM buoy_usage_mappings other WHERE other.source_id=e.source_id AND other.group_id=e.group_id LIMIT 1) END
+ WHERE e.ordinal=1 AND e.group_id IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM buoy_usage_mappings other WHERE other.source_id=e.source_id AND other.claim_key IS NOT m.claim_key AND ((e.user_id IS NOT NULL AND other.user_id=e.user_id AND other.person_id IS NOT m.person_id) OR (other.group_id=e.group_id AND other.account_id<>a.id)))
+ AND m.account_id IS NOT a.id AND (e.user_id IS NULL OR EXISTS(SELECT 1 FROM buoy_customer_memberships WHERE account_id=a.id AND person_id=m.person_id))
  ORDER BY e.source_id,e.user_id,e.group_id`).all<Record<string,string|null>>()).results
  const result:Finding[]=[]
  for(const row of rows){
   const claim={sourceId:row.source_id,userId:row.user_id,groupId:row.group_id,accountId:row.target_id,personId:row.person_id}
   const preview=await previewMapping(db,actor,claim)
-  result.push({kind:'mapping',accountId:String(row.target_id),relatedAccountId:String(preview.previous!.account_id),title:'Segment group correction',fix:'Verify the source claim before approving this exact correction. No identity is inferred.',evidence:{claim,preview,reference:`Unverified Segment claim ${row.message_id}: ${row.source_reference}`,sourceClaim:{id:row.id,messageId:row.message_id,observedAt:row.observed_at,payload:JSON.parse(String(row.payload))}}})
+  result.push({kind:'mapping',accountId:preview.accountId,relatedAccountId:preview.previous?.account_id??null,title:preview.previous?'Segment group correction':'Segment group link',fix:'Verify the source claim before approving this exact account link.',evidence:{claim,preview,reference:`Unverified Segment claim ${row.message_id}: ${row.source_reference}`,sourceClaim:{id:row.id,messageId:row.message_id,observedAt:row.observed_at,payload:JSON.parse(String(row.payload))}}})
  }
  return result
 }
 export async function trustState(db:D1Database,actor:Actor):Promise<TrustPage>{
  requirePerson(actor)
  const rows=await db.batch<Record<string,unknown>>([authority(db,actor,true),db.prepare('SELECT * FROM buoy_trust_proposals ORDER BY prepared_at DESC,id'),stmt(db,'DELETE FROM buoy_assertions')])
- return {findings:await findings(db,actor),proposals:rows[1].results.map(row=>({...JSON.parse(String(row.evidence)),id:row.id,fingerprint:row.fingerprint,status:row.status,preparedAt:row.prepared_at,reviewedAt:row.reviewed_at,reviewedBy:row.reviewed_by,reason:row.reason})) as TrustProposal[]}
+ const proposals=rows[1].results.map(row=>{
+  const finding=JSON.parse(String(row.evidence)) as Finding,undo=finding.evidence.undo as Undo|undefined
+  return {...finding,id:row.id,fingerprint:row.fingerprint,status:undo?'undone':row.status,preparedAt:row.prepared_at,reviewedAt:row.reviewed_at,reviewedBy:row.reviewed_by,reason:row.reason,canUndo:row.status==='approved'&&!!finding.evidence.applied&&!undo,undo} as TrustProposal
+ })
+ return {findings:await findings(db,actor),proposals,stripeReview:await stripeIdentityQueue(db)}
 }
 async function prepareFinding(db:D1Database,actor:Actor,finding:Finding){
  const key=await fingerprint(finding),proposalId=id(),stamp=now()
@@ -79,24 +88,48 @@ export async function proposeMappingFix(db:D1Database,actor:Actor,input:Record<s
  const finding:Finding={kind:'mapping',accountId:preview.accountId,relatedAccountId:String(preview.previous.account_id),title:'Segment group correction',fix:'Apply only the exact reviewed claim; retain original observations and refresh both accounts.',evidence:{claim,reference,preview}}
  return prepareFinding(db,actor,finding)
 }
-export async function reviewTrust(db:D1Database,actor:Actor,proposalId:string,input:Record<string,unknown>){
+async function proposeStripeLink(db:D1Database,actor:Actor,input:Record<string,unknown>){
+ requirePerson(actor);only(input,['connectionId','customerId','eventId','accountId'])
+ const connectionId=text(input.connectionId,'Stripe source',255),customerId=text(input.customerId,'Stripe customer',255)
+ const accountId=text(input.accountId,'Account',200),claim=await stripeClaim(db,connectionId,customerId)
+ insist(claim&&claim.eventId===input.eventId,'Stripe evidence changed. Reload the review queue.',409)
+ const stripeIdentity=await prepareStripeReview(db,claim,accountId)
+ return prepareFinding(db,actor,{kind:'mapping',accountId,relatedAccountId:claim.currentAccountId,title:claim.currentAccountId?'Stripe customer correction':'Stripe customer link',
+  fix:'Review the customer and account before linking future Stripe reads. Previously imported billing evidence stays in the source history.',evidence:{stripeIdentity}})
+}
+export async function reviewTrust(env:Bindings,actor:Actor,proposalId:string,input:Record<string,unknown>){
+ const db=env.DB
  requirePerson(actor);only(input,['decision','reason','ownerId','dueDate'])
  insist(input.decision==='approve'||input.decision==='reject','Choose approve or reject.')
  const reason=text(input.reason,'Review reason',2000),row=await stmt(db,'SELECT * FROM buoy_trust_proposals WHERE id=?',proposalId).first<Record<string,string>>()
  insist(row,'Data-trust proposal not found.',404)
+ const finding=JSON.parse(row.evidence) as Finding
+ insist(!finding.evidence.undo,'This link has already been undone.',409)
  if(row.status!=='prepared'){
   insist(row.status===(input.decision==='approve'?'approved':'rejected'),'This proposal already has a different decision.',409)
   await db.batch([authority(db,actor,true),stmt(db,'DELETE FROM buoy_assertions')]);return {id:proposalId,status:row.status}
  }
- const finding=JSON.parse(row.evidence) as Finding,stamp=now(),status=input.decision==='approve'?'approved':'rejected'
- const writes=[authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM buoy_trust_proposals WHERE id=? AND status='prepared' AND fingerprint=?)",proposalId,row.fingerprint),stmt(db,'UPDATE buoy_trust_proposals SET status=?,reviewed_by=?,reviewed_at=?,reason=? WHERE id=?',status,actor.id,stamp,reason,proposalId),...accountAudit(db,actor,row.account_id,`trust.${status}`)]
+ const stamp=now(),status=input.decision==='approve'?'approved':'rejected'
+ const writes=[authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM buoy_trust_proposals WHERE id=? AND status='prepared' AND evidence=?)",proposalId,row.evidence),stmt(db,'UPDATE buoy_trust_proposals SET status=?,reviewed_by=?,reviewed_at=?,reason=? WHERE id=?',status,actor.id,stamp,reason,proposalId),...accountAudit(db,actor,row.account_id,`trust.${status}`)]
  if(input.decision==='reject'){await db.batch([...writes,stmt(db,'DELETE FROM buoy_assertions')]);return {id:proposalId,status}}
- if(finding.kind==='mapping'){
-  const {claim,preview}=finding.evidence as {claim:Record<string,unknown>;preview:{fingerprint:string}}
-  if(finding.evidence.sourceClaim)insist((await segmentFindings(db,actor)).some(current=>JSON.stringify(current)===JSON.stringify(finding)),'Segment source claim changed. Scan and review again.',409)
+ if(finding.kind==='mapping'&&finding.evidence.stripeIdentity){
+  const result=await approveStripeReview(env,actor,finding.accountId,finding.evidence.stripeIdentity as StripeReview)
+  await db.batch([...writes,...result.writes,saveReviewEvidence(db,proposalId,'applied',result.applied),stmt(db,'DELETE FROM buoy_assertions')])
+ }else if(finding.kind==='mapping'){
+  const {claim,preview,sourceClaim}=finding.evidence as {claim:Record<string,unknown>;preview:MappingPreview;sourceClaim?:{id:string}}
+  if(sourceClaim){
+   insist((await segmentFindings(db,actor)).some(current=>JSON.stringify(current)===JSON.stringify(finding)),'Segment source claim changed. Scan and review again.',409)
+   writes.push(guard(db,`(SELECT id FROM buoy_usage_events WHERE ${segmentEvidence} AND source_id=? AND user_id IS ? AND group_id=?
+    ORDER BY observed_at DESC,received_at DESC,id DESC LIMIT 1)=?`,preview.sourceId,preview.userId,preview.groupId,sourceClaim.id))
+   writes.push(guard(db,`EXISTS(SELECT 1 FROM buoy_usage_events e WHERE e.id=? AND
+    (json_extract(e.payload,'$.traits.buoyAccountId')=? OR (json_type(e.payload,'$.traits.buoyAccountId') IS NULL
+     AND EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.source_id=e.source_id AND m.group_id=e.group_id AND m.account_id=?))))`,
+    sourceClaim.id,preview.accountId,preview.accountId))
+  }
   const fresh=await previewMapping(db,actor,claim)
   insist(fresh.fingerprint===preview.fingerprint,'Mapping evidence changed. Prepare a new correction.',409)
-  await approveMapping(db,actor,{...claim,fingerprint:preview.fingerprint},writes)
+  const revision=id()
+  await approveMapping(db,actor,{...claim,fingerprint:preview.fingerprint},[...writes,saveReviewEvidence(db,proposalId,'applied',{revision})],revision)
  }else{
   const native=await account(db,row.account_id),related=finding.relatedAccountId?await account(db,finding.relatedAccountId):null
   const current=(await findings(db,actor)).find(value=>JSON.stringify(value)===JSON.stringify(finding))
@@ -111,8 +144,31 @@ export async function reviewTrust(db:D1Database,actor:Actor,proposalId:string,in
  }
  return {id:proposalId,status}
 }
+function saveReviewEvidence(db:D1Database,proposalId:string,key:'applied'|'undo',value:object){
+ return stmt(db,'UPDATE buoy_trust_proposals SET evidence=json_set(evidence,?,json(?)) WHERE id=?','$.evidence.'+key,JSON.stringify(value),proposalId)
+}
+async function undoTrustLink(db:D1Database,actor:Actor,proposalId:string,input:Record<string,unknown>){
+ requirePerson(actor);only(input,['reason'])
+ const reason=text(input.reason,'Undo reason',2000)
+ const row=await stmt(db,'SELECT status,evidence FROM buoy_trust_proposals WHERE id=?',proposalId).first<{status:string;evidence:string}>()
+ insist(row,'Data-trust proposal not found.',404)
+ const {kind,accountId,evidence}=JSON.parse(row.evidence) as Finding
+ insist(row.status==='approved'&&kind==='mapping'&&evidence.applied,'Only an approved identity link with recorded attribution can be undone.',409)
+ if(evidence.undo){
+  await db.batch([authority(db,actor,true),stmt(db,'DELETE FROM buoy_assertions')])
+  return {id:proposalId,status:'undone'}
+ }
+ const applied=evidence.applied as StripeApplied
+ const writes=evidence.stripeIdentity?undoStripeReview(db,actor,accountId,evidence.stripeIdentity as StripeReview,applied)
+  :undoMapping(db,actor,evidence.preview as MappingPreview,applied.revision)
+ await db.batch([authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM buoy_trust_proposals WHERE id=? AND status='approved' AND evidence=?)",proposalId,row.evidence),
+  ...writes,saveReviewEvidence(db,proposalId,'undo',{at:now(),by:actor.id,reason}),...accountAudit(db,actor,accountId,'trust.undone'),stmt(db,'DELETE FROM buoy_assertions')])
+ return {id:proposalId,status:'undone'}
+}
 export const trustApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 trustApi.get('/api/buoy/trust',async c=>c.json(await trustState(c.env.DB,c.get('actor'))))
 trustApi.post('/api/buoy/trust/scan',async c=>c.json(await scanTrust(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
 trustApi.post('/api/buoy/trust/mappings',async c=>c.json(await proposeMappingFix(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
-trustApi.post('/api/buoy/trust/:id/review',async c=>c.json(await reviewTrust(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+trustApi.post('/api/buoy/trust/stripe',async c=>c.json(await proposeStripeLink(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
+trustApi.post('/api/buoy/trust/:id/review',async c=>c.json(await reviewTrust(c.env,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+trustApi.post('/api/buoy/trust/:id/undo',async c=>c.json(await undoTrustLink(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))

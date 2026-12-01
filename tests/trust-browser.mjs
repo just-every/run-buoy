@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import axe from 'axe-core'
 import {trustFixture} from './trust-journey.mjs'
+import {billingWebhookSecret} from './billing-fixture.mjs'
 import {submit} from './a11y-checks.mjs'
 
 const evidence=process.env.EVIDENCE_DIR??'../evidence/data-trust';await mkdir(evidence,{recursive:true})
@@ -34,5 +35,23 @@ try{
  assert.deepEqual(symbolic,['rw-open'],'The inherited runway toggle is the only icon-only control')
  const toggle=page.locator('.rw-open'),hint=property=>toggle.evaluate((el,key)=>getComputedStyle(el,'::after')[key],property)
  await toggle.hover();await page.waitForTimeout(350);assert.equal(await hint('visibility'),'visible');await page.mouse.move(0,0);await toggle.focus();assert.equal(await hint('visibility'),'visible');assert.equal(await hint('transitionDelay'),'0s');await proof('trust-health')
+ await f.api('/billing/'+f.connection.id+'/webhook-secret','PUT',{secret:billingWebhookSecret})
+ await f.webhook('synthetic-buoy-7551','synthetic-buoy-101',f.target)
+ await page.goto(f.app.origin+'/app/billing',{waitUntil:'networkidle'})
+ await page.getByRole('link',{name:'Review Stripe identity links'}).click()
+ const stripeQueue=page.locator('#trust-stripe-queue')
+ assert.match(await stripeQueue.innerText(),/synthetic-buoy-101/)
+ assert.equal(await stripeQueue.getByLabel('Account for Stripe customer').inputValue(),f.target)
+ await submit(page,stripeQueue.getByRole('button',{name:'Prepare Stripe link'}))
+ const stripe=(await f.api('/trust')).proposals.find(row=>row.evidence.stripeIdentity?.claim.eventId==='synthetic-buoy-7551')
+ form=page.locator('#trust-review-'+stripe.id)
+ await form.getByLabel('Review reason',{exact:true}).fill('Reviewed Stripe customer and destination account')
+ await submit(page,form.getByRole('button',{name:'Record trust decision'}))
+ assert.equal((await f.api('/billing')).bindings[0].accountId,f.target)
+ form=page.locator('#trust-undo-'+stripe.id)
+ await form.getByLabel('Undo reason',{exact:true}).fill('Restore the original billing account')
+ await submit(page,form.getByRole('button',{name:'Undo identity link'}))
+ assert.match(await page.locator('#trust-'+stripe.id).innerText(),/Undone.*Restore the original billing account/)
+ assert.equal((await f.api('/billing')).bindings[0].accountId,f.first)
  console.log('Data trust native review, refusal retention, approved correction and health screens at 1440 and 390 passed')
 }finally{await context.close();await f.app.close();await browser.close()}
