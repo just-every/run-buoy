@@ -25,11 +25,37 @@ export async function workspaceJourney(){
   assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.equal(homeA.meetings.status,'unavailable');assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
   assert.equal((await request('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/home?person='+people.b.id,'GET',undefined,{cookie:people.manager.cookie})).status,403)
-  const view={name:'At risk renewing in 90 days',kind:'account',shared:false,rules:{match:'all',conditions:[{field:'health.status',op:'eq',value:'at-risk'},{field:'daysToRenewal',op:'gte',value:0},{field:'daysToRenewal',op:'lte',value:90}]},columns:['name','health.status','renewalDate','ownerId'],sort:{field:'name',direction:'desc'}}
+  const category=['Ship, "North"','=1+1']
+  await api('/fields','POST',{key:'shipping_program',label:'Shipping program',type:'picklist',options:category})
+  const accounts=(await api('/state')).accounts
+  for(const [i,value] of category.entries()){
+   await api('/accounts/'+ids[i]+'/fields','PUT',{revision:accounts.find(a=>a.id===ids[i]).revision,values:{shipping_program:value},source:'Confirmed shipping register'})
+  }
+  const view={name:'At risk renewing in 90 days',kind:'account',shared:false,rules:{match:'all',conditions:[{field:'health.status',op:'eq',value:'at-risk'},{field:'daysToRenewal',op:'gte',value:0},{field:'daysToRenewal',op:'lte',value:90}]},columns:['health.status','custom.shipping_program'],sort:{field:'name',direction:'desc'}}
   const before=(await api('/workspace')).views.length,preview=await api('/workspace/lists/preview','POST',view,{cookie:people.a.cookie});assert.deepEqual(preview.records.map(r=>r.id),ids.slice(0,3).reverse());assert.equal((await api('/workspace')).views.length,before)
   const saved=await api('/workspace/views','POST',{view},{cookie:people.a.cookie});assert.equal((await request('/workspace?view='+saved.id,'GET',undefined,{cookie:people.b.cookie})).status,404)
+  const exportPath='/workspace/views/'+saved.id+'/export.csv'
+  assert.equal((await request(exportPath,'GET',undefined,{cookie:undefined})).status,401)
+  assert.equal((await request(exportPath)).status,404,'A different owner cannot export a private view')
+  assert.equal((await request(exportPath,'GET',undefined,{cookie:people.b.cookie})).status,403)
+  const checkExport=async options=>{
+   const response=await request(exportPath,'GET',undefined,options)
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'text/csv; charset=utf-8')
+   assert.match(response.headers.get('content-disposition'),/^attachment;/)
+   assert.deepEqual((await response.text()).split('\r\n'),[
+    '"Record ID","Record name","health.status","custom.shipping_program"',
+    '"'+ids[2]+'","Workspace customer 2","at-risk",""',
+    '"'+ids[1]+'","Workspace customer 1","at-risk","\'=1+1"',
+    '"'+ids[0]+'","Workspace customer 0","at-risk","Ship, ""North"""',
+    '',
+   ])
+  }
+  await checkExport({cookie:people.a.cookie})
   let data=await api('/workspace?view='+saved.id,'GET',undefined,{cookie:people.a.cookie});await api('/workspace/views','POST',{id:saved.id,revision:data.selected.revision,view:{...view,shared:true}},{cookie:people.a.cookie})
   assert.equal((await api('/workspace?view='+saved.id,'GET',undefined,{cookie:people.b.cookie})).records.length,3)
+  assert.equal((await request(exportPath,'GET',undefined,{cookie:people.b.cookie})).status,403,'Sharing a view does not grant export authority')
+  await checkExport({})
   assert.equal((await request('/workspace/views','POST',{id:saved.id,revision:data.selected.revision,view:{...view,shared:true}},{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/views','POST',{id:saved.id,revision:data.selected.revision,view},{cookie:people.a.cookie})).status,409)
   // Bulk operations are reviewed once, applied atomically and replayed without effects.

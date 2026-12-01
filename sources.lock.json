@@ -2792,7 +2792,7 @@
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {
-      "sha256": "c03629e0fcda883b526a2cec66ab3206748547de3ae16f33cb67a83bd707dd32",
+      "sha256": "95e68c136f7ce2bf3a4a33367a0dc8eaa6e0e82d55af75c2e9b4474193dab539",
       "executable": false
     },
     "src/buoy/usage/admin.ts": {
@@ -2828,7 +2828,7 @@
       "executable": false
     },
     "src/buoy/workspace.ts": {
-      "sha256": "5436d9151a8116d7936858a165b7124e9164bc438de0a908a40adf744d0c9b11",
+      "sha256": "58e6892829fe17487c7eff24477bdb137a6c7e7fe3b7009ee26a7b3e73e20e28",
       "executable": false
     },
     "src/client.tsx": {
@@ -5696,11 +5696,11 @@
       "executable": false
     },
     "tests/workspace-browser.mjs": {
-      "sha256": "233ac0a2c3eaecb648dbd6ff9a672aa8b0142a10630ee04a1bc4dba21c9408c6",
+      "sha256": "d90a167bcfd5fbc63af9a31c9e37e6bf9cde2761422e6599736abd8ce0c2938a",
       "executable": false
     },
     "tests/workspace-journey.mjs": {
-      "sha256": "58908d544c039175c56699d24bc932624091356ef74c6c28cd0db59b583e5767",
+      "sha256": "e5a6b86b670bd0f627e6579c8b3a1da4cb31ca7774b5056ea58ed552c4ab6c52",
       "executable": false
     },
     "tsconfig.json": {
