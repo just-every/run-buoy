@@ -7,7 +7,7 @@ import type {Match} from './discovery'
 interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string;versioned?:boolean}
 const evidenceFields=['renewalEvidence','billing.reference','support.reference']
 const stores:Store[]=[
- {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference']},
+ {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference','evidence.undo.reason']},
  {kind:'trust-review',table:'buoy_trust_proposals',columns:['reason'],jsonColumn:null,fields:[]},
  {kind:'proposal',table:'buoy_proposals',columns:['payload'],jsonColumn:'payload',fields:['title','reason','evidence']},
  {kind:'task',table:'buoy_tasks',columns:['title','outcome','evidence'],jsonColumn:null,fields:[]},

@@ -1681,8 +1681,8 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 6 | 2 | 0 | 8 |
-| Target and push further | 20 | 66 | 33 | 119 |
-| All | 26 | 68 | 33 | 127 |
+| Target and push further | 20 | 67 | 32 | 119 |
+| All | 26 | 69 | 32 | 127 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1701,7 +1701,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `ACCOUNT-005` | Search | target | partial | `src/buoy/search.ts`; `src/buoy/api.ts`; `docs/search.md`; `tests/search-journey.mjs`; `tests/flows.test.mjs`; `src/buoy/ui/search.ts`; `tests/record-browser.mjs` | Connected email-body search, plans and custom objects, connected Salesforce identities, ROLE-001 scoped read-only and commercial-field permissions, and the original 5,000-account/one-second acceptance remain unimplemented or unproven. The installation remains capped at 500 accounts. |
 | `ACCOUNT-006` | Custom objects | target | partial | `src/buoy/custom-objects.ts`; `src/buoy/ui/account.ts`; `tests/custom-objects-journey.mjs`; `tests/custom-objects-browser.mjs`; `tests/portable.mjs` | Native proof covers an admin-defined Product Instance, typed manual values, external IDs unique within the account and object definition, field history, and account scope in the native page and session API. Installation archives retain definitions, values and history, and account erasure removes records and history before export. Remaining: relationship sections and other lookups, calculated and commercial fields, source sync and migration, derived consumers and dependency checks, versioned bulk API, and scoped custom-object search and export acceptance. |
 | `CONNECT-001` | Connector framework, freshness and reconnection | target | partial | `tests/connections.mjs`; `tests/billing-journey.mjs`; `tests/connections-browser.mjs`; `tests/billing-browser.mjs`; `tests/renewal-journey.mjs`; `tests/billing-sandbox.mjs`; `tests/portable.mjs`; `tests/billing-portability.mjs` | BLOCKED: actual provider-side grant revocation and restoration proof requires a disposable Stripe test credential and Dashboard authority, neither held by this run. Invalid-key provider responses and local disconnection do not prove provider revocation. Key scope remains unverified. USAGE-004 retains file arrival-window acceptance; future provider clauses inherit the complete connected validation, provenance, freshness, confidence, notice and audit acceptance before shipping. |
-| `IDENTITY-001` | Identity reconciliation and source authority | target | missing |  | No cross-system matching, review queue, merge or source authority. |
+| `IDENTITY-001` | Identity reconciliation and source authority | target | partial | `tests/trust-journey.mjs`; `tests/trust-browser.mjs`; `tests/billing-portability.mjs` | Reviewed Stripe test-mode customer and exact Segment group links reuse confirmed IDs. Conflicts and unlinked groups await admin review. Undo restores earlier attribution and preserves source observations until erasure. Stripe review receipts retain their order through restore and fresh receipts are required after a connection change. Wider connector matching, account merges and per-field source authority remain open. |
 | `CRM-001` | Salesforce two-way sync | target | missing |  | No Salesforce sync, writeback, Activity writeback, custom jobs or Lightning component. |
 | `CRM-002` | HubSpot two-way sync | target | missing |  | No HubSpot sync, writeback, engagement writeback or custom-object jobs. |
 | `CRM-003` | Orbit native link | target | missing |  | No Orbit handoff receipt or context return. |

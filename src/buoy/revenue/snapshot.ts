@@ -9,7 +9,7 @@ import type {ConfirmedContract,RevenueAccount,RevenueSourceKind} from './types'
 // revision and current contract, so consumers cannot publish from stale inputs.
 export function revenueImageSql(on?:string){
  if(on!==undefined)date(on,'Revenue measurement date')
- const billingSql=on===undefined?BILLING_EVIDENCE_SQL:BILLING_EVIDENCE_SQL.replace('LEFT JOIN buoy_billing_current p ON p.account_id=b.account_id LEFT JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id',`LEFT JOIN buoy_billing_snapshots s ON s.id=(SELECT h.id FROM buoy_billing_snapshots h WHERE h.account_id=b.account_id AND substr(h.observed_at,1,10)<='${on}' ORDER BY h.observed_at DESC,h.received_at DESC,h.id DESC LIMIT 1)`)
+ const billingSql=on===undefined?BILLING_EVIDENCE_SQL:BILLING_EVIDENCE_SQL.replace('LEFT JOIN buoy_billing_current p ON p.account_id=b.account_id LEFT JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id',`LEFT JOIN buoy_billing_snapshots s ON s.id=(SELECT h.id FROM buoy_billing_snapshots h WHERE h.account_id=b.account_id AND h.connection_id=b.connection_id AND h.customer_id=b.customer_id AND substr(h.observed_at,1,10)<='${on}' ORDER BY h.observed_at DESC,h.received_at DESC,h.id DESC LIMIT 1)`)
  return `SELECT json_object('billing',json((${billingSql})),'rateDocument',(SELECT v.document FROM buoy_fx_current c JOIN buoy_fx_versions v ON v.id=c.version_id WHERE c.singleton=1),
   'rateVersionId',(SELECT version_id FROM buoy_fx_current WHERE singleton=1),
   'accounts',json((SELECT json_group_array(json_object('accountId',accountId,'name',name,'revision',revision,'versionId',versionId,

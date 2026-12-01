@@ -12,6 +12,9 @@ export const DELIVERY_AUDIENCE=`NOT EXISTS(SELECT 1 FROM buoy_inapp_receipts rec
 export const ATTRIBUTED=`m.account_id IS NOT NULL AND (e.user_id IS NULL OR (p.id IS NOT NULL AND cm.person_id IS NOT NULL))
  AND ${DELIVERY_AUDIENCE}`
 export const CLAIM_KEY=(userId:string|null,groupId:string|null)=>JSON.stringify([userId,groupId])
+const conflictSQL=`SELECT 1 FROM buoy_usage_mappings WHERE source_id=? AND claim_key<>?
+ AND ((? IS NOT NULL AND user_id=? AND person_id IS NOT ?) OR (? IS NOT NULL AND group_id=? AND account_id<>?))`
+type StoredMapping={account_id:string;person_id:string|null;reviewed_by:string;reviewed_at:string;revision:string}
 function claimId(value:unknown,label:string){
  insist(value===null||(typeof value==='string'&&value.trim().length>0&&value.length<=200),`${label} must be an exact source ID or null.`)
  return value as string|null
@@ -29,9 +32,9 @@ async function mappingImage(db:D1Database,input:Record<string,unknown>){
  const person=personId?await stmt(db,'SELECT p.id,p.kind,p.name,p.revision FROM buoy_customer_people p JOIN buoy_customer_memberships cm ON cm.person_id=p.id WHERE p.id=? AND cm.account_id=?',personId,input.accountId).first():null
  insist(!personId||person,'The selected customer person must explicitly belong to this account. No membership is inferred.',409)
  const key=CLAIM_KEY(userId,groupId)
- const conflict=await stmt(db,`SELECT 1 AS conflict FROM buoy_usage_mappings WHERE source_id=? AND claim_key<>? AND ((? IS NOT NULL AND user_id=? AND person_id IS NOT ?) OR (? IS NOT NULL AND group_id=? AND account_id<>?)) LIMIT 1`,input.sourceId,key,userId,userId,personId,groupId,groupId,input.accountId).first()
+ const conflict=await stmt(db,conflictSQL+' LIMIT 1',input.sourceId,key,userId,userId,personId,groupId,groupId,input.accountId).first()
  insist(!conflict,'This source user or group conflicts with an existing reviewed identity. Review the existing mappings; no identity is merged or split.',409)
- const previous=await stmt(db,'SELECT * FROM buoy_usage_mappings WHERE source_id=? AND claim_key=?',input.sourceId,key).first()
+ const previous=await stmt(db,'SELECT * FROM buoy_usage_mappings WHERE source_id=? AND claim_key=?',input.sourceId,key).first<StoredMapping>()
  const claims=await stmt(db,'SELECT count(*) AS eventCount,min(observed_at) AS firstObservedAt,max(observed_at) AS lastObservedAt FROM buoy_usage_events WHERE source_id=? AND user_id IS ? AND group_id IS ?',input.sourceId,userId,groupId).first()
  return {sourceId:input.sourceId,userId,groupId,accountId:input.accountId,personId,source,account,person,previous,claims}
 }
@@ -40,19 +43,33 @@ export async function previewMapping(db:D1Database,actor:Actor,input:Record<stri
  const image=await mappingImage(db,input)
  return {...image,fingerprint:await digest(JSON.stringify(image)),notice:'Only this exact source/user/group claim is reviewed. No other identity, membership or claim is merged.'}
 }
-export async function approveMapping(db:D1Database,actor:Actor,input:Record<string,unknown>,reviewWrites:D1PreparedStatement[]=[]){
+export async function approveMapping(db:D1Database,actor:Actor,input:Record<string,unknown>,reviewWrites:D1PreparedStatement[]=[],revision=id()){
  requirePerson(actor)
  const image=await mappingImage(db,input)
  insist(typeof input.fingerprint==='string'&&input.fingerprint===await digest(JSON.stringify(image)),'Mapping evidence changed. Preview and review again.',409)
  const {sourceId,userId,groupId,accountId,personId}=image,stamp=now(),key=CLAIM_KEY(userId,groupId)
- const statements=[guard(db,`NOT EXISTS(SELECT 1 FROM buoy_usage_mappings WHERE source_id=? AND claim_key<>? AND ((? IS NOT NULL AND user_id=? AND person_id IS NOT ?) OR (? IS NOT NULL AND group_id=? AND account_id<>?)))`,sourceId,key,userId,userId,personId,groupId,groupId,accountId),guard(db,'(SELECT count(*) FROM buoy_usage_events WHERE source_id=? AND user_id IS ? AND group_id IS ?)=?',sourceId,userId,groupId,image.claims!.eventCount),guard(db,'EXISTS(SELECT 1 FROM buoy_usage_sources WHERE id=? AND kind=? AND reference=?)',sourceId,image.source!.kind,image.source!.reference),authority(db,actor,true),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,image.account!.revision),
+ const statements=[guard(db,`NOT EXISTS(${conflictSQL})`,sourceId,key,userId,userId,personId,groupId,groupId,accountId),guard(db,'(SELECT count(*) FROM buoy_usage_events WHERE source_id=? AND user_id IS ? AND group_id IS ?)=?',sourceId,userId,groupId,image.claims!.eventCount),guard(db,'EXISTS(SELECT 1 FROM buoy_usage_sources WHERE id=? AND kind=? AND reference=?)',sourceId,image.source!.kind,image.source!.reference),authority(db,actor,true),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,image.account!.revision),
   guard(db,'COALESCE((SELECT revision FROM buoy_usage_mappings WHERE source_id=? AND claim_key=?),\'\')=?',sourceId,key,image.previous?.revision??'')]
  if(personId)statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships cm ON cm.person_id=p.id WHERE p.id=? AND p.revision=? AND cm.account_id=?)',personId,image.person!.revision,accountId))
- statements.push(stmt(db,`INSERT INTO buoy_usage_mappings(source_id,claim_key,user_id,group_id,account_id,person_id,revision,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source_id,claim_key) DO UPDATE SET account_id=excluded.account_id,person_id=excluded.person_id,revision=excluded.revision,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at`,sourceId,key,userId,groupId,accountId,personId,id(),actor.id,stamp),
+ statements.push(stmt(db,`INSERT INTO buoy_usage_mappings(source_id,claim_key,user_id,group_id,account_id,person_id,revision,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source_id,claim_key) DO UPDATE SET account_id=excluded.account_id,person_id=excluded.person_id,revision=excluded.revision,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at`,sourceId,key,userId,groupId,accountId,personId,revision,actor.id,stamp),
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),accountId),...accountAudit(db,actor,accountId,'usage.mapping-reviewed'),auditRecord(db,actor,'usage.mapping-reviewed',`usage-source:${sourceId}`),stmt(db,'DELETE FROM buoy_assertions'))
  if(image.previous&&image.previous.account_id!==accountId)statements.splice(-1,0,stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),image.previous.account_id))
  await db.batch([...reviewWrites,...statements])
  return {sourceId,userId,groupId,accountId,personId,reviewedBy:actor.id,reviewedAt:stamp}
+}
+export type MappingPreview=Awaited<ReturnType<typeof previewMapping>>
+export function undoMapping(db:D1Database,actor:Actor,preview:MappingPreview,revision:string){
+ const {sourceId,userId,groupId,accountId,previous}=preview,key=CLAIM_KEY(userId,groupId)
+ const writes=[guard(db,'EXISTS(SELECT 1 FROM buoy_usage_mappings WHERE source_id=? AND claim_key=? AND revision=?)',sourceId,key,revision)]
+ if(previous){
+  const {person_id:personId,account_id:priorAccount}=previous
+  writes.push(guard(db,`NOT EXISTS(${conflictSQL})`,sourceId,key,userId,userId,personId,groupId,groupId,priorAccount))
+  if(personId)writes.push(guard(db,'EXISTS(SELECT 1 FROM buoy_customer_memberships WHERE person_id=? AND account_id=?)',personId,priorAccount))
+  writes.push(stmt(db,'UPDATE buoy_usage_mappings SET account_id=?,person_id=?,revision=?,reviewed_by=?,reviewed_at=? WHERE source_id=? AND claim_key=?',
+   priorAccount,personId,id(),previous.reviewed_by,previous.reviewed_at,sourceId,key))
+ }else writes.push(stmt(db,'DELETE FROM buoy_usage_mappings WHERE source_id=? AND claim_key=?',sourceId,key))
+ return [...writes,stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN (?,?)',accountId,previous?.account_id??null),
+  ...accountAudit(db,actor,accountId,'usage.mapping-undone'),...(previous?accountAudit(db,actor,previous.account_id,'usage.mapping-undone'):[])]
 }
 /** Account evidence is visible through the same session read authority as accounts. */
 export async function accountUsage(db:D1Database,actor:Actor,accountId:string){
