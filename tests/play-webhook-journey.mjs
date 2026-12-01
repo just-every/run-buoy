@@ -20,7 +20,7 @@ export async function playWebhookJourney(){
  const url='https://webhook.example.test/playbook'
  const localUrl=`http://127.0.0.1:${receiver.address().port}/playbook`
  try{
-  const {app,api,ownerId,create,run,action,approveTask}=await playFixture({
+  const {app,api,ownerId,create,customer,update,run,action,approveTask}=await playFixture({
    webhookReceiver:{url,localUrl},bindings:()=>({BUOY_PLAYBOOK_WEBHOOK_URL:url}),
   })
   try{
@@ -102,6 +102,8 @@ export async function playWebhookJourney(){
    assert.equal(new Set(tasks.map(t=>t.accountId)).size,10)
    assert.equal((await alerts(app.cookie)).length,1)
    assert.equal((await alerts(admin)).length,1)
+   const thresholdEmails=app.mails.filter(mail=>mail.subject==='Buoy: Playbook failure threshold crossed')
+   assert.deepEqual(thresholdEmails.map(mail=>mail.to).sort(),[['owner@example.test'],['webhook-admin@example.test']])
    const completedPage=await (await page()).text()
    assert.match(completedPage,/attempt 1 · Webhook failed · HTTP 503/)
    assert.match(completedPage,/attempt 2 · Webhook accepted · HTTP 204/)
@@ -158,16 +160,60 @@ export async function playWebhookJourney(){
    // attach the receiver's report to the same ID and continue without a send.
    const resolutionPath='/playbook-runs/'+held.id+'/action'
    assert.equal((await request(resolutionPath,{revision:stillFailed.revision,action:'confirm-delivery'})).status,400)
-   const reconciled=await action(held.id,{action:'confirm-delivery',reference:'Receiver ledger lists this delivery ID as applied'})
-   assert.equal(reconciled.status,'completed')
+   const reconciled=await app.dispatch(new Request(app.origin+'/app/accounts/'+heldAccount,{
+    method:'POST',
+    headers:{origin:app.origin,cookie:app.cookie,'content-type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({action:'play-action',runAction:'confirm-delivery',runId:held.id,revision:stillFailed.revision,reference:'Receiver ledger lists this delivery ID as applied'}),
+   }))
+   assert.equal(reconciled.status,303)
    assert.equal(received.length,23)
    const final=await run(held.id)
+   assert.equal(final.status,'completed')
    const resolution=final.events.find(e=>e.status==='webhook-resolution')
    assert.equal(resolution.result.webhookOutcome,'reported-delivered')
    assert.equal(resolution.result.providerVerified,false)
    assert.equal(resolution.result.deliveryId,received.at(-1).body.deliveryId)
    const reconciledPage=await (await app.request('/app/accounts/'+heldAccount,{cookie:app.cookie})).text()
    assert.match(reconciledPage,/Unverified receiver report \(delivered\)/)
+
+   const timedAccount=await create('timed-out-webhook-customer')
+   receiverStatus=204
+   beforeResponse=()=>new Promise(resolve=>setTimeout(resolve,6500))
+   const timed=await api('/playbooks/'+single.id+'/enroll','POST',{accountId:timedAccount,operationKey:'timeout'})
+   beforeResponse=undefined
+   const unknown=await run(timed.id)
+   assert.equal(unknown.status,'failed')
+   assert.equal(unknown.events.at(-1).result.webhookOutcome,'unconfirmed')
+   assert.equal(unknown.events.at(-1).result.httpStatus,undefined)
+   assert.equal((await request('/playbook-runs/'+timed.id+'/action',{revision:unknown.revision,action:'retry'})).status,400)
+   await action(timed.id,{action:'confirm-delivery',reference:'Receiver ledger shows it applied the timed-out request'})
+   assert.equal((await run(timed.id)).status,'completed')
+   assert.equal(received.length,24,'A timed-out request confirmed by the receiver is never sent again')
+
+   const segmentInput={name:'Webhook entry cohort',mode:'static',rules:{match:'all',conditions:[]},accountIds:[],tier:null,stage:null,playbook:null}
+   const entry=await api('/segments','POST',segmentInput)
+   const triggered=await api('/playbooks','POST',{config:{...single.config,name:'Webhook on segment entry',trigger:{kind:'segment',segmentId:entry.id}}})
+   const entryRevision=(await api('/segments')).segments.find(segment=>segment.id===entry.id).revision
+   await api('/segments','POST',{...segmentInput,id:entry.id,revision:entryRevision,accountIds:[timedAccount]})
+   await app.scheduled()
+   const triggeredRuns=(await api('/playbooks')).runs.filter(row=>row.playbook_id===triggered.id)
+   assert.equal(triggeredRuns.length,1)
+   assert.equal(triggeredRuns[0].status,'completed')
+   assert.equal(received.length,25,'Segment entry and Cron result in one dispatch')
+   assert.equal(received.at(-1).body.runId,triggeredRuns[0].id)
+   const cohort=await api('/segments','POST',{...segmentInput,name:'Webhook outcome comparison',accountIds:[timedAccount,heldAccount]})
+   const outcome=await api('/outcomes','POST',{name:'Webhook cohort recovery',segmentId:cohort.id,kind:'healthy',windowDays:2,runIds:[triggeredRuns[0].id],operationKey:'webhook-outcomes'})
+   const report=()=>api('/outcomes/'+outcome.id+'/report')
+   const baseline=await report()
+   assert.deepEqual(baseline.enrolled.map(row=>[row.accountId,row.runId]),[[timedAccount,triggeredRuns[0].id]])
+   assert.deepEqual(baseline.comparison.map(row=>row.accountId),[heldAccount])
+   assert.equal(baseline.rate,0,'Webhook acceptance alone does not establish account recovery')
+   await update(timedAccount,{support:{...customer(timedAccount).support,urgentTickets:0}})
+   const observed=await report()
+   assert.equal(observed.rate,1)
+   assert.equal(observed.comparisonRate,0)
+   assert.equal(observed.enrolled[0].elapsedHours,(Date.parse(observed.enrolled[0].reachedAt)-Date.parse(observed.startedAt))/3600000)
+   assert.equal(received.length,25)
   }finally{await app.close()}
  }finally{await new Promise((resolve,reject)=>receiver.close(error=>error?reject(error):resolve()))}
 }

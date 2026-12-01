@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b4f0cb8288dc383df32af2e7f03af936e69794dc5e036acf12fa9b102230952b",
+      "sha256": "aa05c8143c0d44ca17a4c6b3d4123bd575c3beeb6da7a28549076a97b91da140",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4f958dfd40c9d28560fb6de5fae851f9ccd7a1e86d39bf85a35193497abf1478",
+      "sha256": "88a84f438fb1c32983481c8b6311a79269a20311f4ef8eaaf2322ce213c43617",
       "executable": false
     },
     "DEMO.md": {
@@ -236,7 +236,7 @@
       "executable": false
     },
     "docs/playbooks.md": {
-      "sha256": "815825d14a977ebd0e97b12bae24ef855a75bd67f410cf12cba4074c59ad421d",
+      "sha256": "c39ae86838c46d180dfb229c2c6284f2035fb3401360ce3cde7503acaf921e19",
       "executable": false
     },
     "docs/providers.md": {
@@ -5508,7 +5508,7 @@
       "executable": false
     },
     "tests/play-webhook-journey.mjs": {
-      "sha256": "da5b8358c529999990d536195fee7ccc0ba262189d84682e31d126eb871fc09e",
+      "sha256": "f498eb67857469c356875beaeba673135d2f68b8a6a2cbb76db9a107efd8b548",
       "executable": false
     },
     "tests/portable.mjs": {
