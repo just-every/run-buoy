@@ -4,6 +4,10 @@ import type {PlayPage} from './playbooks'
 import {button,date,disclosure,escape,field,form,hidden,money,pathId,personSelect,pill,section,valueOf} from './html'
 import {canManage,personName,type Fields,type State} from './types'
 export type HierarchyPage=Awaited<ReturnType<typeof hierarchyState>>
+export function departureEvidencePath(accountId:string,departureId:string){
+ const key=pathId(departureId)
+ return '/app/accounts/'+pathId(accountId)+'?departure='+key+'#champion-departure-'+key
+}
 const roles=['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user']
 export function hierarchyPage(data:HierarchyPage,cards:ScorecardPage,state:State,fields?:Fields,playbooks?:PlayPage['definitions']){
  const current=data.account,path='/app/accounts/'+pathId(current.id),mine=fields?.action==='account-hierarchy'?fields:undefined,v=(name:string,initial:unknown='')=>valueOf(mine,name,initial),parent=data.accounts.find(a=>a.id===data.link.parentId),staff=data.staff,rollup=data.rollup

@@ -6,7 +6,9 @@ import type { Account } from './health'
 import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage} from './roles/access'
 
 export const NOTICE_TYPES = ['mention', 'assignment', 'signal', 'approval'] as const
-export const DEPARTURE_HISTORY_JOIN = "JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%' AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id"
+export const DEPARTURE_HISTORY_JOIN = `JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%'
+ AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id
+ AND json_type(h.new_value,'$.championDeparture')='object'`
 export type NoticeType = typeof NOTICE_TYPES[number]
 export type Preferences = {frequency: 'off' | 'daily' | 'weekly'; modes: Record<NoticeType, 'immediate' | 'digest' | 'none'>; bookCursor: number}
 export const personal = (actor: Actor) => insist(actor.kind === 'person', 'Notifications belong to the signed-in person.', 403)
@@ -57,8 +59,8 @@ export async function departureEvidence(db:D1Database,actor:Actor,accountId:stri
 export function championDepartureNotice(db:D1Database,accountId:string,csmId:string,departureId:string,at:string){
  return [
   guard(db,`EXISTS(SELECT 1 FROM buoy_account_owners a JOIN oa_operators o ON o.id=a.owner_id AND o.status='active' WHERE a.account_id=? AND a.owner_id=?)`,accountId,csmId),
-  stmt(db,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)
-   VALUES(?,?,?,'signal',?,'Champion departure confirmed','Review the account evidence. A follow-up playbook has started.',?)`,id(),csmId,accountId,'champion-departure:'+departureId,at),
+  stmt(db,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at,email)
+   VALUES(?,?,?,'signal',?,'Champion departure confirmed','Review the account evidence. A follow-up playbook has started.',?,'none')`,id(),csmId,accountId,'champion-departure:'+departureId,at),
  ]
 }
 export async function markRead(db: D1Database, actor: Actor, noticeId: string) {

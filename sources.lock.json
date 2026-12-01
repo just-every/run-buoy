@@ -2148,7 +2148,7 @@
       "executable": false
     },
     "src/buoy/notify.ts": {
-      "sha256": "c2080e51c70f6e849786ba30f01cbf09ee2af0c3892df51d258fc4d5270f7f6b",
+      "sha256": "5edb60debfa52b56ed2ed529a158828cf7edc4ebf90a2f53c2458bdecf552f07",
       "executable": false
     },
     "src/buoy/outcomes/index.ts": {
@@ -2624,7 +2624,7 @@
       "executable": false
     },
     "src/buoy/ui/hierarchy.ts": {
-      "sha256": "4055bbb92de7e5596beadc009c477da5466e7849bef6af52c5d760049f21ceb0",
+      "sha256": "4ea77609a89594685e7dcf921e63ec0304775f599fddc4946690fca30efd027a",
       "executable": false
     },
     "src/buoy/ui/html.ts": {
@@ -2660,7 +2660,7 @@
       "executable": false
     },
     "src/buoy/ui/notifications.ts": {
-      "sha256": "6fa414576ad5c15373de5d49be08c5da87619f45ffe9f10ac9e176100423af39",
+      "sha256": "ab82cca9594a580a3115a9661a8a9d9cf46a0fd75b2b32cd0456eef3210884b2",
       "executable": false
     },
     "src/buoy/ui/outcomes.ts": {
@@ -2736,7 +2736,7 @@
       "executable": false
     },
     "src/buoy/ui/scoped-workspace.ts": {
-      "sha256": "81c79b91bf83ad3d43a27f441f193c40edc1b04243e8208405d6f634534528b7",
+      "sha256": "af484c36bdb8eb05560c82d698a731bf77c7389e49e785b2a47d7520565c34ce",
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
@@ -2792,7 +2792,7 @@
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {
-      "sha256": "c03629e0fcda883b526a2cec66ab3206748547de3ae16f33cb67a83bd707dd32",
+      "sha256": "1f1e24bcfab19b1c8f4fe52d77a032f730ebe25a8c1629032487a0e556dcde43",
       "executable": false
     },
     "src/buoy/usage/admin.ts": {
@@ -2828,7 +2828,7 @@
       "executable": false
     },
     "src/buoy/workspace.ts": {
-      "sha256": "5436d9151a8116d7936858a165b7124e9164bc438de0a908a40adf744d0c9b11",
+      "sha256": "f5ea5f23329cd39e4486cb82a3fc03ab6ac2ef3cae46aec5157c1d3dc47eb053",
       "executable": false
     },
     "src/client.tsx": {
@@ -5288,7 +5288,7 @@
       "executable": false
     },
     "tests/champion-departure-journey.mjs": {
-      "sha256": "1e473fec16d50e3140a947fce599dfddaec55f5c94159e61e37f56b25fa203a1",
+      "sha256": "67a0da42700e7bde1b22ac5e67e5cbb036c0665cc3382347eb03ab560725ae85",
       "executable": false
     },
     "tests/churnzero-api-edge.mjs": {
