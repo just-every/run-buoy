@@ -16,10 +16,16 @@ Shared or customer-visible plan handover and journey handover remain unfinished.
 
 Open **CSM workspace** from Accounts. The home shows the selected person’s current
 book, open tasks they handle due today in the installation timezone, unread active
-alerts and renewal dates through the next 90 days (both endpoints included).
-Customer meetings are explicitly unavailable until calendar capture ships.
+alerts, renewal dates through the next 90 days (both endpoints included), and
+customer meetings scheduled in Buoy for the installation’s current date.
 Owners/admins can inspect any book; a named manager sees the same home for a
 direct report who belongs to one of the manager’s teams. An ordinary peer cannot inspect another CSM’s home.
+
+On an account in your book, open **Customer meetings** and choose an account
+contact and a start time in UTC. Use **Already held** to log a past meeting, or
+open a scheduled meeting after it starts and mark it as logged. Logged meetings
+appear in **Current record activity**. From today’s workspace, open a meeting’s
+prep brief to see links to current health, open tasks and renewal evidence.
 
 Use **Filter, sort and save a view** for account or product-user lists. The field
 catalog shows the current typed fields and metrics. Choose columns and sorting,
