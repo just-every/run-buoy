@@ -41,6 +41,10 @@ The first release accepts at most 500 accounts, 50 per import and 256 KB per API
 
 The owner and admins manage accounts, imports, approvals and completion. Members read and prepare proposals. Only the owner erases accounts or creates/revokes agent credentials. Native operator invitations and roles use Base's authenticated `/auth/invite`, `/auth/operators`, `/auth/operator/role` and `/auth/operator/status` endpoints; see [the auth guide](src/modules/operator-auth/README.md). API requests cannot bypass these rules. One installation is one team, with all team members able to read its accounts.
 
+## Running a business adaptation
+
+See [Track and upgrade a Buoy adaptation](UPGRADING.md) for reviewing an incoming seed release against your business changes.
+
 ## Agents
 
 [COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. A short-lived scoped agent credential can only use those commands. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
