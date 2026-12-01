@@ -39,7 +39,7 @@ Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private se
 
 An installation accepts at most 500 accounts. JSON account snapshots accept up to 50 accounts, and API request bodies are limited to 256 KB. Amounts are integer minor units of an ISO 4217 currency at its exponent. Billing and support are human-supplied snapshots, with references to evidence held in your existing systems. Buoy does not fetch those references or move money.
 
-The owner and admins manage accounts, imports, approvals and completion. Members read and prepare proposals. Only the owner erases accounts or creates/revokes agent credentials. Native operator invitations and roles use Base's authenticated `/auth/invite`, `/auth/operators`, `/auth/operator/role` and `/auth/operator/status` endpoints; see [the auth guide](src/modules/operator-auth/README.md). API requests cannot bypass these rules. One installation is one team, with all team members able to read its accounts.
+The owner and admins manage accounts, approvals and completion. Members read and prepare proposals. The owner runs reviewed imports, erases accounts and manages agent credentials. Native operator invitations and roles use Base's authenticated `/auth/invite`, `/auth/operators`, `/auth/operator/role` and `/auth/operator/status` endpoints (see [the auth guide](src/modules/operator-auth/README.md)). API requests enforce these rules. One installation is one team, with all team members able to read its accounts.
 
 ## Agents
 

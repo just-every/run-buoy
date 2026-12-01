@@ -89,9 +89,11 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
 export const gainsightMapping: ImportMapping = {
   ...migrationMapping,
   map(record) {
-    if (record.kind !== GAINSIGHT_REJECTED) return migrationMapping.map(record)
-    const { reason, unmapped } = record.payload as {reason: string; unmapped: string[]}
-    return {effects: [], rejection: reason, unmapped: unmapped.map(field => ({
+    const payload = record.payload as {reason: string; unmapped: string[]; sourceFields: Record<string, Json>}
+    // Credential removal happens before mapping. Report only fields that remain in custody.
+    const unmapped = payload.unmapped.filter(field => Object.hasOwn(payload.sourceFields, field))
+    if (record.kind !== GAINSIGHT_REJECTED) return migrationMapping.map({...record, payload: {...payload, unmapped}})
+    return {effects: [], rejection: payload.reason, unmapped: unmapped.map(field => ({
       field, reason: 'Source field retained in import custody; this row was rejected.',
     }))}
   },

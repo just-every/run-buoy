@@ -824,7 +824,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a9b757c1c0afa3793bf76ea10c825691fdc9b2552dc3f01f862461a9a33ee16d",
+      "sha256": "6033ea1c2565cdafba1fb2ed0838011cf1ff92b49c21e979cc1c3ccf55f75f4e",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "src/buoy/migrate/gainsight-company.ts": {
-      "sha256": "1fcd32394f7534299afcf0af4e7dae915462f680d096aa356ffca2d2666347c3",
+      "sha256": "74d6cc1beefa72df04ef30790dac9b8eeaec2a6579824ca927229e0cd6b4580b",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -5464,7 +5464,7 @@
       "executable": false
     },
     "tests/migrate-journey.mjs": {
-      "sha256": "85da0e7d63bce1c029fa526692ded794a8a1aa00701b2d8daa12138a2c503240",
+      "sha256": "7e00fc00adf1db667f559139f189218cc8a672c7313a07191e5cc011243a5d37",
       "executable": false
     },
     "tests/notifications.mjs": {

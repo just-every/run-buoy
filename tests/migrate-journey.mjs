@@ -168,6 +168,8 @@ test('MIGRATE-001 Gainsight CSV preserves safe custody and withdraws rejected co
  const rejected = await door.planUpload(uploadId, true)
  assert.equal(rejected.counts.rejected, 1)
  assert.ok(rejected.diagnostics.some(entry => entry.code === 'CREDENTIAL_REMOVED' && entry.field.includes('API Key')))
+ assert.ok(!rejected.diagnostics.some(entry => entry.code === 'UNMAPPED' && entry.sourceId === 'row-2' && entry.field === 'API Key'),
+  'A removed field is never described as retained for the same row')
  assert.ok(!JSON.stringify(rejected).includes(fixtureValue), 'Preview omits the removed value')
  assert.equal(await heldChunks(uploadId), 0)
  const rejectedJob = await door.apply(rejected)
