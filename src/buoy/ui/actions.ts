@@ -130,10 +130,13 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     throw new ApiError('This workspace action is unavailable.');
   }
   if(path==='/app/expansions'){
-    if(action!=='expansion-edit')throw new ApiError('Choose an expansion action.');
+    if(action!=='expansion-edit'||!fields.expansionId)throw new ApiError('Choose an expansion opportunity to edit.');
     const amount=fields.expectedArrMinor?.trim()??'';
     if(amount&&!/^\d+$/.test(amount))throw new ApiError('Enter a nonnegative whole amount in minor units, or leave it unestimated.');
-    await send('/api/buoy/expansions/'+encodeURIComponent(fields.expansionId),{revision:fields.revision,stage:fields.stage,expectedArrMinor:amount===''?null:Number(amount)},'PUT');
+    await send('/api/buoy/expansions/'+encodeURIComponent(fields.expansionId),{
+      revision:fields.revision,stage:fields.stage,
+      ...(Object.hasOwn(fields,'expectedArrMinor')?{expectedArrMinor:amount===''?null:Number(amount)}:{}),
+    },'PUT');
     return {redirect:expansionLink(fields.expansionId),message:'Expansion opportunity saved.',saved:'expansion-edit-'+fields.expansionId};
   }
   if(path==='/app/renewals'){

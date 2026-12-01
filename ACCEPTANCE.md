@@ -850,8 +850,8 @@ Core · target · **partial**
 1. Open an expansion from a utilization signal, hand it to Salesforce and to Orbit, then win it in each; both opportunities exist once with Buoy's context, and the closed amounts appear as CS-sourced expansion in Buoy reports.
 2. Configure an account alert at 90% current seat utilization and cross the threshold with reviewed usage. Open the CS-sourced seat opportunity from the owner’s inbox and verify that it links to the triggering measurement. Set the stage and expected ARR in the native expansion pipeline. Replay the event and alert evaluation and verify that the same opportunity retains the edits.
 
-**Evidence.** `migrations/core/0082_buoy_expansions.sql`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/expansions/index.ts`; `src/buoy/ui/expansions.ts`; `tests/expansion-journey.mjs`
-**Gap.** Native seat opportunities retain the alert evidence and recipient as owner, with editable stage and expected ARR. Manual creation, other expansion types, sales-system handoff and sync, CS-sourced revenue reporting, and full ACCOUNT-004 inheritance remain open.
+**Evidence.** `migrations/core/0082_buoy_expansions.sql`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/expansions/index.ts`; `src/buoy/ui/expansions.ts`; `tests/expansion-journey.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
+**Gap.** Native seat opportunities retain the opening alert, follow current account ownership, and support stage and expected ARR edits under staff permissions. Assigned CSMs can update the stage within their own book. Installation archives retain opportunity fields and evidence. Manual creation, other expansion types, sales-system handoff and sync, CS-sourced revenue reporting, and full ACCOUNT-004 inheritance remain open.
 
 #### RENEW-003 — CRM renewal opportunity sync
 

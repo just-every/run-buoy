@@ -3,6 +3,8 @@ import type {State} from './types'
 import {retainedReviewsPage} from './scoped-plan-reviews'
 import {reportsPage,type ReportsPage,type ReportResult} from './reports'
 import {forecastPage,type ForecastPage} from './forecast'
+import {expansionsPage,scopedExpansionInbox} from './expansions'
+import type {ExpansionState} from '../expansions'
 import {mutate} from './actions'
 import {scopedRenewalApprovalPage} from './scoped-renewal-approval'
 import type {ScopedRenewalApprovals} from '../roles/renewal-approval'
@@ -12,7 +14,7 @@ import type {ScopedWorkspaceHome} from '../roles/workspace'
 import {scopedWorkspacePage} from './scoped-workspace'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
-import {section} from './html'
+import {escape,section} from './html'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -25,6 +27,36 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
+ if(path==='/app/expansions'||path==='/app/notifications'){
+  const pipeline=path==='/app/expansions',title=pipeline?'Expansion pipeline':'Notifications'
+  if(pipeline&&request.method==='POST'){
+   try{
+    if(Number(request.headers.get('content-length')??0)>1_048_576)throw new ApiError('This form is too large.',413)
+    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
+    const result=await mutate(api,request,path,fields)
+    const target=new URL(result.redirect!,request.url)
+    target.searchParams.set('success','1')
+    if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
+    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
+   }catch(caught){
+    status=caught instanceof ApiError?caught.status:400
+    error=caught instanceof Error?caught.message:'The update could not be saved.'
+   }
+  }else if(!['GET','HEAD'].includes(request.method)){
+   return shell({title,body:section('Action unavailable','<p>This action is unavailable to your assigned profile.</p>'),state,current:path,status:403})
+  }
+  try{
+   const data=await apiCall<ExpansionState>(api,request,'/api/buoy/expansions')
+   const id=fields?.expansionId??url.searchParams.get('opportunity')??undefined
+   if(status===200&&pipeline&&id&&!data.records.some(record=>record.id===id))status=404
+   body=pipeline?expansionsPage(data,true,fields,id):scopedExpansionInbox(data)
+  }catch(caught){
+   status=caught instanceof ApiError?caught.status:503
+   body=section('Expansion access unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload and try again.')+'</p>')
+  }
+  const response=await shell({title,body,state,current:path,status,error,success:pipeline&&url.searchParams.get('success')==='1'?'Expansion opportunity saved.':undefined})
+  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
+ }
  if(request.method==='POST'&&selected&&(await request.clone().formData()).get('action')==='plan-save'){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
@@ -78,7 +110,10 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Search'
   try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams):undefined,undefined,true)}
   catch(error){status=error instanceof ApiError?error.status:503;body=searchPage(url.searchParams,undefined,error instanceof Error?error.message:'Search is unavailable. Try again.',true)}
- }else if(path==='/app')body=scopedAccountsPage(state)
+ }else if(path==='/app'){
+  body=scopedAccountsPage(state)
+  if(state.accounts.some(account=>account.commercialAccess==='full'))body+=section('Expansion','<p><a href="/app/expansions">Open the seat expansion pipeline</a> · <a href="/app/notifications">Open your seat expansion alerts</a></p>')
+ }
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
