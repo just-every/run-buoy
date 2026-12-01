@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {startWorker} from './worker.mjs'
+import {privacyCommand} from './erase-journey.mjs'
 
 export async function championDepartureJourney(){
  const app=await startWorker()
@@ -80,7 +81,8 @@ export async function championDepartureJourney(){
   assert.deepEqual(await notices(app.cookie),[],'Only the CSM receives this alert')
   const inbox=await app.request('/app/notifications',{cookie:csmCookie})
   assert.equal(inbox.status,200)
-  assert.ok((await inbox.text()).includes('href="'+pagePath+fragment+'"'))
+  const evidenceLink=pagePath+'?departure='+input.operationKey+fragment
+  assert.ok((await inbox.text()).includes('href="'+evidenceLink+'"'))
   const evidencePage=await app.request(pagePath+fragment,{cookie:csmCookie})
   assert.equal(evidencePage.status,200)
   assert.ok((await evidencePage.text()).includes(input.evidence))
@@ -94,5 +96,26 @@ export async function championDepartureJourney(){
   assert.deepEqual(result.stakeholders.find(p=>p.id===champion.id).roles,['admin'])
   assert.equal(result.history.filter(row=>row.newValue.championDeparture).length,1)
   assert.deepEqual((await hierarchy(otherAccount)).stakeholders.find(p=>p.id===champion.id).roles,['champion'])
+
+  const assign=async commercial=>api('/roles/assignments','PUT',{
+   revision:(await api('/roles')).revision,personId:csm,roleId:'csm',commercial,
+  })
+  await assign('full')
+  const home=await api('/workspace/home','GET',undefined,csmCookie)
+  assert.equal(home.alerts.find(item=>item.id===alert.id).departureId,input.operationKey)
+  const workspace=await app.request('/app/workspace',{cookie:csmCookie})
+  assert.equal(workspace.status,200)
+  assert.ok((await workspace.text()).includes('href="'+evidenceLink+'"'))
+  const scopedEvidence=await app.request(evidenceLink,{cookie:csmCookie})
+  assert.equal(scopedEvidence.status,200)
+  assert.ok((await scopedEvidence.text()).includes(input.evidence))
+  const evidenceApi=departurePath+'/'+input.operationKey
+  assert.equal((await request('/accounts/'+otherAccount+'/champion-departures/'+input.operationKey,'GET',undefined,csmCookie)).status,404)
+  await assign('none')
+  assert.equal((await api(evidenceApi,'GET',undefined,csmCookie)).evidence,null)
+  const customer=(await api('/customer-people')).records.find(person=>person.id===champion.id)
+  await privacyCommand(api,customer,'erase')
+  assert.equal((await request(evidenceApi,'GET',undefined,csmCookie)).status,404)
+  assert.ok(!(await api('/workspace/home','GET',undefined,csmCookie)).alerts.some(item=>item.id===alert.id))
  }finally{await app.close()}
 }

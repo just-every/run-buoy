@@ -3,8 +3,10 @@ import { authority, commit, guard, id, insist, now, stmt, text, type Actor } fro
 import { notifications } from './reminders'
 import { accountHealth } from './sentiment'
 import type { Account } from './health'
+import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage} from './roles/access'
 
 export const NOTICE_TYPES = ['mention', 'assignment', 'signal', 'approval'] as const
+export const DEPARTURE_HISTORY_JOIN = "JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%' AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id"
 export type NoticeType = typeof NOTICE_TYPES[number]
 export type Preferences = {frequency: 'off' | 'daily' | 'weekly'; modes: Record<NoticeType, 'immediate' | 'digest' | 'none'>; bookCursor: number}
 export const personal = (actor: Actor) => insist(actor.kind === 'person', 'Notifications belong to the signed-in person.', 403)
@@ -27,11 +29,30 @@ export async function inbox(db: D1Database, actor: Actor) {
   FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id
   LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
   LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id
-  LEFT JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%' AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id
+  LEFT ${DEPARTURE_HISTORY_JOIN}
   WHERE n.person_id=? AND (n.source NOT LIKE 'champion-departure:%' OR h.id IS NOT NULL) ORDER BY n.created_at DESC,n.id`, actor.id).all()
  const billingSources=await billingAccountSignals(db)
  const sourceNotices=(await stmt(db,"SELECT n.id,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,c.name AS connectionName,n.connection_id AS connectionId FROM buoy_connection_notices n JOIN buoy_connections c ON c.id=n.connection_id JOIN oa_operators o ON o.id=n.person_id WHERE n.person_id=? AND o.status='active' AND o.role IN ('owner','admin') ORDER BY n.created_at DESC,n.id",actor.id).all()).results
  return {sourceNotices,items: results.map(row=>({...row,sourceConfidence:row.type==='signal'&&!row.departureId?billingSources.get(String(row.accountId))?.reason??null:null,dismissal:typeof row.dismissal==='string'?JSON.parse(row.dismissal):null})), reminders: await notifications(db, actor), preferences: await preferences(db, actor.id), digests: (await stmt(db, 'SELECT id,period,frequency,email FROM buoy_digests WHERE person_id=? ORDER BY created_at DESC', actor.id).all()).results}
+}
+export async function departureEvidence(db:D1Database,actor:Actor,accountId:string,departureId:string){
+ personal(actor)
+ const access=await roleAccess(db,actor),scope=await scopeImage(db)
+ insist(readableIds(scope.value,actor,access).includes(accountId),'Account not found.',404)
+ const account=scope.value.accounts.find(row=>row.id===accountId)!
+ // Free-text evidence can contain commercial information. A recipient with
+ // narrower field access can still read the confirmation and its timestamp.
+ const showEvidence=commercialFor(access,actor,account.ownerId)==='full'
+ const [,,evidence]=await db.batch<{id:string;recordedAt:string;evidence:string|null}>([
+  roleFence(db,actor,access),scopeFence(db,scope),
+  stmt(db,`SELECT h.id,h.recorded_at AS recordedAt,CASE WHEN ? THEN h.source END AS evidence
+   FROM buoy_inbox n ${DEPARTURE_HISTORY_JOIN} WHERE n.person_id=? AND n.account_id=? AND h.id=?`,
+  Number(showEvidence),actor.id,accountId,departureId),
+  stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const result=evidence.results[0]
+ insist(result,'Departure evidence not found.',404)
+ return result
 }
 export function championDepartureNotice(db:D1Database,accountId:string,csmId:string,departureId:string,at:string){
  return [

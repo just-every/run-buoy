@@ -12,7 +12,8 @@ import type {ScopedWorkspaceHome} from '../roles/workspace'
 import {scopedWorkspacePage} from './scoped-workspace'
 import type {ProjectedState} from '../roles'
 import {ApiError,apiCall} from './actions'
-import {section} from './html'
+import {date,escape,pathId,section} from './html'
+import type {departureEvidence} from '../notify'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -83,6 +84,16 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
  if(selected&&['GET','HEAD'].includes(request.method)){
+  const departureId=url.searchParams.get('departure')
+  if(departureId){
+   try{
+    const record=await apiCall<Awaited<ReturnType<typeof departureEvidence>>>(api,request,'/api/buoy/accounts/'+pathId(accountId)+'/champion-departures/'+pathId(departureId))
+    body+=section('Champion departure confirmed','<p>Recorded '+date(record.recordedAt)+'</p>'+(record.evidence?'<p>Evidence: '+escape(record.evidence)+'</p>':''),'champion-departure-'+record.id)
+   }catch(caught){
+    status=caught instanceof ApiError?caught.status:503
+    body+=section('Departure evidence unavailable','<p>This confirmation is unavailable in your current account scope.</p>')
+   }
+  }
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
  const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success:path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':undefined,backToAccounts:path.startsWith('/app/accounts/')})

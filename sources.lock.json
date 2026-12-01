@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "src/buoy/api.ts": {
-      "sha256": "6944e905ec2290541b8526d52fff005854024d1d8335bbb942e11d2f8f13631e",
+      "sha256": "8c6f97441ab6a584360dc373622f13add112ae776d554b459f6af669aee59782",
       "executable": false
     },
     "src/buoy/audit-records.ts": {
@@ -2148,7 +2148,7 @@
       "executable": false
     },
     "src/buoy/notify.ts": {
-      "sha256": "2134f535efeb5badee89273c9dd4b8812decbf74293fc9036f6de8f263517063",
+      "sha256": "c2080e51c70f6e849786ba30f01cbf09ee2af0c3892df51d258fc4d5270f7f6b",
       "executable": false
     },
     "src/buoy/outcomes/index.ts": {
@@ -2400,7 +2400,7 @@
       "executable": false
     },
     "src/buoy/roles/workspace.ts": {
-      "sha256": "37185c0d5e6a4610dba951fb8fa29fa010d095191ab789ebe8965d999ae9ef1d",
+      "sha256": "614f540da15071d77ba247423383c81903576863b8a1feefac78ffd504d1ad53",
       "executable": false
     },
     "src/buoy/scale/archive.mjs": {
@@ -2660,7 +2660,7 @@
       "executable": false
     },
     "src/buoy/ui/notifications.ts": {
-      "sha256": "cef610a7047d3ce1f194f1a621bab4d8d5f417f0f109ef470f8a97fbfae4aa05",
+      "sha256": "6fa414576ad5c15373de5d49be08c5da87619f45ffe9f10ac9e176100423af39",
       "executable": false
     },
     "src/buoy/ui/outcomes.ts": {
@@ -2736,11 +2736,11 @@
       "executable": false
     },
     "src/buoy/ui/scoped-workspace.ts": {
-      "sha256": "5e6383c8514d498fbfa6e3b5076f9e30f982fc2a19de4311b1cab56cfdd0d866",
+      "sha256": "81c79b91bf83ad3d43a27f441f193c40edc1b04243e8208405d6f634534528b7",
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
-      "sha256": "156c00a32944526524f84ab04307948d585cda6cb9b8831254f1b8adb530ca4c",
+      "sha256": "3fc533fc7a8c7a29e7eb7bf956187c5b76b0f4ee3e372bb1f2c4b66b2498543e",
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
@@ -5285,6 +5285,10 @@
     },
     "tests/boundary.mjs": {
       "sha256": "c520f9a3be4d6552e61fe36292ea6c14a82570cd59ea3bd79ac05cec6bb2ec8e",
+      "executable": false
+    },
+    "tests/champion-departure-journey.mjs": {
+      "sha256": "1e473fec16d50e3140a947fce599dfddaec55f5c94159e61e37f56b25fa203a1",
       "executable": false
     },
     "tests/churnzero-api-edge.mjs": {

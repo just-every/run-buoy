@@ -4,18 +4,19 @@ import {HANDLER} from '../tasks'
 import {localTime,taskTiming} from '../settings'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 import {projectState,type ProjectedAccount} from './projection'
+import {DEPARTURE_HISTORY_JOIN} from '../notify'
 
 export interface ScopedWorkspaceHome {
  person:{id:string;displayName:string};people:{id:string;displayName:string}[];
  on:string;readOnly:true;book:Omit<ProjectedAccount,'canEdit'>[];
  tasks:{id:string;accountId:string;accountName:string;dueDate:string;priority:string;type:string;title:string}[];
- alerts:{id:string;accountId:string;accountName:string;createdAt:string;title:string}[];
+ alerts:{id:string;accountId:string;accountName:string;createdAt:string;title:string;departureId?:string}[];
  renewals:{accountId:string;name:string;renewalDate:string;opportunities:{id:string}[]}[];
  meetings:{status:'unavailable';reason:string};interpretation:string
 }
 type Person={id:string;displayName:string;version:number}
 type Task={id:string;accountId:string;dueDate:string;priority:string;type:string;handlerId:string}
-type Alert={id:string;accountId:string;createdAt:string}
+type Alert={id:string;accountId:string;createdAt:string;departureId:string|null}
 type Renewal={id:string;accountId:string;renewalDate:string}
 
 /** The same current-book/day/handler/alert semantics as the native workspace.
@@ -41,12 +42,13 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   guard(db,"(SELECT value FROM buoy_settings WHERE key='tasks') IS ?",timingRow?.value??null),
   db.prepare("SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' ORDER BY display_name,id"),
   stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
-  stmt(db,`SELECT n.id,n.account_id AS accountId,n.created_at AS createdAt FROM buoy_inbox n
+  stmt(db,`SELECT n.id,n.account_id AS accountId,n.created_at AS createdAt,h.id AS departureId FROM buoy_inbox n
+   LEFT ${DEPARTURE_HISTORY_JOIN}
    LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
    LEFT JOIN buoy_adoption_alert_state s ON s.rule_id=r.rule_id AND s.account_id=r.account_id AND s.person_id=r.person_id
    LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id
    WHERE n.person_id=? AND n.type='signal' AND n.read_at IS NULL AND n.account_id IN(SELECT value FROM json_each(?))
-   AND ((r.notice_id IS NOT NULL AND s.active=1) OR (r.notice_id IS NULL AND n.source LIKE 'health:%'
+   AND (h.id IS NOT NULL OR (r.notice_id IS NOT NULL AND s.active=1) OR (r.notice_id IS NULL AND n.source LIKE 'health:%'
     AND json_extract((SELECT fingerprint FROM buoy_alert_state WHERE account_id=n.account_id),'$[1]')='at-risk'
     AND n.id=(SELECT n2.id FROM buoy_inbox n2 WHERE n2.person_id=n.person_id AND n2.account_id=n.account_id AND n2.type='signal' AND n2.source LIKE 'health:%' ORDER BY n2.created_at DESC,n2.id DESC LIMIT 1)))
    AND (d.until IS NULL OR d.until<=?) ORDER BY n.created_at DESC,n.id`,targetId,ids,stamp),
@@ -59,7 +61,10 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
  const opportunities=rows[7].results as unknown as Renewal[]
  return {person:safePerson(person),people,on,readOnly:true,book,
   tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:'Task due today'})),
-  alerts:(rows[6].results as unknown as Alert[]).map(alert=>({...alert,accountName:accountName(alert.accountId),title:'Account alert'})),
+  alerts:(rows[6].results as unknown as Alert[]).map(({departureId,...alert})=>({
+   ...alert,accountName:accountName(alert.accountId),
+   ...(departureId&&targetId===actor.id?{title:'Champion departure confirmed',departureId}:{title:'Account alert'}),
+  })),
   renewals:book.filter(account=>account.renewalDate>=on&&account.renewalDate<=end).map(account=>({accountId:account.id,name:account.name,renewalDate:account.renewalDate,opportunities:opportunities.filter(row=>row.accountId===account.id&&row.renewalDate===account.renewalDate).map(row=>({id:row.id}))})),
   meetings:{status:'unavailable',reason:'Calendar capture is not connected; meeting information is unavailable.'},
   interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
