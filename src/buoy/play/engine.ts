@@ -62,6 +62,14 @@ export async function enroll(db:D1Database,actor:Actor|undefined,bookId:string,i
  await db.batch([...intakeFence,...plan.guards,...plan.statements.slice(0,-1),...(effects?effects(plan.id):[]),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:plan.id,replayed:false}
 }
+export async function planChampionDeparture(db:D1Database,actor:Actor,bookId:string,accountId:string,personId:string,revision:string,clock:Date){
+ const image=await snapshot(db)
+ // Evaluate the account as it will be after confirmation. The original
+ // snapshot still fences the batch that removes the role and starts the run.
+ image.value.stakeholders=image.value.stakeholders.filter(role=>role.accountId!==accountId||role.personId!==personId||role.role!=='champion')
+ image.value.accounts=image.value.accounts.map(account=>account.id===accountId?{...account,revision}:account)
+ return enrollmentPlan(db,actor,bookId,{accountId,operationKey:'champion-departure:'+id()},clock,undefined,image)
+}
 export async function advance(db:D1Database,runId:string,clock=new Date()){
  const at=clock.toISOString()
  for(let tick=0;tick<33;tick++){

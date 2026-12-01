@@ -23,10 +23,22 @@ export async function setPreferences(db: D1Database, actor: Actor, input: Record
 }
 export async function inbox(db: D1Database, actor: Actor) {
  personal(actor)
- const {results} = await stmt(db, `SELECT n.id,n.type,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,CASE WHEN d.rule_id IS NULL THEN NULL ELSE json_object('reason',d.reason,'until',d.until,'createdAt',d.created_at) END AS dismissal FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id WHERE n.person_id=? ORDER BY n.created_at DESC,n.id`, actor.id).all()
+ const {results} = await stmt(db, `SELECT n.id,n.type,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,h.id AS departureId,CASE WHEN d.rule_id IS NULL THEN NULL ELSE json_object('reason',d.reason,'until',d.until,'createdAt',d.created_at) END AS dismissal
+  FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id
+  LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id
+  LEFT JOIN buoy_adoption_dismissals d ON d.rule_id=r.rule_id AND d.account_id=r.account_id AND d.person_id=r.person_id
+  LEFT JOIN buoy_hierarchy_history h ON n.source LIKE 'champion-departure:%' AND h.id=substr(n.source,length('champion-departure:')+1) AND h.account_id=n.account_id
+  WHERE n.person_id=? AND (n.source NOT LIKE 'champion-departure:%' OR h.id IS NOT NULL) ORDER BY n.created_at DESC,n.id`, actor.id).all()
  const billingSources=await billingAccountSignals(db)
  const sourceNotices=(await stmt(db,"SELECT n.id,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,c.name AS connectionName,n.connection_id AS connectionId FROM buoy_connection_notices n JOIN buoy_connections c ON c.id=n.connection_id JOIN oa_operators o ON o.id=n.person_id WHERE n.person_id=? AND o.status='active' AND o.role IN ('owner','admin') ORDER BY n.created_at DESC,n.id",actor.id).all()).results
- return {sourceNotices,items: results.map(row=>({...row,sourceConfidence:row.type==='signal'?billingSources.get(String(row.accountId))?.reason??null:null,dismissal:typeof row.dismissal==='string'?JSON.parse(row.dismissal):null})), reminders: await notifications(db, actor), preferences: await preferences(db, actor.id), digests: (await stmt(db, 'SELECT id,period,frequency,email FROM buoy_digests WHERE person_id=? ORDER BY created_at DESC', actor.id).all()).results}
+ return {sourceNotices,items: results.map(row=>({...row,sourceConfidence:row.type==='signal'&&!row.departureId?billingSources.get(String(row.accountId))?.reason??null:null,dismissal:typeof row.dismissal==='string'?JSON.parse(row.dismissal):null})), reminders: await notifications(db, actor), preferences: await preferences(db, actor.id), digests: (await stmt(db, 'SELECT id,period,frequency,email FROM buoy_digests WHERE person_id=? ORDER BY created_at DESC', actor.id).all()).results}
+}
+export function championDepartureNotice(db:D1Database,accountId:string,csmId:string,departureId:string,at:string){
+ return [
+  guard(db,`EXISTS(SELECT 1 FROM buoy_account_owners a JOIN oa_operators o ON o.id=a.owner_id AND o.status='active' WHERE a.account_id=? AND a.owner_id=?)`,accountId,csmId),
+  stmt(db,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)
+   VALUES(?,?,?,'signal',?,'Champion departure confirmed','Review the account evidence. A follow-up playbook has started.',?)`,id(),csmId,accountId,'champion-departure:'+departureId,at),
+ ]
 }
 export async function markRead(db: D1Database, actor: Actor, noticeId: string) {
  personal(actor)

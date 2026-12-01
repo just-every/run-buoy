@@ -54,6 +54,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
 
   const accountPath = `/api/buoy/accounts/${encodeURIComponent(accountId ?? '')}`;
   const action = fields.action;
+  if(accountId&&action==='champion-departure'){
+    const confirmation=await send<{id:string}>(accountPath+'/champion-departures',{operationKey:fields.operationKey,revision:fields.revision,personId:fields.personId,playbookId:fields.playbookId,evidence:fields.evidence});
+    return {redirect:path+'#champion-departure-'+encodeURIComponent(confirmation.id),message:'Champion departure confirmed.',saved:'champion-departure'};
+  }
   if(path==='/app/reviews') {
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};
     let result:{id:string}|undefined;

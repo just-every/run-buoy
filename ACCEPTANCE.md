@@ -561,9 +561,10 @@ Core · target · **partial**
 
 **Acceptance.**
 1. Configure a usage-drop risk and a 90% utilization upsell signal, generate both, and dismiss one with a reason; each fires once per account, reaches the owner in-app and in Slack, the dismissed one does not re-fire inside its window and the upsell signal can open an expansion opportunity.
+2. Confirm an account champion’s departure with evidence and an enabled playbook. The current CSM gets one in-app alert linked to the evidence, and the selected playbook starts one run on the account. Repeating the confirmation or evaluating again creates no duplicates. An ordinary stakeholder-role edit creates neither departure effect.
 
-**Evidence.** `src/buoy/health.ts`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/ui/adoption-consumers.ts`; `tests/adoption-consumer-journey.mjs`; `tests/adoption-aggregate-journey.mjs`; `tests/adoption-consumer-browser.mjs`; `tests/adoption-aggregate-browser.mjs`; `src/buoy/adoption/dismissals.ts`; `src/buoy/ui/signal-dismissal.ts`; `migrations/core/0045_buoy_signal_dismissals.sql`; `tests/signal-dismissal-journey.mjs`; `tests/flows.test.mjs`; `tests/portable.mjs`
-**Gap.** Signals over all other fields/events and changes, chosen Slack/Teams channels, separate snooze controls and expansion-opportunity creation remain absent. The full usage-drop/utilization upsell acceptance is not met.
+**Evidence.** `src/buoy/health.ts`; `src/buoy/adoption/consumers-alerts.ts`; `src/buoy/ui/adoption-consumers.ts`; `tests/adoption-consumer-journey.mjs`; `tests/adoption-aggregate-journey.mjs`; `tests/adoption-consumer-browser.mjs`; `tests/adoption-aggregate-browser.mjs`; `src/buoy/adoption/dismissals.ts`; `src/buoy/ui/signal-dismissal.ts`; `migrations/core/0045_buoy_signal_dismissals.sql`; `tests/signal-dismissal-journey.mjs`; `tests/flows.test.mjs`; `tests/portable.mjs`; `src/buoy/hierarchy.ts`; `src/buoy/notify.ts`; `src/buoy/play/engine.ts`; `tests/champion-departure-journey.mjs`
+**Gap.** Staff-confirmed champion departures notify the assigned CSM with account evidence and start a selected playbook once. Signals over other fields/events and changes, chosen Slack/Teams channels, separate snooze controls and expansion-opportunity creation remain absent. The full usage-drop/utilization upsell acceptance is not met.
 
 #### SEGMENT-001 — Segments, tiers and lifecycle stages
 

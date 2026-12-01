@@ -2,10 +2,12 @@ import {Hono} from 'hono'
 import type {Bindings} from '../auth.server'
 import {jsonBody} from './access'
 import {accountAudit} from './audit-records'
-import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from './core'
+import {authority,commit,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from './core'
 import {descendantIds} from './fields/model'
 import {revenueState} from './revenue'
 import {state} from './accounts'
+import {championDepartureNotice} from './notify'
+import {planChampionDeparture} from './play/engine'
 
 export const STAKEHOLDER_ROLES=['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user']
 export const HIERARCHY_SQL=`SELECT json_object(
@@ -36,6 +38,62 @@ export async function saveHierarchy(db:D1Database,actor:Actor,accountId:string,i
  const before={link:data.value.links.find(l=>l.accountId===accountId)??{accountId,parentId:null,kind:'account'},staff:data.value.staff.find(s=>s.accountId===accountId)??null,stakeholders:data.value.stakeholders.filter(s=>s.accountId===accountId)},next={link:{accountId,parentId,kind:input.kind},staff:{accountId,...staffValues},stakeholders},source=text(input.source,'Hierarchy source reference',1000),historyId=id(),personIds=[...new Set([...before.stakeholders.map(p=>p.personId),...stakeholders.map(p=>p.personId)])],sources=[...new Set([accountId,...[before.link.parentId,parentId].filter((id):id is string=>!!id)])]
  await db.batch([authority(db,actor,true),guard(db,`(${HIERARCHY_SQL})=?`,data.raw),stmt(db,'INSERT INTO buoy_account_hierarchy(account_id,parent_id,kind) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET parent_id=excluded.parent_id,kind=excluded.kind',accountId,parentId,input.kind),stmt(db,'INSERT INTO buoy_account_staff(account_id,account_executive_id,executive_sponsor_id,support_owner_id) VALUES(?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET account_executive_id=excluded.account_executive_id,executive_sponsor_id=excluded.executive_sponsor_id,support_owner_id=excluded.support_owner_id',accountId,staffValues.accountExecutiveId,staffValues.executiveSponsorId,staffValues.supportOwnerId),stmt(db,'DELETE FROM buoy_stakeholder_roles WHERE account_id=?',accountId),stmt(db,"INSERT INTO buoy_stakeholder_roles(account_id,person_id,role) SELECT ?,json_extract(value,'$.personId'),json_extract(value,'$.role') FROM json_each(?)",accountId,JSON.stringify(stakeholders)),stmt(db,'INSERT INTO buoy_hierarchy_history(id,account_id,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?)',historyId,accountId,JSON.stringify(before),JSON.stringify(next),`person:${actor.id}`,source,now()),stmt(db,'INSERT INTO buoy_hierarchy_history_people(history_id,person_id) SELECT ?,value FROM json_each(?)',historyId,JSON.stringify(personIds)),stmt(db,'INSERT INTO buoy_hierarchy_history_accounts(history_id,account_id) SELECT ?,value FROM json_each(?)',historyId,JSON.stringify(sources)),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),accountId),...accountAudit(db,actor,accountId,'account.hierarchy-saved'),stmt(db,'DELETE FROM buoy_assertions')]);return {id:accountId}
 }
+
+export async function confirmChampionDeparture(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
+ requirePerson(actor)
+ insist(Object.keys(input).every(key=>['operationKey','revision','personId','playbookId','evidence'].includes(key)),'Unsupported departure property.')
+ const operationKey=text(input.operationKey,'Departure operation key',36)
+ insist(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(operationKey),'Choose a valid departure operation key.')
+ const revision=text(input.revision,'Account revision',100),personId=text(input.personId,'Champion',100)
+ const playbookId=text(input.playbookId,'Follow-up playbook',100),evidence=text(input.evidence,'Departure evidence',1000)
+ const priorConfirmation=async()=>{
+  const prior=await stmt(db,`SELECT actor,source,json_extract(new_value,'$.championDeparture') AS departure
+   FROM buoy_hierarchy_history WHERE id=? AND account_id=?`,operationKey,accountId).first<{actor:string;source:string;departure:string|null}>()
+  if(!prior)return
+  const recorded=prior.departure?JSON.parse(prior.departure):null
+  insist(prior.actor==='person:'+actor.id&&prior.source===evidence&&recorded?.personId===personId&&recorded.playbookId===playbookId&&recorded.revision===revision,'This confirmation key already belongs to a different change.',409)
+  return {id:operationKey,runId:recorded.runId as string,replayed:true}
+ }
+ const prior=await priorConfirmation()
+ if(prior)return prior
+
+ const account=await stmt(db,`SELECT a.revision,p.id AS csmId FROM buoy_accounts a
+  LEFT JOIN buoy_account_owners o ON o.account_id=a.id LEFT JOIN oa_operators p ON p.id=o.owner_id AND p.status='active'
+  WHERE a.id=?`,accountId).first<{revision:string;csmId:string|null}>()
+ insist(account,'Account not found.',404)
+ insist(account.revision===revision,'Account changed. Reload before confirming the departure.',409)
+ insist(account.csmId,'Assign an active CSM before confirming the departure.',409)
+ const champion="EXISTS(SELECT 1 FROM buoy_stakeholder_roles WHERE account_id=? AND person_id=? AND role='champion')"
+ insist((await stmt(db,'SELECT '+champion+' AS current',accountId,personId).first<{current:number}>())?.current,'Choose a current champion on this account.',409)
+ const clock=new Date(),nextRevision=id()
+ const plan=await planChampionDeparture(db,actor,playbookId,accountId,personId,nextRevision,clock)
+ const departure={personId,playbookId,revision,runId:plan.id}
+ try{
+  await commit(db,actor,accountId,'account.champion-departure-confirmed',[
+   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
+   guard(db,champion,accountId,personId),...plan.guards,
+   stmt(db,"DELETE FROM buoy_stakeholder_roles WHERE account_id=? AND person_id=? AND role='champion'",accountId,personId),
+   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',nextRevision,accountId),
+   stmt(db,'INSERT INTO buoy_hierarchy_history(id,account_id,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?)',operationKey,accountId,JSON.stringify({personId,role:'champion'}),JSON.stringify({championDeparture:departure}),'person:'+actor.id,evidence,clock.toISOString()),
+   stmt(db,'INSERT INTO buoy_hierarchy_history_people(history_id,person_id) VALUES(?,?)',operationKey,personId),
+   stmt(db,'INSERT INTO buoy_hierarchy_history_accounts(history_id,account_id) VALUES(?,?)',operationKey,accountId),
+   ...championDepartureNotice(db,accountId,account.csmId,operationKey,clock.toISOString()),
+   ...plan.statements.slice(0,-1),
+  ],true)
+ }catch(error){
+  if(error instanceof Error&&/constraint/i.test(error.message)){
+   const replay=await priorConfirmation()
+   if(replay)return replay
+  }
+  throw error
+ }
+ return {id:operationKey,runId:plan.id,replayed:false}
+}
+
 export const hierarchyApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 hierarchyApi.get('/api/buoy/accounts/:id/hierarchy',async c=>c.json(await hierarchyState(c.env.DB,c.get('actor'),c.req.param('id'))))
 hierarchyApi.put('/api/buoy/accounts/:id/hierarchy',async c=>c.json(await saveHierarchy(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+hierarchyApi.post('/api/buoy/accounts/:id/champion-departures',async c=>{
+ const result=await confirmChampionDeparture(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))
+ return c.json(result,result.replayed?200:201)
+})
