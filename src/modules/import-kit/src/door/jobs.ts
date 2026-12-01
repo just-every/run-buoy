@@ -102,9 +102,9 @@ export async function reconcile(request: DoorRequest, input: Record<string,unkno
   await authorized(request);
   return {planId:row.id,fingerprint:row.fingerprint,bundleSha256:snapshot.bundleSha256,...report};
 }
-/** RER's cleanup for a plan created only while checking an executor's report.
- * It can discard private plan custody, never a reviewed or published import. */
+/** Discard private plan custody before approval or creation of a job. */
 export async function cancel(request: DoorRequest, input: Record<string,unknown>) {
+  if (Object.keys(input).some(key=>key!=='planId')) throw new DoorError('invalid_input',400);
   const id = text(input.planId,'plan_id'), db = request.options.database;
   const row = await db.prepare(`SELECT p.job_id,
     EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND j.operation_key='door:'||p.id) AS has_job,

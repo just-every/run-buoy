@@ -39,10 +39,11 @@ function showError(error) {
   items('error-details', Object.entries(error.data?.details || {}).map(([key, value]) => `${label(key)}: ${summarize(value)}`))
   element('error').focus()
 }
-function syncApproval() { element('apply').disabled = busy || !plan || !element('confirmed').checked }
+function syncApproval() { element('apply').disabled = busy || !plan?.fingerprint || !element('confirmed').checked }
 function showPlan(next) {
   plan = next
   remember(next.planId)
+  element('discard').hidden = false
   element('review').hidden = false
   element('result').hidden = true
   element('confirmed').checked = false
@@ -95,10 +96,11 @@ async function history() {
   }
 }
 function showJob(data) {
+  element('discard').hidden = true
   if (data.state === 'cancelled') {
     plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
-    notice('Interrupted import cancelled. Upload a new snapshot to begin again.')
+    notice('Import plan discarded. Choose a file to review.')
     return
   }
   const job = data.job
@@ -123,13 +125,17 @@ function showJob(data) {
   element('undo').textContent = reversing ? 'Continue undo' : 'Undo import'
 }
 async function status() {
-  const data = await door('status', { planId: plan.planId })
+  const data = await door('status', { planId: plan.planId }).catch(error => {
+    if (error.message === 'snapshot_withdrawn') element('discard').hidden = false
+    if (error.message === 'plan_not_found') { plan = undefined; remember(null); element('discard').hidden = true }
+    throw error
+  })
   plan.fingerprint = data.fingerprint
   if (data.job) showJob(data)
   else {
-    plan = undefined; remember(null)
     element('review').hidden = true; element('result').hidden = true
-    notice('This plan has not been approved. Upload the snapshot again and review its plan before applying.')
+    element('discard').hidden = false
+    notice('Upload the same file to review this pending plan, or discard the plan to upload a different file.')
   }
 }
 async function apply() {
@@ -168,15 +174,19 @@ element('upload').addEventListener('submit', event => {
   void run(async () => {
     const file = element('bundle').files[0]
     if (!file) throw new Error('Choose an account import file.')
-    plan = undefined; remember(null)
-    element('review').hidden = true; element('result').hidden = true
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (file.name.toLowerCase().endsWith('.csv')) migrationSource = 'gainsight'
-    else {
+    let nextSource = 'gainsight'
+    if (!file.name.toLowerCase().endsWith('.csv')) {
       const envelope = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-      migrationSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
-      if (migrationSource && !['csv','vitally','velaris','totango','churnzero'].includes(migrationSource)) throw new Error('Unknown migration source.')
+      nextSource = envelope?.format === 'buoy-migration-v1' ? envelope.source : ''
+      if (nextSource && !['csv','vitally','velaris','totango','churnzero'].includes(nextSource)) throw new Error('Unknown migration source.')
     }
+    if (plan && !plan.jobStarted && migrationSource !== nextSource) throw new Error('Discard the pending plan before importing from a different source.')
+    if (!plan || plan.jobStarted) {
+      plan = undefined; remember(null)
+      element('review').hidden = true; element('result').hidden = true
+    }
+    migrationSource = nextSource
     const bundleSha256 = await hash(bytes), totalChunks = Math.ceil(bytes.length / 65536)
     if (!totalChunks) throw new Error('Choose a nonempty account import file.')
     let uploadId
@@ -187,8 +197,25 @@ element('upload').addEventListener('submit', event => {
       uploadId = result.uploadId
       notice(`Uploaded chunk ${index + 1} of ${totalChunks}.`)
     }
-    showPlan(await door('plan', { uploadId, ...(element('catchup').checked ? { catchup: true } : {}) }))
+    try {
+      showPlan(await door('plan', { uploadId, ...(element('catchup').checked ? { catchup: true } : {}) }))
+    } catch (error) {
+      const pendingId = error.data?.details?.planId
+      if (pendingId && ['namespace_has_pending_import', 'plan_staging_interrupted_cancel_and_replan'].includes(error.message)) {
+        if (plan?.planId !== pendingId) {
+          plan = { planId: pendingId }
+          element('review').hidden = true
+        }
+        remember(pendingId)
+        element('discard').hidden = false
+      }
+      throw error
+    }
   })
+})
+element('discard').addEventListener('click', async () => {
+  await run(async () => showJob(await door('cancel', { planId: plan.planId })))
+  if (!plan) element('bundle').focus()
 })
 element('confirmed').addEventListener('change', syncApproval)
 element('approve').addEventListener('submit', event => {

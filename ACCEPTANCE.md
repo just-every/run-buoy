@@ -1033,7 +1033,7 @@ Core · target · **partial**
 **Acceptance.**
 1. Import a Gainsight sample export with 500 companies and their objects; the preview shows counts per object and unmapped fields, apply creates matching records, a sample of 20 accounts reconciles field by field, a custom object arrives with its record count and field types matching the export, scorecard history arrives as health history, a delta re-import of a changed export updates without duplicating, and undo removes the import.
 
-**Evidence.** `src/buoy/migrate/gainsight.ts`; `docs/migrations.md`; `tests/migrate-journey.mjs` — Gainsight Company CSV browser and Worker/D1 journeys
+**Evidence.** `src/buoy/migrate/gainsight.ts`; `docs/migrations.md`; `tests/migrate-journey.mjs` — Gainsight Company CSV browser and Worker/D1 journeys; `tests/portable.mjs` — exact CSV bytes and strict undo after restore
 **Gap.** Owners can upload an original Company CSV, review field mappings, unmapped columns and rejected rows, apply by fingerprint, reconcile names, renewal dates and source IDs, replay without duplicates, and undo. Erasure withdraws rejected rows for the same GSID and refuses later uploads with that GSID. The adapter requires explicit notice terms and a renewal evidence reference. Evidence uses a synthetic export. Live schema validation, the 500-company acceptance, related objects, scorecard history, API intake, full delta acceptance and Salesforce cutover remain open.
 
 #### MIGRATE-002 — ChurnZero migration

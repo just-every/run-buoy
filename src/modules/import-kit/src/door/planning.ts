@@ -81,7 +81,7 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
     await dropCredentialBytes(request,snapshot,upload);
     return preview(snapshot,false,request.options);
   }
-  if (current.pending_id) throw new DoorError('namespace_has_pending_import',409);
+  if (current.pending_id) throw new DoorError('namespace_has_pending_import',409,request.via==='operator'?{planId:current.pending_id}:undefined);
   // An erasure withdrew the live import's snapshot, so nothing can be compared
   // with it. An owner-session plan retires it as the baseline and plans a new
   // one, once no earlier import of this source still holds a record the new one

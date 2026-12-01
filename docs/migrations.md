@@ -47,7 +47,7 @@ In **Imports**, upload a UTF-8 Company export with a `.csv` extension. Include t
 
 The preview lists the mappings present in the file, the unmapped columns, and the rejected company records. A repeated GSID rejects all of its occurrences and lists their CSV record numbers, counting the header as record 1. Unmapped values remain in the original export held by the import door. A credential in any CSV column refuses the upload. Remove credentials from the export before uploading again.
 
-Approve the fingerprint to create the valid accounts. Re-uploading and applying the same bytes reuses the import. For a later export, select **Update an earlier import from the same source**. The preview still lists every unmapped column when there are no changes. Open the Gainsight entry in **Import history** to reconcile the accounts or undo the import. Strict undo protects later edits and dependent work. The CSV limit is 2 MB and 2,000 data rows. The installation supports up to 500 accounts.
+Choose **Discard unapproved plan** to correct the file and start a new review. Approve the fingerprint to create the valid accounts. Re-uploading and applying the same bytes reuses the import. For a later export, select **Update an earlier import from the same source**. The preview still lists every unmapped column when there are no changes. Open the Gainsight entry in **Import history** to reconcile the accounts or undo the import. Strict undo protects later edits and dependent work. The CSV limit is 2 MB and 2,000 data rows. The installation supports up to 500 accounts.
 
 The browser and Worker/D1 journey uses a synthetic Company export. MIGRATE-001 remains partial pending verification with a live Gainsight export and support for the remaining object types and workflows.
 

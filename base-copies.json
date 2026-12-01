@@ -4796,7 +4796,10 @@
         "src/modules/import-kit/src/d1/erasure-claims.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
         "src/modules/import-kit/src/door/admission.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
         "src/modules/import-kit/src/door/planning.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
-        "src/modules/import-kit/src/door/types.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+        "src/modules/import-kit/src/door/types.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/README.md": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/jobs.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/protocol.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
       },
       "acknowledged": {
         "src/modules/import-kit/src/d1/erasure-claims.ts": {
@@ -4808,11 +4811,23 @@
           "mode": "100644"
         },
         "src/modules/import-kit/src/door/planning.ts": {
-          "sha256": "4c8ee136086420dee44ba179d76261b3899286da73961a27939e8ca343accf51",
+          "sha256": "ea78e272f9d40e837b72c037d68d994375d1cf99f31ba4fb56898fb2e94f04f2",
           "mode": "100644"
         },
         "src/modules/import-kit/src/door/types.ts": {
           "sha256": "e8ce5b2ba1880be5d7d5e0bba8969e50181d4593540b2a88722a9ac80851c703",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/README.md": {
+          "sha256": "88cc7d8bfee00d57dedc86ae9fef9baa76f708cbb872ae9d3ea2094424a1b6c5",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/jobs.ts": {
+          "sha256": "a1d761516cdad6ed044be5fa67dc7ebfdf0118f141514f95d40324446cfc1012",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/protocol.ts": {
+          "sha256": "7b950e0b5c3be4791785b08f1c8db0c612505f7ac0798ebcea505ea6d4c0cea6",
           "mode": "100644"
         }
       }

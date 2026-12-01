@@ -44,14 +44,6 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
    await page.goto(app.origin+'/app/imports',{waitUntil:'networkidle'})
    await page.waitForFunction(()=>!document.getElementById('import-settings-fields').disabled)
 
-   const incomplete = await door.planUpload(await uploadGainsight(door,'GSID,Name,Status\r\n000G-NEW,Harbor,Active\r\n'))
-   assert.deepEqual(incomplete.sourceReview,{
-    fieldMappings:{GSID:'Source company ID',Name:'Account name'},unmappedColumns:['Status'],
-   })
-   assert.equal(incomplete.counts.mapped,0)
-   assert.match(incomplete.rejected[0].reason,/Missing required CSV columns: Renewal Date, Notice Days, Renewal Evidence/)
-   assert.equal((await door.json('undo',{planId:incomplete.planId})).state,'cancelled')
-
    const malformed = await uploadGainsight(door,'GSID,Name\r\n000G-NEW,"unfinished')
    const malformedPlan = await door.send('plan',{uploadId:malformed})
    assert.equal(malformedPlan.status,422)
@@ -65,8 +57,8 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
     'Invalid date,000G-BAD,Order 303,2027-02-29,30,Standard,CS West\r\n'+
     'First duplicate,000G-DUP,Order 404,2027-03-01,30,Standard,CS West\r\n'+
     'Second duplicate,000G-DUP,Order 505,2027-03-01,30,Standard,CS West\r\n')
-   const upload = async (catchup = false) => {
-    await page.getByLabel('Account import file',{exact:true}).setInputFiles({name:'gainsight-companies.csv',mimeType:'text/csv',buffer:bytes})
+   const upload = async (catchup = false, csv = bytes) => {
+    await page.getByLabel('Account import file',{exact:true}).setInputFiles({name:'gainsight-companies.csv',mimeType:'text/csv',buffer:csv})
     await page.getByLabel('Update an earlier import from the same source').setChecked(catchup)
     const response = page.waitForResponse(r=>r.url().endsWith('/api/operator/import/plan'))
     await page.getByRole('button',{name:'Upload and review',exact:true}).click()
@@ -75,6 +67,19 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
     await page.locator('#import-review').waitFor({state:'visible'})
     return reviewed.json()
    }
+   const incomplete = await upload(false,Buffer.from('GSID,Name,Status\r\n000G-NEW,Harbor,Active\r\n'))
+   assert.deepEqual(incomplete.sourceReview,{
+    fieldMappings:{GSID:'Source company ID',Name:'Account name'},unmappedColumns:['Status'],
+   })
+   assert.equal(incomplete.counts.mapped,0)
+   assert.match(incomplete.rejected[0].reason,/Missing required CSV columns: Renewal Date, Notice Days, Renewal Evidence/)
+   await page.reload({waitUntil:'networkidle'})
+   const discard = page.getByRole('button',{name:'Discard unapproved plan',exact:true})
+   await discard.click()
+   await page.getByText('Import plan discarded. Choose a file to review.',{exact:true}).waitFor()
+   assert.equal((await door.send('status',{planId:incomplete.planId})).status,404)
+   assert.deepEqual(await state(app),before)
+
    const plan = await upload()
    assert.equal(plan.bundleSha256,createHash('sha256').update(bytes).digest('hex'),'Review binds the original CSV bytes')
    assert.equal(plan.counts.mapped,2)
