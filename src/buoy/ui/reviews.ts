@@ -1,8 +1,23 @@
 import type {reviewState} from '../reviews'
+import {supportEvidenceCommentary,usageEvidenceCommentary,type ReviewEvidence} from '../reviews/evidence'
 import {button,date,disclosure,escape,field,form,hidden,section,textarea} from './html'
 import type {Fields,State} from './types'
 export type ReviewsPage=Awaited<ReturnType<typeof reviewState>>
 const path='/app/reviews'
+
+export type ReviewEvidencePage=ReviewEvidence&{accountName:string}
+export function reviewEvidencePage({accountName,start,end,usage,support}:ReviewEvidencePage){
+ const table=(headers:string[],rows:string)=>'<div data-scroll-x><table><thead><tr>'+headers.map(h=>'<th scope="col">'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+ const usageRows=usage.days.map(row=>'<tr><th scope="row">'+escape(row.day)+'</th><td>'+row.events+'</td><td>'+row.people+'</td></tr>').join('')
+ const sources=usage.sources.map(row=>'<li>'+escape(row.name)+' · '+escape(row.reference)+' · '+row.events+' events</li>').join('')
+ const supportRows=support.map(row=>'<tr id="review-support-evidence-'+escape(row.observedAt)+'"><th scope="row">'+escape(row.observedAt)+'</th><td>'+escape(row.openTickets)+'</td><td>'+escape(row.urgentTickets)+'</td><td>'+escape(row.reference)+'</td></tr>').join('')
+ return section('Review sources for '+accountName,'<p>'+escape(start)+' through '+escape(end)+' UTC. This page shows currently retained evidence for these dates.</p><p><a href="'+path+'">Return to business reviews</a></p>')
+  +section('Attributed product usage','<p>'+escape(usageEvidenceCommentary)+'</p><p>'+usage.totals.events+' observed events · '+usage.totals.people+' distinct active users</p>'
+   +(usageRows?table(['Date (UTC)','Observed events','Observed active users'],usageRows)+'<h3>Usage sources</h3><ul>'+sources+'</ul>':'<p>No attributed activity recorded in this window.</p>'),'review-usage-evidence')
+  +section('Dated support observations','<p>'+escape(supportEvidenceCommentary)+'</p>'
+   +(supportRows?table(['Date (UTC)','Open tickets','Urgent tickets','Reference'],supportRows):'<p>No support snapshots recorded in this window.</p>'),'review-support-evidence')
+}
+
 export function reviewsPage(data:ReviewsPage,state:State,fields?:Fields){
  const current=data.selected,on=new Date().toISOString().slice(0,10)
  let body=section('Business reviews','<p>'+escape(data.interpretation)+'</p><p>Google Slides export is unavailable until an authorized Google connection is configured. Downloadable PowerPoint and PDF exports remain local to this installation.</p>','review-introduction')

@@ -1,7 +1,7 @@
 import {planAccess} from '../plans/access'
 import {commercialFor,readableIds,scopeImage,scopeFence} from '../roles/access'
 import {plansState} from '../plans'
-import {adoptionState} from '../adoption'
+import {evidenceSlides,readReviewEvidence,reviewWindow} from './evidence'
 import {exportPdf,exportPowerPoint} from './export'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
@@ -15,7 +15,7 @@ export interface ReviewFact {label:string;value:string;href:string;source:string
 export interface ReviewSlide {title:string;commentary:string;facts:ReviewFact[]}
 export interface ReviewDocument {name:string;kind:'QBR'|'EBR';accountName:string;start:string;end:string;capturedAt:string;slides:ReviewSlide[];interpretation:string}
 export interface Review {id:string;accountId:string;revision:string;reviewedRevision:string|null;reviewedBy:string|null;reviewedAt:string|null;document:ReviewDocument;createdAt:string}
-const interpretation='Recorded account evidence, not a guaranteed prediction or proof of causation. Dated outcomes and surveys use the inclusive UTC review window. Account, adoption and renewal figures are a frozen current capture, not reconstructed historical values. Missing, stale and unavailable sources remain named; support snapshots are not a complete connected-ticket history. Figures and their source links remain attached when slide titles or commentary are edited. No customer delivery occurs. Exports require a person to review the current deck revision.'
+const interpretation='Outcomes, attributed activity, support snapshots and surveys use the inclusive UTC review window. Account health, success plans and renewal figures reflect the capture date. Activity and support figures describe retained observations with unknown source completeness. Figures and source links stay attached to slide edits. Exports are local and require a person to review the current deck revision.'
 const keys=(input:Record<string,unknown>,allowed:string[])=>insist(Object.keys(input).every(k=>allowed.includes(k)),'Unsupported business-review property.')
 async function access(db:D1Database,actor:Actor){requirePerson(actor);return roleAccess(db,actor)}
 export async function reviewState(db:D1Database,actor:Actor,key?:string){
@@ -25,25 +25,24 @@ export async function reviewState(db:D1Database,actor:Actor,key?:string){
  await db.batch([roleFence(db,actor,role),scopeFence(db,image),stmt(db,'DELETE FROM buoy_assertions')]);return {reviews:permitted,selected:selected??null,meetings,interpretation}
 }
 export async function generateReview(db:D1Database,actor:Actor,input:Record<string,unknown>){
- const role=await access(db,actor);keys(input,['accountId','name','kind','start','end']);const accountId=text(input.accountId,'Account',100),a=await account(db,accountId),end=date(input.end??now().slice(0,10),'Review end'),start=date(input.start??new Date(Date.parse(end)-89*86400000).toISOString().slice(0,10),'Review start')
- insist(end<=now().slice(0,10)&&start<=end&&(Date.parse(end)-Date.parse(start))/86400000<=365,'Choose an inclusive review window of at most 366 days ending today or earlier.');insist(input.kind==='QBR'||input.kind==='EBR','Choose QBR or EBR.')
+ const role=await access(db,actor);keys(input,['accountId','name','kind','start','end']);const accountId=text(input.accountId,'Account',100),a=await account(db,accountId)
+ const window=reviewWindow(input.start,input.end),{start,end}=window
+ insist(input.kind==='QBR'||input.kind==='EBR','Choose QBR or EBR.')
  const src=await snapshot(db),current=evaluated(src.value,now().slice(0,10)).find(r=>r.account.id===accountId);insist(current,'Account unavailable.',404)
  const path='/app/accounts/'+encodeURIComponent(accountId),fact=(label:string,value:unknown,href:string,source:string):ReviewFact=>({label,value:value===null||value===undefined?'Unavailable':typeof value==='object'?JSON.stringify(value):String(value),href,source})
- const [decisions,surveys,renewals,adoption,plans]=await Promise.all([
+ const [decisions,surveys,renewals,evidence,plans]=await Promise.all([
   stmt(db,'SELECT COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.recorded_at AS recordedAt FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id WHERE d.account_id=? AND substr(d.recorded_at,1,10)>=? AND substr(d.recorded_at,1,10)<=? ORDER BY d.recorded_at,d.id',accountId,start,end).all<{outcome:string;reason:string;evidence:string;recordedAt:string}>(),
   stmt(db,'SELECT id,kind,value,reference,observed_at AS observedAt FROM buoy_survey_responses WHERE account_id=? AND substr(observed_at,1,10)>=? AND substr(observed_at,1,10)<=? ORDER BY observed_at,id',accountId,start,end).all<{id:string;kind:string;value:number;reference:string;observedAt:string}>(),
   stmt(db,'SELECT id,document FROM buoy_renewals WHERE account_id=? ORDER BY id',accountId).all<{id:string;document:string}>(),
-  adoptionState(db,actor,new URLSearchParams({accountId})),
+  readReviewEvidence(db,accountId,window,roleFence(db,actor,role)),
   plansState(db,actor,accountId),
  ])
  const values=current.values,sourceReference=String(values['revenue.reference']??'No confirmed recurring source')
- const adoptionLabels:Record<string,string>={dau:'Daily active users',wau:'Weekly active users',mau:'Monthly active users',eventCount:'Observed events (current month)',depth:'Observed depth',breadth:'Observed breadth',utilization:'Observed license utilization',features:'Configured feature reach',modules:'Configured module reach'}
  const slides:ReviewSlide[]=[
   {title:a.name+' '+input.kind,commentary:'Review the captured evidence and add your customer context before exporting.',facts:[fact('Review window',start+' through '+end,path,'Inclusive UTC dates'),fact('Captured health band',current.assessment.status,path+'#health',current.assessment.reasons.join(' | ')||'Current health inputs'),fact('Health gaps',current.assessment.evidence.filter(e=>e.missing||e.stale).map(e=>e.kind+': '+(e.missing?'missing':'stale')).join(' | ')||'No current source gap',path+'#health','Current source availability'),fact('Contract currency',values['revenue.currency'],path+'#revenue',sourceReference),fact('Contracted ARR (native minor units)',values['revenue.arrMinor'],path+'#revenue',sourceReference),fact('Contracted MRR (native minor units)',values['revenue.mrrMinor'],path+'#revenue',sourceReference),fact('USD ARR (cents)',values['revenue.usdArrMinor'],path+'#revenue',sourceReference)]},
   {title:'Outcomes in the review window',commentary:'Only separately approved outcomes are recorded here.',facts:decisions.results.length?decisions.results.map(d=>fact(d.outcome,d.reason,path+'#decisions',d.evidence+' · '+d.recordedAt)):[fact('Approved outcomes',0,path+'#decisions','No outcome recorded in this window; absence does not prove customer success')]},
   {title:'Success plans and goal evidence',commentary:'Current internal draft capture; unconfirmed statements are not customer success. Milestones retain their own UTC outcome windows.',facts:plans.plans.length?plans.plans.flatMap(p=>[...p.objectives.map(o=>fact(p.name+' · '+o.title,o.status+(o.kind==='metric'?' · current '+(o.value??'Unavailable')+' · target '+o.direction+' '+o.target:''),path+'#success-plan-'+p.id,'Plan revision '+p.revision)),...p.milestoneEvidence.map(m=>fact(m.title,m.status,'/app/outcomes','Outcome '+m.outcomeId+' · '+m.startedAt+' through '+m.deadline)),...p.linkedTasks.map(t=>fact(t.title,t.completedAt?'Completed':'Open',path+'#tasks','Linked task '+t.id))]):[fact('Success plan','Unavailable',path+'#success-plans','No internal plan recorded')]},
-  {title:'Product adoption',commentary:'Current reviewed mappings and observation windows apply. Missing completeness is not zero adoption.',facts:Object.entries(adoption.summary.metrics.current).map(([k,v])=>fact(adoptionLabels[k]??k,Array.isArray(v)?v.length?v.map(m=>m.name+': '+(m.fraction??'Unavailable')).join('; '):'No configured measurements':v,'/app/adoption?accountId='+encodeURIComponent(accountId),'Current observed adoption report · month '+adoption.windows.current.month.start+' through '+adoption.windows.current.month.end))},
-  {title:'Support evidence',commentary:'A current manual support snapshot is not a complete support history for the review window.',facts:[fact('Open tickets',a.support?.openTickets,path+'#health',a.support?.reference??'Support source missing'),fact('Urgent tickets',a.support?.urgentTickets,path+'#health',a.support?.reference??'Support source missing'),fact('Support observed',a.support?.observedAt,path+'#health','Current manual support snapshot')]},
+  ...evidenceSlides(accountId,evidence),
   {title:'Received customer surveys',commentary:'Actual received survey observations in this window; no provider delivery is inferred.',facts:surveys.results.length?surveys.results.map(s=>fact(s.kind,s.value,path+'#surveys',s.reference+' · '+s.observedAt)):[fact('Received responses',0,path+'#surveys','No received response in the selected window')]},
   {title:'Renewals and next steps',commentary:'Expected ARR is not a billing change. Agree follow-up work with the customer.',facts:renewals.results.length?renewals.results.flatMap(row=>{const r=JSON.parse(row.document);return [fact(r.name+' expected ARR',r.expectedArrMinor,'/app/renewals?renewal='+encodeURIComponent(row.id),r.currency+' native minor units · '+r.sourceReference),fact('Stage / forecast / outcome',r.stage+' / '+r.forecast+' / '+(r.outcome??'Open'),'/app/renewals?renewal='+encodeURIComponent(row.id),r.sourceReference)]}):[fact('Renewal opportunity','Unavailable','/app/renewals','No generated current renewal source')]},
  ]
@@ -75,6 +74,11 @@ export async function logReviewMeeting(db:D1Database,actor:Actor,key:string,inpu
 }
 export const reviewsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 reviewsApi.get('/api/buoy/reviews',async c=>c.json(await reviewState(c.env.DB,c.get('actor'),c.req.query('id'))))
+reviewsApi.get('/api/buoy/reviews/evidence',async c=>{
+ const db=c.env.DB,actor=c.get('actor'),role=await access(db,actor),accountId=text(c.req.query('accountId'),'Account',100)
+ const window=reviewWindow(c.req.query('start'),c.req.query('end')),a=await account(db,accountId)
+ return c.json({accountName:a.name,...await readReviewEvidence(db,accountId,window,roleFence(db,actor,role))})
+})
 reviewsApi.post('/api/buoy/reviews',async c=>c.json(await generateReview(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
 reviewsApi.put('/api/buoy/reviews/:id',async c=>c.json(await editReview(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 reviewsApi.post('/api/buoy/reviews/:id/review',async c=>c.json(await approveReview(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))

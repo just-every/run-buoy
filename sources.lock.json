@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "fc63cbafe9c57c4d0f417f411d7ea6e9494f39dbcb9e5e32e2ddf8b5249dc004",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "9577d45946a2a22a3ed45be934e2c7aed202f1d685a1120ed1d45e5819f87fc3",
       "executable": false
     },
     "DEMO.md": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/reviews.md": {
-      "sha256": "826f0fb48fc6798c683fee8004c94c771bfc1ad1145f87bee0eff16edb82b1f7",
+      "sha256": "0f670488dd722cae60c84af610252205de58f879ed7d4b9f99e0b26c49083ed0",
       "executable": false
     },
     "docs/roles.md": {
@@ -2339,8 +2339,12 @@
       "sha256": "ce832c6d3dd31b1ebd5e0447c0104feadbdf4613e18e2d5e04551550cd09dfe6",
       "executable": false
     },
+    "src/buoy/reviews/evidence.ts": {
+      "sha256": "9be5949545521de9f77b0e61ba757ff1df17631d8c7f70e07003f9047bee4170",
+      "executable": false
+    },
     "src/buoy/reviews/export.ts": {
-      "sha256": "ffe7cff5cfe0dc6e159763d114bd52388b351882806261d180b93b231fac4f90",
+      "sha256": "91f1532790b167c18c52fd5694ef42837adc8267121bd2bfb075250ea5548e28",
       "executable": false
     },
     "src/buoy/reviews/fonts/DejaVuSans.ttf": {
@@ -2356,7 +2360,7 @@
       "executable": false
     },
     "src/buoy/reviews/index.ts": {
-      "sha256": "5cdf8e2e9737ed3a5a53296b9058416004001573524d9996d0a0a1e6a9ade4eb",
+      "sha256": "05ce0f693bb9d7c886b576aa416cda2bae8642c7e80c6b11e969d5b9877f16e1",
       "executable": false
     },
     "src/buoy/roles/access.ts": {
@@ -2648,7 +2652,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "68957db4db08705e4c1ee2080406b6e71f15a9af5414ae623596fd6132a2382c",
+      "sha256": "583b900dffb12333aa3c88bf3126def3aa40e42e802781da9dd770d7aa705d88",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2704,7 +2708,7 @@
       "executable": false
     },
     "src/buoy/ui/reviews.ts": {
-      "sha256": "8c81b15c28c5fb8557527d58bf758d27a0333c66856d6cc88c1158aba6b73c6e",
+      "sha256": "de8cefd71c5339197c4505d9ec7475070fb22606f04fd0f636fe012e42509c31",
       "executable": false
     },
     "src/buoy/ui/role-actions.ts": {
@@ -5572,7 +5576,7 @@
       "executable": false
     },
     "tests/review-journey.mjs": {
-      "sha256": "d664d790712c03f256e2546b5f9411deedaf7d0ae0d90765c07caa8c6b7f81cd",
+      "sha256": "bd64697edf6340ed52197907e4e401a486f7e8690765a2d977a01d7131b3c2a4",
       "executable": false
     },
     "tests/roles-account-edit.mjs": {

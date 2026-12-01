@@ -5,11 +5,15 @@ template, and inclusive UTC review dates (90 days by default). Buoy captures sev
 editable slides covering account/revenue evidence, approved outcomes, observed
 adoption, support snapshots, received surveys, renewals and success-plan evidence. The plan slide captures
 objectives, milestone states and linked work. Each figure retains
-a source link and its reference. Outcomes and surveys use the review dates;
-other figures are explicitly a current capture, not historical reconstruction.
-Adoption uses the same current observation windows as the adoption report.
-Missing or stale sources remain labeled. A manual support snapshot never claims
-a complete connected support history.
+a source link and its reference. Outcomes, adoption, support and surveys use
+the review dates. Account health, plans and renewals reflect the capture date.
+The adoption slide counts retained track and event observations and distinct
+active people using current reviewed account and person mappings. The support
+slide shows open and urgent tickets from the latest retained snapshot on each
+observed date. Both slides list UTC dates with no qualifying observations as
+gaps. Their links open the same account and date window with the retained
+usage counts by day and source and the dated support references. The deck
+keeps its captured figures when the linked sources later change.
 
 Edit slide titles and commentary while retaining the original figures and source
 links. Explicitly review the current deck revision before downloading a PowerPoint
@@ -35,8 +39,8 @@ deck and keeps an affected erasure request held until explicit release. Previous
 
 REVIEW-001 remains partial. Direct Google Slides export needs an authorized Google
 connection and is unavailable; a PowerPoint download is not labeled Google Slides
-export. Connected-source completeness, full historical adoption and support review
-windows remain unfinished. RL-106 permits the current owner and administrator
+export. Connected-source completeness and historical identity mappings remain
+unproved. RL-106 permits the current owner and administrator
 local preparation, review and export door while delegated CSM account, field and
 export rights remain unfinished under ROLE-001. Customer disclosure, provider
 upload and broader linked-person custody retain their separate authority and

@@ -12,7 +12,7 @@ export async function exportPowerPoint(doc:ReviewDocument,origin:string){
   slide.addText(source.commentary,{x:.5,y:1,w:12.3,h:1,fontSize:14,breakLine:false,fit:'shrink'})
   facts.forEach((fact,i)=>{slide.addText(fact.label+': '+fact.value,{x:.5,y:2+i*1.05,w:12.3,h:.5,fontSize:14,bold:true,fit:'shrink'});slide.addText('Source: '+fact.source,{x:.5,y:2.5+i*1.05,w:12.3,h:.45,fontSize:11,hyperlink:{url:new URL(fact.href,origin).href},fit:'shrink'})})
   slide.addText('Captured '+doc.capturedAt+' | UTC review window '+doc.start+' through '+doc.end+' | Current retained facts; no customer send.',{x:.5,y:6.85,w:12.3,h:.35,fontSize:9})
-  slide.addNotes(doc.interpretation+'\n'+source.facts.map(f=>f.label+': '+f.value+'\n'+f.source+'\n'+new URL(f.href,origin).href).join('\n'))
+  slide.addNotes(doc.interpretation+'\n'+facts.map(f=>f.label+': '+f.value+'\n'+f.source+'\n'+new URL(f.href,origin).href).join('\n'))
  }
  return await deck.write({outputType:'uint8array',compression:true}) as Uint8Array
 }
