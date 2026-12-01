@@ -40,6 +40,7 @@ export const JOURNEY_STATE = `SELECT c.id,c.source_id AS sourceId,c.segment_id A
  FROM buoy_inapp_journeys j JOIN buoy_inapp_campaigns c ON c.id=j.campaign_id`
 
 export async function toggleJourney(db: D1Database, actor: Actor, journeyId: string, input: Record<string, unknown>) {
+ requirePerson(actor)
  only(input, ['enabled'])
  insist(typeof input.enabled === 'boolean', 'Choose whether the journey is enabled.')
  await adminWrite(db, actor, [

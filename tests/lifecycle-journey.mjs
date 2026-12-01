@@ -56,6 +56,11 @@ export async function lifecycleJourney() {
    guideTitle:'Build your next report',guideBody:'Try the next reporting feature.',steps:['Open reports','Create a report'],taskTitle:'Help the customer adopt reporting'}
   assert.equal((await app.request('/api/buoy/inapp/journeys',{method:'POST',body:config})).status,401)
   const {id} = await api('/inapp/journeys','POST',config)
+  await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:'journey-staff@example.test',displayName:'Journey staff',role:'member'}})
+  const member = await app.signIn('journey-staff@example.test')
+  assert.equal((await app.request('/api/buoy/inapp/journeys',{cookie:member,method:'POST',body:config})).status,403)
+  assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member,method:'PUT',body:{}})).status,403)
+  assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member})).status,403)
   const report = () => api('/inapp/journeys/'+id)
   assert.equal((await report()).counts.waiting,3)
   assert.deepEqual(await delivered('adopter'),[])
