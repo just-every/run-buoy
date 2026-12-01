@@ -5,6 +5,7 @@ import {date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from
 import {auditRecord} from './audit-records'
 import {erasedIdentity,privacyFingerprint,replayKey} from './privacy/replay'
 import {discover} from './privacy/discovery'
+import {staffAttachmentPath} from './portal/attachments'
 
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
 // One transactionally fenced export image, using fixed table/filter names and
@@ -40,7 +41,7 @@ const stores=[
 async function image(db:D1Database,personId:string){
  const columns=await db.batch(stores.map(([,table])=>db.prepare(`PRAGMA table_info(${table})`)))
  const parts=stores.map(([key,table,filter],i)=>{
-  // File contents are immutable and available through authorized plan downloads.
+  // Keep binary files out of the JSON snapshot. Export provides a bounded download for each file.
   const names=columns[i].results.map(c=>String((c as {name:string}).name)).filter(n=>key!=='portalAttachments'||n!=='content')
   return `'${key}',json((SELECT json_group_array(json(row)) FROM(SELECT json_object(${names.map(n=>`'${n}',t."${n}"`).join(',')}) AS row FROM ${table} t WHERE ${filter} ORDER BY ${names.map(n=>`t."${n}"`).join(',')})))`
  })
@@ -133,7 +134,8 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
   retained:held?Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject'].includes(k)).map(([k,v])=>[k,v.length])):{},
   redacted:held?0:selected.length,unreviewedMatches:discovery?discovery.matches.length-selected.length:0,
   outcome:action==='exported'?'exported':held?'held':'erased',
-  scope:'Current linked Buoy customer records; selected exact usage and native work-note matches only. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'}
+  scope:'Current linked Buoy customer records; selected exact usage and native work-note matches only. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'+
+   (action==='exported'&&current.data.portalAttachments.length?' The JSON contains file metadata. Download each original file separately using its downloadPath while signed in to this installation.':'')}
  const statements=[owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),replay.guard()]
  statements.push(reviewed.guard())
  if(discovery)statements.push(...discovery.statements(selected as string[]))
@@ -146,7 +148,9 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
   stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),
   auditRecord(db,actor,action==='erased'&&held?'customer.erasure-held':'customer.'+action,receipt.subject),stmt(db,'DELETE FROM buoy_assertions'))
  await db.batch(statements)
- return action==='exported'?{receipt,format:'buoy-customer-export/v1',records:{...current.data,freeTextMatches:reviewed.matches}}: {receipt}
+ if(action!=='exported')return {receipt}
+ const portalAttachments=current.data.portalAttachments.map(row=>({...row,downloadPath:staffAttachmentPath(String(row.account_id),String(row.plan_id),String(row.id))}))
+ return {receipt,format:'buoy-customer-export/v1',records:{...current.data,portalAttachments,freeTextMatches:reviewed.matches}}
 }
 export const privacyApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 privacyApi.get('/api/buoy/privacy/receipts',async c=>{const actor=c.get('actor');requirePerson(actor,true);const result=await c.env.DB.batch([owner(c.env.DB,actor),stmt(c.env.DB,'SELECT document FROM buoy_privacy_receipts ORDER BY recorded_at DESC,id'),stmt(c.env.DB,'DELETE FROM buoy_assertions')]);return c.json({receipts:result[1].results.map(r=>JSON.parse(String((r as {document:string}).document)))})})

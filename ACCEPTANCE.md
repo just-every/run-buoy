@@ -668,9 +668,10 @@ Core · target · **partial**
 **Acceptance.**
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 2. Attach a file to a shared success plan and download it from the account’s plan panel as authorized staff. The download preserves the bytes. Another customer and the recipient after grant revocation cannot download it through the portal.
+3. Restore an installation archive with a plan attachment. Authorized staff can download the same bytes from the restored plan, and the earlier portal grant confers no access.
 
 **Evidence.** `tests/portal-journey.mjs` (portalJourney, portalWithdrawalJourney and portalAttachmentJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/portable.mjs`
-**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. Customers can upload files up to 256 KiB on a live grant. Authorized staff download original bytes from the account plan panel. Company SSO, onboarding-project tasks and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
+**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. Customers with a live grant can upload up to 256 KiB per file, ten files per plan and fifty per account. Authorized staff download original bytes from the account plan panel, including after installation restore. Customer privacy JSON lists attachment metadata and signed-in download paths for the original files. Company SSO, onboarding-project tasks and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
 
 #### REVIEW-001 — Business review preparation and decks
 

@@ -27,6 +27,7 @@ export async function portalBrowser(browser,evidence){
    {assert.match(await page.locator('main').innerText(),/Achieved from data/);assert.match(await page.locator('main').innerText(),/Awaiting your confirmation/);assert.equal(await page.locator('nav').innerText(),'Your plans')}
    await capture(page,'plan')
    const bytes=Buffer.from([0,255,13,10,128,65]),file='Customer readiness.bin'
+   await page.setViewportSize({width:390,height:1000})
    await page.getByLabel('File (up to 256 KiB)').setInputFiles({name:file,mimeType:'application/octet-stream',buffer:bytes})
    await submit(page,page.getByRole('button',{name:'Attach file'}))
    await page.locator('#plan-attachments').getByRole('link',{name:file,exact:true}).waitFor()

@@ -1,4 +1,5 @@
 import type {plansState} from '../plans'
+import {staffAttachmentPath} from '../portal/attachments'
 import type {State,Fields} from './types'
 import {escape,hidden,field,textarea,button,form,disclosure,personSelect,section,valueOf} from './html'
 const rounded=(value:number)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(value)
@@ -9,8 +10,7 @@ export function plansPanel(data:PlansPage,state:State,accountId:string,contacts:
  const owners=data.editor?.owners??state.people,customerChoices=data.editor?.contacts??contacts.filter(p=>p.kind==='contact'&&p.accountIds.includes(accountId))
  const attachments=(planId:string)=>{
   const files=data.attachments.filter(a=>a.planId===planId)
-  const endpoint='/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans/'+encodeURIComponent(planId)+'/attachments/'
-  return files.length?'<h4>Customer attachments</h4><ul>'+files.map(a=>`<li><a href="${escape(endpoint+encodeURIComponent(a.id))}" download>${escape(a.filename)}</a></li>`).join('')+'</ul>':''
+  return files.length?'<h4>Customer attachments</h4><ul>'+files.map(a=>`<li><a href="${escape(staffAttachmentPath(accountId,planId,a.id))}" download>${escape(a.filename)}</a></li>`).join('')+'</ul>':''
  }
  const editor=(plan?:PlansPage['plans'][number])=>{
   if(!data.canEdit)return ''

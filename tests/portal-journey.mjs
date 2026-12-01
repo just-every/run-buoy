@@ -82,7 +82,7 @@ export async function portalAttachmentJourney(){
    const form=new FormData()
    form.set('revision',options.revision??revision)
    form.set('file',new File([content],filename,{type:'text/html'}))
-   return app.dispatch(new Request(app.origin+portal,{method:'POST',headers:{cookie,origin:options.origin??app.origin},body:form}))
+   return app.dispatch(new Request(app.origin+(options.path??portal),{method:'POST',headers:{cookie,origin:options.origin??app.origin},body:form}))
   }
   assert.equal((await upload('Other customer',outsider.cookie)).status,403)
   assert.equal((await upload('Cross-origin',recipient.cookie,{origin:'https://outside.invalid'})).status,403)
@@ -130,10 +130,31 @@ export async function portalAttachmentJourney(){
   const replacement=await api(sharing,'POST',f.shareBody())
   assert.equal((await app.request('/api/buoy/portal/'+replacement.id+'/attachments/'+id,{cookie:recipient.cookie})).status,404)
   const person=(await api('/customer-people')).records.find(p=>p.id===f.champion.id),privacy='/customer-people/'+person.id+'/privacy/'
+ const verification=()=>({verificationMethod:'verified-offline',receivedDate:new Date().toISOString().slice(0,10),requesterReference:crypto.randomUUID()})
+ const exported=await api(privacy+'export','POST',{revision:person.revision,confirmation:person.name,request:verification()})
+ assert.match(exported.receipt.scope,/Download each original file separately/)
+ const exportedFile=exported.records.portalAttachments.find(file=>file.id===id)
+ assert.equal(exportedFile.downloadPath,staff)
+ assert.equal(exportedFile.byte_size,limit)
+ assert.ok(!Object.hasOwn(exportedFile,'content'),'Customer privacy JSON contains metadata and a separate download')
+ await verifyDownload(await app.request(exportedFile.downloadPath,{cookie:app.cookie}))
+ assert.equal((await app.request(exportedFile.downloadPath,{cookie:recipient.cookie})).status,403)
+
+ for(let index=0;index<5;index++){
+  const extra=await f.save({name:'Additional shared plan '+index})
+  const access=await api(sharing,'POST',{...f.shareBody(),planId:extra.id,planRevision:extra.revision,taskIds:[]})
+  const path='/api/buoy/portal/'+access.id
+  const state=await (await app.request(path,{cookie:recipient.cookie})).json()
+  const extraUploads=await Promise.all(Array.from({length:index<4?10:1},()=>upload('Small attachment',recipient.cookie,{path:path+'/attachments',revision:state.revision})))
+  assert.deepEqual(extraUploads.map(r=>r.status),index<4?Array(10).fill(201):[409],'Account quota applies across plans')
+ }
+ assert.equal((await f.plans()).attachments.length,50)
+ assert.deepEqual((await api('/accounts/'+other+'/plans')).attachments,[])
   const preview=await api(privacy+'preview','POST',{revision:person.revision,emails:[]})
-  assert.equal(preview.counts.portalAttachments,10)
-  await api(privacy+'erase','POST',{revision:person.revision,confirmation:person.name,fingerprint:preview.fingerprint,emails:[],redactions:[],request:{verificationMethod:'verified-offline',receivedDate:new Date().toISOString().slice(0,10),requesterReference:crypto.randomUUID()}})
+ assert.equal(preview.counts.portalAttachments,50)
+ await api(privacy+'erase','POST',{revision:person.revision,confirmation:person.name,fingerprint:preview.fingerprint,emails:[],redactions:[],request:verification()})
   assert.equal((await app.request(staff,{cookie:app.cookie})).status,404,'Customer erasure removes uploaded files')
+ assert.deepEqual((await f.plans()).attachments,[])
  }finally{await app.close()}
 }
 

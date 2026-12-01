@@ -15,6 +15,9 @@ export const grantAttachments = (db:D1Database,grantId:string,planId:string) =>
 export const accountAttachments = (db:D1Database,accountId:string) =>
  stmt(db,`SELECT ${metadata} FROM buoy_portal_attachments WHERE account_id=? ORDER BY recorded_at,id`,accountId).all<Attachment>()
 
+export const staffAttachmentPath = (accountId:string,planId:string,attachmentId:string) =>
+ `/api/buoy/accounts/${encodeURIComponent(accountId)}/plans/${encodeURIComponent(planId)}/attachments/${encodeURIComponent(attachmentId)}`
+
 export async function attachFile(db:D1Database,actor:Actor,grant:{id:string;account_id:string;plan_id:string;person_id:string;revision:string},fence:()=>D1PreparedStatement,request:Request){
  const contentType=request.headers.get('content-type')??''
  insist(/^multipart\/form-data\s*;/i.test(contentType),'Choose a file to upload.',415)
