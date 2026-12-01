@@ -5,6 +5,7 @@ import {runPlaybooks} from './buoy/play/engine'
 import {advanceJourneys} from './buoy/inapp/journey-engine'
 import {generateRenewals} from './buoy/renewals'
 import {recalculateScorecards} from './buoy/scorecards'
+import {dispatchHealthWebhooks} from './buoy/integration/webhook-delivery'
 import { scheduledConnections } from './buoy/connectors/sync'
 import { importDoorResponse } from './buoy/imports/door'
 import { agentDoorResponse } from './buoy/door'
@@ -84,5 +85,6 @@ export default withDemo({
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)
+    await dispatchHealthWebhooks(runtimeBindings(env))
   },
 } satisfies ExportedHandler<Bindings>, { seed: seedDemo })

@@ -4,6 +4,7 @@ import {onboardingFollowThroughJourney} from './onboarding-follow-through-journe
 import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
 import {onboardingJourney} from './onboarding-journey.mjs'
 import {integrationJourney} from './integration-journey.mjs'
+import {healthWebhookJourney} from './health-webhook-journey.mjs'
 import {dashboardJourney,portfolioHealthJourney} from './dashboard-journey.mjs'
 import {planAttainmentJourney,planAuthorityJourney,planCustodyJourney} from './plan-journey.mjs'
 import {roleRenewalApprovalJourney} from './roles-renewal-approval.mjs'
@@ -723,6 +724,7 @@ test('AI-005 generated claims cite current permitted source records',async()=>{c
 test('AI-003 cited communication health, class disablement and guarded model effects',async()=>{const {communicationJourney}=await import('./communication-journey.mjs');await communicationJourney()})
 
 test('API-001 scoped account integration with atomic replay and bounded authority',()=>integrationJourney())
+test('API-001 signed health changes, scoped delivery and durable retries',()=>healthWebhookJourney())
 
 test('AGENT-008 plain-language signal drafts, historical evidence and approval',async()=>{const {configurationJourney}=await import('./configuration-journey.mjs');await configurationJourney()})
 test('AGENT-008 native configuration kinds and retained scorecard back-testing',async()=>{const {configurationKindsJourney}=await import('./configuration-journey.mjs');await configurationKindsJourney()})

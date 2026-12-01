@@ -112,6 +112,13 @@ Stripe test-mode inventory and billing reads are described below. Buoy makes no 
 - **Receives:** the relay receives eligible announcement, banner, checklist or walkthrough content (plain-text title, body and steps), campaign and delivery IDs, and returns that content to the product browser. Receipt submissions receive stored/accepted/duplicate counts or an error. A reservation is not a view, and a stored receipt is not proof of hosted delivery, provider verification or verified attention.
 - **Terms:** this is your buyer-operated server, not a third-party provider with separate provider terms. Your own hosting and product/source agreements apply, including the [Cloudflare terms](https://www.cloudflare.com/terms/) and [Cloudflare customer DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) for the Buoy deployment. You operate, authenticate and secure the relay and browser deployment, keep the credential server-side, and manage copies retained by your product, relay or source as external holders; erasure in Buoy does not delete those copies. This guide records data flows and responsibilities, not legal acceptance or certification.
 
+## Local health-change webhook receiver
+
+- **When:** An owner in local development selects accounts and supplies an HTTP receiver on `127.0.0.1`. Hosted delivery remains held pending a separate CT ruling.
+- **Sends:** The native account ID and timestamp, previous and current published health score and band, and a stable event ID. Each attempt carries an HMAC signature and its signing time.
+- **Receives:** An HTTP status. Buoy records each attempt and retries failures. A successful status records receiver acceptance.
+- **Terms:** The owner runs the receiver and manages its retained copies under their agreements with any software or hosting provider they use. Local account erasure clears Buoy's delivery history. The owner handles receiver copies separately.
+
 ## Stripe test-mode inventory and billing
 
 ### Stripe

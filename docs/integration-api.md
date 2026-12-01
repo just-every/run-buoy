@@ -1,9 +1,9 @@
 # Version 1 integration API
 
 The installed origin serves the machine-readable OpenAPI document at
-`/api/buoy/v1/openapi.json`. This first increment supports account snapshots.
-Events, contacts, users, metrics, tasks, plans, opportunities, timeline entries,
-custom objects and outbound webhooks remain unfinished under API-001.
+`/api/buoy/v1/openapi.json`. It describes account snapshots and outbound
+health-change webhooks. Events, contacts, users, metrics, tasks, plans,
+opportunities, timeline entries and custom objects remain unfinished under API-001.
 
 An owner signs in and sends a same-origin JSON `POST /api/buoy/v1/tokens` with
 `label` (1 to 100 characters; omitted labels use "Integration credential"),
@@ -76,9 +76,53 @@ installation archives: restore cannot reinstate integration authority. Existing
 product data and opaque audit history retain their normal custody.
 
 CT approved the account foundation with riders on 26 October 2026. Owner-only
-issuance remains the interim; admin authority bounded by current record and
-commercial-field rules, event attribution, the
-remaining record kinds and outbound webhooks are unfinished. Webhook transport
-requires its own CT ruling before shipping. API-001 remains PARTIAL.
+issuance remains the interim. Admin authority bounded by current record and
+commercial-field rules, event attribution and the remaining record kinds are
+unfinished. API-001 remains partial.
 
 Migrated account reads can include `migrationHealth`, a read-only incumbent observation described by the response schema. Account write bodies use the separate `AccountWrite` schema: omit `migrationHealth` when editing a returned account. Writes preserve existing source custody and reject attempts to supply or replace it.
+
+## Health-change webhooks
+
+In a local development installation, open **Audit → Health change webhooks** and
+add an endpoint. Select up to 50 existing accounts and supply a signing secret
+of 32–256 printable ASCII characters
+without spaces. Use a randomly generated secret and configure the same value
+in the receiver. Use an HTTP receiver on `127.0.0.1` at a different port from
+Buoy, and enter the receiver path in the URL. Credentials, query strings,
+fragments and redirects are refused. The endpoint path and secret are stored
+encrypted. The inventory displays the endpoint origin only. Hosted installations
+refuse new subscriptions and skip delivery pending the separate CT ruling.
+
+An owner session can use the same management door directly. Send a same-origin
+JSON `POST /api/buoy/v1/health-webhooks` with `label`, `endpoint`, `signingSecret`
+and `accountIds`. `GET /api/buoy/v1/health-webhooks` returns subscriptions and
+the latest 100 attempts across them. `DELETE /api/buoy/v1/health-webhooks/{id}`
+stops the subscription. Account integration tokens do not grant these rights.
+
+Publish a weighted health scorecard, then change an input or band threshold.
+The first published result establishes a baseline. A change in the numeric
+score, including to or from unknown, or in the band queues a `health.changed`
+event for each subscription that selects the account. The event contains the
+native account ID, calculation time and previous and current scores and bands.
+
+The receiver gets an `application/json` POST with `Buoy-Event-Id`,
+`Buoy-Timestamp` (Unix seconds) and `Buoy-Signature`. Compute the signature
+over the UTF-8 bytes of `<timestamp>.<event-id>.` followed by the exact request
+body bytes. Use HMAC-SHA256 with the signing secret and lowercase hex output
+prefixed with `v1=`. Check the timestamp against your replay window, compare
+signatures in constant time and deduplicate by event ID before applying an
+event. A retry preserves the event ID and body and signs again with a fresh
+timestamp.
+
+An HTTP 2xx completes delivery. The hourly scheduler processes up to 10 due
+deliveries per run. In local development, use **Process due deliveries** in
+Audit to run the same dispatch without waiting for cron. Failures are retried
+up to three times, due after 1, 2 and 4 hours respectively. Audit shows
+attempt time, outcome, HTTP status when
+available and the next retry when one is due. Stopping a subscription cancels
+future attempts. Account erasure clears its delivery history and account scope,
+and removes subscriptions dedicated to that account. The account deletion
+API receipt lists the origins of receivers that may retain copies. Installation
+archives exclude subscriptions, queued deliveries and attempts. Other event
+types and hosted acceptance remain open under API-001.

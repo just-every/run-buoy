@@ -53,7 +53,8 @@
       ],
       "providerEffects": [
         "outbound-mail",
-        "outbound-model"
+        "outbound-model",
+        "outbound-webhook"
       ],
       "mail": {
         "providers": [

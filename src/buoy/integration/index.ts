@@ -1,6 +1,9 @@
 import {Hono,type Context} from 'hono'
 import {runtimeBindings,type Bindings} from '../../auth.server'
 import {actorFor,digest,jsonBody} from '../access'
+import {healthWebhookInventory,stopHealthWebhook,subscribeHealthWebhook,webhookPath} from './webhooks'
+import {dispatchHealthWebhooks} from './webhook-delivery'
+import {localHealthWebhooks} from './webhook-endpoint'
 import {account} from '../accounts'
 import {auditIfChanged} from '../audit-records'
 import {guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
@@ -67,6 +70,26 @@ integrationApi.delete(prefix+'/tokens/:id',async c=>{
  const env=runtimeBindings(c.env),actor=await owner(c.req.raw,env),tokenId=c.req.param('id')
  await env.DB.batch([guard(env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),stmt(env.DB,"UPDATE buoy_integration_tokens SET revoked_at=?,revoked_reason='revocation' WHERE id=? AND revoked_at IS NULL",Date.now(),tokenId),auditIfChanged(env.DB,actor,'integration.credential-revoked','integration:'+tokenId),stmt(env.DB,'DELETE FROM buoy_assertions')])
  return c.json({status:'revoked'})
+})
+integrationApi.get(webhookPath,async c=>{
+ const env=runtimeBindings(c.env)
+ await owner(c.req.raw,env)
+ return c.json(await healthWebhookInventory(env.DB))
+})
+integrationApi.post(webhookPath,async c=>{
+ const env=runtimeBindings(c.env),actor=await owner(c.req.raw,env)
+ return c.json(await subscribeHealthWebhook(env,actor,await jsonBody(c.req.raw)),201)
+})
+integrationApi.post(webhookPath+'/dispatch',async c=>{
+ const env=runtimeBindings(c.env)
+ await owner(c.req.raw,env)
+ insist(localHealthWebhooks(env),'Health webhooks are available only in local development.',403)
+ await dispatchHealthWebhooks(env)
+ return c.json({status:'processed'})
+})
+integrationApi.delete(`${webhookPath}/:id`,async c=>{
+ const env=runtimeBindings(c.env),actor=await owner(c.req.raw,env)
+ return c.json(await stopHealthWebhook(env.DB,actor,c.req.param('id')))
 })
 // No cookie fallback and no browser CORS. Integration secrets stay on a server.
 integrationApi.use(prefix+'/*',async(c,next)=>{

@@ -14,6 +14,7 @@ import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
 import type {UsageCredential} from './usage';
 import type { AgentCredential } from './agents';
+import {webhookPath} from '../integration/webhooks';
 import { mutateTeam } from './team-actions';
 import type { TeamPreview } from './team';
 import { onboardingMessages } from './onboarding';
@@ -289,6 +290,19 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     }
   }
   if(path==='/app/audit') {
+    if(action==='health-webhook-subscribe'){
+      const accountIds=Object.keys(fields).filter(key=>key.startsWith('webhookAccount:')&&fields[key]==='on').map(key=>key.slice('webhookAccount:'.length));
+      await send(webhookPath,{label:fields.label,endpoint:fields.endpoint,signingSecret:fields.signingSecret,accountIds});
+      return {redirect:path+'#health-webhooks',message:'Health webhook subscribed.'};
+    }
+    if(action==='health-webhook-stop'){
+      await send(webhookPath+'/'+encodeURIComponent(fields.id),{},'DELETE');
+      return {redirect:path+'#health-webhooks',message:'Health webhook stopped.'};
+    }
+    if(action==='health-webhook-dispatch'){
+      await send(webhookPath+'/dispatch',{});
+      return {redirect:path+'#health-webhooks',message:'Due webhook deliveries processed.'};
+    }
     if(action==='trust-scan'){await send('/api/buoy/trust/scan',{});return {redirect:path+'?trust=review#data-trust',message:'Data trust findings prepared for review.',saved:'trust-scan'};}
     if(action==='trust-mapping'||action==='trust-segment'){
       let {sourceId,groupId}=fields
