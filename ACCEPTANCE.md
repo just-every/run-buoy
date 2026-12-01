@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1349,15 +1349,15 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 
 #### AGENT-004 — Portfolio-wide causes of risk
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
 
 **Requirement.** Across the accounts the requester may read, the agent clusters complaints, stalled onboarding milestones, support defects and churn reasons into shared causes, quantifies the ARR exposed, routes a proposed systemic fix to the product owner in Vector, Jira or Linear and the feature request to Penny, and after release checks which affected customers actually benefited. No customer's confidential detail appears in another customer's view or message.
 
 **Acceptance.**
 1. Seed 200 accounts where 30 share a defect; the agent reports the cluster with its ARR and citations, files one linked issue under the company’s external policy (after approval in the held run), and after the issue closes reports which of the 30 recovered; a CSM scoped to ten accounts sees only their own accounts in the cluster.
 
-**Evidence.** None.
-**Gap.** No portfolio clustering.
+**Evidence.** `src/buoy/reports/shared-risk.ts`; `src/buoy/ui/reports.ts`; `tests/shared-risk-journey.mjs`
+**Gap.** The report groups shared active support defect IDs, cites retained observations and totals visible ARR by currency, including for a scoped CSM. Clustering other types of evidence, agent access, approved issue and feature-request handoffs, and post-release recovery verification remain owed.
 
 #### AGENT-005 — Scaled-tier digital CSM
 

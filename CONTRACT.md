@@ -1677,8 +1677,8 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 6 | 2 | 0 | 8 |
-| Target and push further | 20 | 58 | 41 | 119 |
-| All | 26 | 60 | 41 | 127 |
+| Target and push further | 20 | 59 | 40 | 119 |
+| All | 26 | 61 | 40 | 127 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1782,7 +1782,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `AGENT-001` | Verified risk resolution | push-further | partial | `src/buoy/work.ts`; `tests/flows.test.mjs` | Cross-source verification, multi-owner remedies and customer-confirmed outcomes are absent. |
 | `AGENT-002` | Retention interventions measured against comparable accounts | push-further | done | `src/buoy/experiments/index.ts`; `migrations/core/0066_buoy_experiments.sql`; `docs/experiments.md`; `tests/flows.test.mjs`; `tests/outcome-journey.mjs` |  |
 | `AGENT-003` | Evidence-backed renewal readiness | push-further | partial | `src/buoy/health.ts`; `src/buoy/work.ts`; `tests/flows.test.mjs` | Readiness checks, joint timelines and CRM and billing verification are absent. |
-| `AGENT-004` | Portfolio-wide causes of risk | push-further | missing |  | No portfolio clustering. |
+| `AGENT-004` | Portfolio-wide causes of risk | push-further | partial | `src/buoy/reports/shared-risk.ts`; `src/buoy/ui/reports.ts`; `tests/shared-risk-journey.mjs` | The report groups shared active support defect IDs, cites retained observations and totals visible ARR by currency, including for a scoped CSM. Clustering other types of evidence, agent access, approved issue and feature-request handoffs, and post-release recovery verification remain owed. |
 | `AGENT-005` | Scaled-tier digital CSM | push-further | missing |  | No scaled-tier agent. |
 | `AGENT-006` | Onboarding follow-through | push-further | missing |  | No onboarding follow-through agent. |
 | `AGENT-007` | Data trust upkeep | push-further | partial | `tests/flows.test.mjs`; `tests/trust-journey.mjs`; `tests/trust-browser.mjs` | Still unproved: separately scoped CS staff evidence reads and preparation with current revocation and account and commercial-field limits; scheduled connector watching; complete CRM, billing and support disagreement and stale-source coverage; duplicate resolution by approved undoable identity merge; approved per-field source authority and actual ARR source corrections; incorrect Segment-group detection beyond explicit native-ID hints and independent verification of the claimed target membership; complete fingerprint invalidation, atomic approved correction, both numerical health updates and visible change notes; and complete data-trust custody, erasure and inactive restore. A source hint, owned fix task or retained billing snapshot is not verified identity, resolved disagreement or fresh provider acceptance. A live Stripe test-mode receipt for this trust journey remains unestablished. Scheduled and model authority and future agent access require their own explicit authorization and proof. The complete original acceptance sentence remains owed; no scope is carved out. |

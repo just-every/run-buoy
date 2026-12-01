@@ -658,6 +658,7 @@ test('PLAN-001 current authority and version-bound concurrent edits',planAuthori
 test('PLAN-001 account handover and erased ownership custody',planCustodyJourney)
 
 test('AGENT-002 approved matched interventions and independently seeded effects',async()=>{const {experimentJourney}=await import('./outcome-journey.mjs');await experimentJourney()})
+test('AGENT-004 shared support defects with scoped ARR and retained citations',async()=>{const {sharedRiskJourney}=await import('./shared-risk-journey.mjs');await sharedRiskJourney()})
 
 test('AI-001 scoped extractive questions and working citations',async()=>{const {aiQuestionJourney}=await import('./ai-journey.mjs');await aiQuestionJourney()})
 test('AI-002 cited conversation proposals require reviewed acceptance',async()=>{const {aiConversationJourney}=await import('./ai-journey.mjs');await aiConversationJourney()})

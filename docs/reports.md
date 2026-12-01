@@ -13,6 +13,27 @@ membership filters the cohort before calculations, grouping, charting and CSV.
 The CSV uses the same calculation as the screen and guards text cells against
 spreadsheet formula interpretation. A bar chart always includes a text table.
 
+## Shared causes of portfolio risk
+
+In an account's support observation, record the **Active defect IDs** as a
+comma-separated list. For an account API request or import, use the optional
+`support.defectIds` array with the same issue IDs, such as `BUG-42`. Use the
+same case on every affected account and keep each account's own ticket or
+snapshot reference in **Source reference**. Update the observation when its
+active defects change.
+
+Open **Reports → Shared causes of portfolio risk** to see each defect recorded
+on two or more accounts you can read. Each account counts once per defect.
+The report sums current ARR separately in each recorded currency and counts
+accounts whose ARR is missing or outside your commercial permissions. Open a
+support citation to see the exact retained observation. The link continues to
+show that observation after a support refresh while you retain account access.
+
+The same report is available at `GET /api/buoy/reports/shared-risk`. Its
+`arrMinor` totals are decimal strings representing exact whole minor units.
+
+## Saved definitions and sharing
+
 Use **Start from a dashboard** to explicitly choose **Current portfolio health
 distribution** or **Current CSM book size**, then choose all permitted accounts
 or a current segment. **Create private starter** saves one private dashboard and

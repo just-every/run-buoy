@@ -3,7 +3,7 @@ export interface Billing {
   observedAt: string; reference: string; currency: string; totalMinor: number;
   creditsMinor: number; allocatedMinor: number; dueDate: string;
 }
-export interface Support { observedAt: string; reference: string; openTickets: number; urgentTickets: number }
+type Support = import('../imports/validation').SupportSnapshot
 export interface Account {
   migrationJourneys?:import('../migrate/churnzero-journeys').PausedJourneyDraft[];
   migrationHealth?:import('../migrate/churnzero-health').MigrationHealth;

@@ -1,16 +1,55 @@
 import type {savedReports,runReport} from '../reports'
-import {button,disclosure,escape,field,form,hidden,section,textarea} from './html'
-import type {Fields} from './types'
-export type ReportsPage=Awaited<ReturnType<typeof savedReports>>
-export type ReportResult=Awaited<ReturnType<typeof runReport>>
+import type {retainedSupportEvidence,sharedRiskReport} from '../reports/shared-risk'
+import {majorAmount} from '../currencies'
+import {ApiError,apiCall} from './actions'
+import {button,date,disclosure,escape,field,form,hidden,section,textarea} from './html'
+import type {Api,Fields} from './types'
+type ReportsPage=Awaited<ReturnType<typeof savedReports>>
+type ReportResult=Awaited<ReturnType<typeof runReport>>
+type SharedRisk=Awaited<ReturnType<typeof sharedRiskReport>>
+type SupportEvidence=Awaited<ReturnType<typeof retainedSupportEvidence>>
 const path='/app/reports'
+const sharedRiskPath=path+'?view=shared-risk'
+const apiPath='/api/buoy/reports'
 const select=(name:string,label:string,choices:{id:string;name:string}[],value:string)=>'<label>'+escape(label)+'<select name="'+name+'" aria-label="'+escape(label)+'">'+choices.map(c=>'<option value="'+escape(c.id)+'"'+(c.id===value?' selected':'')+'>'+escape(c.name)+'</option>').join('')+'</select></label>'
 const list=(text:string|undefined)=>text??''
 const fieldLabel=(key:string)=>({'ownerId':'CSM','health.status':'Health band','revenue.arrMinor':'Contracted ARR (native minor units)','revenue.mrrMinor':'Contracted MRR (native minor units)','revenue.currency':'Contract currency','name':'Account name','renewalDate':'Renewal date'} as Record<string,string>)[key]??key
 const opLabel=(op:string)=>({eq:'is',ne:'is not',gt:'is greater than',gte:'is at least',lt:'is less than',lte:'is at most',contains:'contains','is-missing':'is missing'} as Record<string,string>)[op]??op
 
-export function reportsPage(data:ReportsPage,results:ReportResult[],fields?:Fields){
+export async function readReportsPage(api:Api,request:Request,fields?:Fields){
+ const query=new URL(request.url).searchParams
+ if(query.get('view')==='shared-risk')return sharedRiskPage(await apiCall<SharedRisk>(api,request,apiPath+'/shared-risk'))
+ if(query.has('supportEvidence')){
+  const account=query.get('account')??'',observation=query.get('supportEvidence')??''
+  if(!/^[A-Za-z0-9_-]+$/.test(account)||!/^[1-9][0-9]{0,18}$/.test(observation))throw new ApiError('Support evidence is unavailable in your current scope.',404)
+  return supportEvidencePage(await apiCall<SupportEvidence>(api,request,apiPath+'/support-evidence/'+account+'/'+observation))
+ }
+ const data=await apiCall<ReportsPage>(api,request,apiPath)
+ const dashboard=data.dashboards.find(d=>d.id===query.get('dashboard')),report=query.get('report')
+ const results:ReportResult[]=[]
+ for(const id of dashboard?.reportIds??(report?[report]:[]))results.push(await apiCall<ReportResult>(api,request,apiPath+'/'+encodeURIComponent(id)))
+ return reportsPage(data,results,fields)
+}
+
+function sharedRiskPage(report:SharedRisk){
+ const introduction='<p><a href="'+path+'">All reports</a></p><p>Active defect IDs in the current support snapshots of two or more accounts you can read. Exposed ARR is the current recurring revenue you can see, shown separately in each currency.</p>'
+ const clusters=report.clusters.map(cluster=>{
+  const defect=escape(cluster.defectId)
+  const totals=cluster.totals.length?`<div data-scroll-x><table aria-label="${defect} exposed ARR"><thead><tr><th scope="col">Currency</th><th scope="col">Accounts with ARR</th><th scope="col">Exposed ARR</th></tr></thead><tbody>${cluster.totals.map(total=>`<tr><th scope="row">${escape(total.currency)}</th><td>${total.accountCount}</td><td>${escape(majorAmount(BigInt(total.arrMinor),total.currency))}</td></tr>`).join('')}</tbody></table></div>`:''
+  const missing=cluster.unavailableArrCount?`<p>ARR unavailable for ${cluster.unavailableArrCount} ${cluster.unavailableArrCount===1?'account':'accounts'}.</p>`:''
+  const citations=cluster.citations.map(source=>`<li>${escape(source.accountName)} · <a href="${escape(source.href)}">${escape(source.reference)}</a> · ${date(source.observedAt)}</li>`).join('')
+  return `<article class="record"><h3>${defect}</h3><p>${cluster.accountCount} affected accounts</p>${totals}${missing}<details><summary>Support evidence for ${defect}</summary><ul>${citations}</ul></details></article>`
+ }).join('')
+ return section('Shared causes of portfolio risk',introduction+(clusters||'<p>No active defect ID is shared by two or more accounts in your scope.</p>'),'shared-risk')
+}
+
+function supportEvidencePage(source:SupportEvidence){
+ return section('Retained support evidence',`<p><a href="${sharedRiskPath}">Shared causes of portfolio risk</a></p><h3>${escape(source.accountName)}</h3><dl><dt>Observed</dt><dd>${date(source.observedAt)}</dd><dt>Reference</dt><dd>${escape(source.reference)}</dd><dt>Active defect IDs</dt><dd>${escape(source.defectIds?.join(', '))}</dd><dt>Open tickets</dt><dd>${source.openTickets}</dd><dt>Urgent tickets</dt><dd>${source.urgentTickets}</dd></dl>`,'support-evidence')
+}
+
+function reportsPage(data:ReportsPage,results:ReportResult[],fields?:Fields){
  let body=section('Reports and dashboards','<p>'+escape(data.interpretation)+'</p><p>Report publishing and delivery are separate. No scheduled delivery is configured by creating a report.</p>','report-introduction')
+ if(data.canReadSharedRisk)body+=section('Portfolio risk',`<p><a href="${sharedRiskPath}">Shared causes of portfolio risk</a></p>`,'portfolio-risk')
  body+=section('Saved dashboards',data.dashboards.length?'<ul>'+data.dashboards.map(d=>'<li><a href="'+path+'?dashboard='+encodeURIComponent(d.id)+'">'+escape(d.name)+'</a> · '+d.reportIds.length+' visible reports</li>').join('')+'</ul>':'<p>No dashboards are shared with your current role.</p>','saved-dashboards')
  body+=section('Saved reports',data.reports.length?'<ul>'+data.reports.map(r=>'<li><a href="'+path+'?report='+encodeURIComponent(r.id)+'">'+escape(r.spec.name)+'</a></li>').join('')+'</ul>':'<p>No reports are shared with your current role.</p>','saved-reports')
  for(const r of results){const groups=r.result.groups,max=Math.max(1,...groups.flatMap(g=>g.value===null?[]:[Math.abs(g.value)]));body+=section(r.spec.name,'<p>'+r.result.count+' matching accounts · '+escape(r.result.unit)+' · '+escape(r.spec.operation)+' of '+escape(r.spec.formula??fieldLabel(r.spec.measure))+'.</p><p>Filters: '+escape(r.spec.rules.conditions.length?r.spec.rules.conditions.map(c=>fieldLabel(c.field)+' '+opLabel(c.op)+(c.value===undefined?'':' '+String(c.value))).join(r.spec.rules.match==='all'?' and ':' or '):'All permitted accounts')+' · Segment: '+escape(data.segments.find(s=>s.id===r.spec.segmentId)?.name??'All permitted accounts')+'</p><div data-scroll-x><table aria-label="'+escape(r.spec.name)+' values"><thead><tr><th scope="col">Group</th><th scope="col">Currency</th><th scope="col">Accounts</th><th scope="col">Missing</th><th scope="col">Value</th></tr></thead><tbody>'+groups.map(g=>'<tr><th scope="row">'+escape(g.label)+'</th><td>'+escape(g.currency??'—')+'</td><td>'+g.count+'</td><td>'+g.missing+'</td><td>'+escape(g.value??'Unavailable')+(g.reason?' · '+escape(g.reason):'')+'</td></tr>').join('')+'</tbody></table></div>'+(r.spec.chart==='bar'?'<ul aria-label="'+escape(r.spec.name)+' chart">'+groups.map(g=>'<li>'+escape(g.label)+' '+escape(g.currency??'')+': '+escape(g.value??'Unavailable')+(g.value===null?'':' <meter min="'+(-max)+'" max="'+max+'" value="'+g.value+'" aria-label="'+escape(g.label+' '+(g.currency??'')+' value')+'">'+g.value+'</meter>')+'</li>').join('')+'</ul>':'')+'<p><a href="/api/buoy/reports/'+encodeURIComponent(r.id)+'/export.csv">Export '+escape(r.spec.name)+' to CSV</a> · <a href="/api/buoy/reports/'+encodeURIComponent(r.id)+'/delivery-preview.txt">Preview delivery text</a></p>'+disclosure('Calculation inputs','Read the formula result and explanation for every matching account.','<ul>'+r.result.inputs.map(i=>'<li>'+escape(i.id)+' · '+escape(i.value??'Unavailable')+' · '+escape(i.explanation)+' · '+escape(JSON.stringify(i.inputs))+'</li>').join('')+'</ul>','report-inputs-'+r.id), 'report-result-'+r.id)
