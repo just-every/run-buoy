@@ -18,6 +18,7 @@ const stores=[
  ['businessReviewHolds','buoy_review_hold_dependencies','person_id=?'],
  ['businessReviews','buoy_reviews','id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
  ['reviewMeetings','buoy_review_meetings','review_id IN(SELECT review_id FROM buoy_review_people WHERE person_id=?)'],
+ ['meetingCitations','buoy_meeting_citations','meeting_id IN(SELECT m.id FROM buoy_review_meetings m JOIN buoy_review_people p ON p.review_id=m.review_id WHERE p.person_id=?)'],
  ['surveyResponses','buoy_survey_responses','person_id=?'],
  ['portalEvents','buoy_portal_events','person_id=?'],
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],

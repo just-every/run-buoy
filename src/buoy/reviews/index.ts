@@ -1,3 +1,4 @@
+import {attachCitation, decideCitation, meetingTask, reviewCitations} from './citations'
 import {planAccess} from '../plans/access'
 import {commercialFor,readableIds,scopeImage,scopeFence} from '../roles/access'
 import {plansState} from '../plans'
@@ -22,7 +23,8 @@ export async function reviewState(db:D1Database,actor:Actor,key?:string){
  const role=await roleAccess(db,actor);insist(role.restricted||['owner','admin'].includes(actor.role),'A permitted staff profile is required.',403);const image=await scopeImage(db),visible=new Set(readableIds(image.value,actor,role).filter(id=>commercialFor(role,actor,image.value.accounts.find(a=>a.id===id)!.ownerId)==='full')),rows=(await db.prepare('SELECT id,account_id AS accountId,revision,reviewed_revision AS reviewedRevision,reviewed_by AS reviewedBy,reviewed_at AS reviewedAt,document,created_at AS createdAt FROM buoy_reviews ORDER BY created_at DESC,id').all<Omit<Review,'document'>&{document:string}>()).results.map(({document,...r})=>({...r,document:JSON.parse(document) as ReviewDocument}))
  const permitted=rows.filter(r=>visible.has(r.accountId));const selected=key?permitted.find(r=>r.id===key):null;insist(!key||selected,'Business review unavailable.',404)
  const meetings=selected?(await stmt(db,'SELECT id,receipt,recorded_at AS recordedAt FROM buoy_review_meetings WHERE review_id=? ORDER BY recorded_at,id',selected.id).all<{id:string;receipt:string;recordedAt:string}>()).results.map(({receipt,...r})=>({...r,...JSON.parse(receipt)})):[]
- await db.batch([roleFence(db,actor,role),scopeFence(db,image),stmt(db,'DELETE FROM buoy_assertions')]);return {reviews:permitted,selected:selected??null,meetings,interpretation}
+ const citations=selected && !role.restricted ? await reviewCitations(db,selected.id) : []
+ await db.batch([roleFence(db,actor,role),scopeFence(db,image),stmt(db,'DELETE FROM buoy_assertions')]);return {reviews:permitted,selected:selected??null,meetings,citations,interpretation}
 }
 export async function generateReview(db:D1Database,actor:Actor,input:Record<string,unknown>){
  const role=await access(db,actor);keys(input,['accountId','name','kind','start','end']);const accountId=text(input.accountId,'Account',100),a=await account(db,accountId),end=date(input.end??now().slice(0,10),'Review end'),start=date(input.start??new Date(Date.parse(end)-89*86400000).toISOString().slice(0,10),'Review start')
@@ -68,8 +70,13 @@ export async function logReviewMeeting(db:D1Database,actor:Actor,key:string,inpu
  const followups=input.followups.map(v=>{const f=object(v);keys(f,['title','dueDate']);return {title:text(f.title,'Follow-up title',500),dueDate:date(f.dueDate,'Task due date')}}),body=JSON.stringify({reviewId:key,actorId:actor.id,revision:input.revision,accountRevision:input.accountRevision,heldOn,evidence,followups})
  if(prior){insist(prior.input===body,'Operation key already records a different meeting.',409);return {...JSON.parse(prior.receipt),replayed:true}}
  insist(current.revision===input.revision&&current.reviewedRevision===current.revision,'Review this deck revision before logging its meeting.',409)
- const a=await account(db,current.accountId);insist(input.accountRevision===a.revision,'Account sources changed. Reload and review before approving follow-ups.',409);const owner=(await stmt(db,'SELECT owner_id FROM buoy_account_owners WHERE account_id=?',current.accountId).first<{owner_id:string}>())?.owner_id??actor.id,stamp=now(),meetingId=id(),taskIds:string[]=[],statements:D1PreparedStatement[]=[]
- for(const task of followups){const proposalId=id(),taskId=id();taskIds.push(taskId);statements.push(stmt(db,"INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at) VALUES(?,?,'playbook',?,?,?,'approved',?,?,?,?)",proposalId,a.id,a.revision,JSON.stringify(a),JSON.stringify({...task,priority:'medium',type:'general'}),'person:'+actor.id,stamp,'person:'+actor.id,stamp),stmt(db,'INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type) VALUES(?,?,?,?,?,?,?,?)',taskId,a.id,proposalId,task.title,task.dueDate,owner,'medium','general'))}
+ const a=await account(db,current.accountId);insist(input.accountRevision===a.revision,'Account sources changed. Reload and review before approving follow-ups.',409)
+ const stamp=now(),meetingId=id(),taskIds:string[]=[],statements:D1PreparedStatement[]=[]
+ for(const task of followups){
+  const taskId=id()
+  taskIds.push(taskId)
+  statements.push(...meetingTask(db,a,actor,task,taskId,actor.id,stamp,stamp))
+ }
  const receipt={id:meetingId,reviewId:key,heldOn,evidence,taskIds,recordedBy:'person:'+actor.id,replayed:false}
  await db.batch([roleFence(db,actor,role),guard(db,'EXISTS(SELECT 1 FROM buoy_reviews WHERE id=? AND revision=? AND reviewed_revision=revision)',key,current.revision),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',a.id,a.revision),...statements,stmt(db,'INSERT INTO buoy_review_meetings VALUES(?,?,?,?,?,?,?)',meetingId,key,a.id,operationKey,body,JSON.stringify(receipt),stamp),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),a.id),...accountAudit(db,actor,a.id,'business-review.meeting-logged'),stmt(db,'DELETE FROM buoy_assertions')]);return receipt
 }
@@ -79,6 +86,11 @@ reviewsApi.post('/api/buoy/reviews',async c=>c.json(await generateReview(c.env.D
 reviewsApi.put('/api/buoy/reviews/:id',async c=>c.json(await editReview(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 reviewsApi.post('/api/buoy/reviews/:id/review',async c=>c.json(await approveReview(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 reviewsApi.post('/api/buoy/reviews/:id/meetings',async c=>c.json(await logReviewMeeting(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
+
+reviewsApi.post('/api/buoy/accounts/:account/meetings/:meeting/citations',async c=>
+ c.json(await attachCitation(c.env.DB,c.get('actor'),c.req.param('account'),c.req.param('meeting'),await jsonBody(c.req.raw)),201))
+reviewsApi.post('/api/buoy/accounts/:account/meeting-citations/:citation/decision',async c=>
+ c.json(await decideCitation(c.env.DB,c.get('actor'),c.req.param('account'),c.req.param('citation'),await jsonBody(c.req.raw))))
 
 reviewsApi.get('/api/buoy/reviews/:id/export/:format',async c=>{
  const actor=c.get('actor'),role=await access(c.env.DB,actor),current=(await reviewState(c.env.DB,actor,c.req.param('id'))).selected!;insist(current.reviewedRevision===current.revision,'Review the current deck revision before exporting.',409)

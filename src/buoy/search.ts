@@ -44,7 +44,7 @@ export async function search(db:D1Database,actor:Actor,query:URLSearchParams){
   insist(Array.isArray(cursor)&&cursor.length===3&&cursor[0]===encodeURIComponent(q)&&['account','contact','user','task','renewal','activity'].includes(cursor[1])&&typeof cursor[2]==='string'&&cursor[2].length>0&&cursor[2].length<=200,'Invalid search cursor for this query.')
   after=cursor.slice(1)
  }
- const activity=activityParts('search'),queries=[RECORDS]
+ const activity=activityParts('search',['owner','admin'].includes(actor.role)),queries=[RECORDS]
  for(let i=0;i<activity.length;i+=3)queries.push(`WITH activity(id,kind,occurredAt,personId,title,reference,fragment,source,accountId) AS (${activity.slice(i,i+3).join(' UNION ALL ')}) SELECT 'activity',id,COALESCE(title,kind),json_array(accountId),id||char(10)||kind||char(10)||COALESCE(title,'')||char(10)||COALESCE(reference,'') FROM activity`)
  const result=await db.batch([authority(db,actor),...queries.map(sql=>stmt(db,`WITH records(kind,id,title,account_ids,search_text) AS (${sql}),matches AS (
  SELECT *,instr(lower(search_text),lower(?)) AS position FROM records
