@@ -3,7 +3,7 @@ import {actorFor,jsonBody} from '../access'
 import {operatorAuth,type Bindings} from '../../auth.server'
 import {accountAudit,auditRecord} from '../audit-records'
 import {authority,guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
-import {PLAN_SQL,planProjection,type PlanRow} from '../plans/model'
+import {PLAN_SQL,planProjection,shareableTaskIds,type PlanDocument,type PlanRow} from '../plans/model'
 import {inputImage} from '../scorecards/inputs'
 import {recalculateScorecards} from '../scorecards'
 import {taskToday} from '../tasks'
@@ -12,16 +12,18 @@ import {portalReminders} from './onboarding'
 
 async function grant(db:D1Database,actor:Actor,grantId:string){
  insist(actor.kind==='person'&&actor.role==='member','Customer access is required.',403)
- const sql=`SELECT g.* FROM ${FROM} WHERE g.id=? AND g.operator_id=? AND ${LIVE}`
- const row=await stmt(db,sql,grantId,actor.id,Date.now()).first<{id:string;account_id:string;plan_id:string;plan_revision:string;person_id:string;revision:string;task_ids:string}>()
+ const sql=`SELECT g.*,p.document AS plan_document FROM ${FROM} WHERE g.id=? AND g.operator_id=? AND ${LIVE}`
+ const row=await stmt(db,sql,grantId,actor.id,Date.now()).first<{id:string;account_id:string;plan_id:string;plan_revision:string;person_id:string;revision:string;task_ids:string;plan_document:string}>()
  insist(row,'This shared plan is unavailable or access has stopped.',403)
- return {row,fence:()=>guard(db,`EXISTS(${sql})`,grantId,actor.id,Date.now())}
+ const shareable=shareableTaskIds(JSON.parse(row.plan_document))
+ const tasks=(JSON.parse(row.task_ids) as string[]).filter(taskId=>shareable.includes(taskId))
+ return {row,tasks,fence:()=>guard(db,`EXISTS(${sql})`,grantId,actor.id,Date.now())}
 }
 export async function portalState(db:D1Database,actor:Actor,grantId:string){
- const {row,fence}=await grant(db,actor,grantId)
+ const {row,tasks:taskIds,fence}=await grant(db,actor,grantId)
  const snapshot=JSON.parse((await db.prepare(PLAN_SQL).first<{snapshot:string}>())!.snapshot) as PlanRow[],plan=snapshot.find(p=>p.id===row.plan_id)!
  const image=await inputImage(db,new Date()),values=image.accounts.find(a=>a.accountId===row.account_id)!.inputs.values,projected=planProjection(plan,values)
- const tasks=(await stmt(db,'SELECT id,title,due_date AS dueDate,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id',row.account_id,row.task_ids).all<{id:string;title:string;dueDate:string;completedAt:string|null}>()).results
+ const tasks=(await stmt(db,'SELECT id,title,due_date AS dueDate,completed_at AS completedAt FROM buoy_tasks WHERE account_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id',row.account_id,JSON.stringify(taskIds)).all<{id:string;title:string;dueDate:string;completedAt:string|null}>()).results
  const comments=(await stmt(db,"SELECT id,body,recorded_at AS recordedAt FROM buoy_portal_events WHERE plan_id=? AND kind='comment' ORDER BY recorded_at,id",row.plan_id).all<{id:string;body:string;recordedAt:string}>()).results
  const reminders=await portalReminders(db,grantId,actor.id,await taskToday(db))
  await db.batch([fence(),stmt(db,'DELETE FROM buoy_assertions')])
@@ -39,7 +41,9 @@ export async function sharePlan(db:D1Database,actor:Actor,accountId:string,input
  const recipient=await stmt(db,"SELECT id,version,email FROM oa_operators WHERE email=? AND role='member' AND status='active' AND last_signin_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=oa_operators.id)",email).first<{id:string;version:number;email:string}>();insist(recipient,'Choose a confirmed non-staff recipient invited through Access.',409)
  const personId=plan.customer_owner_id;insist(personId,'Choose the customer owner before sharing.',409)
  const taskIds=input.taskIds??[];insist(Array.isArray(taskIds)&&taskIds.length<=50&&taskIds.every(v=>typeof v==='string'),'Choose customer tasks explicitly.')
- const linked=JSON.parse(plan.document).taskIds??[];insist(new Set(taskIds).size===taskIds.length&&taskIds.every(v=>linked.includes(v)),'Only tasks linked to this reviewed plan can be shared.')
+ const document=JSON.parse(plan.document) as PlanDocument
+ const shareable=shareableTaskIds(document)
+ insist(new Set(taskIds).size===taskIds.length&&taskIds.every(v=>shareable.includes(v)),'Choose shareable tasks linked to this reviewed plan. Staff onboarding tasks stay internal.')
  const grantId=id(),stamp=now()
  await db.batch([authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),
  guard(db,'EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=? AND account_id=? AND revision=? AND customer_owner_id=?)',planId,accountId,revision,personId),
@@ -47,7 +51,7 @@ export async function sharePlan(db:D1Database,actor:Actor,accountId:string,input
  guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND version=? AND role='member' AND status='active' AND last_signin_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=?))",recipient.id,email,recipient.version,recipient.id),
  ...taskIds.map(t=>guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=?)',t,accountId)),
  stmt(db,'INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,?) ON CONFLICT(operator_id) DO UPDATE SET email=excluded.email',recipient.id,email),
- stmt(db,'UPDATE buoy_portal_grants SET revoked_at=? WHERE plan_id=? AND operator_id=? AND revoked_at IS NULL',stamp,planId,recipient.id),
+ stmt(db,'UPDATE buoy_portal_grants SET revoked_at=? WHERE plan_id=? AND (operator_id=? OR (? AND person_id=?)) AND revoked_at IS NULL',stamp,planId,recipient.id,Number(!!document.onboarding),personId),
  stmt(db,"INSERT INTO buoy_portal_grants(id,account_id,plan_id,plan_revision,person_id,operator_id,operator_version,owner_id,owner_version,revision,task_ids,expires_at,created_at) SELECT ?,?,?,?,?,?,?,id,version,?,?,?,? FROM oa_operators WHERE id=? AND role='owner' AND status='active'",grantId,accountId,planId,revision,personId,recipient.id,recipient.version,id(),JSON.stringify(taskIds),Date.now()+days*86400000,stamp,actor.id),
  ...accountAudit(db,actor,accountId,'portal.shared'),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:grantId,path:'/portal/'+grantId}
@@ -67,7 +71,7 @@ portalApi.use('/api/buoy/portal/*' ,async(c,next)=>{c.header('cache-control','no
 portalApi.get('/api/buoy/portal/home',async c=>{const actor=c.get('actor');insist(actor.kind==='person'&&actor.role==='member','Customer access is required.',403);return c.json({plans:(await stmt(c.env.DB,`SELECT g.id,json_extract(p.document,'$.name') AS name FROM ${FROM} WHERE g.operator_id=? AND ${LIVE} ORDER BY g.id`,actor.id,Date.now()).all<{id:string;name:string}>()).results})})
 portalApi.get('/api/buoy/portal/:id',async c=>c.json(await portalState(c.env.DB,c.get('actor'),c.req.param('id'))))
 portalApi.post('/api/buoy/portal/:id/action',async c=>{
- const actor=c.get('actor'),db=c.env.DB,{row,fence}=await grant(db,actor,c.req.param('id')),input=await jsonBody(c.req.raw)
+ const actor=c.get('actor'),db=c.env.DB,{row,tasks,fence}=await grant(db,actor,c.req.param('id')),input=await jsonBody(c.req.raw)
  insist(input.revision===row.revision,'Access changed. Reload before continuing.',409)
  const stamp=now(),eventId=id(),statements:D1PreparedStatement[]=[fence()]
  let kind:string,body:string
@@ -77,7 +81,7 @@ portalApi.post('/api/buoy/portal/:id/action',async c=>{
   body=text(input.statement,'Your confirmation statement',2000);kind='confirmation'
   statements.push(stmt(db,'INSERT INTO buoy_plan_confirmations(plan_id,plan_revision,objective_id,person_id,operator_id,statement,recorded_at) VALUES(?,?,?,?,?,?,?)',row.plan_id,row.plan_revision,objectiveId,row.person_id,actor.id,body,stamp))
  }else if(input.action==='complete-task'){
-  const taskId=text(input.taskId,'Customer task',100);insist(JSON.parse(row.task_ids).includes(taskId),'This task is not shared with you.',403)
+  const taskId=text(input.taskId,'Customer task',100);insist(tasks.includes(taskId),'This task is not shared with you.',403)
   kind='task-completed';body=text(input.evidence,'Completion evidence',2000)
   statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=? AND completed_at IS NULL)',taskId,row.account_id),stmt(db,'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?',stamp,'Completed by customer','Customer receipt '+eventId,taskId))
  }else {insist(input.action==='comment','Choose an available customer action.');kind='comment';body=text(input.comment,'Comment',2000)}

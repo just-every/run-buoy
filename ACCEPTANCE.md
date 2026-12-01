@@ -644,7 +644,7 @@ Core · target · **partial**
 3. Then close-won a Salesforce cross-sell opportunity for a new product on an existing account: a second project starts once from that product's template, beside the first.
 
 **Evidence.** `tests/onboarding-journey.mjs`
-**Gap.** Staff can track linked onboarding tasks, assign work to staff or the customer plan owner, set dependencies and record a go-live target on a success plan. Project templates, automatic starts, onboarding reports and milestone outcomes specific to onboarding remain unbuilt.
+**Gap.** Staff can track linked onboarding tasks, assign work to staff or the customer plan owner, set dependencies and record a go-live target on a success plan. Project templates, automatic starts, progress and time-to-value reporting, and milestone outcomes specific to onboarding remain unbuilt.
 
 #### PLAN-001 — Shared success plans and goals
 
@@ -669,7 +669,7 @@ Core · target · **partial**
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 
 **Evidence.** `tests/portal-journey.mjs` (portalJourney and portalWithdrawalJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/portable.mjs`
-**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. Shared onboarding tasks show reminders under the same revocable access (`tests/onboarding-journey.mjs`). File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
+**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. Shared customer onboarding tasks show reminders under revocable access. Staff onboarding tasks stay internal and replacing the onboarding recipient withdraws the old grant (`tests/onboarding-journey.mjs`). File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
 
 #### REVIEW-001 — Business review preparation and decks
 
@@ -1380,8 +1380,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 **Acceptance.**
 1. Seed a project with an overdue customer task and a slipped dependency; reminders go to the right people within policy, date changes carry standard and the company’s policy decides them (the held policy waits for CSM approval), and the at-risk alert cites the blocking tasks.
 
-**Evidence.** `tests/onboarding-journey.mjs` through the hourly Worker, staff and customer pages, and HTTP routes
-**Gap.** Tracked onboarding tasks get repeat-safe reminders in the staff inbox or the assigned customer portal. The account CSM receives an alert with blocking tasks. Revised dates await staff approval against the current project and task state. Email and Slack Connect reminder delivery and configurable agent-policy decisions for rescheduling remain unbuilt.
+**Evidence.** `tests/onboarding-journey.mjs` through the hourly Worker, staff and customer pages, and HTTP routes; `tests/portable.mjs` through archive export and restore
+**Gap.** Tracked onboarding tasks get repeat-safe reminders in the staff inbox or the assigned customer portal. The account CSM receives an alert with blocking tasks. Revised dates await the current CSM with plan authoring permission, an owner or an administrator. Changes to the account, plan, task state or time zone invalidate earlier proposals. Archives retain plan settings and actual task dates. Pending proposals and portal reminder receipts are installation-local. Onboarding follow-through email and Slack Connect delivery, configurable standard-risk policy decisions and Base tool parity remain unbuilt.
 
 #### AGENT-007 — Data trust upkeep
 

@@ -94,6 +94,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     const onboarding=fields.goLiveOn?{goLiveOn:fields.goLiveOn,tasks:Object.keys(fields)
       .filter(k=>k.startsWith('onboardTask:')&&fields[k]==='on')
       .map(k=>{const taskId=k.slice('onboardTask:'.length);return {taskId,customer:fields['onboardOwner:'+taskId]==='customer',dependsOn:fields['onboardPrior:'+taskId]||null}})}:null;
+    for(const task of onboarding?.tasks??[])if(!taskIds.includes(task.taskId))taskIds.push(task.taskId);
     await send(accountPath+'/plans',{...(fields.goLiveOn!==undefined?{onboarding}:{}),...(fields.planId?{id:fields.planId,revision:fields.revision}:{}),accountRevision:fields.accountRevision,name:fields.name,staffOwnerId:fields.staffOwnerId,customerOwnerId:fields.customerOwnerId,objectives,milestones,taskIds});
     return {redirect:path+'#success-plans',message:'Internal success plan saved.',saved:'plan-edit-'+(fields.planId||'new')};
   }

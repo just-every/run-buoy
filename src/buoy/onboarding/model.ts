@@ -57,7 +57,9 @@ export function forecastOnboarding(config:Onboarding,tasks:TrackedTask[],today:s
   const after=prior?nextDay(prior.earliest):null
   const earliest=[task.dueDate,today,after??''].sort().at(-1)!
   const causedBy=setting.dependsOn&&after&&after>task.dueDate?[setting.dependsOn,...prior!.causedBy]:[]
-  if(setting.dependsOn&&after&&after>task.dueDate)changes.push({taskId,dependencyId:setting.dependsOn,from:task.dueDate,to:earliest})
+  if(setting.dependsOn&&after&&after>task.dueDate&&prior!.earliest>work.get(setting.dependsOn)!.dueDate){
+   changes.push({taskId,dependencyId:setting.dependsOn,from:task.dueDate,to:earliest})
+  }
   const result={earliest,causedBy}
   projections.set(taskId,result)
   return result

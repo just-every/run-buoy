@@ -3,6 +3,10 @@ import type {ScorecardValue} from '../scorecards/types'
 export interface Objective {id:string;title:string;kind:'metric'|'customer-statement';field?:string;target?:number;direction?:'at-least'|'at-most';dueOn:string}
 export interface Milestone {id:string;title:string;objectiveId:string;outcomeId:string}
 export interface PlanDocument {name:string;objectives:Objective[];taskIds?:string[];milestones?:Milestone[];onboarding?:Onboarding}
+export function shareableTaskIds(plan:PlanDocument){
+ const internal=new Set(plan.onboarding?.tasks.filter(task=>!task.customer).map(task=>task.taskId))
+ return (plan.taskIds??[]).filter(taskId=>!internal.has(taskId))
+}
 export interface PlanRow {id:string;accountId:string;revision:string;staffOwnerId:string|null;customerOwnerId:string|null;document:string;createdAt:string;updatedAt:string;confirmations?:string}
 export const PLAN_SQL="SELECT json_group_array(json_object('id',id,'accountId',account_id,'revision',revision,'staffOwnerId',staff_owner_id,'customerOwnerId',customer_owner_id,'document',document,'createdAt',created_at,'updatedAt',updated_at,'confirmations',''||COALESCE((SELECT json_group_array(json_object('objectiveId',objective_id,'personId',person_id,'recordedAt',recorded_at)) FROM buoy_plan_confirmations c WHERE c.plan_id=buoy_success_plans.id AND c.plan_revision=buoy_success_plans.revision),'[]'))) AS snapshot FROM (SELECT * FROM buoy_success_plans ORDER BY id) AS buoy_success_plans"
 export function objectiveState(objective:Objective,values:Record<string,ScorecardValue>,confirmed=false){

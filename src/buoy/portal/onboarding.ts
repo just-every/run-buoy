@@ -18,7 +18,7 @@ export async function portalReminders(db:D1Database,grantId:string,operatorId:st
  return (await stmt(db,`SELECT t.id AS taskId,t.due_date AS dueDate,n.recorded_at AS recordedAt
   FROM ${FROM} JOIN buoy_onboarding_portal_reminders n ON n.plan_id=g.plan_id AND n.person_id=g.person_id AND n.operator_id=g.operator_id
   JOIN buoy_tasks t ON t.id=n.task_id AND t.account_id=g.account_id
-  WHERE g.id=? AND g.operator_id=? AND ${LIVE} AND t.completed_at IS NULL AND t.due_date<?
+  WHERE g.id=? AND g.operator_id=? AND ${LIVE} AND t.type='onboarding' AND t.completed_at IS NULL AND t.due_date<?
   AND EXISTS(SELECT 1 FROM json_each(g.task_ids) WHERE value=t.id)
   AND EXISTS(SELECT 1 FROM json_each(p.document,'$.onboarding.tasks') WHERE json_extract(value,'$.taskId')=t.id AND json_extract(value,'$.customer')=1)
   ORDER BY t.due_date,t.id`,grantId,operatorId,Date.now(),on).all<{taskId:string;dueDate:string;recordedAt:string}>()).results

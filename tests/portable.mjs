@@ -166,10 +166,18 @@ try{
  const portableCard=await call('/scorecards/publish','POST',{revision:recordIds.card.revision,config:{name:'Portable recorded health',measures:[{key:'billing',name:'Recorded allocation',field:'billing.allocatedMinor',min:0,max:100000,weight:1,direction:'higher',missing:'unknown'}],bands:{riskBelow:40,healthyAt:75},segments:[{segmentId:inappSegment.id,weights:{billing:2}}]}});
  const configurationHistory=await seedConfigurationPortability(call,value=>{configurationClock=value??configurationNow},configurationNow)
  const planChampion=await call('/customer-people','POST',{kind:'contact',name:'synthetic-buoy-1940',accountIds:[accountId],source:'synthetic-buoy-1941'});
- const successPlan=await call('/accounts/'+accountId+'/plans','POST',{accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,name:'Portable internal success plan',taskIds:[planTask.id],milestones:[{id:'renewed',title:'Approved renewal evidence',objectiveId:'usage',outcomeId:planOutcome.id}],staffOwnerId:(await call('/state')).operator.id,customerOwnerId:planChampion.id,objectives:[{id:'usage',title:'Observed product use',kind:'metric',field:'adoption.current.eventCount',target:1,direction:'at-least',dueOn:'2027-03-01'},{id:'customer',title:'Actual customer confirmation required',kind:'customer-statement',dueOn:'2027-03-01'}]});
+ const onboardingTask=async(title,dueDate)=>{
+  const proposal=await call('/proposals','POST',{accountId,kind:'playbook',payload:{title,dueDate,ownerId:planOwner,type:'onboarding'}})
+  await call('/proposals/'+proposal.id+'/approve','POST',{})
+  return (await call('/state')).tasks.find(task=>task.proposalId===proposal.id).id
+ }
+ const customerTask=await onboardingTask('Portable onboarding source file','2000-01-01')
+ const staffTask=await onboardingTask('Portable onboarding file review','2000-01-02')
+ const onboarding={goLiveOn:'2000-01-02',tasks:[{taskId:customerTask,customer:true,dependsOn:null},{taskId:staffTask,customer:false,dependsOn:customerTask}]}
+ const successPlan=await call('/accounts/'+accountId+'/plans','POST',{accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,name:'Portable internal success plan',taskIds:[planTask.id,customerTask,staffTask],onboarding,milestones:[{id:'renewed',title:'Approved renewal evidence',objectiveId:'usage',outcomeId:planOutcome.id}],staffOwnerId:(await call('/state')).operator.id,customerOwnerId:planChampion.id,objectives:[{id:'usage',title:'Observed product use',kind:'metric',field:'adoption.current.eventCount',target:1,direction:'at-least',dueOn:'2027-03-01'},{id:'customer',title:'Actual customer confirmation required',kind:'customer-statement',dueOn:'2027-03-01'}]});
  await call('/portal-invitations','POST',{email:['portable-champion','example.test'].join('@'),displayName:'Portable champion'});
  const portalCookie=await running.signIn(['portable-champion','example.test'].join('@'));
- const portableGrant=await call('/accounts/'+accountId+'/portal-sharing','POST',{planId:successPlan.id,planRevision:successPlan.revision,email:['portable-champion','example.test'].join('@'),days:30,taskIds:[planTask.id]});
+ const portableGrant=await call('/accounts/'+accountId+'/portal-sharing','POST',{planId:successPlan.id,planRevision:successPlan.revision,email:['portable-champion','example.test'].join('@'),days:30,taskIds:[planTask.id,customerTask]});
  const portalRead=await running.request('/api/buoy/portal/'+portableGrant.id,{cookie:portalCookie});assert.equal(portalRead.status,200);
  const portalRevision=(await portalRead.json()).revision;
  const portalConfirmed=await running.request('/api/buoy/portal/'+portableGrant.id+'/action',{cookie:portalCookie,method:'POST',body:{action:'confirm',revision:portalRevision,objectiveId:'customer',statement:'synthetic-buoy-1965'}});assert.equal(portalConfirmed.status,201);
@@ -181,7 +189,10 @@ try{
  const successPlansBefore=await call('/accounts/'+accountId+'/plans');
  assert.equal(successPlansBefore.plans[0].objectives[1].status,'achieved');
  assert.equal(successPlansBefore.plans.find(p=>p.id===successPlan.id).objectives[0].status,'achieved');
- assert.deepEqual(successPlansBefore.plans[0].linkedTasks.map(t=>t.id),[planTask.id]);assert.equal(successPlansBefore.plans[0].milestoneEvidence[0].status,'reached');assert.equal(successPlansBefore.plans[0].milestoneEvidence[0].kind,'renewed');
+ assert.deepEqual(successPlansBefore.plans[0].linkedTasks.map(t=>t.id),[planTask.id,customerTask,staffTask]);assert.equal(successPlansBefore.plans[0].milestoneEvidence[0].status,'reached');assert.equal(successPlansBefore.plans[0].milestoneEvidence[0].kind,'renewed');
+ await running.scheduled('0 * * * *',configurationClock)
+ assert.equal((await call('/accounts/'+accountId+'/plans')).onboarding[successPlan.id].proposal.changes[0].taskId,staffTask)
+ assert.deepEqual((await (await running.request('/api/buoy/portal/'+portableGrant.id,{cookie:portalCookie})).json()).reminders.map(r=>r.taskId),[customerTask])
  const capturedPlanReview=await call('/reviews','POST',{accountId,name:'Confirmed plan review',kind:'QBR'});
  const capturedPlanReviewBefore=(await call('/reviews?id='+capturedPlanReview.id)).selected;
  assert.ok(capturedPlanReviewBefore.document.slides.find(s=>s.title==='Success plans and goal evidence').facts.some(f=>f.label.endsWith('Actual customer confirmation required')&&f.value==='achieved'));
@@ -303,6 +314,12 @@ try{
  assert.ok(!archiveRows.some(item=>['buoy_integration_tokens','buoy_integration_minutes','buoy_integration_receipts'].includes(item.table)),'API-001 integration authority and replay state are excluded from the actual archive');
  assert.ok(!archiveRows.some(item=>item.table==='buoy_role_assignments'),'Restored plan assignments never carry executable staff authority');
  assert.ok(!archiveRows.some(item=>['buoy_portal_grants','buoy_portal_recipients'].includes(item.table)),'Customer access never enters the real archive');
+ assert.ok(!archiveRows.some(item=>['buoy_onboarding_reschedules','buoy_onboarding_portal_reminders'].includes(item.table)),'Pending onboarding approvals and portal delivery receipts never enter the archive');
+ const archivedPlan=archiveRows.find(item=>item.table==='buoy_success_plans'&&item.row.id===successPlan.id)
+ assert.deepEqual(JSON.parse(archivedPlan.row.document).onboarding,onboarding)
+ for(const [taskId,dueDate] of [[customerTask,'2000-01-01'],[staffTask,'2000-01-02']]){
+  assert.equal(archiveRows.find(item=>item.table==='buoy_tasks'&&item.row.id===taskId).row.due_date,dueDate)
+ }
  assert.ok(archiveRows.some(item=>item.table==='buoy_plan_confirmations'&&item.row.plan_id===successPlan.id),'Authenticated customer evidence survives without restoring authority');
  assertBillingArchiveRows(archiveRows,billingImage);
  assert.ok(archiveRows.some(item=>item.table==='buoy_success_plans'&&item.row.id===successPlan.id),'The real archive contains the persisted success plan');

@@ -2,22 +2,26 @@ import {accountAudit} from '../audit-records'
 import {guard,id,insist,now,stmt,type Actor} from '../core'
 import {recordPortalReminder} from '../portal/onboarding'
 import {planAccess} from '../plans/access'
-import {localTime,taskTiming} from '../settings'
+import {localTime} from '../settings'
 import {forecastOnboarding,type DateChange,type Onboarding,type TrackedTask} from './model'
 
 type Task = TrackedTask & {ownerId:string|null}
 type Project = {id:string;accountId:string;revision:string;config:string;staffOwnerId:string|null;csmId:string|null;taskSnapshot:string}
+type TaskSnapshot = {accountRevision:string;timeZone:string|null;tasks:Task[]}
 type Draft = {id:string;planRevision:string;taskSnapshot:string;changes:string;preparedAt:string}
-const SNAPSHOT=`SELECT json_group_array(json_object('id',id,'title',title,'dueDate',due_date,'completedAt',completed_at,'ownerId',owner_id))
+const TASKS=`SELECT json_group_array(json_object('id',id,'title',title,'dueDate',due_date,'completedAt',completed_at,'ownerId',owner_id))
  FROM (SELECT t.* FROM buoy_tasks t JOIN json_each(p.document,'$.onboarding.tasks') j
  ON t.id=json_extract(j.value,'$.taskId') WHERE t.account_id=p.account_id AND t.type='onboarding' ORDER BY t.id)`
+const SNAPSHOT=`json_object('accountRevision',a.revision,
+ 'timeZone',(SELECT json_extract(value,'$.timeZone') FROM buoy_settings WHERE key='tasks'),'tasks',json((${TASKS})))`
+const PROJECT_TABLES='buoy_success_plans p JOIN buoy_accounts a ON a.id=p.account_id'
 const PROJECTS=`SELECT p.id,p.account_id AS accountId,p.revision,p.staff_owner_id AS staffOwnerId,
  (SELECT owner_id FROM buoy_account_owners WHERE account_id=p.account_id) AS csmId,
- json_extract(p.document,'$.onboarding') AS config,(${SNAPSHOT}) AS taskSnapshot
- FROM buoy_success_plans p WHERE json_type(p.document,'$.onboarding')='object'`
+ json_extract(p.document,'$.onboarding') AS config,${SNAPSHOT} AS taskSnapshot
+ FROM ${PROJECT_TABLES} WHERE json_type(p.document,'$.onboarding')='object'`
 const RUN_ALLOWED=`(SELECT disabled FROM buoy_agent_settings WHERE singleton=1)=0
  AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=1)`
-const CURRENT=`EXISTS(SELECT 1 FROM buoy_success_plans p WHERE p.id=? AND p.account_id=? AND p.revision=? AND (${SNAPSHOT})=?)`
+const CURRENT=`EXISTS(SELECT 1 FROM ${PROJECT_TABLES} WHERE p.id=? AND p.account_id=? AND p.revision=? AND ${SNAPSHOT}=?)`
 const currentParams=(p:Project)=>[p.id,p.accountId,p.revision,p.taskSnapshot]
 const STAFF=`SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)`
@@ -28,10 +32,12 @@ function notice(db:D1Database,project:Project,personId:string,source:string,titl
 }
 
 export async function runOnboarding(db:D1Database,at:Date){
- const {timeZone}=await taskTiming(db),today=localTime(timeZone,at).date,stamp=at.toISOString()
+ const stamp=at.toISOString()
  const projects=(await db.prepare(`${PROJECTS} AND ${RUN_ALLOWED} ORDER BY p.id`).all<Project>()).results
  for(const project of projects){
-  const config=JSON.parse(project.config) as Onboarding,tasks=JSON.parse(project.taskSnapshot) as Task[]
+  const config=JSON.parse(project.config) as Onboarding
+  const {tasks,timeZone}=JSON.parse(project.taskSnapshot) as TaskSnapshot
+  const today=localTime(timeZone,at).date
   const {changes,blockers}=forecastOnboarding(config,tasks,today,timeZone)
   const statements:D1PreparedStatement[]=[]
   for(const task of tasks){
@@ -79,11 +85,17 @@ async function projectState(db:D1Database,accountId:string,planId?:string){
 const mayApprove=(actor:Actor,canEdit:boolean,csmId:string|null)=>canEdit&&(['owner','admin'].includes(actor.role)||actor.id===csmId)
 
 export async function onboardingState(db:D1Database,accountId:string,actor:Actor,canEdit:boolean){
- return Object.fromEntries((await projectState(db,accountId)).map(({project,draft})=>[project.id,{
-  tasks:(JSON.parse(project.taskSnapshot) as Task[]).map(({ownerId:_,...task})=>task),
-  proposal:draft?{id:draft.id,changes:JSON.parse(draft.changes) as DateChange[],preparedAt:draft.preparedAt}:null,
-  canApprove:mayApprove(actor,canEdit,project.csmId)
- }]))
+ return Object.fromEntries((await projectState(db,accountId)).map(({project,draft})=>{
+  const {tasks,timeZone}=JSON.parse(project.taskSnapshot) as TaskSnapshot
+  const forecast=forecastOnboarding(JSON.parse(project.config),tasks,localTime(timeZone).date,timeZone)
+  return [project.id,{
+   tasks:tasks.map(({ownerId:_,...task})=>task),
+   blockers:forecast.blockers.map(task=>task.id),
+   proposal:draft&&JSON.stringify(forecast.changes)===draft.changes
+    ?{id:draft.id,changes:JSON.parse(draft.changes) as DateChange[],preparedAt:draft.preparedAt}:null,
+   canApprove:mayApprove(actor,canEdit,project.csmId)
+  }]
+ }))
 }
 
 export async function approveOnboarding(db:D1Database,actor:Actor,accountId:string,planId:string,proposalId:unknown){
@@ -93,9 +105,10 @@ export async function approveOnboarding(db:D1Database,actor:Actor,accountId:stri
  const {project,draft}=entry
  insist(mayApprove(actor,access.canEdit,project.csmId),'The account CSM, owner or administrator must approve these dates.',403)
  insist(draft&&draft.id===proposalId,'The proposed dates changed. Reload and review the current schedule.',409)
- const {timeZone}=await taskTiming(db),at=new Date(),today=localTime(timeZone,at).date
+ const {tasks,timeZone}=JSON.parse(project.taskSnapshot) as TaskSnapshot
+ const today=localTime(timeZone).date
  const changes=JSON.parse(draft.changes) as DateChange[]
- const current=forecastOnboarding(JSON.parse(project.config),JSON.parse(project.taskSnapshot),today,timeZone)
+ const current=forecastOnboarding(JSON.parse(project.config),tasks,today,timeZone)
  insist(JSON.stringify(current.changes)===draft.changes,'The proposed dates are stale. Reload after the next hourly run.',409)
  await db.batch([
   ...access.fences(),guard(db,CURRENT,...currentParams(project)),
