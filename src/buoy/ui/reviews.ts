@@ -6,12 +6,14 @@ export type ReviewsPage=Awaited<ReturnType<typeof reviewState>>
 const path='/app/reviews'
 
 export type ReviewEvidencePage=ReviewEvidence&{accountName:string}
-export function reviewEvidencePage({accountName,start,end,usage,support}:ReviewEvidencePage){
+export function reviewEvidencePage({accountName,start,end,usage,support}:ReviewEvidencePage,reviewId?:string){
  const table=(headers:string[],rows:string)=>'<div data-scroll-x><table><thead><tr>'+headers.map(h=>'<th scope="col">'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
  const usageRows=usage.days.map(row=>'<tr><th scope="row">'+escape(row.day)+'</th><td>'+row.events+'</td><td>'+row.people+'</td></tr>').join('')
  const sources=usage.sources.map(row=>'<li>'+escape(row.name)+' · '+escape(row.reference)+' · '+row.events+' events</li>').join('')
  const supportRows=support.map(row=>'<tr id="review-support-evidence-'+escape(row.observedAt)+'"><th scope="row">'+escape(row.observedAt)+'</th><td>'+escape(row.openTickets)+'</td><td>'+escape(row.urgentTickets)+'</td><td>'+escape(row.reference)+'</td></tr>').join('')
- return section('Review sources for '+accountName,'<p>'+escape(start)+' through '+escape(end)+' UTC. This page shows currently retained evidence for these dates.</p><p><a href="'+path+'">Return to business reviews</a></p>')
+ const description=reviewId?'Evidence captured when this deck was generated.':'Currently retained evidence for these dates.'
+ const back=reviewId?path+'?review='+encodeURIComponent(reviewId):path
+ return section('Review sources for '+accountName,'<p>'+escape(start)+' through '+escape(end)+' UTC. '+description+'</p><p><a href="'+back+'">'+(reviewId?'Return to this review':'Return to business reviews')+'</a></p>')
   +section('Attributed product usage','<p>'+escape(usageEvidenceCommentary)+'</p><p>'+usage.totals.events+' observed events · '+usage.totals.people+' distinct active users</p>'
    +(usageRows?table(['Date (UTC)','Observed events','Observed active users'],usageRows)+'<h3>Usage sources</h3><ul>'+sources+'</ul>':'<p>No attributed activity recorded in this window.</p>'),'review-usage-evidence')
   +section('Dated support observations','<p>'+escape(supportEvidenceCommentary)+'</p>'

@@ -65,9 +65,9 @@ function missingDates({start,end}:ReviewWindow,days:string[]){
  return ranges
 }
 
-export function evidenceSlides(accountId:string,evidence:ReviewEvidence):ReviewSlide[]{
+export function evidenceSlides(reviewId:string,evidence:ReviewEvidence):ReviewSlide[]{
  const {start,end,usage,support}=evidence
- const link='/app/reviews?'+new URLSearchParams({evidence:accountId,start,end})
+ const link='/app/reviews?'+new URLSearchParams({review:reviewId,sources:'1'})
  const usageLink=link+'#review-usage-evidence',supportLink=link+'#review-support-evidence'
  const gaps=(days:string[],href:string,source:string)=>{
   const ranges=missingDates(evidence,days)

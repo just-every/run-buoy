@@ -121,7 +121,11 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
     title='Business reviews';
     const selected=fields?.id??url.searchParams.get('review'),evidence=url.searchParams.get('evidence');
     try{
-      if(request.method!=='POST'&&evidence!==null){
+      if(request.method!=='POST'&&selected&&url.searchParams.get('sources')==='1'){
+        const {selected:review}=await apiCall<ReviewsPage>(api,request,'/api/buoy/reviews?id='+encodeURIComponent(selected));
+        if(!review?.document.evidence)throw new ApiError('This review has no captured source breakdown.',404);
+        body=reviewEvidencePage({...review.document.evidence,accountName:review.document.accountName},review.id);
+      }else if(request.method!=='POST'&&evidence!==null){
         const query=new URLSearchParams({accountId:evidence,start:url.searchParams.get('start')??'',end:url.searchParams.get('end')??''});
         body=reviewEvidencePage(await apiCall<ReviewEvidencePage>(api,request,'/api/buoy/reviews/evidence?'+query));
       }else{

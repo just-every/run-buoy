@@ -1,19 +1,19 @@
 import {planAccess} from '../plans/access'
 import {commercialFor,readableIds,scopeImage,scopeFence} from '../roles/access'
 import {plansState} from '../plans'
-import {evidenceSlides,readReviewEvidence,reviewWindow} from './evidence'
+import {evidenceSlides,readReviewEvidence,reviewWindow,type ReviewEvidence} from './evidence'
 import {exportPdf,exportPowerPoint} from './export'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
-import {accountAudit,auditRecord} from '../audit-records'
+import {accountAudit} from '../audit-records'
 import {date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {account} from '../accounts'
 import {roleAccess,roleFence} from '../roles'
 import {snapshot,evaluated} from '../segments/snapshot'
 export interface ReviewFact {label:string;value:string;href:string;source:string}
 export interface ReviewSlide {title:string;commentary:string;facts:ReviewFact[]}
-export interface ReviewDocument {name:string;kind:'QBR'|'EBR';accountName:string;start:string;end:string;capturedAt:string;slides:ReviewSlide[];interpretation:string}
+export interface ReviewDocument {name:string;kind:'QBR'|'EBR';accountName:string;start:string;end:string;capturedAt:string;slides:ReviewSlide[];interpretation:string;evidence?:ReviewEvidence}
 export interface Review {id:string;accountId:string;revision:string;reviewedRevision:string|null;reviewedBy:string|null;reviewedAt:string|null;document:ReviewDocument;createdAt:string}
 const interpretation='Outcomes, attributed activity, support snapshots and surveys use the inclusive UTC review window. Account health, success plans and renewal figures reflect the capture date. Activity and support figures describe retained observations with unknown source completeness. Figures and source links stay attached to slide edits. Exports are local and require a person to review the current deck revision.'
 const keys=(input:Record<string,unknown>,allowed:string[])=>insist(Object.keys(input).every(k=>allowed.includes(k)),'Unsupported business-review property.')
@@ -37,20 +37,21 @@ export async function generateReview(db:D1Database,actor:Actor,input:Record<stri
   readReviewEvidence(db,accountId,window,roleFence(db,actor,role)),
   plansState(db,actor,accountId),
  ])
- const values=current.values,sourceReference=String(values['revenue.reference']??'No confirmed recurring source')
+ const key=id(),values=current.values,sourceReference=String(values['revenue.reference']??'No confirmed recurring source')
  const slides:ReviewSlide[]=[
   {title:a.name+' '+input.kind,commentary:'Review the captured evidence and add your customer context before exporting.',facts:[fact('Review window',start+' through '+end,path,'Inclusive UTC dates'),fact('Captured health band',current.assessment.status,path+'#health',current.assessment.reasons.join(' | ')||'Current health inputs'),fact('Health gaps',current.assessment.evidence.filter(e=>e.missing||e.stale).map(e=>e.kind+': '+(e.missing?'missing':'stale')).join(' | ')||'No current source gap',path+'#health','Current source availability'),fact('Contract currency',values['revenue.currency'],path+'#revenue',sourceReference),fact('Contracted ARR (native minor units)',values['revenue.arrMinor'],path+'#revenue',sourceReference),fact('Contracted MRR (native minor units)',values['revenue.mrrMinor'],path+'#revenue',sourceReference),fact('USD ARR (cents)',values['revenue.usdArrMinor'],path+'#revenue',sourceReference)]},
   {title:'Outcomes in the review window',commentary:'Only separately approved outcomes are recorded here.',facts:decisions.results.length?decisions.results.map(d=>fact(d.outcome,d.reason,path+'#decisions',d.evidence+' · '+d.recordedAt)):[fact('Approved outcomes',0,path+'#decisions','No outcome recorded in this window; absence does not prove customer success')]},
   {title:'Success plans and goal evidence',commentary:'Current internal draft capture; unconfirmed statements are not customer success. Milestones retain their own UTC outcome windows.',facts:plans.plans.length?plans.plans.flatMap(p=>[...p.objectives.map(o=>fact(p.name+' · '+o.title,o.status+(o.kind==='metric'?' · current '+(o.value??'Unavailable')+' · target '+o.direction+' '+o.target:''),path+'#success-plan-'+p.id,'Plan revision '+p.revision)),...p.milestoneEvidence.map(m=>fact(m.title,m.status,'/app/outcomes','Outcome '+m.outcomeId+' · '+m.startedAt+' through '+m.deadline)),...p.linkedTasks.map(t=>fact(t.title,t.completedAt?'Completed':'Open',path+'#tasks','Linked task '+t.id))]):[fact('Success plan','Unavailable',path+'#success-plans','No internal plan recorded')]},
-  ...evidenceSlides(accountId,evidence),
+  ...evidenceSlides(key,evidence),
   {title:'Received customer surveys',commentary:'Actual received survey observations in this window; no provider delivery is inferred.',facts:surveys.results.length?surveys.results.map(s=>fact(s.kind,s.value,path+'#surveys',s.reference+' · '+s.observedAt)):[fact('Received responses',0,path+'#surveys','No received response in the selected window')]},
   {title:'Renewals and next steps',commentary:'Expected ARR is not a billing change. Agree follow-up work with the customer.',facts:renewals.results.length?renewals.results.flatMap(row=>{const r=JSON.parse(row.document);return [fact(r.name+' expected ARR',r.expectedArrMinor,'/app/renewals?renewal='+encodeURIComponent(row.id),r.currency+' native minor units · '+r.sourceReference),fact('Stage / forecast / outcome',r.stage+' / '+r.forecast+' / '+(r.outcome??'Open'),'/app/renewals?renewal='+encodeURIComponent(row.id),r.sourceReference)]}):[fact('Renewal opportunity','Unavailable','/app/renewals','No generated current renewal source')]},
  ]
  // Keep documents bounded and retain an explicit missing-state slide when a
  // source has no supplied measurements.
  for(const slide of slides)if(!slide.facts.length)slide.facts.push(fact('Source coverage','Unavailable',path,'No configured source measurements'))
- const doc:ReviewDocument={name:text(input.name,'Review name',100),kind:input.kind,accountName:a.name,start,end,capturedAt:now(),slides,interpretation};insist(JSON.stringify(doc).length<=200000,'Review exceeds the bounded export size. Narrow its date window.')
- const key=id();await db.batch([roleFence(db,actor,role),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,a.revision),guard(db,`(${src.sql})=?`,src.raw),stmt(db,'INSERT INTO buoy_reviews VALUES(?,?,?,?,NULL,NULL,NULL,?,?)',key,accountId,JSON.stringify(doc),id(),actor.id,now()),stmt(db,'INSERT INTO buoy_review_people(review_id,person_id) SELECT ?,person_id FROM buoy_customer_memberships WHERE account_id=?',key,accountId),...accountAudit(db,actor,accountId,'business-review.generated'),stmt(db,'DELETE FROM buoy_assertions')]);return {id:key}
+ const doc:ReviewDocument={name:text(input.name,'Review name',100),kind:input.kind,accountName:a.name,start,end,capturedAt:now(),slides,interpretation,evidence}
+ const document=JSON.stringify(doc);insist(document.length<=200000,'Review exceeds the bounded export size. Narrow its date window.')
+ await db.batch([roleFence(db,actor,role),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,a.revision),guard(db,`(${src.sql})=?`,src.raw),stmt(db,'INSERT INTO buoy_reviews VALUES(?,?,?,?,NULL,NULL,NULL,?,?)',key,accountId,document,id(),actor.id,now()),stmt(db,'INSERT INTO buoy_review_people(review_id,person_id) SELECT ?,person_id FROM buoy_customer_memberships WHERE account_id=?',key,accountId),...accountAudit(db,actor,accountId,'business-review.generated'),stmt(db,'DELETE FROM buoy_assertions')]);return {id:key}
 }
 export async function editReview(db:D1Database,actor:Actor,key:string,input:Record<string,unknown>){
  keys(input,['revision','slides']);const current=(await reviewState(db,actor,key)).selected!,permission=await planAccess(db,actor,current.accountId,true);insist(current.revision===input.revision,'Deck changed. Reload before editing.',409);insist(Array.isArray(input.slides)&&input.slides.length===current.document.slides.length,'Edit every existing slide title and commentary; source facts remain attached.')
@@ -74,6 +75,7 @@ export async function logReviewMeeting(db:D1Database,actor:Actor,key:string,inpu
 }
 export const reviewsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 reviewsApi.get('/api/buoy/reviews',async c=>c.json(await reviewState(c.env.DB,c.get('actor'),c.req.query('id'))))
+// Previously saved date-window links still open the live source breakdown.
 reviewsApi.get('/api/buoy/reviews/evidence',async c=>{
  const db=c.env.DB,actor=c.get('actor'),role=await access(db,actor),accountId=text(c.req.query('accountId'),'Account',100)
  const window=reviewWindow(c.req.query('start'),c.req.query('end')),a=await account(db,accountId)

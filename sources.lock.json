@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/reviews.md": {
-      "sha256": "0f670488dd722cae60c84af610252205de58f879ed7d4b9f99e0b26c49083ed0",
+      "sha256": "641b6005726055f10a5129191643f9ee65f2d6edddf8b6a5d8d4c92810c8e52a",
       "executable": false
     },
     "docs/roles.md": {
@@ -2340,7 +2340,7 @@
       "executable": false
     },
     "src/buoy/reviews/evidence.ts": {
-      "sha256": "9be5949545521de9f77b0e61ba757ff1df17631d8c7f70e07003f9047bee4170",
+      "sha256": "468a5748a01825558344c82ec08913ed3e58f33bc1f2c0702a94c6a762d1d91a",
       "executable": false
     },
     "src/buoy/reviews/export.ts": {
@@ -2360,7 +2360,7 @@
       "executable": false
     },
     "src/buoy/reviews/index.ts": {
-      "sha256": "05ce0f693bb9d7c886b576aa416cda2bae8642c7e80c6b11e969d5b9877f16e1",
+      "sha256": "bcc5e91cb50e8139f6591236b8eafc6703d3ea23ece747bd7b20698a55d51172",
       "executable": false
     },
     "src/buoy/roles/access.ts": {
@@ -2652,7 +2652,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "583b900dffb12333aa3c88bf3126def3aa40e42e802781da9dd770d7aa705d88",
+      "sha256": "fff9522dd1746f3e7d5ad5ccbbfe4fc945205696457ced9b54c2bac67044c1f0",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2708,7 +2708,7 @@
       "executable": false
     },
     "src/buoy/ui/reviews.ts": {
-      "sha256": "de8cefd71c5339197c4505d9ec7475070fb22606f04fd0f636fe012e42509c31",
+      "sha256": "a38a5584994c71e834ed2cfbc3298a72f6ce0f271910fd537bb625751e302b59",
       "executable": false
     },
     "src/buoy/ui/role-actions.ts": {
@@ -5508,7 +5508,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "ba98e92938043cae03fd31d104ba8877766f00354d7006b3f88c9c552181be48",
+      "sha256": "b8f3e611f8053cceb59a7e70a66efe93d83d93892425b6e37e08750ede8db484",
       "executable": false
     },
     "tests/portal-browser.mjs": {
@@ -5576,7 +5576,7 @@
       "executable": false
     },
     "tests/review-journey.mjs": {
-      "sha256": "bd64697edf6340ed52197907e4e401a486f7e8690765a2d977a01d7131b3c2a4",
+      "sha256": "309c7d339f5ad898ca88e89afa8035543703f0cf81d1cf14d63fa4a1163cc481",
       "executable": false
     },
     "tests/roles-account-edit.mjs": {

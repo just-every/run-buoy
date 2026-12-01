@@ -103,7 +103,8 @@ export async function reviewJourney({browser,evidence}={}){
    event('second-person',start+'T12:00:00Z',peerClaim),event('other-account',end+'T12:00:00Z',otherClaim),
    event('unmapped','2026-08-03T12:00:00Z',{...primaryClaim,userId:'unmapped-review-user'}),
    {messageId:'identify-only',timestamp:'2026-08-04T00:00:00Z',type:'identify',...primaryClaim})
-  const intake=await app.dispatch(new Request(app.origin+'/api/buoy/usage/intake/'+source.id,{method:'POST',headers:{authorization:'Bearer '+credential.secret,'content-type':'application/json'},body:JSON.stringify({batch:events})}));assert.equal(intake.status,202);assert.equal((await intake.json()).accepted,events.length)
+  const intake=batch=>app.dispatch(new Request(app.origin+'/api/buoy/usage/intake/'+source.id,{method:'POST',headers:{authorization:'Bearer '+credential.secret,'content-type':'application/json'},body:JSON.stringify({batch})}))
+  const received=await intake(events);assert.equal(received.status,202);assert.equal((await received.json()).accepted,events.length)
   for(const [claim,mappedAccountId,personId] of [[primaryClaim,accountId,person.id],[peerClaim,accountId,peerPerson.id],[otherClaim,otherAccountId,otherPerson.id]]){
    const mapping={sourceId:source.id,...claim,accountId:mappedAccountId,personId},preview=await api('/usage/mappings/preview','POST',mapping)
    await api('/usage/mappings','POST',{...mapping,fingerprint:preview.fingerprint})
@@ -127,15 +128,20 @@ export async function reviewJourney({browser,evidence}={}){
    ['Dates without observations (UTC)',supportGap],
   ])
   const evidencePath='/reviews/evidence?'+new URLSearchParams({accountId,start,end})
-  const report=await api(evidencePath)
+  const report=deck.document.evidence
   assert.deepEqual(report.usage.days[0],{day:start,events:2,people:2})
   assert.deepEqual(report.usage.days.at(-1),{day:end,events:1,people:1})
   assert.deepEqual(report.usage.sources,[{name:'Review product activity',reference:'Review product backend',events:89}])
   assert.deepEqual(report.support,[support(start,'First review support report',3,0),support(end,supportReference,7,2)])
+  const {accountName,...legacyReport}=await api(evidencePath)
+  assert.equal(accountName,customerName)
+  assert.deepEqual(legacyReport,report)
   const empty=await api('/reviews','POST',{accountId,name:'No retained observations',kind:'QBR',start:'2026-08-03',end:'2026-08-04'})
   const emptySlides=(await current(empty.id)).document.slides
   assert.equal(emptySlides[3].facts.find(f=>f.label==='Observed events').value,'0')
   for(const slide of emptySlides.slice(3,5))assert.ok(slide.facts.some(f=>f.label==='Dates without observations (UTC)'&&f.value===usageGap))
+  const later=await api('/reviews','POST',{accountId,name:'Review through the decision',kind:'QBR',start,end:on})
+  assert.ok((await current(later.id)).document.slides[1].facts.some(f=>f.source.includes('Signed review renewal')))
   assert.equal((await request('/reviews/'+id+'/export/pdf')).status,409)
   const edited=deck.document.slides.map((s,i)=>({title:i===0?unicodeTitle:s.title,commentary:i===0?longComment:s.commentary}));await api('/reviews/'+id,'PUT',{revision:deck.revision,slides:edited});assert.equal((await request('/reviews/'+id,'PUT',{revision:deck.revision,slides:edited})).status,409)
   let r=await current(id);assert.deepEqual(r.document.slides.flatMap(s=>s.facts),facts);assert.equal((await request('/reviews/'+id+'/review','POST',{revision:r.revision,confirmation:''})).status,400);await api('/reviews/'+id+'/review','POST',{revision:r.revision,confirmation:'reviewed'})
@@ -164,22 +170,42 @@ export async function reviewJourney({browser,evidence}={}){
     assert.match(await supportSlide.getByRole('row',{name:new RegExp('Support on '+end)}).innerText(),/Open tickets: 7 · Urgent tickets: 2/)
     await supportSource.click()
     await page.waitForLoadState('networkidle')
-    assert.equal(new URL(page.url()).hash,'#review-support-evidence-'+end)
+    const browserSupportHref='/app/reviews?review='+selected+'&sources=1#review-support-evidence-'+end
+    const browserUsageHref='/app/reviews?review='+selected+'&sources=1#review-usage-evidence'
+    assert.equal(page.url(),app.origin+browserSupportHref)
     assert.match(await page.locator('#review-usage-evidence').innerText(),/89 observed events · 2 distinct active users/)
     assert.match(await page.locator('#review-support-evidence-'+end).innerText(),/7\s+2/)
     await scan(page,'REVIEW-001 dated sources '+width)
-    await page.goBack({waitUntil:'networkidle'})
+    await page.getByRole('link',{name:'Return to this review'}).click()
+    assert.equal(new URL(page.url()).searchParams.get('review'),selected)
     await page.locator('input[name="title:0"]').fill(unicodeTitle);await page.locator('textarea[name="commentary:0"]').fill('Customer-approved native context.');await submit(page,page.getByRole('button',{name:'Save slide edits',exact:true}));assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(v=>v.join(' ')));assert.match(await page.locator('#review-status').innerText(),/Review required/);await page.locator('textarea[name="commentary:0"]').fill(longComment);await submit(page,page.getByRole('button',{name:'Save slide edits',exact:true}));assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(v=>v.join(' ')));assert.equal(await page.locator('input[name="title:0"]').inputValue(),unicodeTitle);assert.equal(await page.locator('textarea[name="commentary:0"]').inputValue(),longComment);await scan(page,'REVIEW-001 edit '+width);await page.screenshot({path:join(evidence,'review-edit-'+width+'.png'),fullPage:true});await page.locator('#review-approve input[type=checkbox]').check();await submit(page,page.getByRole('button',{name:'Record deck review',exact:true}));for(const name of ['Export PowerPoint','Export PDF']){assert.match(await page.locator('#review-status').innerText(),/Current revision reviewed/);await page.getByRole('link',{name,exact:true}).focus();const [download]=await Promise.all([page.waitForEvent('download'),page.keyboard.press('Enter')]);assert.equal(await download.failure(),null);if(name==='Export PDF'){const downloaded=await readFile(await download.path());await inspectPdf(new Uint8Array(downloaded),{document:(await current(selected)).document,origin:app.origin,evidence,label:'native-review-'+width,render:true});await download.saveAs(join(evidence,'native-review-'+width+'.pdf'))}
-     else await inspectPowerPoint(await readFile(await download.path()),usageHref,supportHref,app.origin)
+     else await inspectPowerPoint(await readFile(await download.path()),browserUsageHref,browserSupportHref,app.origin)
     }
     await page.locator('#review-meeting-panel > summary').click();await page.locator('#review-meeting textarea[name=evidence]').fill('Native meeting agreement '+width);await page.locator('#review-meeting textarea[name=followups]').fill('{bad');await submit(page,page.getByRole('button',{name:'Log meeting and approve follow-ups',exact:true}));assert.match(await page.getByRole('alert').innerText(),/valid follow-up JSON/);assert.equal(await page.locator('#review-meeting textarea[name=evidence]').inputValue(),'Native meeting agreement '+width);await page.locator('#review-meeting textarea[name=followups]').fill(JSON.stringify([{title:'Native follow-up '+width,dueDate:on}]));await submit(page,page.getByRole('button',{name:'Log meeting and approve follow-ups',exact:true}));assert.equal(await page.getByRole('alert').count(),0);assert.match(await page.locator('#review-meetings').innerText(),/1 approved follow-up tasks/);await scan(page,'REVIEW-001 reviewed and logged '+width);await page.screenshot({path:join(evidence,'review-logged-'+width+'.png'),fullPage:true});await page.getByRole('link',{name:'Open account timeline',exact:true}).click();await page.waitForLoadState('networkidle');assert.match(await page.locator('#record-activity').innerText(),new RegExp('Native follow-up '+width));const toggle=page.locator('.rw-open').first();await focused(page,toggle,'Review timeline tooltip keyboard focus');assert.equal(await toggle.evaluate(el=>getComputedStyle(el).opacity),'1','The focused icon control paints its tooltip');await page.screenshot({path:join(evidence,'review-tooltip-focus-'+width+'.png')});assert.equal(await toggle.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');assert.match(await toggle.evaluate(el=>getComputedStyle(el,'::after').content),/Open account|Close account/);assert.equal(await toggle.evaluate(el=>getComputedStyle(el,'::after').transitionDelay),'0s');await page.locator('.back-link a').focus();await toggle.hover();await page.waitForTimeout(100);assert.equal(await toggle.evaluate(el=>getComputedStyle(el,'::after').visibility),'hidden');await page.waitForTimeout(250);assert.equal(await toggle.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');assert.equal(await toggle.evaluate(el=>getComputedStyle(el).opacity),'1');await page.screenshot({path:join(evidence,'review-tooltip-hover-'+width+'.png')});await page.mouse.move(0,0);await scan(page,'REVIEW-001 timeline and tooltips '+width);assert.ok((await current(selected)).reviewedRevision)}finally{await context.close()}
   }
-  r=await current(id);await api('/reviews/'+id,'PUT',{revision:r.revision,slides:edited});assert.equal((await request('/reviews/'+id+'/export/pdf')).status,409,'Editing withdraws the previous explicit review')
+  const correctedSupport='Corrected support after deck capture'
+  await recordSupport(support(end,correctedSupport,26,4))
+  const late=await intake([event('late-in-window','2026-08-03T12:00:00Z')])
+  assert.equal(late.status,202);assert.equal((await late.json()).accepted,1)
+  const refreshed=await api('/reviews','POST',{accountId,name:'Fresh review after source changes',kind:'QBR',start,end})
+  const refreshedEvidence=(await current(refreshed.id)).document.evidence
+  assert.equal(refreshedEvidence.usage.totals.events,90)
+  assert.equal(refreshedEvidence.support.at(-1).reference,correctedSupport)
+  r=await current(id)
+  assert.deepEqual(r.document.evidence,report,'A reviewed deck keeps its exact dated evidence after later observations')
+  const sourcesPage=await app.request(supportHref.split('#')[0],{cookie})
+  assert.equal(sourcesPage.status,200)
+  const sourceHtml=await sourcesPage.text()
+  assert.ok(sourceHtml.includes(supportReference)&&sourceHtml.includes('89 observed events'))
+  assert.ok(!sourceHtml.includes(correctedSupport))
+  assert.equal((await app.request(supportHref.split('#')[0],{cookie:member})).status,403)
+  await api('/reviews/'+id,'PUT',{revision:r.revision,slides:edited});assert.equal((await request('/reviews/'+id+'/export/pdf')).status,409,'Editing withdraws the previous explicit review')
   const personNow=(await api('/customer-people')).records.find(p=>p.id===person.id),privacy={revision:personNow.revision,confirmation:personNow.name,request:{verificationMethod:'verified-offline',receivedDate:on,requesterReference:randomUUID()}}
   const peerNow=(await api('/customer-people')).records.find(p=>p.id===peerPerson.id);await api('/customer-people/'+peerPerson.id+'/privacy/hold','POST',{revision:peerNow.revision,confirmation:peerNow.name,operation:'set',reason:'legal-obligation'});const heldPreview=await api('/customer-people/'+person.id+'/privacy/preview','POST',{revision:personNow.revision,emails:[]});assert.equal(heldPreview.held,true);const held=await api('/customer-people/'+person.id+'/privacy/erase','POST',{...privacy,emails:[],fingerprint:heldPreview.fingerprint,redactions:[]});assert.equal(held.receipt.outcome,'held');assert.ok((await api('/customer-people')).records.some(p=>p.id===person.id));assert.ok((await current(id)).id,'A shared deck survives erasure while another linked customer has a hold');const peerHeld=(await api('/customer-people')).records.find(p=>p.id===peerPerson.id);await api('/customer-people/'+peerPerson.id+'/privacy/hold','POST',{revision:peerHeld.revision,confirmation:peerHeld.name,operation:'release',reason:'review-completed'});
   const exported=await api('/customer-people/'+person.id+'/privacy/export','POST',privacy);assert.ok(exported.records.businessReviews.some(r=>r.id===id));const discovery=await api('/customer-people/'+person.id+'/privacy/preview','POST',{revision:personNow.revision,emails:[]});const erased=await api('/customer-people/'+person.id+'/privacy/erase','POST',{...privacy,emails:[],fingerprint:discovery.fingerprint,redactions:[]});assert.ok(erased.receipt.counts.businessReviews>=1);assert.equal((await request('/reviews?id='+id)).status,404,'Linked customer erasure removes captured person-derived review facts');const remaining=await api('/reviews','POST',{accountId,name:'Account-only review',kind:'QBR'});
   await api('/accounts/'+accountId,'DELETE',{confirmation:customerName});assert.equal((await request('/reviews?id='+id)).status,404);assert.equal((await request('/reviews/'+id+'/export/pptx')).status,404);assert.equal((await request('/reviews/'+id+'/export/pdf')).status,404);assert.equal((await request('/reviews?id='+remaining.id)).status,404)
   const unavailable=await app.request('/app/reviews?review='+id,{cookie});assert.equal(unavailable.status,404);assert.match(await unavailable.text(),/Return to business reviews/)
+  assert.equal((await app.request(supportHref.split('#')[0],{cookie})).status,404,'Erasure also withdraws the captured source page')
   if(browser)for(const width of [1440,390]){const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});try{await context.addCookies(cookie.split('; ').map(pair=>{const[name,...rest]=pair.split('=');return{name,value:rest.join('='),url:app.origin}}));const page=await context.newPage(),response=await page.goto(app.origin+'/app/reviews?review='+id,{waitUntil:'networkidle'});assert.equal(response.status(),404);await scan(page,'REVIEW-001 erased review recovery '+width);await page.screenshot({path:join(evidence,'review-unavailable-'+width+'.png'),fullPage:true});await page.getByRole('link',{name:'Return to business reviews',exact:true}).focus();await Promise.all([page.waitForNavigation({waitUntil:'networkidle'}),page.keyboard.press('Enter')]);assert.match(await page.locator('#saved-reviews').innerText(),/No business reviews/)}finally{await context.close()}}
   if(browser)assert.deepEqual(failures,[])
   console.log('REVIEW-001 90-day native account evidence, dated adoption and support gaps, independently matched source figures, immutable source links, editable slides, explicit current-review gate, actual PPTX/PDF, replay-safe meeting follow-ups and account timeline/erasure passed'+(browser?' with native 1440/390, keyboard downloads, refusal recovery, axe/reflow and delayed/focus icon tooltips.':'.'))

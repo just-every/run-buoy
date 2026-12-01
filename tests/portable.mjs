@@ -185,6 +185,9 @@ try{
  const capturedPlanReview=await call('/reviews','POST',{accountId,name:'Confirmed plan review',kind:'QBR'});
  const capturedPlanReviewBefore=(await call('/reviews?id='+capturedPlanReview.id)).selected;
  assert.ok(capturedPlanReviewBefore.document.slides.find(s=>s.title==='Success plans and goal evidence').facts.some(f=>f.label.endsWith('Actual customer confirmation required')&&f.value==='achieved'));
+ const capturedReviewLink=capturedPlanReviewBefore.document.slides.find(s=>s.title==='Product adoption').facts[0].href.split('#')[0];
+ const capturedReviewEvents=capturedPlanReviewBefore.document.evidence.usage.totals.events;
+ assert.ok(capturedReviewEvents>0,'The review captures attributed usage before export');
  const scorecardBefore=await call('/scorecards');
  const revenueBefore=await call('/revenue');
  const surveysBefore=await call('/surveys');
@@ -324,6 +327,9 @@ try{
  const bootstrapFinished=wallNow(),after=await call('/state')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
+ const restoredReviewSources=await running.request(capturedReviewLink,{cookie:running.cookie});
+ assert.equal(restoredReviewSources.status,200);
+ assert.ok((await restoredReviewSources.text()).includes(capturedReviewEvents+' observed events'),'Restored deck links open the captured evidence');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');
  assert.deepEqual(restoredPlans.sharing.grants,[],'Restoration never restores portal authority');
  assert.equal((await running.request('/api/buoy/portal/'+portableGrant.id,{cookie:portalCookie})).status,401,'A former portal session cannot read a restored installation');

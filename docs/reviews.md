@@ -11,9 +11,9 @@ The adoption slide counts retained track and event observations and distinct
 active people using current reviewed account and person mappings. The support
 slide shows open and urgent tickets from the latest retained snapshot on each
 observed date. Both slides list UTC dates with no qualifying observations as
-gaps. Their links open the same account and date window with the retained
-usage counts by day and source and the dated support references. The deck
-keeps its captured figures when the linked sources later change.
+gaps. Their links open the usage counts by day and source and the dated support
+references captured with this deck. The figures and their linked breakdown
+stay together through source updates and installation restores.
 
 Edit slide titles and commentary while retaining the original figures and source
 links. Explicitly review the current deck revision before downloading a PowerPoint
