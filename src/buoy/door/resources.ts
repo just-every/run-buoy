@@ -1,0 +1,98 @@
+import type {Bindings} from '../../auth.server'
+import type {ResourceDefinition} from '../../modules/agent-door/index.ts'
+import type {AgentPolicy} from '../agent-policy/policy'
+import type {BillingDocument} from '../billing/types'
+import type {Actor} from '../core'
+import type {ConfirmedContract} from '../revenue/types'
+import type {Renewal} from '../renewals'
+import type {RoleAccess} from '../roles/access'
+import {nativeAuthority} from './native'
+
+const renewalPrefix='buoy://renewals/'
+const observationPrefix='buoy://observations/'
+const renewalUri=(id:string)=>renewalPrefix+encodeURIComponent(id)
+const observationUri=(id:string|null)=>id===null?null:observationPrefix+encodeURIComponent(id)
+const scope='renewals.list'
+
+// Assigned profiles have their own scoped forecasts and approvals. The native
+// pipeline and retained Stripe history use separate staff permissions.
+export function evidenceAccess(person:Actor,access:RoleAccess,policy?:AgentPolicy){
+ return {
+  account:!access.restricted&&(!policy||policy.dataClasses.includes('account')),
+  billing:!access.restricted&&['owner','admin'].includes(person.role)&&(!policy||policy.dataClasses.includes('billing')),
+ }
+}
+
+type EvidenceAccess=ReturnType<typeof evidenceAccess>
+type RenewalEvidenceRow={id:string;accountId:string;sourceKind:string|null;sourceObservationId:string|null;actualObservationId:string|null}
+type RenewalRow=RenewalEvidenceRow & {document:string;revision:string;createdAt:string}
+const renewalColumns=`r.id,r.account_id AS accountId,json_extract(r.document,'$.sourceKind') AS sourceKind,
+ source.id AS sourceObservationId,actual.id AS actualObservationId`
+const renewalSources=`FROM buoy_renewals r
+ LEFT JOIN buoy_billing_snapshots source ON source.account_id=r.account_id AND json_extract(r.document,'$.sourceKind')='stripe-test'
+  AND source.id=json_extract(r.document,'$.sourceVersionId')
+ LEFT JOIN buoy_billing_snapshots actual ON actual.account_id=r.account_id AND actual.id=json_extract(r.document,'$.billingActual.snapshotId')`
+const canReadRenewal=(row:RenewalEvidenceRow,access:EvidenceAccess)=>access.account&&(row.sourceKind!=='stripe-test'||access.billing)
+
+export async function renewalEvidenceLinks(db:D1Database,accountIds:string[],access:EvidenceAccess){
+ const links=new Map<string,{uri:string;name:string}>()
+ if(!access.account||!accountIds.length)return []
+ const {results}=await db.prepare(`SELECT ${renewalColumns} ${renewalSources}
+  WHERE r.account_id IN (SELECT value FROM json_each(?)) ORDER BY r.id`).bind(JSON.stringify(accountIds)).all<RenewalEvidenceRow>()
+ for(const row of results){
+  if(!canReadRenewal(row,access))continue
+  const uri=renewalUri(row.id)
+  links.set(uri,{uri,name:'Renewal evidence'})
+  if(access.billing)for(const id of [row.sourceObservationId,row.actualObservationId]){
+   const uri=observationUri(id)
+   if(uri)links.set(uri,{uri,name:'Retained Stripe billing observation'})
+  }
+ }
+ return [...links.values()]
+}
+
+type ContractRow={id:string;revision:string;sourceKind:string;recordedAt:string;document:string}
+type ObservationRow={id:string;accountId:string;bindingId:string;connectionId:string;customerId:string;sourceSystem:string;sourceReference:string;observedAt:string;receivedAt:string;accountRevision:string;document:string}
+
+export function buoyResources(env:Bindings):ResourceDefinition[]{
+ const options={
+  scope,classes:['standard'] as ResourceDefinition['classes'],
+  classify:()=>[{class:'standard' as const,facts:{measure:1}}],
+ }
+ return [{
+  ...options,uriTemplate:renewalPrefix+'{id}',name:'Renewal evidence',
+  description:'Read the native renewal amount, its retained source and any provider reconciliation variance.',
+  async read(uri,ctx){
+   const {person,access,grant}=await nativeAuthority(env,ctx,scope)
+   const evidence=evidenceAccess(person,access,grant?.policy)
+   if(!evidence.account)return null
+   const row=await env.DB.prepare(`SELECT ${renewalColumns},r.document,r.revision,r.created_at AS createdAt
+    ${renewalSources} WHERE r.id=?`).bind(decodeURIComponent(uri.slice(renewalPrefix.length))).first<RenewalRow>()
+   if(!row||!canReadRenewal(row,evidence))return null
+   const renewal=JSON.parse(row.document) as Renewal
+   const contract=row.sourceKind==='stripe-test'?null:await env.DB.prepare(`SELECT id,revision,source_kind AS sourceKind,recorded_at AS recordedAt,document
+    FROM buoy_recurring_contract_versions WHERE account_id=? AND id=?`).bind(row.accountId,renewal.sourceVersionId).first<ContractRow>()
+   const {document,...source}=contract??{}
+   return {untrusted:true,json:{
+    ...renewal,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
+    sourceObservationUri:observationUri(row.sourceObservationId),
+    reconciliationObservationUri:observationUri(row.actualObservationId),
+   }}
+  },
+ },{
+  ...options,uriTemplate:observationPrefix+'{id}',name:'Retained Stripe billing observation',
+  description:'Read a specific stored Stripe observation with its original account revision and native-currency amounts.',
+  async read(uri,ctx){
+   const {person,access,grant}=await nativeAuthority(env,ctx,scope)
+   if(!evidenceAccess(person,access,grant?.policy).billing)return null
+   const row=await env.DB.prepare(`SELECT id,account_id AS accountId,binding_id AS bindingId,connection_id AS connectionId,
+    customer_id AS customerId,source_system AS sourceSystem,source_reference AS sourceReference,observed_at AS observedAt,
+    received_at AS receivedAt,account_revision AS accountRevision,document
+    FROM buoy_billing_snapshots WHERE id=?`).bind(decodeURIComponent(uri.slice(observationPrefix.length))).first<ObservationRow>()
+   if(!row)return null
+   const {document,...observation}=row
+   return {untrusted:true,json:{...observation,document:JSON.parse(document) as BillingDocument}}
+  },
+ }]
+}

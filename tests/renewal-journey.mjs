@@ -1,12 +1,47 @@
 import assert from 'node:assert/strict'
-import {createHmac} from 'node:crypto'
+import {createHmac,randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {billingFixtureKey,billingWebhookSecret} from './billing-fixture.mjs'
 import {scan} from './a11y-checks.mjs'
 import {startWorker} from './worker.mjs'
 
+const beforeLeadWindow=Date.parse('2026-11-30T12:00:00Z')
+
+async function evidenceClient(app,dataClasses){
+ const mint=await app.request('/api/buoy/agent-tokens',{cookie:app.cookie,method:'POST',body:{
+  label:'Renewal evidence test reader',scopes:['renewals.list'],dataClasses,
+ }})
+ assert.equal(mint.status,201)
+ const {token}=await mint.json()
+ return async(method,params={})=>{
+  const name=params.name??params.uri
+  const response=await app.request('/mcp',{method:'POST',token,headers:{
+   'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method,...(name?{'Mcp-Name':name}:{}),
+  },body:{jsonrpc:'2.0',id:1,method,params}})
+  assert.equal(response.status,200)
+  return response.json()
+ }
+}
+
+async function listedEvidence(mcp){
+ const {result}=await mcp('tools/call',{name:'buoy.renewals.list',arguments:{}})
+ assert.equal(result?.isError,false)
+ return new Set(result.content.filter(item=>item.type==='resource_link').map(item=>item.uri))
+}
+
+async function readEvidence(mcp,uri){
+ const {result}=await mcp('resources/read',{uri})
+ assert.equal(result?.contents.length,1)
+ const [content]=result.contents
+ assert.equal(content.uri,uri)
+ assert.equal(content.mimeType,'application/json')
+ assert.equal(content._meta['com.runeditrun/untrusted'],true)
+ return JSON.parse(content.text)
+}
+
 export async function renewalJourney(){
- const app=await startWorker(),cookie=app.cookie
+ const app=await startWorker({clock:beforeLeadWindow}),cookie=app.cookie
+ const today=new Date(beforeLeadWindow).toISOString().slice(0,10)
  const request=(path,method='GET',body,options={})=>app.request('/api/buoy'+path,{cookie,method,body,...options})
  const api=async(path,method='GET',body,status=200)=>{const r=await request(path,method,body);assert.equal(r.status,status,await r.clone().text());return r.json()}
  try{
@@ -18,9 +53,9 @@ export async function renewalJourney(){
   const accounts=[],contracts=[]
   for(let i=0;i<12;i++){
    const id='synthetic-buoy-'+(400+i),end=i<6?'2026-12-31':'2027-03-31'
-   await api('/accounts','POST',{id,name:'Renewal customer '+i,renewalDate:end,noticeDays:45,renewalEvidence:'Customer-confirmed notice clause 4',billing:null,support:{observedAt:new Date().toISOString().slice(0,10),reference:'Customer support register',openTickets:1,urgentTickets:1}},201)
+   await api('/accounts','POST',{id,name:'Renewal customer '+i,renewalDate:end,noticeDays:45,renewalEvidence:'Customer-confirmed notice clause 4',billing:null,support:{observedAt:today,reference:'Customer support register',openTickets:1,urgentTickets:1}},201)
    await api('/accounts/'+id+'/owner','PUT',{ownerId:owner})
-   const contract={currency:i===11?'EUR':'USD',contractStart:'2026-01-01',contractEnd:end,lines:[{id:'synthetic-buoy-'+(420+i),product:'Reporting workspace',quantity:20,amountMinor:120000+i*1000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Confirmed contract '+i,confirmedOn:new Date().toISOString().slice(0,10)}}
+   const contract={currency:i===11?'EUR':'USD',contractStart:'2026-01-01',contractEnd:end,lines:[{id:'synthetic-buoy-'+(420+i),product:'Reporting workspace',quantity:20,amountMinor:120000+i*1000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Confirmed contract '+i,confirmedOn:today}}
    await api('/accounts/'+id+'/contract','POST',{revision:await accountRevision(id),contract},201);accounts.push(id);contracts.push(contract)
   }
   assert.equal((await api('/renewals')).records.length,0)
@@ -55,6 +90,18 @@ export async function renewalJourney(){
   // Source refresh recalculates before returning and preserves prior source history.
   await api('/accounts/'+accounts[0]+'/contract','POST',{revision:await accountRevision(accounts[0]),contract:{...contracts[0],lines:[{...contracts[0].lines[0],amountMinor:240000}],source:{...contracts[0].source,reference:'Confirmed amended order'}}},201)
   data=await api('/renewals');assert.equal(data.records.filter(r=>r.accountId===accounts[0]).length,1);assert.equal(data.records.find(r=>r.id===first.id).expectedArrMinor,240000);assert.equal(data.fields.records.find(r=>r.id===first.id).values.unit_arr,12000)
+  const mcp=await evidenceClient(app,['account'])
+  const uri='buoy://renewals/'+first.id
+  assert.ok((await listedEvidence(mcp)).has(uri),'The account grant links confirmed-contract renewal evidence')
+  const reviewed=await readEvidence(mcp,uri),native=await row(first.id)
+  const version=(await api('/revenue')).versions.find(v=>v.id===native.sourceVersionId)
+  assert.equal(reviewed.revision,native.revision)
+  assert.equal(reviewed.expectedArrMinor,240000)
+  assert.equal(reviewed.confirmedContract.id,version.id)
+  assert.equal(reviewed.confirmedContract.revision,version.revision)
+  assert.deepEqual(reviewed.confirmedContract.contract,version.contract)
+  assert.equal(reviewed.sourceObservationUri,null)
+  assert.equal(reviewed.reconciliationObservationUri,null)
   assert.ok(data.fields.history.some(h=>h.recordId===first.id&&h.key==='unit_arr'&&h.oldValue===6000&&h.newValue===12000&&h.actor&&h.source&&h.recordedAt))
   // Typed related-opportunity fields bind all conditions to the same record.
   const conditions=[{field:'records.renewal.custom.ratio',op:'gt',value:.5},{field:'records.renewal.custom.package',op:'eq',value:'Scale'},{field:'records.renewal.custom.amount.currency',op:'eq',value:'USD'},{field:'records.renewal.custom.amount.amountMinor',op:'gte',value:240000},{field:'records.renewal.custom.approved',op:'eq',value:1}]
@@ -99,7 +146,7 @@ export async function providerRenewalJourney({browser,evidence}={}){
   }
   assert.ok(['/v1/customers','/v1/invoices','/v1/payment_intents','/v1/charges','/v1/credit_notes'].includes(url.pathname),url.pathname);return list([])
  }
- const app=await startWorker({providerFetch:fetch}),api=async(path,method='GET',body)=>{const r=await app.request('/api/buoy'+path,{cookie:app.cookie,method,body});assert.ok(r.ok,await r.clone().text());return r.json()}
+ const app=await startWorker({providerFetch:fetch,clock:beforeLeadWindow}),api=async(path,method='GET',body)=>{const r=await app.request('/api/buoy'+path,{cookie:app.cookie,method,body});assert.ok(r.ok,await r.clone().text());return r.json()}
  try{
   const owner=(await api('/state')).operator.id,settings=(await api('/renewals')).settings
   await api('/renewals/settings','PUT',{revision:settings.revision,leadDays:30,stages:settings.stages})
@@ -121,7 +168,10 @@ export async function providerRenewalJourney({browser,evidence}={}){
    assert.equal(r.expectedArrMinor,row.amount*12);assert.equal(r.sourceSubscriptionId,row.subscription);assert.equal(r.ownerId,owner);assert.equal(r.noticeDeadline,i<6?'2026-11-16':'2027-02-14');assert.equal(r.sourceKind,'stripe-test')
   }
   let eventNumber=0
-  const sync=async row=>{const event={id:'synthetic-buoy-'+(7600+eventNumber++),object:'event',livemode:false,type:'customer.subscription.updated',created:Math.floor(Date.now()/1000),data:{object:{id:row.subscription,object:'subscription',customer:row.customer}}},t=Math.floor(Date.now()/1000),signature=`t=${t},v1=${createHmac('sha256',billingWebhookSecret).update(t+'.'+JSON.stringify(event)).digest('hex')}`;const response=await app.request('/api/buoy'+base+'/webhook',{method:'POST',body:event,headers:{'stripe-signature':signature}});assert.equal(response.status,200,await response.clone().text())}
+  const sync=async row=>{const t=Math.floor(beforeLeadWindow/1000),event={id:'synthetic-buoy-'+(7600+eventNumber++),object:'event',livemode:false,type:'customer.subscription.updated',created:t,data:{object:{id:row.subscription,object:'subscription',customer:row.customer}}},signature=`t=${t},v1=${createHmac('sha256',billingWebhookSecret).update(t+'.'+JSON.stringify(event)).digest('hex')}`;const response=await app.request('/api/buoy'+base+'/webhook',{method:'POST',body:event,headers:{'stripe-signature':signature}});assert.equal(response.status,200,await response.clone().text())}
+  const mcp=await evidenceClient(app,['account','billing'])
+  const templates=(await mcp('resources/templates/list')).result.resourceTemplates
+  assert.deepEqual(templates.map(row=>row.uriTemplate),['buoy://observations/{id}','buoy://renewals/{id}'])
   const current=async row=>(await api('/renewals')).records.find(r=>r.id===row.renewalId)
   for(const [i,row]of source.rows.slice(0,2).entries()){
    const r=await current(row),outcome=i===0?'churned':'renewed-with-contraction',result=i===0?0:r.expectedArrMinor/2
@@ -130,12 +180,45 @@ export async function providerRenewalJourney({browser,evidence}={}){
    assert.equal((await current(row)).outcome,null,'Preparation is not approval')
    await api('/proposals/'+p.id+'/approve','POST',{});await api('/proposals/'+p.id+'/approve','POST',{})
    assert.equal((await current(row)).billingReconciliation,'pending-provider-sync')
+   const renewalUri='buoy://renewals/'+r.id
+   assert.equal((await readEvidence(mcp,renewalUri)).reconciliationObservationUri,null,'A pending sync has no provider actual')
    await sync(row);const mismatch=await current(row);assert.equal(mismatch.billingReconciliation,'mismatch');assert.equal(mismatch.billingActual.arrMinor,r.expectedArrMinor);assert.equal(mismatch.billingActual.differenceMinor,r.expectedArrMinor-result)
+   const links=await listedEvidence(mcp)
+   assert.ok(links.has(renewalUri))
+   const evidence=await readEvidence(mcp,renewalUri)
+   assert.equal(evidence.revision,mismatch.revision)
+   assert.equal(evidence.sourceVersionId,r.sourceVersionId)
+   assert.equal(evidence.billingReconciliation,'mismatch')
+   assert.equal(evidence.billingActual.differenceMinor,r.expectedArrMinor-result)
+   assert.notEqual(evidence.sourceObservationUri,evidence.reconciliationObservationUri)
+   const {history}=await api('/billing')
+   for(const [uri,snapshotId] of [[evidence.sourceObservationUri,r.sourceVersionId],[evidence.reconciliationObservationUri,mismatch.billingActual.snapshotId]]){
+    assert.ok(links.has(uri),'The list links the exact source and comparison observation')
+    const native=history.find(row=>row.id===snapshotId)
+    const observation=await readEvidence(mcp,uri)
+    assert.equal(observation.id,snapshotId)
+    assert.equal(observation.accountRevision,native.accountRevision)
+    assert.equal(observation.sourceReference,native.sourceReference)
+    assert.deepEqual(observation.document,native.document)
+    assert.equal(observation.document.revenue[0].arr.roundedMinor,r.expectedArrMinor)
+   }
+   if(i===0){
+    const restricted=await evidenceClient(app,['account'])
+    const restrictedLinks=await listedEvidence(restricted)
+    for(const uri of [renewalUri,evidence.sourceObservationUri,evidence.reconciliationObservationUri]){
+     assert.ok(!restrictedLinks.has(uri))
+     const unavailable=await restricted('resources/read',{uri})
+     const missing=await restricted('resources/read',{uri:uri.slice(0,uri.lastIndexOf('/')+1)+randomUUID()})
+     assert.deepEqual(unavailable,missing,'Evidence outside the data grant has the same response as a missing record')
+     assert.equal(unavailable.error.data.code,'resource_unavailable')
+    }
+   }
    if(i===0)row.status='canceled';else row.amount/=2
    await sync(row);const matched=await current(row)
    assert.equal(matched.billingReconciliation,'matched');assert.equal(matched.billingActual.arrMinor,result);assert.equal(matched.billingActual.differenceMinor,0);assert.equal(matched.expectedArrMinor,r.expectedArrMinor);assert.equal(matched.sourceVersionId,r.sourceVersionId,'Approved source image remains frozen')
    const billing=(await api('/billing')).observations.find(o=>o.accountId===row.accountId)
    assert.equal(matched.billingActual.snapshotId,billing.id);assert.equal(matched.billingActual.arrMinor,billing.document.revenue[0].arr.roundedMinor)
+   assert.equal((await readEvidence(mcp,evidence.reconciliationObservationUri)).id,mismatch.billingActual.snapshotId,'A later sync leaves the earlier linked observation readable')
    assert.ok((await api('/renewals')).fields.history.some(h=>h.recordId===r.id&&h.key==='billing-reconciliation'&&h.newValue.billingReconciliation==='mismatch'),'Earlier mismatches remain in source history')
   }
   const first=source.rows[0]
@@ -150,5 +233,6 @@ export async function providerRenewalJourney({browser,evidence}={}){
   assert.ok(source.calls.every(c=>c.method==='GET'),'Renewal outcomes never mutate provider billing')
   await api('/accounts/'+first.accountId,'DELETE',{confirmation:'Provider renewal 0'});assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===first.accountId));assert.ok(!JSON.stringify((await api('/renewals')).fields.history).includes(first.customer),'Erasure withdraws provider-renewal source history')
   console.log('RENEW-001 provider subscriptions: 12/two quarters, exact lead and notice dates, unique generation, stages, separate approved churn/contraction, mismatched then matched next-sync ARR, immutable prior sources, erasure and GET-only provider calls passed.')
+  console.log('SURFACE-007 local MCP discovery, exact renewal and billing evidence read-back, variance and indistinguishable grant refusals passed.')
  }finally{await app.close()}
 }
