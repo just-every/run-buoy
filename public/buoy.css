@@ -215,3 +215,5 @@ html.rer-themed .buoy-app .app-footer p { margin: 0; color: var(--buoy-muted-tex
 /* Import custody uses the seed's self-hosted evidence face throughout. */
 html.rer-themed body.buoy-imports { --buoy-font: var(--buoy-font-mono); --rer-font-body: var(--buoy-font-mono); --rer-font-heading: var(--buoy-font-mono); }
 .buoy-imports code { font-size: max(13px, 0.9em); }
+
+.meeting-quote { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -54,7 +54,18 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
 
   const accountPath = `/api/buoy/accounts/${encodeURIComponent(accountId ?? '')}`;
   const action = fields.action;
+  if(accountId && action==='meeting-follow-up'){
+    await send(accountPath+'/meeting-citations/'+encodeURIComponent(fields.citationId)+'/decision',{action:fields.decision,accountRevision:fields.accountRevision});
+    return {redirect:path+'#record-activity',message:fields.decision==='approve'?'Follow-up task approved.':'Cited follow-up discarded.'};
+  }
   if(path==='/app/reviews') {
+    if(action==='meeting-cite'){
+      const result=await send<{id:string}>('/api/buoy/accounts/'+encodeURIComponent(fields.accountId)+'/meetings/'+encodeURIComponent(fields.meetingId)+'/citations',{
+        operationKey:fields.operationKey,source:fields.source,consent:fields.consent,excerpt:fields.excerpt,
+        lineNumbers:(fields.lineNumbers??'').split(',').map(n=>Number(n.trim())),title:fields.title,dueDate:fields.dueDate,
+      });
+      return {redirect:'/app/accounts/'+encodeURIComponent(fields.accountId)+'?activityEntry='+encodeURIComponent('meeting-citation:'+result.id)+'#record-activity',message:'Cited follow-up is ready for review.'};
+    }
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};
     let result:{id:string}|undefined;
     if(action==='review-create')result=await send('/api/buoy/reviews',{name:fields.name,accountId:fields.accountId,kind:fields.kind,start:fields.start,end:fields.end});

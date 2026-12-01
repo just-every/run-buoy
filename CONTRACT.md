@@ -1677,8 +1677,8 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 6 | 2 | 0 | 8 |
-| Target and push further | 20 | 58 | 41 | 119 |
-| All | 26 | 60 | 41 | 127 |
+| Target and push further | 20 | 59 | 40 | 119 |
+| All | 26 | 61 | 40 | 127 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1739,7 +1739,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `JOURNEY-001` | Digital customer success journeys | target | missing |  | No journeys. |
 | `INAPP-001` | In-app messages and guides | target | done | `src/buoy/inapp/`; `src/buoy/ui/inapp.ts`; `migrations/core/0037_buoy_inapp.sql`; `sdk/inapp.mjs`; `sdk/relay.mjs`; `public/buoy-inapp.js`; `docs/inapp.md`; `tests/inapp-journey.mjs`; `tests/flows.test.mjs`; `tests/inapp-browser.mjs`; `tests/portable.mjs` |  |
 | `MEET-001` | Calendar capture | target | missing |  | No calendar capture or meeting briefs. |
-| `MEET-002` | Call recordings and transcripts | target | missing |  | No recording, transcript or dialer import. |
+| `MEET-002` | Call recordings and transcripts | target | partial | `src/buoy/reviews/citations.ts`; `src/buoy/activity.ts`; `tests/meeting-citation-journey.mjs` — selected lines from a pasted excerpt, consent, exact meeting link, human approval or discard, and account erasure. | Pasted excerpts on recorded review meetings are available. Provider transcript and recording imports, dialer capture, and automated summaries and mentions linked to those meetings remain open. |
 | `CHAT-001` | Slack, Microsoft Teams and Nook alerts and actions | target | missing |  | No Slack, Teams or Nook integration. |
 | `SURVEY-001` | NPS and CSAT relationship surveys | target | partial | `src/buoy/surveys/`; `src/buoy/ui/surveys.ts`; `migrations/core/0043_buoy_survey_responses.sql`; `tests/survey-scorecard-journey.mjs`; `tests/survey-scorecard-browser.mjs`; `tests/portable.mjs` | Survey authoring/delivery by email/in-app, scheduling/event triggers, the 300-contact 90-day send throttle, detractor/promoter playbooks and mapped Pencil/Typeform/SurveyMonkey imports remain absent. Staff-recorded observations do not claim provider delivery. |
 | `NOTIFY-001` | In-app notifications and digests | target | done | `src/buoy/notify.ts`; `src/buoy/notify-mail.ts`; `src/buoy/ui/notifications.ts`; `src/buoy/api.ts`; `src/server.ts`; `migrations/core/0023_buoy_inbox.sql`; `docs/providers.md`; `tests/flows.test.mjs`; `tests/notifications.mjs` |  |

@@ -1,3 +1,4 @@
+import {meetingCitationJourney} from './meeting-citation-journey.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
 import {portalJourney,portalWithdrawalJourney} from './portal-journey.mjs'
@@ -653,6 +654,7 @@ test('ROLE-001 renewal approvals retain current team, grants and native source a
 
 test('REPORT-002 saved report calculations and scoped dashboard sharing',dashboardJourney)
 
+test('MEET-002 cited meeting follow-ups on the account timeline',meetingCitationJourney)
 test('REVIEW-001 native source-linked decks, local exports and meeting follow-ups',reviewJourney)
 test('PLAN-001 observed source goals and honest customer confirmation',planAttainmentJourney)
 test('PLAN-001 current authority and version-bound concurrent edits',planAuthorityJourney)

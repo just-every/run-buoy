@@ -33,6 +33,16 @@ or erasure of a linked customer person whose facts may be captured, removes the
 captured deck and meeting record. A hold on any linked customer protects a shared
 deck and keeps an affected erasure request held until explicit release. Previously downloaded files remain outside Buoy.
 
+To propose a task after a meeting, open **Attach a cited follow-up** under that
+meeting in **Recorded meetings**. Enter the source, paste an excerpt, and select
+the lines that support the task. Enter its title and due date and confirm consent
+to retain those lines. Buoy saves the selected text with its original line numbers
+and takes you to the account timeline. Open the follow-up title to check its
+citation at the meeting. **Approve follow-up** assigns one task to the account
+owner (or the approving staff member if the account has no owner).
+**Discard follow-up** removes the pending citation, subject to linked customer
+holds. Account erasure removes the saved citations with their meetings.
+
 REVIEW-001 remains partial. Direct Google Slides export needs an authorized Google
 connection and is unavailable; a PowerPoint download is not labeled Google Slides
 export. Connected-source completeness, full historical adoption and support review

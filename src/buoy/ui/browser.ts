@@ -40,6 +40,35 @@ export const browserScript = `(() => {
       toggle.addEventListener('change', sync); sync();
     }
   }
+  for (const form of document.querySelectorAll('form[data-meeting-citation]')) {
+    const excerpt = form.elements.excerpt, numbers = form.elements.lineNumbers;
+    const choices = document.createElement('fieldset');
+    numbers.closest('label').after(choices);
+    numbers.closest('label').hidden = true;
+    numbers.type = 'hidden';
+    function showLines(selected) {
+      choices.replaceChildren();
+      const legend = document.createElement('legend');
+      legend.textContent = 'Choose lines to cite';
+      choices.append(legend);
+      const lines = excerpt.value.split('\\n');
+      lines.forEach((line, index) => {
+        if (!line.trim()) return;
+        const label = document.createElement('label'), box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = String(index + 1);
+        box.checked = selected.includes(box.value);
+        label.append(box, ' ' + box.value + '. ' + line);
+        choices.append(label);
+      });
+      choices.hidden = choices.children.length === 1;
+    }
+    showLines(numbers.value.split(','));
+    excerpt.addEventListener('input', () => { numbers.value = ''; showLines([]); });
+    choices.addEventListener('change', () => {
+      numbers.value = [...choices.querySelectorAll('input:checked')].map(box => box.value).join(',');
+    });
+  }
   window.addEventListener('beforeunload', event => { if (document.querySelector('[data-dirty="true"]')) { event.preventDefault(); event.returnValue = ''; } });
   const reveal = () => { let target = null; try { target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {} const card = target && target.closest('details'); if (card && !card.open) { card.open = true; target.scrollIntoView(); } };
   reveal(); window.addEventListener('hashchange', reveal);

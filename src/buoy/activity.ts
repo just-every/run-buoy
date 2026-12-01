@@ -8,11 +8,12 @@ export function activityParts(mode:'account'|'search', includeCitations:boolean)
   `SELECT 'review-meeting:'||id,'review-meeting',recorded_at,NULL,'Business review meeting logged',json_extract(receipt,'$.evidence'),'/app/reviews?review='||review_id||'#meeting-'||id,'native',account_id FROM buoy_review_meetings WHERE 1=1 ${filter('account_id')}`,
   ...(includeCitations ? [`SELECT 'meeting-citation:'||c.id,
    CASE WHEN c.task_id IS NULL THEN 'meeting-follow-up-pending' ELSE 'meeting-follow-up-approved' END,
-   c.recorded_at,NULL,json_extract(c.document,'$.title'),
+   COALESCE(p.approved_at,c.recorded_at),NULL,json_extract(c.document,'$.title'),
    json_extract(c.document,'$.source')||' · Lines '||(SELECT group_concat(json_extract(value,'$.number'),', ') FROM json_each(c.document,'$.lines'))||
    ' · Consent confirmed · Due '||json_extract(c.document,'$.dueDate'),
    '/app/reviews?review='||m.review_id||'#citation-'||c.id,'manual',m.account_id
-   FROM buoy_meeting_citations c JOIN buoy_review_meetings m ON m.id=c.meeting_id WHERE 1=1 ${filter('m.account_id')}`] : []),
+   FROM buoy_meeting_citations c JOIN buoy_review_meetings m ON m.id=c.meeting_id
+   LEFT JOIN buoy_tasks t ON t.id=c.task_id LEFT JOIN buoy_proposals p ON p.id=t.proposal_id WHERE 1=1 ${filter('m.account_id')}`] : []),
   `SELECT 'plan:'||id,'success-plan',recorded_at,NULL,'Success plan objectives updated','Versioned internal draft','#success-plans','native',account_id FROM buoy_success_plan_history WHERE 1=1 ${filter('account_id')}`,
   `SELECT 'playbook-event:'||e.id,'playbook-step',e.recorded_at,NULL,'Playbook step '||(e.step_index+1)||' '||e.status,'Attempt '||e.attempt,'#playbooks','native',r.account_id FROM buoy_playbook_events e JOIN buoy_playbook_runs r ON r.id=e.run_id WHERE 1=1 ${filter('r.account_id')}`,
   `SELECT 'proposal:'||id AS id,kind||'-prepared' AS kind,prepared_at AS occurredAt,NULL AS personId,COALESCE(json_extract(payload,'$.title'),json_extract(payload,'$.outcome')) AS title,COALESCE(json_extract(payload,'$.evidence'),'Native preparation')||CASE WHEN prepared_by LIKE 'agent:%' THEN ' · Prepared by '||prepared_by ELSE '' END AS reference,'#proposals' AS fragment,'native' AS source,account_id FROM buoy_proposals WHERE 1=1 ${filter('account_id')}`,
