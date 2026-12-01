@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/roles.md": {
-      "sha256": "a7191b6b7fc87b4987b15834f9c1b407b703574b3d9b3aa6e704e1943a9f9ee6",
+      "sha256": "613b318f676246f08317354a976be9ae279e97559325a0a55613d088f0dbaa44",
       "executable": false
     },
     "docs/scale.md": {
@@ -300,11 +300,11 @@
       "executable": false
     },
     "examples/brightpath-physio/installation.patch": {
-      "sha256": "200c60fe18ee91c597d058c2ce6f7b0f5c5675acf476ef6e7eaed14d0ff8f8dc",
+      "sha256": "258342d4b4f18d00e7653a045621eb7617fecebfc262509f82569544e5f921d8",
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "a9e06cf0637d37321d0dfee32edccdf86a3df5800cd1efbc777cfe835574f272",
+      "sha256": "109b7c6fb048e8cd44b5e0e04dd1ba263501d71ab67b2336b6d798ac8e3f5c4d",
       "executable": false
     },
     "fixtures/move-in/accounts-synthetic.json": {
@@ -696,7 +696,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "c857056be6c7dd59d3026b215a42f940957e2515ebd4c33844bdcc3c70e34ea8",
+      "sha256": "cc208ef97101fc557a07a1467d46991ebcaf585e0c002a47d620257fc80bf68b",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -852,7 +852,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "36b5a60fd3ae3f1bd0794e11999f8777ebd8842667e8f2db02916cbbb00c4a7e",
+      "sha256": "7e020f0f86662d16359a81d23da085bebfc0b100bedac087309063332e1a26fc",
       "executable": false
     },
     "rer-setup.json": {

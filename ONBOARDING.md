@@ -32,7 +32,10 @@ The manifest includes `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
 may prompt for it or accept the documented owner-email flag. Managed secrets
 are kept private. The branding hook writes the resolved name and colour to `src/branding.json`
 before the real build. For a source adaptation, keep the branded defaults in
-`rer-setup.json` and the checked-in `src/branding.json` in sync; the owner-claim step uses the declared owner and setup-token fields.
+`rer-setup.json` and the checked-in `src/branding.json` in sync. After editing the manifest,
+update `setup.sha256` in `rer-project.json` to the SHA-256 of `rer-setup.json`
+and run `rer check`. The owner-claim step uses the declared owner and
+setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points

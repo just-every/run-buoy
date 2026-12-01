@@ -1,3 +1,14 @@
+diff --git a/rer-project.json b/rer-project.json
+--- a/rer-project.json
++++ b/rer-project.json
+@@ -17,6 +17,6 @@
+   },
+   "setup": {
+     "path": "rer-setup.json",
+-    "sha256": "acfd5d8d54655257dde177e078835e1005ed1d87ef20098825650bdee518a4c0"
++    "sha256": "ba1ae27e4007f5a8af60b82313d59a97d76dce596dc77d1dfd8e7b90363d104f"
+   }
+ }
 diff --git a/rer-setup.json b/rer-setup.json
 --- a/rer-setup.json
 +++ b/rer-setup.json

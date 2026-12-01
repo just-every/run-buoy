@@ -38,13 +38,10 @@ reissue the invitation, save its profile again.
 
 For a local rehearsal with development mail suppressed, use the app's local
 picker at `/signin`. In a separate browser profile, open the owner's private
-`RER_OPEN` link to enable local sign-in. Revoke that browser's owner session
-with `POST /auth/signout` and an empty JSON object from the same origin. Open
-`/signin` and choose **Sign in as** for the invited person. Check **Accounts**,
-**Search** and a direct link to a record outside their scope. Buoy's bundled
-local sign-in accepts the owner entry link and picker. Its `rer dev --as`
-scoped link may stop at “Opening the local app” because the bundled sign-in
-expects the older link format.
+`RER_OPEN` link to enable local sign-in. In that browser, visit `/auth/dev/enter?as=signed-out` on the app's local origin
+to end its owner session while keeping the picker available. Open `/signin`
+and choose **Sign in as** for the invited person. Check **Accounts**,
+**Search** and a direct link to a record outside their scope.
 
 After restoring an archive, repeat the invitation and assignment sequence
 for each person before they sign in.

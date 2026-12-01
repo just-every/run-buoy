@@ -24,8 +24,8 @@ primary controls use a teal accent. The create form asks for an employer or
 referral partner and a signed service agreement reference.
 
 The patch sets the setup defaults in `rer-setup.json` and the current name
-and colour in `src/branding.json`. The installer writes those branding
-values on first setup. The patch also adjusts Lobby and account form copy.
+and colour in `src/branding.json`. It updates the project descriptor’s setup
+checksum. The installer writes those branding values on first setup. The patch also adjusts Lobby and account form copy.
 Package, database and edition identifiers remain compatible with seed
 migrations and archive policy.
 
