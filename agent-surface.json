@@ -134,7 +134,8 @@
   ],
   "resources": [
     "buoy://renewals/{id}",
-    "buoy://observations/{id}"
+    "buoy://observations/{id}",
+    "buoy://experiments/{id}"
   ],
   "journey": [
     {
@@ -223,6 +224,16 @@
     {
       "id": "experiment",
       "tool": "buoy.experiment.prepare",
+      "resource": {
+        "uriTemplate": "buoy://experiments/{id}",
+        "state": {
+          "id": {
+            "$from": "experiment",
+            "pointer": "/id"
+          },
+          "status": "proposed"
+        }
+      },
       "args": {
         "$fixture": "experiment",
         "pointer": ""

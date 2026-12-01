@@ -1472,8 +1472,8 @@ Agent surface · target · **partial**
 5. Bytes over budget return `budget_exhausted` and no partial content.
 6. Customer-sourced text carries the untrusted marker.
 
-**Evidence.** `tests/renewal-journey.mjs`; `src/buoy/door/resources.ts`
-**Gap.** Renewal list links read back as untrusted native records under the current sponsor and credential grants. Out-of-grant records and missing ids produce the same response. The full record catalogue, write read-back and file budgets remain owed.
+**Evidence.** `tests/renewal-journey.mjs`; `agent-surface.json`; `src/buoy/door/resources.ts`
+**Gap.** Renewal list links read back as untrusted native records under the current sponsor and credential grants. Out-of-grant records and missing ids produce the same response. An experiment draft links its written report for credentials with report scope. The full record catalogue and file budgets remain owed.
 
 #### BASE-AGENT-004 — Business identity and short-lived, audience-bound tokens
 

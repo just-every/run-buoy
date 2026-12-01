@@ -58,6 +58,10 @@ snapshot remains readable after a later sync. Both templates use
 need the `account` data class for renewal records and the `billing` class
 for Stripe observations. Stripe-backed renewal records require both.
 
+`buoy://experiments/{id}` reads the native report under `experiment.report`.
+Preparation includes this link when the current credential also grants report
+access. The report shows the draft's actual status immediately after preparation.
+
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
 confirmed renewal, intervention enrollment or measured customer outcome. These

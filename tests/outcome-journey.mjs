@@ -98,7 +98,20 @@ export async function experimentJourney(){
   assert.equal((await command(insufficient.token,'experiment.prepare',input)).status,403)
   const legacy=await json(await call('/agent-tokens','POST',{label:'Existing commands'}),201)
   assert.equal((await command(legacy.token,'experiment.prepare',input)).status,403)
-  let draft=await json(await command(grant.token,'experiment.prepare',input),201)
+  const mcp=(token,method,name,params)=>app.request('/mcp',{method:'POST',token,headers:{
+   'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method,'Mcp-Name':name,
+  },body:{jsonrpc:'2.0',id:1,method,params}})
+  const name='buoy.experiment.prepare'
+  const {result:prepared}=await json(await mcp(grant.token,'tools/call',name,{name,arguments:{...input,idempotency_key:input.operationKey}}))
+  assert.equal(prepared.isError,false)
+  const link=prepared.content.find(item=>item.type==='resource_link')
+  let draft=prepared.structuredContent
+  assert.equal(link.uri,'buoy://experiments/'+draft.id)
+  const read=await json(await mcp(grant.token,'resources/read',link.uri,{uri:link.uri}))
+  assert.deepEqual(JSON.parse(read.result.contents[0].text),draft,'The preparation link reads back the actual draft')
+  const prepareOnly=await json(await call('/agent-tokens','POST',{label:'Draft only',scopes:['experiment.prepare']}),201)
+  const denied=await json(await mcp(prepareOnly.token,'resources/read',link.uri,{uri:link.uri}),403)
+  assert.equal(denied.error.data.code,'insufficient_scope')
   assert.equal(draft.status,'proposed');assert.equal(draft.health,null);assert.equal(draft.renewal,null)
   assert.equal((await json(await command(grant.token,'experiment.prepare',input),201)).id,draft.id)
   assert.equal((await command(grant.token,'experiment.prepare',{...input,name:'Different request'})).status,409)

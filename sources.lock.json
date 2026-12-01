@@ -88,11 +88,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "25654b729da4ec2af8f545cbc3c298e437b4e04b48a0eb6863b774e80e80b324",
+      "sha256": "1e9ed286932523b92ce66f2c0b213faa5b0bf65ef803e768e1814e3d04c9e18a",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "7716208c80c17169bedb38a7d42fdfb192dcd69a6e61957558fd1f38151be068",
+      "sha256": "376130854358b71de067d13d7e36094234f95045f51b28e4ae491ebca5ea6339",
       "executable": false
     },
     "AGENTS.md": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6da1b441c9c2a6f16d8ca6edad0bcd61d0dec7a553d3670098b776eca940026c",
+      "sha256": "7c6a864d7ac231a81ee1eb67500a6fc91ffc6d6b6e6c0a5fdaf014b85e755280",
       "executable": false
     },
     "DEMO.md": {
@@ -144,11 +144,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "352bf83ac0fdbe88d96b26a4869eb1fe96bc911e0ec069a480d131848c8dbbcb",
+      "sha256": "bed47942c973c74d2718afb614cb813aada9bff57faafa388b64f9d809b13fe9",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "12b606a3756650d9c0717cb2dc928ba64b47e9272bfc1fe811496244a44f3fbd",
+      "sha256": "e03abfe969d8f3bcdf94a63d3377b0fa286141cb6dcc4d5876e60d5b50ab8121",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -1980,11 +1980,11 @@
       "executable": false
     },
     "src/buoy/door/experiments.ts": {
-      "sha256": "4771cd3e79aff5c580c5e141c764528fde35163d6a37e6d5fb7b73b15e7f9da8",
+      "sha256": "811d2971ee512d473faf5f26e5889d0e9be909dd82ce1cd0098e63a1d6d9ff93",
       "executable": false
     },
     "src/buoy/door/index.ts": {
-      "sha256": "9a6170996a0e42ce64d1f56f0e89f8106d0e5214432bb92f30eb82bd4a61ce16",
+      "sha256": "dbdf47a55eeda46491736f597c23b56ff9ba75c123692f15f62e553bbe5944c9",
       "executable": false
     },
     "src/buoy/door/legacy.ts": {
@@ -5224,7 +5224,7 @@
       "executable": false
     },
     "tests/agent-door-fixtures.mjs": {
-      "sha256": "97542ce08b0a28b10f8316a63b2f1fe0204d447263bcbf822a98dfdf7924526a",
+      "sha256": "1b9e6b1ee096544d3b7e3f594b879c612bab4d3dfee4c717f5befcdf20859f1e",
       "executable": false
     },
     "tests/agent-door-http.mjs": {
@@ -5468,7 +5468,7 @@
       "executable": false
     },
     "tests/outcome-journey.mjs": {
-      "sha256": "e65b984d6b37287ecb2841934bc67a1fb2e505b161c44d75d55362cf000366cc",
+      "sha256": "6404b2a9527bcd358465fc22d82e077de95307b1b9b48f045f1ee25ac713f1f2",
       "executable": false
     },
     "tests/outcomes.mjs": {
