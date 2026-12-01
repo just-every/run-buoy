@@ -102,6 +102,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   return
  }
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
+ if((c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/playbook-email-drafts$/.test(c.req.path))||(c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/playbook-email-drafts\/[^/]+$/.test(c.req.path)))return next()
  // These routes enforce account and configuration authority in their own handlers.
  if(c.req.path==='/api/buoy/custom-objects'||/^\/api\/buoy\/accounts\/[^/]+\/custom-objects(?:\/[^/]+)?$/.test(c.req.path))return next()
  const profile=await roleAccess(c.env.DB,actor)

@@ -12,7 +12,7 @@ import {roleAccountEditJourney} from './roles-account-edit.mjs'
 import {roleWorkspaceJourney} from './roles-workspace.mjs'
 import {roleConfigurationJourney,roleReadJourney,roleScopeJourney,roleIsolationJourney} from './roles-journey.mjs'
 import {reportingJourney} from './reporting-journey.mjs'
-import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney} from './play-journey.mjs'
+import {playJourney,playTriggerJourney,playIntakeJourney,playFieldJourney,playChildJourney,playCalendarJourney,playEmailDraftJourney} from './play-journey.mjs'
 import {npsInvitationJourney} from './nps-invitation-journey.mjs'
 import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
@@ -666,6 +666,8 @@ test('PLAY-001 reviewed field changes commit once before downstream branching',p
 test('PLAY-001 child playbook starts are pinned and recorded once',playChildJourney)
 
 test('PLAY-001 task offsets follow the installation calendar',playCalendarJourney)
+
+test('PLAY-001 email draft replay, scoped review and changing inputs',playEmailDraftJourney)
 
 test('ROLE-001 configuration, native isolation and audited grants',roleConfigurationJourney)
 test('ROLE-001 default and custom account reads',roleReadJourney)

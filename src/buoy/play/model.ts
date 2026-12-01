@@ -1,6 +1,7 @@
 import {insist,object,text} from '../core'
 import {FIELDS,segmentInput,type Rules} from '../segments/rules'
-export interface Step {id:string;kind:'task'|'wait'|'branch'|'approval'|'external'|'fields'|'playbook';title:string;next:number;otherwise?:number;rules?:Rules;seconds?:number;timeoutSeconds?:number;dueDays?:number;channel?:'email'|'slack'|'webhook';values?:Record<string,unknown>;playbookId?:string;playbookVersion?:string}
+import {emailTemplate,type EmailTemplate} from './email-drafts'
+export interface Step {id:string;kind:'task'|'wait'|'branch'|'approval'|'external'|'fields'|'playbook'|'email-draft';title:string;next:number;otherwise?:number;rules?:Rules;seconds?:number;timeoutSeconds?:number;dueDays?:number;channel?:'email'|'slack'|'webhook';values?:Record<string,unknown>;playbookId?:string;playbookVersion?:string;template?:EmailTemplate}
 export interface Definition {name:string;ownerId:string;enabled:boolean;reentryDays:number;failureThreshold:number;trigger:{kind:'manual'|'rule'|'segment'|'stage'|'renewal'|'contract-start'|'webhook';rules?:Rules;segmentId?:string;stage?:string;days?:number};entry:Rules|null;exit:Rules|null;steps:Step[]}
 const keys=(o:Record<string,unknown>,allowed:string[])=>insist(Object.keys(o).every(k=>allowed.includes(k)),'Unsupported playbook configuration field.')
 const integer=(v:unknown,min:number,max:number,label:string)=>{insist(typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max,`${label} must be a whole number from ${min} to ${max}.`);return v}
@@ -19,10 +20,11 @@ export function definition(input:unknown,fields:Record<string,'text'|'number'>=F
  insist(Array.isArray(d.steps)&&d.steps.length>=1&&d.steps.length<=32,'Use 1 to 32 ordered steps.')
  const count=d.steps.length,ids=new Set<string>()
  const steps:Step[]=d.steps.map((value,index)=>{
-  const s=object(value);keys(s,['id','kind','title','next','otherwise','rules','seconds','timeoutSeconds','dueDays','channel','values','playbookId','playbookVersion'])
+  const s=object(value);keys(s,['id','kind','title','next','otherwise','rules','seconds','timeoutSeconds','dueDays','channel','values','playbookId','playbookVersion',...(s.kind==='email-draft'?['template']:[])])
   const stepId=text(s.id,'Step id',80);insist(/^[a-zA-Z0-9_-]+$/.test(stepId)&&!ids.has(stepId),'Step ids must be unique letters, numbers, dashes or underscores.');ids.add(stepId)
-  insist(['task','wait','branch','approval','external','fields','playbook'].includes(String(s.kind)),'Choose task, wait, branch, approval, reviewed fields or external receipt.')
+  insist(typeof s.kind==='string'&&['task','wait','branch','approval','external','fields','playbook','email-draft'].includes(s.kind),'Choose a supported playbook step, such as a task, email draft or approval.')
   const step:Step={id:stepId,kind:s.kind as Step['kind'],title:text(s.title,'Step title',500),next:s.next===undefined?index+1:integer(s.next,index+1,count,'Next step index')}
+  if(s.kind==='email-draft')step.template=emailTemplate(s.template)
   if(s.kind==='playbook'){step.playbookId=text(s.playbookId,'Child playbook',100);if(s.playbookVersion!==undefined)step.playbookVersion=text(s.playbookVersion,'Child playbook version',100)}
   if(s.kind==='fields'){const values=object(s.values);insist(Object.keys(values).length>0&&Object.keys(values).length<=20,'A field step changes 1–20 custom fields.');step.values=values}
   if(s.kind==='task')step.dueDays=integer(s.dueDays??0,0,365,'Task due offset')

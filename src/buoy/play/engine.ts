@@ -11,6 +11,8 @@ import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
 import type {SurveyResponse} from '../surveys/types'
 import {branchDestination,waitReady,waitUntil} from './flow'
+import {draftContacts,fillEmailDraft} from './email-drafts'
+import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
@@ -19,6 +21,7 @@ const reentryCutoff=(at:Date,d:Definition)=>new Date(at.getTime()-d.reentryDays*
 const getRun=async(db:D1Database,runId:string)=>{const r=await stmt(db,'SELECT * FROM buoy_playbook_runs WHERE id=?',runId).first<Run>();insist(r,'Playbook run not found.',404);return r}
 const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks p ON p.id=r.playbook_id WHERE r.id=? AND r.revision=? AND p.enabled=1)`,r.id,r.revision)
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
+type DraftSource={accountRevision:string;draftContactRevision:string|null}
 const inputs=(s:Step|undefined,values:Record<string,unknown>)=>Object.fromEntries((s?.rules?.conditions??[]).map(c=>[c.field,values[c.field]??null]))
 const event=(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number)=>stmt(db,'INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(max(event_seq),0)+1 FROM buoy_playbook_events WHERE run_id=?))',id(),r.id,r.cursor,attempt,status,JSON.stringify(values),JSON.stringify(result),at,r.id)
 async function transition(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null){
@@ -135,6 +138,13 @@ export async function advance(db:D1Database,runId:string,clock=new Date()){
    const proposalId=id(),payload={title:s.title,dueDate:new Date(Date.parse(on)+s.dueDays!*86400000).toISOString().slice(0,10),ownerId:r.owner_id,priority:'medium',type:'general',playRun:r.id,playStep:r.cursor,playTimeZone:timing.timeZone??'UTC',...(hierarchy.proof?{hierarchyProof:hierarchy.proof}:{}),...(adoptionProof?{adoptionProof}:{})}
    await transition(db,r,'approval',at,{}, {step:s.id,proposalId,accountRevision:a.account.revision},attempt,[fence(db,image),guard(db,"COALESCE((SELECT value FROM buoy_settings WHERE key='tasks'),'')=?",timingRow?.value??''),hierarchyApprovalFence(db,hierarchy),stmt(db,"INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at) VALUES(?,?,'playbook',?,?,?,'prepared',?,?)",proposalId,r.account_id,a.account.revision,JSON.stringify(a.account),JSON.stringify(payload),'playbook:'+r.playbook_id,at),stmt(db,'INSERT INTO buoy_playbook_proposals(run_id,step_index,proposal_id) VALUES(?,?,?) ON CONFLICT(run_id,step_index) DO UPDATE SET proposal_id=excluded.proposal_id',r.id,r.cursor,proposalId),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id),...accountAudit(db,automation(r),r.account_id,'playbook.step-prepared')]);return
   }
+  if(s.kind==='email-draft'){
+   if(r.status==='approval')return
+   const contacts=draftContacts(image.value,r.account_id)
+   // Retain source revisions in the run journal. Render customer text only while the draft is current.
+   await transition(db,r,'approval',at,{}, {step:s.id,draftContactRevision:contacts.length===1?contacts[0].revision:null,accountRevision:a.account.revision},attempt,[fence(db,image)])
+   return
+  }
   if(s.kind==='approval'||s.kind==='external'||s.kind==='fields'||s.kind==='playbook'){
    const status=s.kind==='external'?'receipt':'approval';if(r.status===status)return
    await transition(db,r,status,at,{}, {step:s.id,title:s.title,channel:s.channel??null,externalWork:s.kind==='external',...(s.kind==='fields'?{changes:fieldDiff(image.value,r.account_id,s.values!)}:{}),...(s.kind==='playbook'?{childPlaybookId:s.playbookId,childVersion:s.playbookVersion}:{}),accountRevision:a.account.revision},attempt,[fence(db,image),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id)]);return
@@ -146,6 +156,7 @@ export async function act(db:D1Database,actor:Actor,runId:string,input:Record<st
  insist(Object.keys(input).every(k=>['revision','action','reference','outcome','ownerId'].includes(k)),'Unsupported run action field.')
  const r=await getRun(db,runId);insist(input.revision===r.revision,'Run changed. Reload before acting.',409)
  const version=await stmt(db,'SELECT document FROM buoy_playbook_versions WHERE id=?',r.version_id).first<{document:string}>(),d=JSON.parse(version!.document) as Definition,s=d.steps[r.cursor],at=now()
+ insist(s?.kind!=='email-draft','Use the email draft review for this step.',409)
  const attempt=(await stmt(db,'SELECT COALESCE(max(attempt),1) AS n FROM buoy_playbook_events WHERE run_id=? AND step_index=?',r.id,r.cursor).first<{n:number}>())!.n
  const image=await snapshot(db),a=evaluated(image.value,at.slice(0,10)).find(a=>a.account.id===r.account_id);insist(a,'Account no longer exists.',404)
  const extra=[authority(db,actor,true),fence(db,image)]
@@ -157,7 +168,7 @@ export async function act(db:D1Database,actor:Actor,runId:string,input:Record<st
   const ownerId=input.ownerId===undefined?r.owner_id:text(input.ownerId,'Run owner',100)
   await transition(db,r,'running',at,{}, {retriedBy:'person:'+actor.id,previousAttempt:attempt},attempt+1,[...extra,guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",ownerId),stmt(db,'UPDATE buoy_playbook_runs SET owner_id=? WHERE id=?',ownerId,r.id)])
  }else{
-  insist((input.action==='approve'&&(s.kind==='approval'||s.kind==='fields'||s.kind==='playbook')&&r.status==='approval')||(input.action==='receipt'&&s.kind==='external'&&r.status==='receipt'),'This step does not accept that action.',409)
+  insist(s&&((input.action==='approve'&&(s.kind==='approval'||s.kind==='fields'||s.kind==='playbook')&&r.status==='approval')||(input.action==='receipt'&&s.kind==='external'&&r.status==='receipt')),'This step does not accept that action.',409)
   insist(a.account.revision===r.account_revision,'Account evidence changed. Review current inputs before acting.',409)
   insist(!d.exit||!matches(d.exit,a.values,a.people),'Exit criteria are met. Advance the run before acting.',409)
   const reference=text(input.reference,'Approval or external-work evidence',1000)
@@ -172,10 +183,74 @@ export async function act(db:D1Database,actor:Actor,runId:string,input:Record<st
    ])
   }else await transition(db,r,failed?'failed':'running',at,inputs(s,a.values),{step:s.id,recordedBy:'person:'+actor.id,reference,outcome:input.outcome??'approved',providerVerified:false,...(s.kind==='fields'?{changedFields:Object.keys(s.values!)}:{})},attempt,extra,failed?r.cursor:s.next,null,failed?'External work was reported failed. Review the recorded evidence before retrying.':null)
  }
- if(s.kind==='fields'&&input.action==='approve'){const {recalculateScorecards}=await import('../scorecards');const {reconcile}=await import('../segments');await recalculateScorecards(db);await reconcile(db,actor)}
+ if(s?.kind==='fields'&&input.action==='approve'){const {recalculateScorecards}=await import('../scorecards');const {reconcile}=await import('../segments');await recalculateScorecards(db);await reconcile(db,actor)}
  await advance(db,runId)
  return getRun(db,runId)
 }
+async function draftAuthority(db:D1Database,actor:Actor,accountId:string){
+ if(actor.kind==='person'&&['owner','admin'].includes(actor.role))return [authority(db,actor,true)]
+ const access=await roleAccess(db,actor),scope=await scopeImage(db)
+ const account=scope.value.accounts.find(a=>a.id===accountId)
+ insist(access.permissions.playbooks==='draft'&&account?.ownerId===actor.id&&readableIds(scope.value,actor,access).includes(accountId),'Email draft review requires access to your own account.',403)
+ return [roleFence(db,actor,access),scopeFence(db,scope)]
+}
+
+export async function actOnEmailDraft(db:D1Database,actor:Actor,accountId:string,runId:string,input:Record<string,unknown>){
+ insist(Object.keys(input).every(key=>['revision','action','contactId'].includes(key)),'Unsupported email draft action field.')
+ insist(typeof input.action==='string'&&['review','check-draft','finish-draft'].includes(input.action),'Choose an email draft review action.')
+ const access=await draftAuthority(db,actor,accountId)
+ const r=await getRun(db,runId)
+ insist(r.account_id===accountId,'Playbook run not found for this account.',404)
+ insist(input.revision===r.revision,'Run changed. Prepare the draft for review again.',409)
+ const version=await stmt(db,'SELECT document FROM buoy_playbook_versions WHERE id=?',r.version_id).first<{document:string}>()
+ const config=JSON.parse(version!.document) as Definition,step=config.steps[r.cursor]
+ insist(r.status==='approval'&&step?.kind==='email-draft','This email draft is no longer awaiting review.',409)
+ const at=now(),image=await snapshot(db)
+ const evaluatedAccount=evaluated(image.value,at.slice(0,10)).find(item=>item.account.id===accountId)
+ insist(evaluatedAccount&&(!config.exit||!matches(config.exit,evaluatedAccount.values,evaluatedAccount.people)),'This email draft is no longer awaiting review.',409)
+ const {account}=evaluatedAccount
+ const extra=[...access,fence(db,image)],contacts=draftContacts(image.value,accountId)
+ if(input.action==='review'){
+  const contact=contacts.find(p=>p.id===input.contactId)
+  insist(contact,'Choose a contact linked to this account.')
+  await transition(db,r,'approval',at,{}, {step:step.id,draftContactRevision:contact.revision,accountRevision:account.revision,reviewedBy:'person:'+actor.id},1,extra)
+  return
+ }
+ const prepared=await stmt(db,'SELECT result FROM buoy_playbook_events WHERE run_id=? AND step_index=? ORDER BY event_seq DESC LIMIT 1',r.id,r.cursor).first<{result:string}>()
+ const source=prepared?JSON.parse(prepared.result) as DraftSource:null
+ insist(source&&account.revision===source.accountRevision&&contacts.some(p=>p.revision===source.draftContactRevision),'Contact or account evidence changed. Prepare the draft for review again.',409)
+ if(input.action==='check-draft'){
+  await db.batch([enabled(db,r),...extra,stmt(db,'DELETE FROM buoy_assertions')])
+  return
+ }
+ await transition(db,r,'running',at,{}, {step:step.id,draftReviewedBy:'person:'+actor.id},1,extra,step.next)
+ await advance(db,runId)
+}
+
+export async function emailDraftState(db:D1Database,actor:Actor,accountId:string){
+ const access=await draftAuthority(db,actor,accountId)
+ const rows=await stmt(db,`SELECT r.id,r.revision,r.cursor,v.document,
+  (SELECT e.result FROM buoy_playbook_events e WHERE e.run_id=r.id AND e.step_index=r.cursor ORDER BY e.event_seq DESC LIMIT 1) AS result
+  FROM buoy_playbook_runs r JOIN buoy_playbooks p ON p.id=r.playbook_id JOIN buoy_playbook_versions v ON v.id=r.version_id
+  WHERE r.account_id=? AND r.status='approval' AND p.enabled=1 AND json_extract(v.document,'$.steps['||r.cursor||'].kind')='email-draft'
+  ORDER BY r.started_at DESC,r.id LIMIT 100`,accountId).all<Pick<Run,'id'|'revision'|'cursor'> & {document:string;result:string|null}>()
+ if(!rows.results.length)return []
+ const image=await snapshot(db)
+ const a=evaluated(image.value,now().slice(0,10)).find(a=>a.account.id===accountId)
+ if(!a)return []
+ const contacts=draftContacts(image.value,accountId)
+ const drafts=rows.results.flatMap(r=>{
+  const config=JSON.parse(r.document) as Definition,step=config.steps[r.cursor]
+  if(config.exit&&matches(config.exit,a.values,a.people))return []
+  const source=r.result?JSON.parse(r.result) as DraftSource:null
+  const contact=contacts.find(p=>p.revision===source?.draftContactRevision)
+  const content=contact&&a.account.revision===source?.accountRevision?fillEmailDraft(step.template!,a.account,contact):null
+  return [{id:r.id,revision:r.revision,title:step.title,contacts:contacts.map(p=>({id:p.id,displayName:p.name})),contactId:contact?.id??null,content,stale:!!source?.draftContactRevision&&!content}]
+ })
+ await db.batch([...access,fence(db,image),stmt(db,'DELETE FROM buoy_assertions')])
+ return drafts
+}
+
 export async function alertFailures(db:D1Database){
  const rows=(await db.prepare("SELECT v.id,v.document,min(r.account_id) AS accountId,count(*) AS n FROM buoy_playbook_versions v JOIN buoy_playbook_runs r ON r.version_id=v.id WHERE r.status='failed' GROUP BY v.id ORDER BY v.id").all<{id:string;document:string;accountId:string;n:number}>()).results
  // An alert episode closes only when the unresolved failed-run count falls below its threshold.

@@ -98,6 +98,11 @@ try{
  const integrationWrite=await running.dispatch(new Request(running.origin+'/api/buoy/v1/accounts/'+accountId,{method:'PUT',headers:{authorization:'Bearer '+integration.token,'content-type':'application/json','idempotency-key':'synthetic-buoy-914-portable'},body:JSON.stringify(integrationCurrent)}))
  assert.equal(integrationWrite.status,200,'API-001 a real successful write creates replay custody before export')
  const planOwner=(await call('/state')).operator.id
+ const draftAccount={...fixture.accounts[0],id:'portable-draft-account',name:'Portable draft customer'}
+ await call('/accounts','POST',draftAccount)
+ const draftContact=await call('/customer-people','POST',{kind:'contact',name:'Portable draft recipient',accountIds:[draftAccount.id],source:'Reviewed customer roster'})
+ const draftStep={id:'draft',kind:'email-draft',title:'Draft a check-in',template:{subject:'Checking in with {{account.name}}',body:'Hi {{contact.name}},'}}
+ const draftBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable email draft',steps:[draftStep]})})
  const planBook=await call('/playbooks','POST',{config:playConfig(planOwner,{name:'Portable plan work',steps:[{id:'task',kind:'task',title:'Portable plan follow-up',dueDays:2}]})})
  const planRun=await call('/playbooks/'+planBook.id+'/enroll','POST',{accountId,operationKey:'synthetic-buoy-1956'})
  const planPending=(await call('/playbooks')).runs.find(r=>r.id===planRun.id);await call('/proposals/'+planPending.proposalId+'/approve','POST',{})
@@ -335,6 +340,11 @@ try{
  configurationClock=fixtureClock
  assert.equal(journeyBefore.journey.authorized,1)
  assert.equal(journeyBefore.counts.waiting,1)
+ const draftPath='/accounts/'+draftAccount.id+'/playbook-email-drafts'
+ const draftRun=await call('/playbooks/'+draftBook.id+'/enroll','POST',{accountId:draftAccount.id,operationKey:'portable-email-draft'})
+ const draftsBefore=await call(draftPath)
+ assert.deepEqual(draftsBefore.drafts.map(draft=>[draft.id,draft.contactId,draft.content]),[[draftRun.id,draftContact.id,{subject:'Checking in with Portable draft customer',body:'Hi Portable draft recipient,'}]])
+ const originalDraftSession=running.cookie
  const before=await call('/state'), beforeAudit=await allAudit(),sourceCallsBeforeRestore=stripe.calls.length
  assert.ok(before.accounts.find(a=>a.id===accountId).health.adoptionMeasures.some(m=>m.ruleId===portableAggregate.id&&m.matched&&m.health),'ADOPT-001 aggregate health is effective before archive export')
  for(const kind of ['auth.signed-in','auth.invited','auth.role-changed','account.created','account.erased','renewal.prepared','renewal.approved','agent.requested','agent.refused'])assert.ok(beforeAudit.some(entry=>entry.action===kind),`AUDIT-001 archive source records ${kind}`)
@@ -474,6 +484,8 @@ try{
  assert.equal((await running.request('/api/buoy'+evidencePath,{cookie:sourceOwnerCookie})).status,401,'The source installation session cannot open a restored citation')
  assert.deepEqual((await call(evidencePath)).defectIds,supportDefectIds,'The destination owner can open the exact retained support citation')
  assert.deepEqual(after.accounts.find(a=>a.id===accountId).support,before.accounts.find(a=>a.id===accountId).support,'The current snapshot keeps its active defect IDs on restore')
+ assert.deepEqual(await call(draftPath),draftsBefore,'The pinned template, contact and pending draft review survive archive restore')
+ assert.equal((await running.request('/api/buoy'+draftPath,{cookie:originalDraftSession})).status,401,'The archived draft grants no authority to the source session')
  assert.deepEqual((await call('/ai/proposals')).proposals.sort((a,b)=>a.id.localeCompare(b.id)),aiProposalsBefore.toSorted((a,b)=>a.id.localeCompare(b.id)),'AI-002 only the retained exact source selections return after restore')
  assert.deepEqual((await call('/reviews?id='+capturedPlanReview.id)).selected,capturedPlanReviewBefore,'Captured plan review and source facts restore exactly');
  const restoredPlans=await call('/accounts/'+accountId+'/plans');assert.deepEqual({...restoredPlans,sharing:null},{...successPlansBefore,sharing:null},'PLAN-001 definitions, customer confirmation, task links and milestone evidence restore exactly');

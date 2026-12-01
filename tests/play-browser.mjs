@@ -34,7 +34,61 @@ export async function playBrowser(browser,evidence){
     const report=(await api('/outcomes')).reports.find(r=>r.name==='Native run result '+width),csv=await page.request.get(app.origin+'/api/buoy/outcomes/'+report.id+'/report.csv');assert.equal(csv.status(),200);assert.match(await csv.text(),/observational|causation/)
    }finally{await context.close()}
   }
+  await emailDraftBrowser(browser,f)
   assert.deepEqual(failures,[],'Native playbook and outcome states retain inherited accessibility')
   console.log('PLAY-001/003 native publishing/refusal, enrollment/task approval, pause/stale evidence/review, honest external receipt/failure/retry/history, keyboard dialog and PLAY-004 report/CSV at 1440/390 passed; axe/contrast/320 reflow passed.')
  }finally{await app.close()}
+}
+
+async function emailDraftBrowser(browser,{app,api,ownerId,create,update,run}){
+ const accountId=await create('browser-email-draft'),email='browser-draft-csm@example.test'
+ await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Draft reviewer',role:'member'}})
+ const csmCookie=await app.signIn(email),csm=(await api('/state','GET',undefined,{cookie:csmCookie})).operator.id
+ await api('/accounts/'+accountId+'/owner','PUT',{ownerId:csm})
+ await api('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:csm,roleId:'csm'})
+ await api('/customer-people','POST',{kind:'contact',name:'Avery & Lee',accountIds:[accountId],source:'Customer roster'})
+ const draft={id:'intro',kind:'email-draft',title:'Draft an introduction',template:{subject:'Introduction to {{account.name}}',body:'Hi {{contact.name}},'}}
+ const book=await api('/playbooks','POST',{config:playConfig(ownerId,{steps:[draft]})})
+ const enrolled=await api('/playbooks/'+book.id+'/enroll','POST',{accountId,operationKey:'browser-intro'})
+ const context=await browser.newContext({ignoreHTTPSErrors:true,permissions:['clipboard-read','clipboard-write']})
+ try{
+  await context.addCookies(csmCookie.split('; ').map(pair=>{const[name,...rest]=pair.split('=');return{name,value:rest.join('='),url:app.origin}}))
+  const page=await context.newPage()
+  await page.goto(app.origin+'/app/accounts/'+accountId+'#playbook-email-drafts')
+  const panel=page.locator('#playbook-email-drafts'),subject=panel.getByLabel('Email draft subject'),body=panel.getByLabel('Email draft body')
+  const prepare=panel.getByRole('button',{name:'Prepare draft for review'}),finish=panel.getByRole('button',{name:'Finish draft review'})
+  const copy=async(label,expected,statusText)=>{
+   await panel.getByRole('button',{name:label,exact:true}).click()
+   await panel.getByText(statusText,{exact:true}).waitFor()
+   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected)
+  }
+  assert.equal(await body.inputValue(),'Hi Avery & Lee,')
+  await subject.fill('Edited introduction')
+  await copy('Copy subject','Edited introduction','Subject copied.')
+  await body.fill('Hi Avery, are you free Thursday?')
+  await copy('Copy body','Hi Avery, are you free Thursday?','Body copied.')
+  await scan(page,'PLAY-001 scoped draft review')
+  await update(accountId,{name:'Renamed customer'})
+  await copy('Copy subject','Hi Avery, are you free Thursday?','The draft changed. Prepare it for review again.')
+  await submit(page,prepare)
+  assert.equal(await subject.inputValue(),'Introduction to Renamed customer')
+  const alternate=await api('/customer-people','POST',{kind:'contact',name:'Blair',accountIds:[accountId],source:'Customer roster'})
+  await page.setViewportSize({width:390,height:900})
+  await page.reload()
+  const recipient=panel.getByLabel('Email draft contact')
+  await recipient.selectOption({label:'Avery & Lee'})
+  await submit(page,prepare)
+  await recipient.selectOption(alternate.id)
+  assert.equal(await subject.isVisible(),false,'Changing the recipient hides the previous contact’s draft')
+  assert.equal(await panel.getByRole('button',{name:'Copy body'}).isVisible(),false)
+  assert.equal(await finish.isVisible(),false)
+  assert.equal(await panel.getByRole('status').innerText(),'Prepare a new draft to review this selection.')
+  await submit(page,prepare)
+  assert.equal(await body.inputValue(),'Hi Blair,')
+  await copy('Copy body','Hi Blair,','Body copied.')
+  await scan(page,'PLAY-001 recipient change at phone width')
+  await submit(page,finish)
+  assert.equal((await run(enrolled.id)).status,'completed')
+  assert.match(await panel.innerText(),/No email drafts are awaiting review/)
+ }finally{await context.close()}
 }

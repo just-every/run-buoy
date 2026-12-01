@@ -1,5 +1,6 @@
 import {inboxItems,type InboxPage} from './notifications'
 import {plansPanel,type PlansPage} from './plans'
+import {playbookDraftsPanel,type PlaybookDrafts} from './playbooks'
 import type {State} from './types'
 import {riskPanel} from './account'
 import type {riskChecklist} from '../risk-evidence'
@@ -35,6 +36,8 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let title='Accounts',status=200,body:string,error:string|undefined,fields:Fields|undefined
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
+ const canReviewDrafts=selected?.ownerId===state.operator.id&&state.roleAccess.permissions.playbooks==='draft'
+ const readDrafts=()=>apiCall<PlaybookDrafts>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/playbook-email-drafts')
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
  if(path==='/app/expansions'){
   const title='Expansion pipeline'
@@ -93,6 +96,16 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
  }
  const accountForm=request.method==='POST'&&selected?await request.clone().formData().catch(()=>null):null
+ if(selected&&accountForm?.get('action')==='play-email-draft'){
+  if(!canReviewDrafts)return shell({title:selected.name,body:scopedAccountsPage(state,accountId),state,current:'/app',status:403,error:'Email draft review requires access to your own account.'})
+  try{
+   const result=await mutate(api,request,path,Object.fromEntries([...accountForm].map(([key,value])=>[key,String(value)])),accountId)
+   return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
+  }catch(caught){
+   const drafts=await readDrafts().catch(()=>undefined)
+   return shell({title:selected.name,body:scopedAccountsPage(state,accountId)+(drafts?playbookDraftsPanel(drafts,accountId):''),state,current:'/app',status:caught instanceof ApiError?caught.status:400,error:caught instanceof Error?caught.message:'The email draft could not be reviewed.',playbookCopy:drafts?.drafts.some(draft=>draft.content!==null)})
+  }
+ }
  const customRecordPost=accountForm?.get('action')==='custom-object-save'
  if(customRecordPost){
   try{
@@ -174,6 +187,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
+ let playbookCopy=false
  if(selected&&['all','team','own'].includes(state.roleAccess.permissions.edit)&&(['GET','HEAD'].includes(request.method)||fields?.action==='link-issue'||fields?.action==='release-issue')){
   try{
    const issues=await apiCall<LinkedIssue[]>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/issues')
@@ -198,6 +212,9 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    }
   }
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
+  if(canReviewDrafts){
+   try{const drafts=await readDrafts();body+=playbookDraftsPanel(drafts,accountId);playbookCopy=drafts.drafts.some(draft=>draft.content!==null)}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
+  }
  }
  if(selected&&(['GET','HEAD'].includes(request.method)||customRecordPost)){
   try{
@@ -213,6 +230,6 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  const success=path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':
   selected&&saved?.startsWith(path+'|custom-object-save-')?'Custom object record saved.':
   selected&&(issueSuccess==='Issue linked.'||issueSuccess==='Release recorded.')?issueSuccess:undefined
- const response=await shell({title,body,state,style:selected?linkedIssuesStyle:undefined,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,backToAccounts:path.startsWith('/app/accounts/')})
+ const response=await shell({title,body,state,style:selected?linkedIssuesStyle:undefined,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,playbookCopy,backToAccounts:path.startsWith('/app/accounts/')})
  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
 }

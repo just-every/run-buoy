@@ -40,6 +40,51 @@ export const browserScript = `(() => {
       toggle.addEventListener('change', sync); sync();
     }
   }
+  for (const editor of document.querySelectorAll('[data-email-draft]')) {
+    const contact = editor.querySelector('[name="contactId"]');
+    const content = editor.querySelector('[data-email-draft-content]');
+    const status = editor.querySelector('[role="status"]');
+    const buttons = [...editor.querySelectorAll('[data-copy-email-draft]')];
+    const sameContact = () => contact.value === editor.dataset.draftContact;
+    const syncContact = () => {
+      content.hidden = !sameContact();
+      status.textContent = content.hidden ? 'Prepare a new draft to review this selection.' : '';
+    };
+    contact.addEventListener('change', syncContact);
+    syncContact();
+    for (const button of buttons) button.addEventListener('click', async () => {
+      const part = button.dataset.copyEmailDraft;
+      const field = editor.querySelector('[name="' + part + '"]');
+      const value = field.value;
+      if (!value.trim()) { field.focus(); status.textContent = 'Enter an email ' + part + ' to copy.'; return; }
+      for (const control of buttons) control.disabled = true;
+      status.textContent = '';
+      try {
+        const response = await fetch(editor.dataset.emailDraft, {
+          method: 'POST',
+          headers: {'content-type': 'application/json'},
+          body: JSON.stringify({action: 'check-draft', revision: editor.dataset.revision})
+        });
+        if (!sameContact()) return;
+        if (!response.ok) {
+          status.textContent = response.status === 409 ? 'The draft changed. Prepare it for review again.' : 'Unable to verify the draft. Reload this page and try again.';
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(value);
+          status.textContent = part === 'subject' ? 'Subject copied.' : 'Body copied.';
+        } catch {
+          field.focus();
+          field.select();
+          status.textContent = 'Text selected. Use your device’s copy command.';
+        }
+      } catch {
+        if (sameContact()) status.textContent = 'Unable to verify the draft. Try again.';
+      } finally {
+        for (const control of buttons) control.disabled = false;
+      }
+    });
+  }
   window.addEventListener('beforeunload', event => { if (document.querySelector('[data-dirty="true"]')) { event.preventDefault(); event.returnValue = ''; } });
   const reveal = () => { let target = null; try { target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {} const card = target && target.closest('details'); if (card && !card.open) { card.open = true; target.scrollIntoView(); } };
   reveal(); window.addEventListener('hashchange', reveal);
