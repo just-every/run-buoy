@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5d7861af3c8908f33b9988072a20ad055a684ed45d7b6fa75ceb10a19be1217a",
+      "sha256": "72cf601270122879edf2bb5a06737b431a4c6508cc9c745b6a8d85a6079e6ff0",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a33172688380449d0785da1334a5d62878a8a2662acddb3628f6e82421f72ab7",
+      "sha256": "ede6b03b7026853deb39560a3a969691ac3b11cc2b14f42d54d50ca3499de5b5",
       "executable": false
     },
     "DEMO.md": {
@@ -336,7 +336,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "5ba8f0b03bdc5965ed2ee2feb74d71c9fa977053138e2961e7749c5ad509b389",
+      "sha256": "f44b9f83b19468abc9893e5ce5ed0b2b1a6366cd35e02bf70c7c4e5ce851d655",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -5472,7 +5472,11 @@
       "executable": false
     },
     "tests/lifecycle-journey.mjs": {
-      "sha256": "974114dc40103be0af167e114dcc9eba10aeaa50675d5d603b93b42501f5cd8c",
+      "sha256": "fc64f97a8be481b99625131043372be6b24b4596c7e2458e59390168eb50ed8e",
+      "executable": false
+    },
+    "tests/lifecycle-volume.mjs": {
+      "sha256": "5c6e239b175cc813047fb5b8a65fdf5583eb8d98f9262a81584c592e361c38b6",
       "executable": false
     },
     "tests/mail-runtime.mjs": {

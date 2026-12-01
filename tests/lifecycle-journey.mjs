@@ -13,7 +13,10 @@ export async function lifecycleJourney() {
   const feature = await api('/adoption/definitions','POST',{kind:'feature',key:'reports',name:'Report builder',events:['Report saved']})
   const staff = await api('/state')
   const owner = staff.people.find(person => person.role === 'owner')
-  await api('/accounts/'+accounts[0].id+'/owner','PUT',{ownerId:owner.id})
+  assert.equal((await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:'journey-staff@example.test',displayName:'Journey staff',role:'member'}})).status,202)
+  const member = await app.signIn('journey-staff@example.test')
+  const csm = (await api('/state','GET',undefined,member)).operator
+  await api('/accounts/'+accounts[0].id+'/owner','PUT',{ownerId:csm.id})
   for (const account of accounts) {
    await api('/accounts/'+account.id+'/classification','PUT',{tier:'digital',stage:'onboarding'})
   }
@@ -56,8 +59,6 @@ export async function lifecycleJourney() {
    guideTitle:'Build your next report',guideBody:'Try the next reporting feature.',steps:['Open reports','Create a report'],taskTitle:'Help the customer adopt reporting'}
   assert.equal((await app.request('/api/buoy/inapp/journeys',{method:'POST',body:config})).status,401)
   const {id} = await api('/inapp/journeys','POST',config)
-  await app.request('/auth/invite',{cookie:app.cookie,method:'POST',body:{email:'journey-staff@example.test',displayName:'Journey staff',role:'member'}})
-  const member = await app.signIn('journey-staff@example.test')
   assert.equal((await app.request('/api/buoy/inapp/journeys',{cookie:member,method:'POST',body:config})).status,403)
   assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member,method:'PUT',body:{}})).status,403)
   assert.equal((await app.request('/api/buoy/inapp/journeys/'+id,{cookie:member})).status,403)
@@ -109,7 +110,13 @@ export async function lifecycleJourney() {
   assert.equal(taskRun.adopted,0,'Events before enrollment and after the wait do not change the branch')
   assert.ok(taskRun.taskId)
   const tasks = async () => (await api('/state')).tasks.filter(task=>task.title===config.taskTitle)
-  assert.deepEqual((await tasks()).map(task=>[task.id,task.accountId,task.ownerId]),[[taskRun.taskId,accounts[0].id,owner.id]])
+  assert.deepEqual((await tasks()).map(task=>[task.id,task.accountId,task.ownerId]),[[taskRun.taskId,accounts[0].id,csm.id]])
+  const csmInbox = await api('/notifications','GET',undefined,member)
+  assert.deepEqual(csmInbox.items.filter(item=>item.type==='assignment').map(item=>[item.accountId,item.title]),[[accounts[0].id,config.taskTitle]])
+  assert.ok(!(await api('/notifications')).items.some(item=>item.type==='approval'),'Journey tasks do not request a second approval')
+  await api('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:csm.id,roleId:'csm'})
+  const csmHome = await api('/workspace/home','GET',undefined,member)
+  assert.deepEqual(csmHome.tasks.map(task=>[task.accountId,task.id]),[[accounts[0].id,taskRun.taskId]])
   for (const key of ['reservations','views','completions','dismissals']) {
    assert.equal(log.counts[key],log.runs.reduce((sum,run)=>sum+run[key],0))
   }
