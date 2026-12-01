@@ -13,8 +13,11 @@ function stripeActivity(kind:'invoice'|'payment',collection:'invoices'|'payments
   '/app/billing?observation='||snapshotId||'&${kind}='||recordId||'#stripe-source-record',source_system,account_id
   FROM (SELECT s.id AS snapshotId,s.source_system,s.account_id,
    json_extract(r.value,'$.id') AS recordId,json_extract(r.value,'$.createdAt') AS createdAt,
-   row_number() OVER (PARTITION BY json_extract(r.value,'$.id') ORDER BY s.received_at DESC,s.observed_at DESC,s.id DESC) AS newest
-   FROM buoy_billing_snapshots s JOIN json_each(s.document,'$.${collection}') r WHERE s.account_id=?)
+   row_number() OVER (PARTITION BY json_extract(r.value,'$.id')
+    ORDER BY (s.id=c.snapshot_id) DESC,s.received_at DESC,s.observed_at DESC,s.id DESC) AS newest
+   FROM buoy_billing_snapshots s
+   LEFT JOIN buoy_billing_current c ON c.account_id=s.account_id
+   JOIN json_each(s.document,'$.${collection}') r WHERE s.account_id=?)
   WHERE newest=1`
 }
 

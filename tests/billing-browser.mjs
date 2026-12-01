@@ -61,6 +61,15 @@ export async function billingBrowser(app,{connectionId,accountId,otherAccountId,
    await page.setViewportSize({width:320,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Stripe billing source references and forms reflow at 320')
    await page.setViewportSize({width,height:1000})
    for(const id of [accountId,otherAccountId]){await page.goto(app.origin+'/app/accounts/'+id,{waitUntil:'networkidle'});assert.match(await page.locator('body').innerText(),/Stripe|stripe-test/);await proof('account-'+(id===accountId?'monthly':'annual'),'#stripe-billing');await proof('header-'+(id===accountId?'monthly':'annual'),'.head-row')}
+   await page.goto(app.origin+'/app/accounts/'+accountId,{waitUntil:'networkidle'})
+   const timeline=page.locator('#record-activity')
+   await timeline.getByLabel('Activity kind',{exact:true}).selectOption('payment')
+   await timeline.getByLabel('Activity source',{exact:true}).selectOption('stripe-test')
+   await submit(page,timeline.getByRole('button',{name:'Filter record activity'}))
+   assert.equal(await timeline.locator('ol > li').count(),2)
+   await submit(page,timeline.getByRole('link',{name:'Stripe payment synthetic-buoy-701'}))
+   assert.match(await page.locator('#stripe-source-record').innerText(),/Retained Stripe payment synthetic-buoy-701/)
+   await proof('timeline-source','#stripe-source-record')
   }finally{source.fail=false;await context.close()}
  }}finally{await browser.close()}
  assert.deepEqual(failures,[],'Stripe billing native accessibility')

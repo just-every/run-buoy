@@ -90,10 +90,11 @@ export async function eraseJourney({call,json,request,cookie,member,signIn,accou
   const previewBody=()=>({revision:body.revision,emails})
   let discovery=await json(await call(url+'preview','POST',previewBody()))
   assert.equal(discovery.matches.filter(m=>m.recordKind==='usage').length,3,'Name, email and exact phrase in the surviving event are previewed; longer words are untouched')
-  assert.equal(discovery.matches.length,22,'Ten native narrative fields and nine source references join the three surviving usage matches')
+  assert.equal(discovery.matches.length,23,'Ten native narrative fields and ten source references join the three surviving usage matches')
   assert.equal(discovery.matches.filter(m=>m.recordKind==='account-source').length,3)
   assert.equal(discovery.matches.filter(m=>m.recordKind==='proposal-source').length,6)
-  assert.deepEqual([...new Set(discovery.matches.map(m=>m.recordKind))].sort(),['account-source','decision','handover','proposal','proposal-source','sentiment','task','usage'])
+  assert.deepEqual(discovery.matches.filter(m=>m.recordKind==='support-observation').map(m=>m.before),[nativeSource.support.reference])
+  assert.deepEqual([...new Set(discovery.matches.map(m=>m.recordKind))].sort(),['account-source','decision','handover','proposal','proposal-source','sentiment','support-observation','task','usage'])
   assert.ok(exported.records.freeTextMatches.some(m=>m.recordKind==='task'&&m.before.includes(name)),'Customer export includes discovered native text without changing it')
   assert.ok(discovery.matches.some(m=>m.before===name&&m.after==='[redacted]'))
   assert.ok(discovery.matches.some(m=>m.before===emails[0]))
@@ -153,7 +154,7 @@ export async function eraseJourney({call,json,request,cookie,member,signIn,accou
   const pending=await json(await call('/proposals','POST',{accountId:ids[1],kind:'renewal',payload:{outcome:'deferred',reason:'Unrelated pending work',evidence:'Unrelated review'}}),201)
   discovery=await json(await call(url+'preview','POST',previewBody()))
   const erased=await json(await call(url+'erase','POST',{...body,emails,fingerprint:discovery.fingerprint,redactions:discovery.matches.filter(m=>!m.held).map(m=>m.id)}))
-  assert.equal(erased.receipt.redacted,26);
+  assert.equal(erased.receipt.redacted,27);
   assert.equal((await call('/proposals/'+pending.id+'/approve','POST',{})).status,409,'Native redaction withdraws stale approval evidence')
   const activity=await json(await call('/accounts/'+ids[1]+'/activity?limit=200'))
   assert.ok(!JSON.stringify(activity).includes(name),'Native activity no longer exposes selected personal narratives')

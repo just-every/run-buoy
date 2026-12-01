@@ -52,11 +52,13 @@ async function billingTimeline(app,api,accountId,otherId,member,sync,expected){
  const read=(filters={})=>api(activity+'?'+new URLSearchParams(filters))
  const kinds=['invoice','payment','support-observation']
  const timeline=async()=> (await read()).records.filter(record=>kinds.includes(record.kind))
- const olderLink=(await timeline()).find(record=>record.kind==='invoice').href
+ const before=await timeline()
+ const olderLink=before.find(record=>record.kind==='invoice').href
  await sync()
  const records=await timeline()
  assert.deepEqual(records.map(record=>record.reference),expected,'Two complete Stripe syncs leave one entry per record in date order alongside support history')
  assert.equal(new Set(records.map(record=>record.id)).size,expected.length)
+ assert.deepEqual(records.map(({id,occurredAt})=>({id,occurredAt})),before.map(({id,occurredAt})=>({id,occurredAt})),'Repeated sync preserves each timeline identity and original date')
  assert.ok(records.every((record,index)=>index===0||records[index-1].occurredAt>record.occurredAt))
  assert.deepEqual((await read({source:'stripe-test'})).records,records.filter(record=>record.source==='stripe-test'))
  assert.deepEqual((await read({source:'recorded-support'})).records,records.filter(record=>record.kind==='support-observation'))
@@ -67,7 +69,13 @@ async function billingTimeline(app,api,accountId,otherId,member,sync,expected){
  assert.deepEqual([...firstPage.records,...(await read({source:'stripe-test',limit:'2',cursor:firstPage.nextCursor})).records],records.filter(record=>record.source==='stripe-test'))
  assert.ok((await api('/accounts/'+otherId+'/activity')).records.every(record=>!records.some(row=>row.reference===record.reference)))
  assert.deepEqual((await api(activity+'?source=stripe-test','GET',undefined,200,{cookie:member})).records,[])
+ assert.equal((await app.request(olderLink,{cookie:member})).status,403)
  assert.equal((await app.request('/api/buoy'+activity)).status,401)
+ const current=(await api('/billing')).observations.find(row=>row.accountId===accountId)
+ assert.ok(current)
+ for(const record of records.filter(row=>row.source==='stripe-test')){
+  assert.equal(new URL(record.href,app.origin).searchParams.get('observation'),current.id,'Repeated sync links to the newest retained Stripe copy')
+ }
 
  const html=async(path,cookie=app.cookie)=>{const response=await app.request(path,{cookie});assert.equal(response.status,200);return response.text()}
  const panel=(document,id)=>document.match(new RegExp(`<section[^>]* id="${id}">([\\s\\S]*?)</section>`))?.[1]??''

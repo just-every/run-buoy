@@ -108,7 +108,9 @@ The **Account activity timeline** combines native activity and dated support
 observations with Stripe test-mode invoices and payments. Filter by kind, source
 or customer person. Entries show the newest dates first. Repeated Stripe syncs
 show each provider record once, on its original creation date, with a link to
-the latest retained copy. Support links open the exact dated observation.
+the latest retained copy. Support links open the exact dated observation. The
+owner can review historical support reference matches through customer privacy
+requests.
 Stripe source records are available to owners and administrators.
 
 Proposals on a parent also bind its current subtree source revisions and UTC
