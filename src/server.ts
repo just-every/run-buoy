@@ -2,6 +2,7 @@ import {runScheduledAi} from './buoy/ai/schedules'
 import {snapshotForecast} from './buoy/renewals/forecast'
 import {reconcileBilling} from './buoy/billing'
 import {runPlaybooks} from './buoy/play/engine'
+import {advanceJourneys} from './buoy/inapp/journey-engine'
 import {generateRenewals} from './buoy/renewals'
 import {recalculateScorecards} from './buoy/scorecards'
 import { scheduledConnections } from './buoy/connectors/sync'
@@ -74,6 +75,7 @@ export default withDemo({
     await recalculateScorecards(env.DB,at)
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env.DB,at)
+    await advanceJourneys(env.DB,at)
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)

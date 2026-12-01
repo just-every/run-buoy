@@ -1677,8 +1677,8 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 6 | 2 | 0 | 8 |
-| Target and push further | 20 | 58 | 41 | 119 |
-| All | 26 | 60 | 41 | 127 |
+| Target and push further | 20 | 59 | 40 | 119 |
+| All | 26 | 61 | 40 | 127 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1736,7 +1736,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `EMAIL-002` | Sending controls and consent | target | missing |  | No send windows, caps, unsubscribe or suppression. |
 | `EMAIL-003` | Journey sending provider and domain authentication | target | missing |  | No sending provider, domain verification, one-click unsubscribe or complaint handling. |
 | `EMAIL-004` | Gmail and Outlook sidebar | target | missing |  | No Gmail add-on or Outlook add-in. |
-| `JOURNEY-001` | Digital customer success journeys | target | missing |  | No journeys. |
+| `JOURNEY-001` | Digital customer success journeys | target | partial | `tests/lifecycle-journey.mjs` exercises native publication, timed adoption branches through the authenticated product relay, segment and lifecycle exit, receipt reconciliation, send audit and task idempotence. | The in-app journey supports one wait and one adoption branch. Email, survey branches, broader conversion reporting and the 500-user end-to-end journey remain owed. |
 | `INAPP-001` | In-app messages and guides | target | done | `src/buoy/inapp/`; `src/buoy/ui/inapp.ts`; `migrations/core/0037_buoy_inapp.sql`; `sdk/inapp.mjs`; `sdk/relay.mjs`; `public/buoy-inapp.js`; `docs/inapp.md`; `tests/inapp-journey.mjs`; `tests/flows.test.mjs`; `tests/inapp-browser.mjs`; `tests/portable.mjs` |  |
 | `MEET-001` | Calendar capture | target | missing |  | No calendar capture or meeting briefs. |
 | `MEET-002` | Call recordings and transcripts | target | missing |  | No recording, transcript or dialer import. |

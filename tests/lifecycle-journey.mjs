@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { inappFixture } from './inapp-fixture.mjs'
+import { startWorker } from './worker.mjs'
+import { createInappRelay, createUsageRelay } from '../sdk/relay.mjs'
+import { createUsageClient } from '../sdk/usage.mjs'
+
+export async function lifecycleJourney() {
+ const started = Date.now()
+ let clock = started
+ const app = await startWorker({clock: () => clock})
+ try {
+  const { api, accounts, people, segment, source, client, identity, outside } = await inappFixture(app,{tag:'lifecycle',campaigns:false})
+  const feature = await api('/adoption/definitions','POST',{kind:'feature',key:'reports',name:'Report builder',events:['Report saved']})
+  const staff = await api('/state')
+  const owner = staff.people.find(person => person.role === 'owner')
+  for (const account of accounts) {
+   await api('/accounts/'+account.id+'/owner','PUT',{ownerId:owner.id})
+   await api('/accounts/'+account.id+'/classification','PUT',{tier:'digital',stage:'onboarding'})
+  }
+  const segmentConfig = {name:'Journey cohort',mode:'static',rules:{match:'all',conditions:[]},tier:null,stage:null,playbook:null}
+  const changeSegment = async accountIds => {
+   const {segments} = await api('/segments')
+   const current=segments.find(s=>s.id===segment.id)
+   await api('/segments','POST',{...segmentConfig,id:segment.id,revision:current.revision,accountIds})
+  }
+  await changeSegment(accounts.map(a=>a.id))
+  const addPerson = async (name, accountIndex) => {
+   const account = accounts[accountIndex], groupId = (accountIndex ? outside : identity).groupId
+   const person=await api('/customer-people','POST',{kind:'user',name,accountIds:[account.id],source:'Reviewed customer directory'})
+   const claim={sourceId:source.id,userId:name,groupId,accountId:account.id,personId:person.id}
+   const review=await api('/usage/mappings/preview','POST',claim)
+   await api('/usage/mappings','POST',{...claim,fingerprint:review.fingerprint})
+   return {person,identity:{userId:name,groupId}}
+  }
+  const nonAdopter = await addPerson('No feature adoption',0)
+  const usageCredential = await api('/usage/sources/'+source.id+'/credentials','POST',{label:'Fixture events',scope:['track']})
+  const usage = createUsageClient({origin:app.origin,sourceId:source.id,credential:usageCredential.secret,fetch:(url,init)=>app.dispatch(new Request(url,init))})
+  const sessions = new Map([['adopter',identity],['task',nonAdopter.identity],['churn',outside],['unknown',{userId:'unknown'}]])
+  const authenticate = async request => sessions.get(request.headers.get('cookie')) ?? null
+  const inappRelay = createInappRelay({client,authenticate}), usageRelay = createUsageRelay({client:usage,authenticate})
+  const post = (relay,session,body) => relay(new Request('https://product.example.test/relay',{
+   method:'POST',headers:{cookie:session,origin:'https://product.example.test','content-type':'application/json'},body:JSON.stringify(body)
+  }))
+  const delivered = async session => {
+   const response=await post(inappRelay,session,{action:'deliver'})
+   assert.equal(response.status,200,await response.clone().text())
+   return (await response.json()).messages
+  }
+  const useFeature = async (session,messageId,timestamp=clock) => {
+   const response = await post(usageRelay,session,{type:'track',event:'Report saved',messageId,timestamp:new Date(timestamp).toISOString()})
+   assert.equal(response.status,202,await response.clone().text())
+   assert.equal((await response.json()).accepted,1)
+  }
+  await useFeature('task','pre-enrollment-use',started-1000)
+  const config = {name:'Reporting onboarding',sourceId:source.id,segmentId:segment.id,featureKey:feature.key,waitSeconds:60,
+   guideTitle:'Build your next report',guideBody:'Try the next reporting feature.',steps:['Open reports','Create a report'],taskTitle:'Help the customer adopt reporting'}
+  assert.equal((await app.request('/api/buoy/inapp/journeys',{method:'POST',body:config})).status,401)
+  const {id} = await api('/inapp/journeys','POST',config)
+  const report = () => api('/inapp/journeys/'+id)
+  assert.equal((await report()).counts.waiting,3)
+  assert.deepEqual(await delivered('adopter'),[])
+  assert.deepEqual(await delivered('unknown'),[])
+  clock = started+5000
+  await api('/inapp')
+  await useFeature('adopter','adoption-during-wait')
+  await useFeature('churn','churn-adopted')
+  await api('/accounts/'+accounts[1].id+'/classification','PUT',{tier:'digital',stage:'churned'})
+  await api('/accounts/'+accounts[1].id+'/classification','PUT',{tier:'digital',stage:'onboarding'})
+  assert.equal((await report()).runs.find(run=>run.accountId===accounts[1].id).exitReason,'Account lifecycle changed')
+  const later = await addPerson('Late audience member',0)
+  sessions.set('later',later.identity)
+  assert.deepEqual(await delivered('later'),[])
+  assert.equal((await report()).counts.enrolled,4)
+  await api('/inapp/journeys/'+id,'PUT',{enabled:false})
+  clock = started+61000
+  await api('/inapp')
+  assert.deepEqual(await delivered('adopter'),[],'Paused journeys do not advance or deliver')
+  assert.equal((await report()).counts.guideBranch,0)
+  await api('/inapp/journeys/'+id,'PUT',{enabled:true})
+  const guides = (await Promise.all([delivered('adopter'),delivered('adopter')])).flat()
+  assert.equal(guides.length,1,'Concurrent relay requests reserve the guide once')
+  assert.deepEqual(guides[0],{id,kind:'walkthrough',title:config.guideTitle,body:config.guideBody,steps:config.steps,deliveryId:guides[0].deliveryId})
+  const beforeView = await report()
+  assert.equal(beforeView.counts.reservations,1)
+  assert.equal(beforeView.counts.views,0,'Fetching does not record a view')
+  const receipt = async (kind,messageId,session='adopter') => {
+   const response = await post(inappRelay,session,{action:'receipt',campaignId:id,deliveryId:guides[0].deliveryId,kind,messageId})
+   assert.equal(response.status,202,await response.clone().text())
+   return response.json()
+  }
+  assert.equal((await receipt('view','journey-view')).accepted,1)
+  assert.equal((await receipt('view','journey-view-retry')).duplicates,1)
+  assert.equal((await receipt('completion','journey-completion')).accepted,1)
+  assert.equal((await receipt('dismissal','journey-conflicting-completion')).duplicates,1)
+  assert.deepEqual(await delivered('adopter'),[])
+  assert.deepEqual(await delivered('churn'),[])
+  await useFeature('task','use-after-window')
+  for (const messages of await Promise.all([delivered('task'),delivered('task'),delivered('task')])) assert.deepEqual(messages,[])
+  const log = await report(), taskRun=log.runs.find(run=>run.personId===nonAdopter.person.id)
+  assert.equal(taskRun.adopted,0,'Events before enrollment and after the wait do not change the branch')
+  assert.ok(taskRun.taskId)
+  const tasks = async () => (await api('/state')).tasks.filter(task=>task.title===config.taskTitle)
+  assert.deepEqual((await tasks()).map(task=>[task.id,task.accountId,task.ownerId]),[[taskRun.taskId,accounts[0].id,owner.id]])
+  for (const key of ['reservations','views','completions','dismissals']) {
+   assert.equal(log.counts[key],log.runs.reduce((sum,run)=>sum+run[key],0))
+  }
+  assert.deepEqual(log.counts,{enrolled:4,waiting:1,guideBranch:1,taskBranch:1,tasks:1,needsCsm:0,exited:1,reservations:1,views:1,completions:1,dismissals:0})
+  const timeline=await api('/customer-people/'+people[0].id+'/timeline')
+  assert.deepEqual(timeline.events.filter(e=>e.kind).map(e=>e.kind).sort(),['completion','view'])
+  assert.deepEqual((await api('/audit?action=journey.guide-delivered')).entries.map(entry=>entry.subject),['inapp-delivery:'+guides[0].deliveryId])
+  await changeSegment([accounts[1].id])
+  await changeSegment(accounts.map(a=>a.id))
+  clock = started+180000
+  await app.scheduled('0 * * * *',clock)
+  assert.deepEqual(await delivered('later'),[])
+  const final = await report()
+  assert.equal(final.runs.find(run=>run.personId===later.person.id).exitReason,'Account left the segment')
+  assert.equal((await tasks()).length,1,'Cron and relay retries keep the same single assigned task')
+  const page=await app.request('/app/inapp?journey='+id,{cookie:app.cookie})
+  assert.equal(page.status,200)
+  const html=await page.text()
+  assert.match(html,/Reporting onboarding run log/)
+  assert.match(html,/CSM task assigned/)
+ } finally { await app.close() }
+}

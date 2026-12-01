@@ -9,6 +9,7 @@ import {auditRecord,accountAudit} from '../audit-records'
 import {snapshot,evaluated,fence} from '../segments/snapshot'
 import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
+import {branchDestination,waitReady,waitUntil} from './flow'
 type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
@@ -77,15 +78,15 @@ export async function advance(db:D1Database,runId:string,clock=new Date()){
   if(!s){await transition(db,r,'completed',at,{}, {reason:'All selected steps completed'},attempt,[fence(db,image)]);return}
   const values=inputs(s,a.values)
   const finish=async(result:Record<string,unknown>,next=s.next)=>transition(db,r,'running',at,values,{step:s.id,...result},attempt,[fence(db,image)],next)
-  if(s.kind==='branch'){const matched=matches(s.rules!,a.values,a.people);await finish({matched,next:matched?s.next:s.otherwise},matched?s.next:s.otherwise);continue}
+  if(s.kind==='branch'){const matched=matches(s.rules!,a.values,a.people),next=branchDestination(matched,s.next,s.otherwise!);await finish({matched,next},next);continue}
   if(s.kind==='wait'){
    if(r.status!=='waiting'){
-    const due=new Date(clock.getTime()+s.seconds!*1000).toISOString()
-    await transition(db,r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?new Date(clock.getTime()+s.timeoutSeconds*1000).toISOString():null},attempt,[fence(db,image)],r.cursor,due)
+    const due=waitUntil(clock,s.seconds!)
+    await transition(db,r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?waitUntil(clock,s.timeoutSeconds):null},attempt,[fence(db,image)],r.cursor,due)
     continue
    }
    const started=await stmt(db,"SELECT result FROM buoy_playbook_events WHERE run_id=? AND step_index=? AND status='waiting' AND attempt=? ORDER BY event_seq DESC LIMIT 1",r.id,r.cursor,attempt).first<{result:string}>(),timeout=JSON.parse(started!.result).timeoutAt as string|null
-   const ready=at>=r.due_at!&&(!s.rules||matches(s.rules,a.values,a.people))
+   const ready=waitReady(at,r.due_at!)&&(!s.rules||matches(s.rules,a.values,a.people))
    if(ready){await finish({waitSatisfied:true});continue}
    if(timeout&&at>=timeout)await transition(db,r,'failed',at,values,{step:s.id,error:'Wait condition was not satisfied before its timeout.'},attempt,[fence(db,image)],r.cursor,r.due_at,'Wait condition was not satisfied before its timeout.')
    return

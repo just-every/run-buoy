@@ -26,7 +26,7 @@ import {surveyPage,surveyPersonTimeline,type SurveyPage} from './surveys';
 import {revenuePage,type RevenuePage} from './revenue';
 import {scorecardsPage,type ScorecardPage,type ScorecardPreview} from './scorecards';
 import type {ConsumerPage} from './adoption-consumers';
-import {inappPage,type InappPage,type InappCredential} from './inapp';
+import {inappPage,type InappPage,type InappCredential,type JourneyReport} from './inapp';
 import {adoptionPage} from './adoption';
 import type {AdoptionReport} from '../adoption';
 import {customerPeoplePage,type CustomerPeoplePage,type CustomerFieldPreview} from './customer-people';
@@ -126,7 +126,9 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   } else if(path==='/app/search'){title='Search';try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams.toString()):undefined)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=searchPage(url.searchParams,undefined,caught instanceof Error?caught.message:'Unable to read search results. Try again.')}
   } else if(path==='/app/workspace'){title='Your workspace';try{body=workspacePage(await apiCall<WorkspacePage>(api,request,'/api/buoy/workspace'+(url.searchParams.has('view')?'?view='+encodeURIComponent(url.searchParams.get('view')!):'')),await apiCall<CsmHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')),state,fields,workspaceListPreview,workspaceBulkPreview)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Workspace unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload to read your workspace.')+'</p><p><a href="/app/workspace">Open your own workspace</a></p>')}
   } else if(path==='/app/renewals'){title='Renewal pipeline';body=renewalsPage(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals'+(url.searchParams.has('quarter')?'?quarter='+encodeURIComponent(url.searchParams.get('quarter')!):'')),state,fields,renewalFieldPreview,url.searchParams.get('renewal')??fields?.renewalId);
-  } else if(path==='/app/inapp'){title='In-app campaigns';body=inappPage(await apiCall<InappPage>(api,request,'/api/buoy/inapp'),state,fields,inappCredential);
+  } else if(path==='/app/inapp'){title='In-app campaigns';const data=await apiCall<InappPage>(api,request,'/api/buoy/inapp'),selected=url.searchParams.get('journey'),after=url.searchParams.get('after');
+    const report=selected&&data.journeys.some(journey=>journey.id===selected)?await apiCall<JourneyReport>(api,request,'/api/buoy/inapp/journeys/'+encodeURIComponent(selected)+(after?'?after='+encodeURIComponent(after):'')):undefined;
+    body=inappPage(data,state,fields,inappCredential,report);
   } else if(path==='/app/adoption'){
     title='Product adoption';
     const query=new URLSearchParams([...url.searchParams].filter(([key,value])=>['on','accountId','personId','segmentId'].includes(key)&&value!==''));

@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -744,15 +744,15 @@ Core · target · **missing**
 
 #### JOURNEY-001 — Digital customer success journeys
 
-Core · target · **missing** · Rules D-3
+Core · target · **partial** · Rules D-3
 
 **Requirement.** For scaled and digital tiers, admins build multi-step journeys to users and contacts: emails, in-app messages (INAPP-001), waits, branches on behavior and survey answers, and handoff to a human task when a branch needs it. Journeys use segments, send email through the EMAIL-003 provider on a verified domain, honor EMAIL-002, report delivery, opens, clicks, replies and goal conversion, and stop when the account's lifecycle changes. Promotional newsletters stay in Mango; journeys are lifecycle communication to existing customers. Every journey send records an AUDIT-001 entry (actor kind and id, time, action, opaque subject) before this clause ships. Journeys consume SEGMENT-001 membership and lifecycle changes and inherit targeting/exit acceptance before shipping.
 
 **Acceptance.**
 1. Run an onboarding journey to 500 users with a branch on feature adoption, and change one account to churned mid-journey; branches follow behavior, the churned account exits, the report counts match the delivery log and a branch that needs a human creates a task.
 
-**Evidence.** None.
-**Gap.** No journeys.
+**Evidence.** `tests/lifecycle-journey.mjs` exercises native publication, timed adoption branches through the authenticated product relay, segment and lifecycle exit, receipt reconciliation, send audit and task idempotence.
+**Gap.** The in-app journey supports one wait and one adoption branch. Email, survey branches, broader conversion reporting and the 500-user end-to-end journey remain owed.
 
 #### INAPP-001 — In-app messages and guides
 
