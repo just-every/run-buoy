@@ -1,4 +1,5 @@
 import {Hono} from 'hono'
+import {registerOnboardingPortal} from './onboarding'
 import {actorFor,jsonBody} from '../access'
 import {operatorAuth,type Bindings} from '../../auth.server'
 import {accountAudit,auditRecord} from '../audit-records'
@@ -69,6 +70,7 @@ portalApi.post('/api/buoy/portal-invitations',async c=>{
 })
 portalApi.use('/api/buoy/portal/*' ,async(c,next)=>{c.header('cache-control','no-store');c.header('referrer-policy','no-referrer');c.header('x-content-type-options','nosniff');c.set('actor',await actorFor(c.req.raw,c.env));await next()})
 portalApi.get('/api/buoy/portal/home',async c=>{const actor=c.get('actor');insist(actor.kind==='person'&&actor.role==='member','Customer access is required.',403);return c.json({plans:(await stmt(c.env.DB,`SELECT g.id,json_extract(p.document,'$.name') AS name FROM ${FROM} WHERE g.operator_id=? AND ${LIVE} ORDER BY g.id`,actor.id,Date.now()).all<{id:string;name:string}>()).results})})
+registerOnboardingPortal(portalApi)
 portalApi.get('/api/buoy/portal/:id',async c=>c.json(await portalState(c.env.DB,c.get('actor'),c.req.param('id'))))
 portalApi.post('/api/buoy/portal/:id/action',async c=>{
  const actor=c.get('actor'),db=c.env.DB,{row,fence}=await grant(db,actor,c.req.param('id')),input=await jsonBody(c.req.raw)

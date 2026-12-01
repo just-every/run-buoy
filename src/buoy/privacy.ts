@@ -23,6 +23,7 @@ const stores=[
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],
  ['successPlans','buoy_success_plans','customer_owner_id=?'],
+ ['onboardingProjects','buoy_onboarding_projects','customer_owner_id=?'],
  ['usageEvents','buoy_usage_events',`EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.person_id=? AND m.source_id=t.source_id AND m.user_id=t.user_id)`],
  ['trustProposals','buoy_trust_proposals',"? IN(json_extract(evidence,'$.evidence.claim.personId'),json_extract(evidence,'$.evidence.preview.person.id'),json_extract(evidence,'$.evidence.preview.previous.person_id'))"],
  ['usageMappings','buoy_usage_mappings','person_id=?'],['inappDeliveries','buoy_inapp_deliveries','person_id=?'],
@@ -135,7 +136,7 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
  if(action==='erased'&&!held){
   const identities=[...new Map(current.data.usageMappings.filter(m=>m.user_id).map(m=>[JSON.stringify([m.source_id,m.user_id]),m])).values()]
   for(const m of identities)statements.push(stmt(db,'INSERT OR IGNORE INTO buoy_erased_usage_identities(source_id,identity_hash) VALUES(?,?)',m.source_id,await erasedIdentity(replay.key,String(m.source_id),String(m.user_id))))
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_onboarding_projects WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
  }
  statements.push(stmt(db,'INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
   stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),

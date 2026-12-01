@@ -10,6 +10,7 @@ import {reviewsApi} from './reviews'
 import {reportsApi} from './reports'
 import {forecastApi,forecastState,overrideForecast} from './renewals/forecast'
 import {plansApi} from './plans'
+import {onboardingApi} from './onboarding'
 import {scopedRenewalApprovals,approveScopedRenewal} from './roles/renewal-approval'
 import {scopedRetentionReport,scopedRetentionExport} from './roles/reports'
 import {editScopedAccount} from './roles/account-edit'
@@ -144,6 +145,7 @@ buoyApi.route('/',scheduleApi)
 buoyApi.route('/',experimentsApi)
 buoyApi.route('/',portalApi)
 buoyApi.route('/',plansApi)
+buoyApi.route('/',onboardingApi)
 buoyApi.get('/api/buoy/accounts/:id/portal-sharing',async c=>c.json(await sharingState(c.env.DB,c.get('actor'),c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/portal-sharing',async c=>c.json(await sharePlan(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
 buoyApi.delete('/api/buoy/accounts/:id/portal-sharing/:grant',async c=>{const actor=c.get('actor');requirePerson(actor,true);const input=await jsonBody(c.req.raw);await c.env.DB.batch([guard(c.env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),c.env.DB.prepare('UPDATE buoy_portal_grants SET revoked_at=? WHERE id=? AND account_id=? AND revision=? AND revoked_at IS NULL').bind(new Date().toISOString(),c.req.param('grant'),c.req.param('id'),input.revision),auditIfChanged(c.env.DB,actor,'portal.revoked','portal:'+c.req.param('grant'))]);return c.json({revoked:true})})
