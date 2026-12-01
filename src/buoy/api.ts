@@ -28,6 +28,7 @@ import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
 import {renewalsApi,generateRenewals} from './renewals'
+import {expansionsApi} from './expansions'
 import {refreshRenewalFields} from './renewals/fields'
 import {privacyApi} from './privacy'
 import {surveyState,recordResponse} from './surveys'
@@ -153,6 +154,7 @@ buoyApi.route('/',reviewsApi)
 buoyApi.route('/',reportsApi)
 buoyApi.route('/',forecastApi)
 buoyApi.route('/',renewalsApi)
+buoyApi.route('/',expansionsApi)
 buoyApi.route('/',workspaceApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)

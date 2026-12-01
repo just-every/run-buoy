@@ -15,6 +15,7 @@ import {hierarchyJourney} from './hierarchy-journey.mjs'
 import {workspaceJourney} from './workspace-journey.mjs'
 import {forecastJourney} from './forecast-journey.mjs'
 import {renewalJourney} from './renewal-journey.mjs'
+import {expansionJourney} from './expansion-journey.mjs'
 import {eraseJourney} from './erase-journey.mjs'
 import {searchHttpJourney} from './search-journey.mjs'
 import {inappJourney} from './inapp-journey.mjs'
@@ -602,6 +603,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 })
 
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
+test('RENEW-002 seat utilization opens one editable CS-sourced expansion',expansionJourney)
 
 test('RENEW-004 retained forecast movement and closed-period accuracy',()=>forecastJourney())
 
