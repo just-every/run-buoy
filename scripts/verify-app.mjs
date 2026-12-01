@@ -11,7 +11,7 @@ const suites={
  volume:['test:volume'],
  'ai-browser':['test:ai-browser'],
  'reporting-browser':['test:reviews-browser','test:dashboards-browser'],
- 'records-browser':['test:customer-people-browser','test:privacy-renewal-browser'],
+ 'records-browser':['test:customer-people-browser','test:custom-objects-browser','test:privacy-renewal-browser'],
  'workspace-browser':['test:workspace-browser'],
  'hierarchy-browser':['test:hierarchy-browser'],
  adoption:['test:adoption'],

@@ -44,6 +44,7 @@ import { adoptionState, saveDefinition, saveSeats, savePersonLicense, adoptionCs
 import { connectionsApi } from './connectors'
 import {usageIngest,usageAdmin} from './usage';
 import {fieldsState,saveField,saveValues,previewField,refreshFields} from './fields'
+import {accountCustomObjects,createCustomObject,customObjectDefinitions,saveCustomObjectRecord} from './custom-objects'
 import { startOutcome } from './outcomes'
 import { observeOutcomes } from './outcomes/observe'
 import { outcomeState, outcomeReport, outcomeCsv } from './outcomes/report'
@@ -96,6 +97,8 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   return
  }
  if(c.req.path.startsWith('/api/buoy/portal/')){await next();return}
+ // These routes enforce account and configuration authority in their own handlers.
+ if(c.req.path==='/api/buoy/custom-objects'||/^\/api\/buoy\/accounts\/[^/]+\/custom-objects(?:\/[^/]+)?$/.test(c.req.path))return next()
  const profile=await roleAccess(c.env.DB,actor)
  if(profile.restricted){
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
@@ -189,6 +192,10 @@ buoyApi.get('/api/buoy/fields',async c=>c.json(await fieldsState(c.env.DB)))
 buoyApi.post('/api/buoy/fields',async c=>c.json(await saveField(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
 buoyApi.post('/api/buoy/fields/preview',async c=>c.json(await previewField(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
 buoyApi.put('/api/buoy/accounts/:id/fields',async c=>c.json(await saveValues(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
+buoyApi.get('/api/buoy/custom-objects',async c=>c.json(await customObjectDefinitions(c.env.DB,c.get('actor'))))
+buoyApi.post('/api/buoy/custom-objects',async c=>c.json(await createCustomObject(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
+buoyApi.get('/api/buoy/accounts/:id/custom-objects',async c=>c.json(await accountCustomObjects(c.env.DB,c.get('actor'),c.req.param('id'))))
+buoyApi.put('/api/buoy/accounts/:id/custom-objects/:objectId',async c=>c.json(await saveCustomObjectRecord(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('objectId'),await jsonBody(c.req.raw))))
 buoyApi.get('/api/buoy/outcomes',async c=>c.json(await outcomeState(c.env.DB)))
 buoyApi.post('/api/buoy/outcomes',async c=>c.json(await startOutcome(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))
 buoyApi.get('/api/buoy/outcomes/:id/report',async c=>c.json(await outcomeReport(c.env.DB,c.req.param('id'))))

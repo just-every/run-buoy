@@ -18,6 +18,8 @@ import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
 import {shell} from './shell'
 import type {Api} from './types'
+import type {AccountCustomObjects} from '../custom-objects'
+import {customObjectPanel} from './custom-objects'
 
 export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  const url=new URL(request.url),path=url.pathname
@@ -25,7 +27,18 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
  const selected=state.accounts.find(a=>a.id===accountId)
  if(path==='/app/reviews')return retainedReviewsPage(request,api,state)
- if(request.method==='POST'&&selected&&(await request.clone().formData()).get('action')==='plan-save'){
+ const accountForm=request.method==='POST'&&selected?await request.clone().formData().catch(()=>null):null
+ const customRecordPost=accountForm?.get('action')==='custom-object-save'
+ if(customRecordPost){
+  try{
+   fields=Object.fromEntries([...accountForm!].map(([key,value])=>[key,typeof value==='string'?value:'']))
+   const result=await mutate(api,request,path,fields,accountId)
+   const target=new URL(result.redirect??path,request.url)
+   if(result.saved)target.searchParams.set('saved',path+'|'+result.saved)
+   return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
+  }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The custom object record could not be saved.'}
+ }
+ if(accountForm?.get('action')==='plan-save'&&selected){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
   const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans')
@@ -51,7 +64,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:'/app/approvals?recorded=1#scoped-renewal-approvals','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The renewal outcome could not be approved.'}
  }
- if(request.method==='POST'&&selected?.canEdit){
+ if(request.method==='POST'&&selected?.canEdit&&!customRecordPost){
   try{
    if(request.headers.get('origin')!==url.origin)throw new ApiError('Submit this form from this installation.',403)
    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
@@ -64,7 +77,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Renewal reviews'
   try{body=scopedRenewalApprovalPage(await apiCall<ScopedRenewalApprovals>(api,request,'/api/buoy/renewals/approvals'),fields)}
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Review unavailable','<p>Your current profile cannot review renewal decisions.</p>')}
- }else if(request.method==='POST'&&selected?.canEdit){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
+ }else if(request.method==='POST'&&selected&&(selected.canEdit||customRecordPost)){title=selected.name;body=scopedAccountsPage(state,accountId,fields)}else if(!['GET','HEAD'].includes(request.method)){
   status=403;body=section('Action unavailable','<p>This action is not available to your assigned profile.</p>')
  }else if(path==='/app/revenue'){
   title='Retention'
@@ -85,6 +98,17 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
  if(selected&&['GET','HEAD'].includes(request.method)){
   try{const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans');body+=plansPanel(plans,state as unknown as State,accountId,[])}catch(caught){if(!(caught instanceof ApiError)||caught.status!==403)throw caught}
  }
- const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success:path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':undefined,backToAccounts:path.startsWith('/app/accounts/')})
+ if(selected&&(['GET','HEAD'].includes(request.method)||customRecordPost)){
+  try{
+   const records=await apiCall<AccountCustomObjects>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/custom-objects')
+   body+=customObjectPanel(accountId,records,false,fields)
+  }catch(caught){
+   status=caught instanceof ApiError?caught.status:503
+   body+=section('Custom objects unavailable','<p>Reload the account to read its custom objects.</p>')
+  }
+ }
+ const saved=url.searchParams.get('saved')
+ const success=path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':selected&&saved?.startsWith(path+'|custom-object-save-')?'Custom object record saved.':undefined
+ const response=await shell({title,body,state,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,backToAccounts:path.startsWith('/app/accounts/')})
  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
 }

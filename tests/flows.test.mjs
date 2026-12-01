@@ -21,6 +21,7 @@ import {inappJourney} from './inapp-journey.mjs'
 import {customerPeopleJourney} from './customer-people-journey.mjs'
 import {usageJourney} from './usage-journey.mjs'
 import {fieldJourney} from './field-journey.mjs'
+import {customObjectsJourney} from './custom-objects-journey.mjs'
 import { importClient } from './import-door-client.mjs'
 import { accountErasureJourney } from './import-door-journey.mjs'
 import test from 'node:test'
@@ -588,6 +589,7 @@ test('HTTP-001 IMPORT-001 operator and Business door authority, provisioning, re
 // Search owns a fresh public Worker so unrelated field/usage fixtures do not
 // multiply every lookup's reconciliation cost in Verify's 15-minute budget.
 test('ACCOUNT-005 native search, live custody and ordinary staff authority',async()=>searchHttpJourney())
+test('ACCOUNT-006 typed records, external-ID updates, history and account scope',customObjectsJourney)
 
 // Privacy fixtures publish a scorecard, so use an independent real installation.
 test('ERASE-002 owner customer export and erasure, source replay, aggregates and opaque audit',async()=>{

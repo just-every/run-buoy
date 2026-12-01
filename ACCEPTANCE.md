@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -188,7 +188,7 @@ Core · target · **partial** · Cites BASE-ROLE-001
 
 #### ACCOUNT-006 — Custom objects
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-DATA-003
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-DATA-003
 
 **Requirement.** Admins define custom objects for the records a CS team keeps beside accounts, such as product instances, implementations, license entitlements, usage rollups, or Salesforce objects such as CPQ subscriptions and Assets. Each object has typed fields: text, number, currency (BILLING-004), date, picklist, multi-select and boolean, plus lookups to account, relationship, user, contact, opportunity or another custom object. Each object also has a required external ID, and field history as in ACCOUNT-004. Account and relationship pages show each object's records in a section the admin configures, and the timeline records their creation and changes. Custom-object fields work wherever a standard field does: calculated fields and rollups (ACCOUNT-004), health measures (HEALTH-001), signals (SIGNAL-001), segments (SEGMENT-001), playbook triggers and branches (PLAY-001), lists and saved views (ACCOUNT-003), reports and dashboards (REPORT-002), search (ACCOUNT-005), and the API with bulk upsert by external ID (API-001). Technical calculations, custody and dependency rules are specified in [domain rules](docs/contract/domain-rules.md#account-006).
 
@@ -201,8 +201,8 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-DATA-
 6. Deleting the object while the measure uses it is refused, naming the scorecard.
 7. A Gainsight export with one custom object migrates (MIGRATE-001) with record counts and field types matching.
 
-**Evidence.** None.
-**Gap.** No custom objects, custom-object sections, lookups or custom sync jobs.
+**Evidence.** `src/buoy/custom-objects.ts`; `src/buoy/ui/account.ts`; `tests/custom-objects-journey.mjs`; `tests/custom-objects-browser.mjs`
+**Gap.** Native proof covers an admin-defined Product Instance, typed manual values, account linkage, external-ID upsert, field history, and account scope in the native page and session API. Remaining: relationship sections and other lookups, calculated and commercial fields, source sync and migration, derived consumers and dependency checks, versioned bulk API, and custom-object search and export acceptance.
 
 ### Connected data
 

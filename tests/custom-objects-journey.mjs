@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import {startWorker} from './worker.mjs'
+
+export const productInstance = {
+ name:'Product Instance',
+ fields:[
+  {key:'environment',label:'Environment',type:'picklist',options:['Production','Staging','Development']},
+  {key:'active_seats',label:'Active seats',type:'number'},
+  {key:'last_deploy',label:'Last deploy date',type:'date'},
+ ],
+}
+
+export async function customObjectFixture(app) {
+ const call=(path,method='GET',body,cookie=app.cookie)=>app.request('/api/buoy'+path,{method,body,cookie})
+ const json=async (response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json()}
+ const account=(id,name)=>({id,name,renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Customer-confirmed contract',billing:null,support:null})
+ const own='instance-csm-book',outside='instance-other-book'
+ const email='instance-csm@example.test'
+ assert.equal((await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Instance CSM',role:'member'}})).status,202)
+ const csm=await app.signIn(email)
+ const personId=(await json(await call('/state','GET',undefined,csm))).operator.id
+ await json(await call('/accounts','POST',account(own,'In-scope account')),201)
+ await json(await call('/accounts','POST',account(outside,'Outside account')),201)
+ await json(await call('/accounts/'+own+'/owner','PUT',{ownerId:personId}))
+ const {revision}=await json(await call('/roles'))
+ await json(await call('/roles/assignments','PUT',{revision,personId,roleId:'csm'}))
+ return {call,json,csm,personId,own,outside}
+}
+
+export async function customObjectsJourney() {
+ const app=await startWorker()
+ try{
+  const {call,json,csm,personId,own,outside}=await customObjectFixture(app)
+  assert.equal((await call('/custom-objects','POST',productInstance,csm)).status,403)
+  assert.equal((await call('/custom-objects','POST',{...productInstance,fields:[productInstance.fields[0],productInstance.fields[0]]})).status,400)
+  const email='instance-admin@example.test'
+  await json(await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email,displayName:'Instance admin',role:'admin'}}),202)
+  const admin=await app.signIn(email)
+  const definition=await json(await call('/custom-objects','POST',productInstance,admin),201)
+  assert.deepEqual(definition.fields,productInstance.fields)
+  const collection=id=>'/accounts/'+id+'/custom-objects'
+  const save=(account,body,cookie=csm)=>call(collection(account)+'/'+definition.id,'PUT',body,cookie)
+  const read=async (account,cookie=csm)=>(await json(await call(collection(account),'GET',undefined,cookie))).objects[0].records
+  const first={externalId:'instance-1042',source:'Customer rollout confirmation',values:{environment:'Production',active_seats:12,last_deploy:'2026-11-27'}}
+  assert.equal((await call(collection(own),'GET',undefined,'')).status,401)
+  assert.equal((await save(own,{...first,externalId:''})).status,400)
+  for(const values of [{environment:'Sandbox'},{active_seats:'12'},{last_deploy:'2026-02-30'},{unknown:true}]){
+   assert.equal((await save(own,{...first,values:{...first.values,...values}})).status,400)
+  }
+  assert.deepEqual(await read(own),[])
+  const created=await json(await save(own,first))
+  const update={externalId:first.externalId,source:'Customer seat review',values:{active_seats:19}}
+  const updated=await json(await save(own,update))
+  assert.equal(updated.id,created.id)
+  assert.equal(updated.revision,2)
+  assert.deepEqual(await json(await save(own,update)),updated)
+  assert.equal((await save(own,{...update,revision:created.revision,values:{active_seats:35}})).status,409)
+  assert.equal((await save(own,{...update,values:{active_seats:23,last_deploy:'no date'}})).status,400)
+  const records=await read(own)
+  assert.equal(records.length,1)
+  assert.deepEqual(records[0].values,{...first.values,active_seats:19})
+  assert.equal(records[0].history.length,2)
+  const [change,creation]=records[0].history
+  assert.deepEqual(change.changes,[{key:'active_seats',oldValue:12,newValue:19}])
+  assert.equal(change.actor,'person:'+personId)
+  assert.equal(change.source,update.source)
+  assert.ok(Date.parse(change.recordedAt))
+  assert.equal(creation.changes.length,3)
+  assert.ok(creation.changes.every(value=>value.oldValue===null))
+  const timeline=(await json(await call('/accounts/'+own+'/activity'))).records.filter(entry=>entry.kind.startsWith('custom-object'))
+  assert.deepEqual(timeline.map(entry=>entry.kind).sort(),['custom-object-created','custom-object-updated'])
+  assert.ok(timeline.every(entry=>entry.href.endsWith('#custom-object-record-'+created.id)))
+
+  const secret={...first,externalId:'outside-instance-only',source:'Outside source reference'}
+  await json(await save(outside,secret,app.cookie))
+  assert.equal((await save(outside,{...secret,values:{active_seats:55}})).status,404)
+  assert.equal((await save(own,secret)).status,409,'A record cannot be moved through a different account')
+  const denied=await call(collection(outside),'GET',undefined,csm)
+  assert.equal(denied.status,404)
+  assert.doesNotMatch(await denied.text(),/outside-instance-only|Outside source reference/)
+  const page=await app.request('/app/accounts/'+outside,{cookie:csm})
+  assert.equal(page.status,404)
+  assert.doesNotMatch(await page.text(),/outside-instance-only|Outside source reference/)
+  assert.doesNotMatch(JSON.stringify(await read(own)),/outside-instance-only|Outside source reference/)
+  await json(await call('/accounts/'+outside,'DELETE',{confirmation:'Outside account'}))
+  const afterErasure=await json(await save(own,secret))
+  assert.equal(afterErasure.revision,1,'Account erasure releases its external ID')
+  assert.equal((await read(own)).find(record=>record.id===afterErasure.id).history.length,1)
+ }finally{await app.close()}
+}

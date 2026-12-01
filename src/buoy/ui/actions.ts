@@ -16,6 +16,8 @@ import type { AgentCredential } from './agents';
 import { mutateTeam } from './team-actions';
 import type { TeamPreview } from './team';
 import { accountBody } from './account-form';
+import type {AccountCustomObjects} from '../custom-objects';
+import {customRecordFormId,customRecordValues} from './custom-objects';
 import type { Api, Fields, Job } from './types';
 
 export class ApiError extends Error {
@@ -54,6 +56,25 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
 
   const accountPath = `/api/buoy/accounts/${encodeURIComponent(accountId ?? '')}`;
   const action = fields.action;
+  if(path==='/app/fields'&&action==='custom-object-definition'){
+    let definitions:unknown;
+    try{definitions=JSON.parse(fields.fields)}catch{throw new ApiError('Enter a valid JSON array for typed fields.')}
+    await send('/api/buoy/custom-objects',{name:fields.name,fields:definitions});
+    return {redirect:path+'#custom-object-settings',message:'Custom object defined.',saved:'custom-object-definition'};
+  }
+  if(accountId&&action==='custom-object-save'){
+    const route=accountPath+'/custom-objects';
+    const data=await apiCall<AccountCustomObjects>(api,request,route);
+    if(!data.canEdit)throw new ApiError('This account is outside your current edit authority.',403);
+    const definition=data.objects.find(object=>object.id===fields.objectId);
+    if(!definition)throw new ApiError('Custom object not found.',404);
+    const current=definition.records.find(record=>record.id===fields.recordId);
+    const saved=await send<{id:string}>(route+'/'+encodeURIComponent(definition.id),{
+      externalId:fields.externalId,source:fields.source,values:customRecordValues(definition.fields,fields,current?.values),
+      ...(fields.revision?{revision:Number(fields.revision)}:{}),
+    },'PUT');
+    return {redirect:path+'#custom-object-record-'+saved.id,message:'Custom object record saved.',saved:customRecordFormId(definition.id,fields.recordId)};
+  }
   if(path==='/app/reviews') {
     const parse=(value:string)=>{try{return JSON.parse(value)}catch{throw new ApiError('Enter valid follow-up JSON.')}};
     let result:{id:string}|undefined;
