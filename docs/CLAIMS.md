@@ -13,9 +13,9 @@ A product claim is done when every clause behind it is done, missing when every 
 | 5 | Account health recovers when the account’s evidence recovers. | `HEALTH-001` done; `AGENT-001` partial | partial |
 | 6 | Every point in the configured weighted scorecard is explained with its source and freshness. | `HEALTH-001` done; `DATA-001` done | done |
 | 7 | Risk alerts reach Slack; Salesforce and Zendesk show the same health. | `SIGNAL-001` partial; `CHAT-001` missing; `CRM-001` missing; `SUPPORT-003` missing | partial |
-| 8 | The agent checks support, usage, engineering issues, billing and email before calling a problem fixed. | `AGENT-001` partial; `PRODUCT-001` missing; `ACCOUNT-002` partial | partial |
+| 8 | The agent checks support, usage, engineering issues, billing and email before calling a problem fixed. | `AGENT-001` partial; `PRODUCT-001` partial; `ACCOUNT-002` partial | partial |
 | 9 | A remedy has three owners, overdue steps are chased and the risk closes on customer data and words. | `AGENT-001` partial; `PLAY-002` done | partial |
-| 10 | A released fix creates tell-your-customer tasks for the linked CSMs. | `PRODUCT-001` missing | missing |
+| 10 | A released fix creates tell-your-customer tasks for the linked CSMs. | `PRODUCT-001` partial | partial |
 | 11 | Champion-change playbooks find existing contacts, book introductions and capture meeting commitments. | `PLAY-001` partial; `MEET-001` missing; `MEET-002` missing; `AI-002` done | partial |
 | 12 | In-app onboarding walkthroughs target identified users and record completion. | `INAPP-001` done; `JOURNEY-001` missing | partial |
 | 13 | Onboarding projects track customer and internal tasks, dependencies and go-live risk. | `ONBOARD-001` missing; `PORTAL-001` partial | partial |
@@ -35,4 +35,4 @@ A product claim is done when every clause behind it is done, missing when every 
 | 27 | Run Buoy on your own computer, with source and data under your control. | `BOUNDARY-005` done; `RESTORE-001` partial | partial |
 | 28 | Illustrated Cascade renewal is signed six weeks early with retained terms and source evidence. | `RENEW-001` partial; `RENEW-005` partial; `AGENT-003` partial | partial |
 
-Claims: 28; 3 done, 22 partial, 3 missing.
+Claims: 28; 3 done, 23 partial, 2 missing.

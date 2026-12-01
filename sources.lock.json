@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9e88420e5634d35d715eea6ba445c841fa3f8c7712b693bb19ad04d923cd215c",
+      "sha256": "eac5af386c447a36d9c5f6b7cfe340b596248de852afc6a1c53c6a1114524ee2",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "899d2d27a28c171b073b8fdb3bb400bf1761732ea4aa40d44f75eb38dc91651a",
+      "sha256": "c772624a976c61532e339f1b07ce018f9a630f0a882c4131cb087fcb68bef8b5",
       "executable": false
     },
     "DEMO.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a9a991e995cd4de58db97e99a92ecaeee5c99545dfff8f9f157ad391c1f0b26c",
+      "sha256": "f98781dc6267377ef3226621ea5df6ce4d46844ff00249c5095a4be89206ef1a",
       "executable": false
     },
     "docs/communication-sentiment.md": {
@@ -5388,7 +5388,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "be37348796929fe9f11db35eb91b682f9e98db1244af252a5ddbb7fd7a0cc1dc",
+      "sha256": "e19f4670318b2a769d5960f220c8327a27f8718faa409c11ce7c2b02c87673d3",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
