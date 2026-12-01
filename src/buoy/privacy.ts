@@ -23,6 +23,9 @@ const stores=[
  ['planOutcomeSubjects','buoy_outcome_accounts','plan_customer_id=?'],
  ['planConfirmations','buoy_plan_confirmations','person_id=?'],
  ['successPlans','buoy_success_plans','customer_owner_id=?'],
+ ['onboardingProjects','buoy_onboarding_projects','customer_owner_id=?'],
+ ['onboardingGrants','buoy_onboarding_grants','person_id=?'],
+ ['onboardingRecipients','buoy_portal_recipients','onboarding_person_id=?'],
  ['usageEvents','buoy_usage_events',`EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.person_id=? AND m.source_id=t.source_id AND m.user_id=t.user_id)`],
  ['trustProposals','buoy_trust_proposals',"? IN(json_extract(evidence,'$.evidence.claim.personId'),json_extract(evidence,'$.evidence.preview.person.id'),json_extract(evidence,'$.evidence.preview.previous.person_id'))"],
  ['usageMappings','buoy_usage_mappings','person_id=?'],['inappDeliveries','buoy_inapp_deliveries','person_id=?'],
@@ -87,7 +90,7 @@ export async function privacyPreview(db:D1Database,actor:Actor,personId:string,i
  await db.batch([owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),discovery.guard(),stmt(db,'DELETE FROM buoy_assertions')])
  return {fingerprint:await privacyFingerprint(replay.key,[current.raw,discovery.raw,discovery.terms]),matches:discovery.matches,
   held:current.data.hold.length>0||current.data.businessReviewHolds.length>0,counts:Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject','usageSources','declaredHolders'].includes(k)).map(([k,v])=>[k,v.length])),
-  notice:'Exact, case-sensitive name and email phrases only; longer words and identifiers remain unchanged. Review each selected replacement. Coverage: usage properties, traits and context; proposal titles, reasons and evidence; linked trust proposals and copied customer names; task titles, outcomes and evidence; renewal decision reasons and evidence; sentiment reasons; handover notes; account renewal, billing and support evidence references and their retained proposal copies. Native notes on an account containing held customer records are retained. Other source snapshots, other free text and external systems need separate review. A linked business review with held customer facts retains the affected customer until that hold is explicitly released.'}
+  notice:'Exact, case-sensitive name and email phrases only; longer words and identifiers remain unchanged. Review each selected replacement. Coverage: usage properties, traits and context; proposal titles, reasons and evidence; linked trust proposals and copied customer names; task titles, outcomes and evidence; onboarding project names; renewal decision reasons and evidence; sentiment reasons; handover notes; account renewal, billing and support evidence references and their retained proposal copies. Native notes on an account containing held customer records are retained. Other source snapshots, other free text and external systems need separate review. A linked business review with held customer facts retains the affected customer until that hold is explicitly released.'}
 }
 export async function privacyHold(db:D1Database,actor:Actor,personId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
@@ -135,7 +138,7 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
  if(action==='erased'&&!held){
   const identities=[...new Map(current.data.usageMappings.filter(m=>m.user_id).map(m=>[JSON.stringify([m.source_id,m.user_id]),m])).values()]
   for(const m of identities)statements.push(stmt(db,'INSERT OR IGNORE INTO buoy_erased_usage_identities(source_id,identity_hash) VALUES(?,?)',m.source_id,await erasedIdentity(replay.key,String(m.source_id),String(m.user_id))))
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_onboarding_projects WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
  }
  statements.push(stmt(db,'INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
   stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),

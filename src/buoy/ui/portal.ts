@@ -2,12 +2,23 @@ import type {portalState} from '../portal'
 import {apiCall,ApiError} from './actions'
 import {escape,section,form,hidden,textarea,button} from './html'
 import {shell} from './shell'
+import {portalOnboardingPage, portalProjects, type PortalProjects} from './portal-onboarding'
 import type {Api} from './types'
 type Portal=Awaited<ReturnType<typeof portalState>>
 export async function portalPage(request:Request,api:Api){
  const url=new URL(request.url),match=url.pathname.match(/^\/portal\/([^/]+)$/),path=url.pathname
+ const onboarding=path.match(/^\/portal\/onboarding\/([^/]+)$/)
  try{
-  if(!match){const data=await apiCall<{plans:{id:string;name:string}[]}>(api,request,'/api/buoy/portal/home');return shell({title:'Your shared plans',portal:true,current:'/portal',state:null,body:section('Current plans',data.plans.length?'<ul>'+data.plans.map(p=>'<li><a href="/portal/'+escape(p.id)+'">'+escape(p.name)+'</a></li>').join('')+'</ul>':'<p>No current shared plans. Ask your account owner to review access.</p>')})}
+  if(onboarding)return await portalOnboardingPage(request,api,decodeURIComponent(onboarding[1]))
+  if(path==='/portal'){
+   const [data,projects]=await Promise.all([
+    apiCall<{plans:{id:string;name:string}[]}>(api,request,'/api/buoy/portal/home'),
+    apiCall<PortalProjects>(api,request,'/api/buoy/portal/onboarding'),
+   ])
+   const plans=data.plans.length?'<ul>'+data.plans.map(p=>'<li><a href="/portal/'+escape(p.id)+'">'+escape(p.name)+'</a></li>').join('')+'</ul>':'<p>No current shared plans. Ask your account owner to review access.</p>'
+   return shell({title:'Your customer portal',portal:true,current:'/portal',state:null,body:portalProjects(projects)+section('Current plans',plans)})
+  }
+  if(!match)throw new ApiError('This portal page is unavailable.',404)
   const grantId=decodeURIComponent(match[1]),endpoint='/api/buoy/portal/'+encodeURIComponent(grantId)
   let error:string|undefined,status=200,fields:Record<string,string>={}
   if(request.method==='POST')try{
@@ -20,9 +31,9 @@ export async function portalPage(request:Request,api:Api){
   const data=await apiCall<Portal>(api,request,endpoint),base=hidden('revision',data.revision)
   const objectives=data.objectives.map(o=>'<li class="record"><h3>'+escape(o.title)+'</h3><p>'+escape(o.status==='achieved'?(o.kind==='customer-statement'?'Confirmed by customer':'Achieved from data'):o.status==='awaiting-customer-confirmation'?'Awaiting your confirmation':o.status==='unavailable'?'Metric evidence unavailable':'In progress')+' · Due '+escape(o.dueOn)+'</p>'+(o.kind==='customer-statement'&&o.status!=='achieved'?form('confirm-'+o.id,path,base+hidden('action','confirm')+hidden('objectiveId',o.id)+textarea('statement','Your confirmation statement',fields.objectiveId===o.id?fields.statement:'')+button('Confirm outcome')):'')+'</li>').join('')
   const tasks=data.tasks.map(t=>'<li class="record"><h3>'+escape(t.title)+'</h3>'+(t.completedAt?'<p>Completed by customer or staff</p>':form('task-'+t.id,path,base+hidden('action','complete-task')+hidden('taskId',t.id)+textarea('evidence','Completion evidence',fields.taskId===t.id?fields.evidence:'')+button('Complete customer task')))+'</li>').join('')
-  return shell({title:data.name,portal:true,state:null,current:path,error,status,body:'<p><a href="/portal">Your shared plans</a></p>'+section('Agreed objectives','<ul class="records">'+objectives+'</ul>')+section('Milestones','<ul>'+data.milestones.map(m=>'<li>'+escape(m.title)+'</li>').join('')+'</ul>')+section('Your tasks','<ul class="records">'+tasks+'</ul>')+section('Plan comments','<ul>'+data.comments.map(c=>'<li class="record"><p>'+escape(c.body)+'</p><p>'+escape(c.recordedAt)+'</p></li>').join('')+'</ul>'+form('portal-comment',path,base+hidden('action','comment')+textarea('comment','Comment',fields.comment??'')+button('Post comment')))})
+  return shell({title:data.name,portal:true,state:null,current:path,error,status,body:'<p><a href="/portal">Your customer portal</a></p>'+section('Agreed objectives','<ul class="records">'+objectives+'</ul>')+section('Milestones','<ul>'+data.milestones.map(m=>'<li>'+escape(m.title)+'</li>').join('')+'</ul>')+section('Your tasks','<ul class="records">'+tasks+'</ul>')+section('Plan comments','<ul>'+data.comments.map(c=>'<li class="record"><p>'+escape(c.body)+'</p><p>'+escape(c.recordedAt)+'</p></li>').join('')+'</ul>'+form('portal-comment',path,base+hidden('action','comment')+textarea('comment','Comment',fields.comment??'')+button('Post comment')))})
  }catch(error){
   if(error instanceof ApiError&&error.status===401)return new Response(null,{status:303,headers:{location:'/signin?returnTo='+encodeURIComponent(path),'cache-control':'no-store'}})
-  return shell({title:'Shared plan unavailable',portal:true,state:null,current:path,status:error instanceof ApiError?error.status:503,body:section('Access unavailable','<p>This plan is unavailable or your access has stopped. Ask the account owner to review access.</p><p><a href="/portal">Your shared plans</a></p>')})
+  return shell({title:'Shared plan unavailable',portal:true,state:null,current:path,status:error instanceof ApiError?error.status:503,body:section('Access unavailable','<p>This plan is unavailable or your access has stopped. Ask the account owner to review access.</p><p><a href="/portal">Your customer portal</a></p>')})
  }
 }

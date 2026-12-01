@@ -9,6 +9,8 @@ import {reviewsPage,type ReviewsPage} from './reviews';
 import {reportsPage,type ReportsPage,type ReportResult} from './reports';
 import {forecastPage,type ForecastPage} from './forecast';
 import {plansPanel,type PlansPage} from './plans';
+import {onboardingMessages,onboardingPanel} from './onboarding';
+import type {OnboardingState} from '../onboarding';
 import {connectedBillingPanel} from './connected-billing';
 import {billingPage,type BillingState,type BindingPreview} from './billing';
 import type {ProjectedState} from '../roles';
@@ -178,6 +180,10 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
     title = 'Backups'; body = backupsPage(state.operator.role === 'owner');
   } else if (account) {
     title = account.name; ({ head, body, style } = accountPage(state, account, fields, open, today));
+    if(canManage(state)){
+      const onboarding=await apiCall<OnboardingState>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/onboarding');
+      body='<p><a href="#onboarding">Onboarding projects</a></p>'+body+onboardingPanel(onboarding,account.id,state.operator.role==='owner',fields);
+    }
     body+=connectedBillingPanel(account.stripeBilling,today);
     if(canManage(state))body+=plansPanel(await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(account.id)+'/plans'),state,account.id,(await apiCall<CustomerPeoplePage>(api,request,'/api/buoy/customer-people')).records,fields);
 
@@ -205,6 +211,7 @@ export async function buoyPage(request: Request, _env: Bindings, api: Api): Prom
   // Success messages are selected from known server outcomes, not arbitrary
   // text supplied in a link to this private page.
   const messages = new Set(['Data trust findings prepared for review.','Group correction prepared; mapping unchanged until approval.','Data trust decision recorded.','Internal success plan saved.','Business review saved.','Report saved.','Dashboard saved.','Stripe billing updated. Review its source status.','Role configuration saved.','Reporting rates published.','Organization and stakeholder roles saved.','Record scorecard saved.','View saved.','Saved view deleted.','Reviewed bulk change applied.','Renewal pipeline saved.','Renewal configuration saved.','Renewal field saved.','Renewal field values saved.','Renewal outcome prepared.','Renewal outcome approved.','External holders recorded.','Customer erased. Review the privacy receipt.','Signal dismissed until your chosen UTC instant.','Received survey response recorded.','Recurring contract confirmed.','Scorecard published.','In-app campaign created.','In-app campaign enabled.','In-app campaign disabled.','In-app credential revoked.','Adoption configuration saved.','Customer record saved.','Customer field saved.','Customer field values saved.','Exact identity mapping approved.','Usage source saved.', 'Ingestion credential revoked.', 'Field saved.', 'Field values saved.', 'Agent switch saved.', 'Agent credential revoked.', 'Tier names saved.', 'Outcome tracking started.', 'Segment saved.', 'Account classification saved.', 'Team settings saved.', 'Reviewed assignment applied. Handover notes are on each account.', 'Your notification preferences saved.', 'Notification marked read.', 'Mention sent to their inbox.', 'Account created.', 'Account source refresh saved.', 'Proposal prepared and awaiting approval.', 'CSM sentiment recorded.', 'Freshness thresholds saved.', 'Proposal approved. Review the recorded work or decision below.', 'Task completion recorded with evidence.', 'Account deleted.', 'Import undone.', 'Undo request recorded. Check its current state in the journal below.', 'Account owner saved. Open tasks moved to them.', 'Reminder timing saved.', 'Manager saved.', 'Away period and cover saved.']);
+  for (const message of Object.values(onboardingMessages)) messages.add(message);
   const success = url.searchParams.get('success') ?? '';
   const response = await shell({ title, head, body, style, state, current: account ? '/app' : path, status, error, success: messages.has(success) ? success : undefined, backToAccounts: !!account, importDoor: path === '/app/imports' && state.operator.role === 'owner' });
   return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
