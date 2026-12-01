@@ -1,6 +1,6 @@
 import {date,id,insist,object,text} from '../core'
 import {isCurrency} from '../currencies'
-import type {ConfirmedContract,RecurringLine,Revenue,RevenueSourceKind,RevenueValues} from './types'
+import type {ConfirmedContract,PaperworkConfirmation,RecurringLine,RenewalPaperwork,RenewalTermValues,Revenue,RevenueSourceKind,RevenueValues} from './types'
 
 const keys=(row:Record<string,unknown>,allowed:string[])=>insist(Object.keys(row).every(key=>allowed.includes(key)),'Unsupported recurring contract property.')
 function integer(value:unknown,label:string,min=0){
@@ -37,6 +37,32 @@ export function confirmedContract(value:unknown,on=new Date().toISOString().slic
  const contract={currency,contractStart,contractEnd,lines,source:{reference:shortText(source.reference,'Confirmation reference',1000),confirmedOn}}
  annualTotals(contract)
  return contract
+}
+export function confirmedRenewalTerm(item:keyof RenewalTermValues,value:unknown,source:unknown,confirmation:PaperworkConfirmation):RenewalPaperwork {
+ const reference=shortText(source,'Term evidence reference',1000)
+ switch(item){
+ case 'noticeDays': {
+  const days=integer(value,'Notice period')
+  insist(days<=3650,'Notice period must be at most 3650 days.')
+  return {noticeDays:{...confirmation,value:days,reference}}
+ }
+ case 'autoRenew':
+  insist(typeof value==='boolean','Choose whether the contract renews automatically.')
+  return {autoRenew:{...confirmation,value,reference}}
+ case 'priceUplift':
+  return {priceUplift:{...confirmation,value:shortText(value,'Price uplift terms',1000),reference}}
+ case 'terminationRights':
+  return {terminationRights:{...confirmation,value:text(value,'Termination rights',2000),reference}}
+ }
+}
+export function signedRenewalDocument(value:unknown,on:string){
+ const row=object(value)
+ insist(Object.keys(row).every(key=>['signedOn','documentUrl'].includes(key)),'Unsupported signed document property.')
+ const signedOn=date(row.signedOn,'Signing date')
+ insist(signedOn<=on,'Signing date cannot be in the future.')
+ const link=shortText(row.documentUrl,'Signed document link',2000),url=URL.canParse(link)?new URL(link):null
+ insist(url&&/^https:\/\//i.test(link)&&!url.username&&!url.password,'Enter an HTTPS document link without embedded credentials.')
+ return {signedOn,documentUrl:url.href}
 }
 export function calculateRevenue(contract:ConfirmedContract|null,on:string,sourceKind:RevenueSourceKind|null=contract?'person-confirmed':null):Revenue {
  const day=date(on,'Revenue measurement date')

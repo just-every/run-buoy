@@ -6,6 +6,16 @@ export interface ConfirmedContract {
  currency:string;contractStart:string;contractEnd:string;lines:RecurringLine[];
  source:{reference:string;confirmedOn:string}
 }
+export interface RenewalTermValues {
+ noticeDays:number;
+ autoRenew:boolean;
+ priceUplift:string;
+ terminationRights:string;
+}
+export interface PaperworkConfirmation {confirmedBy:string;confirmedByName:string;confirmedAt:string}
+export type RenewalPaperwork = {
+ [K in keyof RenewalTermValues]?: PaperworkConfirmation & {value:RenewalTermValues[K];reference:string}
+} & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string}}
 export type RevenueSourceKind='person-confirmed'|'billing'|'crm'|'warehouse'|'file'
 export interface ContractVersion {
  id:string;accountId:string;revision:string;sourceKind:RevenueSourceKind;

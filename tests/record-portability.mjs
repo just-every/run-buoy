@@ -22,6 +22,17 @@ export async function seedRecordPortability(call,fixture,personId){
  await call('/renewals/'+r.id,'PUT',{revision:r.revision,stage:'Negotiation',forecast:'commit',ownerId:operator,riskReasons:['Customer procurement review']})
  const proposal=await call('/proposals','POST',{accountId:child,kind:'renewal',payload:{renewalId:renewal.id,outcome:'renewed-with-expansion',resultArrMinor:180000,reason:'customer-confirmed',evidence:'Signed portable expansion'}})
  await call('/proposals/'+proposal.id+'/approve','POST',{})
+ const paperworkPath='/renewals/'+renewal.id+'/paperwork'
+ for(const [item,value,reference] of [
+  ['noticeDays',0,'Signed order form clause 4'],
+  ['autoRenew',false,'Signed order form clause 5'],
+  ['priceUplift','3% annual cap','Signed order form clause 6'],
+  ['terminationRights','Terminate for uncured breach','Signed order form clause 7'],
+  ['signature',{documentUrl:'https://documents.example.test/portable-order',signedOn:on}],
+ ]){
+  const current=(await call('/renewals')).records.find(record=>record.id===renewal.id)
+  await call(paperworkPath,'PUT',{revision:current.revision,item,value,reference})
+ }
  const view=await call('/workspace/views','POST',{view:{name:'Portable shared product view',kind:'account',shared:true,rules:{match:'all',conditions:[{field:'hierarchy.kind',op:'eq',value:'relationship'}]},columns:['name','hierarchy.parentId','custom.portable_tree'],sort:{field:'name',direction:'asc'}}})
  const input={kind:'account',recordIds:[child],action:'assign',ownerId:operator,note:'Explicit portable reviewed book handover',operationKey:'synthetic-buoy-1402'},review=await call('/workspace/bulk/preview','POST',input)
  const bulk={...input,fingerprint:review.fingerprint};await call('/workspace/bulk/apply','POST',bulk)
@@ -45,7 +56,12 @@ export async function recordPortabilityImage(call,ids){
  const hierarchy=await call('/accounts/'+ids.parent+'/hierarchy'),relationship=await call('/accounts/'+ids.child+'/hierarchy'),workspace=await call('/workspace?view='+ids.viewId),cards=await call('/scorecards')
  assert.equal(hierarchy.rollup['hierarchy.userCount'],1);assert.equal(hierarchy.rollup.arrByCurrency.USD,120000)
  assert.equal(relationship.link.kind,'relationship');assert.ok(relationship.stakeholders.find(p=>p.id===ids.personId).roles.includes('champion'))
- const renewals=await call('/renewals');assert.equal(renewals.records.find(r=>r.accountId===ids.child).outcome,'renewed-with-expansion')
+ const renewals=await call('/renewals'),renewal=renewals.records.find(r=>r.accountId===ids.child)
+ assert.equal(renewal.outcome,'renewed-with-expansion')
+ assert.equal(renewal.paperwork.noticeDays.value,0)
+ assert.equal(renewal.paperwork.autoRenew.value,false)
+ assert.equal(renewal.paperwork.signature.documentUrl,'https://documents.example.test/portable-order')
+ assert.equal(renewals.fields.history.filter(entry=>entry.recordId===renewal.id&&entry.key.startsWith('paperwork:')).length,5)
  const forecast=await call('/renewals/forecast?period=quarter&start=2027-01-01&snapshotId='+ids.forecastSnapshotId);assert.ok(forecast.baseline.some(r=>r.accountId===ids.child&&r.nativeArrMinor===120000&&r.actualNativeMinor===180000))
  return {report:{...(await call('/reports/'+ids.reportId)),spec:{...(await call('/reports/'+ids.reportId)).spec,sharedRoles:[]}},review:(await call('/reviews?id='+ids.reviewId)).selected,forecast:{snapshot:forecast.snapshot,baseline:forecast.baseline,previous:forecast.previous},rates:await call('/revenue/rates'),retention:await call('/revenue/retention?period=quarter&end=2026-06-30'),plays:await call('/playbooks?accountId='+ids.child),hierarchy,relationship,view:workspace.selected,records:workspace.records,renewals,fields:await call('/fields'),assignments:cards.assignments}
 }
