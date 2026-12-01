@@ -6,6 +6,7 @@ export interface BillingSnapshot {
 }
 export interface SupportSnapshot {
   observedAt: string; reference: string; openTickets: number; urgentTickets: number
+  defectIds?: string[]
 }
 export interface ImportedAccount {
   migrationJourneys?:import('../migrate/churnzero-journeys').PausedJourneyDraft[];
@@ -47,8 +48,14 @@ export function parseAccount(value: unknown, at = 'account'): ImportedAccount {
     if (billing.observedAt > new Date().toISOString().slice(0, 10)) throw new Error(`${at}.billing observation cannot be in the future.`)
   }
   if (row.support !== null) {
-    const s = object(row.support, `${at}.support`, ['observedAt', 'reference', 'openTickets', 'urgentTickets'])
+    const s = object(row.support, `${at}.support`, ['observedAt', 'reference', 'openTickets', 'urgentTickets', 'defectIds'])
     support = { observedAt: date(s.observedAt, `${at}.support.observedAt`), reference: text(s.reference, `${at}.support.reference`), openTickets: integer(s.openTickets, `${at}.support.openTickets`), urgentTickets: integer(s.urgentTickets, `${at}.support.urgentTickets`) }
+    if (s.defectIds !== undefined) {
+      if (!Array.isArray(s.defectIds) || s.defectIds.length > 20) throw new Error(`${at}.support.defectIds must be a list of at most 20 defect IDs.`)
+      const ids = s.defectIds.map(value => text(value, `${at}.support.defectIds`, 80))
+      if (ids.some(id => !/^[A-Za-z0-9][A-Za-z0-9_.:/#-]*$/.test(id))) throw new Error(`${at}.support.defectIds must contain issue IDs such as BUG-42.`)
+      if (ids.length) support.defectIds = [...new Set(ids)].sort()
+    }
     if (support.observedAt > new Date().toISOString().slice(0, 10)) throw new Error(`${at}.support observation cannot be in the future.`)
     if (support.urgentTickets > support.openTickets) throw new Error(`${at}.support.urgentTickets cannot exceed openTickets.`)
   }

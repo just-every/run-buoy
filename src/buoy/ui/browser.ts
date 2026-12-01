@@ -36,7 +36,7 @@ export const browserScript = `(() => {
     });
     form.addEventListener('submit', () => { form.dataset.dirty = 'false'; });
     for (const toggle of form.querySelectorAll('[data-source]')) {
-      const sync = () => { for (const el of form.querySelectorAll('[data-group="' + toggle.dataset.source + '"]')) { el.required = toggle.checked; el.disabled = !toggle.checked; } };
+      const sync = () => { for (const el of form.querySelectorAll('[data-group="' + toggle.dataset.source + '"]')) { el.required = toggle.checked && !el.hasAttribute('data-optional'); el.disabled = !toggle.checked; } };
       toggle.addEventListener('change', sync); sync();
     }
   }

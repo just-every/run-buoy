@@ -5,6 +5,7 @@ import { insist, stmt, now, requirePerson, type Actor } from './core'
 // sources add their own kind and threshold before they ship (CONNECT-001).
 export interface Staleness { billingDays: number; supportDays: number }
 export const DEFAULT_STALENESS: Staleness = {billingDays: 30, supportDays: 30}
+export const observationIsStale = (observedOn: string, on: string, days: number) => Date.parse(on) - Date.parse(observedOn) > days * 86400000
 export async function staleness(db: D1Database): Promise<Staleness> {
  const row = await stmt(db, "SELECT value FROM buoy_settings WHERE key='staleness'").first<{value: string}>()
  return row ? {...DEFAULT_STALENESS, ...JSON.parse(row.value)} : DEFAULT_STALENESS
