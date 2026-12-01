@@ -10,6 +10,14 @@ export async function adoptionAggregateBrowser({page,api,accounts,width,evidence
  assert.notEqual(base.find(a=>a.id===ids[0]).health.status,'at-risk')
  const segment=await api('/segments','POST',{name:'Aggregate adoption review '+width,mode:'static',accountIds:ids,rules:{match:'all',conditions:[]},tier:null,stage:null,playbook:null})
  const show=async id=>{const p=page.locator('#'+id);if(!await p.evaluate(e=>e.open))await p.locator('summary').click()}
+ const accountNavigation={waitUntil:'domcontentloaded'}
+ const accountPanel=async(navigation,section)=>{
+  assert.equal((await navigation)?.status(),200)
+  const panel=page.locator(section)
+  await panel.waitFor({state:'visible'})
+  return panel
+ }
+ const openAccount=(id,section='#health')=>accountPanel(page.goto(origin+'/app/accounts/'+id,accountNavigation),section)
  const proof=async(label,locator)=>{await scan(page,`ADOPT-001 segment aggregate ${label} ${width}`);if(evidence){await locator.scrollIntoViewIfNeeded();await locator.screenshot({path:join(evidence,`aggregate-${label}-${width}.png`)})}}
  const expected=(await api('/adoption')).segments.find(s=>s.id===segment.id).metrics.current.utilization
  assert.equal(typeof expected,'number')
@@ -69,11 +77,10 @@ export async function adoptionAggregateBrowser({page,api,accounts,width,evidence
   assert.equal(health.status,'at-risk')
   assert.ok(health.reasons.some(reason=>reason.includes(title)&&reason.includes(segment.id)))
   assert.ok(health.adoptionMeasures.some(m=>m.ruleId===rule.id&&m.matched))
-  await page.goto(origin+'/app/accounts/'+id,{waitUntil:'networkidle'})
-  const healthText=await page.locator('#health').innerText()
+  const healthPanel=await openAccount(id),healthText=await healthPanel.innerText()
   assert.ok(healthText.includes(title));assert.ok(healthText.includes('Aggregate adoption review '+width))
   assert.match(healthText,/membership evaluated before aggregate health/)
-  await proof(id===ids[0]?'account-risk':'peer-risk',page.locator('#health'))
+  await proof(id===ids[0]?'account-risk':'peer-risk',healthPanel)
  }
  await page.goto(origin+'/app?intro=hidden',{waitUntil:'networkidle'})
  for(const id of ids){
@@ -93,16 +100,18 @@ export async function adoptionAggregateBrowser({page,api,accounts,width,evidence
  assert.equal(state.tasks.filter(t=>t.proposalId===proposalId).length,0)
  assert.ok((await page.locator('#segment-'+downstream.id).innerText()).includes(title))
  await proof('health-segment-entry',page.locator('#segment-'+downstream.id))
- await page.goto(origin+'/app/accounts/'+ids[0],{waitUntil:'networkidle'})
- await proof('approval-required',page.locator('#proposals'))
- await submit(page,page.locator('#approve-'+proposalId).getByRole('button',{name:'Approve and create task',exact:true}))
+ await proof('approval-required',await openAccount(ids[0],'#proposals'))
+ const approve=page.locator('#approve-'+proposalId).getByRole('button',{name:'Approve and create task',exact:true})
+ await focused(page,approve,'Approve and create task keyboard focus')
+ const [approved]=await Promise.all([page.waitForNavigation(accountNavigation),page.keyboard.press('Enter')])
+ assert.equal(approved?.status(),200)
  assert.equal(await page.locator('[role=alert]').count(),0)
  state=await api('/state')
  assert.equal(state.proposals.find(p=>p.id===proposalId).status,'approved')
  assert.equal(state.tasks.filter(t=>t.proposalId===proposalId&&t.title===taskTitle).length,1)
- await page.reload({waitUntil:'networkidle'})
+ const tasks=await accountPanel(page.reload(accountNavigation),'#tasks')
  assert.equal((await api('/state')).tasks.filter(t=>t.proposalId===proposalId).length,1)
- await proof('approved-task',page.locator('#tasks'))
+ await proof('approved-task',tasks)
  const task=state.tasks.find(t=>t.proposalId===proposalId)
  const outcome=await api('/outcomes','POST',{name:'Aggregate health recovery '+width,segmentId:segment.id,kind:'healthy',windowDays:30,taskIds:[task.id],operationKey:'synthetic-buoy-outcome-'+width})
  const outcomeReport=await api('/outcomes/'+outcome.id+'/report')
@@ -124,9 +133,9 @@ export async function adoptionAggregateBrowser({page,api,accounts,width,evidence
   assert.equal(health.status,account.health.status==='at-risk'?'at-risk':'unknown')
   assert.ok(health.adoptionMeasures.some(m=>m.ruleId===rule.id&&m.missing&&!m.matched))
  }
- await page.goto(origin+'/app/accounts/'+ids[0],{waitUntil:'networkidle'})
- assert.match(await page.locator('#health').innerText(),/Required adoption measure is unknown/)
- await proof('account-unknown',page.locator('#health'))
+ const unknown=await openAccount(ids[0])
+ assert.match(await unknown.innerText(),/Required adoption measure is unknown/)
+ await proof('account-unknown',unknown)
  downstream=(await api('/segments')).segments.find(s=>s.id===downstream.id)
  assert.equal(downstream.members.length,0);assert.equal(downstream.history.length,1)
  assert.ok(downstream.history[0].exitedAt)
@@ -148,8 +157,8 @@ export async function adoptionAggregateBrowser({page,api,accounts,width,evidence
  await show('adoption-consumer-'+rule.id)
  await page.setViewportSize({width:320,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'ADOPT-001 aggregate controls reflow to 320')
  await page.setViewportSize({width,height:1000});await proof('disabled',page.locator('#adoption-consumer-'+rule.id))
- await page.goto(origin+'/app/accounts/'+ids[0],{waitUntil:'networkidle'})
- assert.equal((await page.locator('#health').innerText()).includes(title),false)
- await proof('account-disabled',page.locator('#health'))
+ const disabled=await openAccount(ids[0])
+ assert.equal((await disabled.innerText()).includes(title),false)
+ await proof('account-disabled',disabled)
  await api('/adoption/seats','PUT',{accountId:ids[1],seats:20,reference:'Restored segment member license schedule',observedAt:on})
 }

@@ -5452,7 +5452,7 @@
       "executable": false
     },
     "tests/adoption-aggregate-browser.mjs": {
-      "sha256": "9b4b52598fb538edef3bcfe91381031a05a1eb7ab922c2d97cae0e80f5c7174c",
+      "sha256": "08a6bc16864fbe4b084d237fe59e38ee5f531ebf521eb49fea529cdb6340b8f9",
       "executable": false
     },
     "tests/adoption-aggregate-journey.mjs": {
