@@ -65,7 +65,7 @@ import { assignAccount, setManager, setAway, tasksOn } from './tasks'
 import { auditIfChanged } from './audit-records'
 import { audit } from './audit'
 import { teamState, saveTeamSettings, previewAssignment, applyAssignment } from './team'
-import { departureEvidence, departureInbox, dismissDepartureAlert, inbox, setPreferences, markRead, mention } from './notify'
+import { departureEvidence, dismissDepartureAlert, inbox, setPreferences, markRead, mention } from './notify'
 import { flushNotifications } from './notify-mail'
 import { reconcile, segmentState, setTiers, saveSegment, setClassification, segmentReport, reportCsv } from './segments'
 import * as imports from './imports/index'
@@ -115,6 +115,8 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
    return
   }
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/expansions')||(c.req.method==='PUT'&&/^\/api\/buoy\/expansions\/[^/]+$/.test(c.req.path)))return next()
+  if(c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/plans\/[^/]+\/onboarding-approval$/.test(c.req.path))return next()
+  if(c.req.method==='GET'&&c.req.path==='/api/buoy/notifications'||c.req.method==='POST'&&/^\/api\/buoy\/notifications\/[^/]+\/read$/.test(c.req.path))return next()
   if(['GET','POST'].includes(c.req.method)&&/^\/api\/buoy\/accounts\/[^/]+\/plans$/.test(c.req.path)){await next();if(c.req.method==='POST'&&c.res.ok){await recalculateScorecards(c.env.DB);await observeOutcomes(c.env.DB,actor)}return}
   if((c.req.method==='GET'&&c.req.path==='/api/buoy/reviews')||(c.req.method==='PUT'&&/^\/api\/buoy\/reviews\/[^/]+$/.test(c.req.path)))return next()
   if(c.req.path==='/api/buoy/ai'||(['/api/buoy/ai/questions','/api/buoy/ai/answers'].includes(c.req.path)&&c.req.method==='POST')||(c.req.method==='GET'&&/^\/api\/buoy\/ai\/evidence\/[^/]+\/[^/]+$/.test(c.req.path)))return next()
@@ -131,7 +133,6 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/state')return c.json(await projectState(c.env.DB,actor,await state(c.env.DB,actor),profile))
   if(c.req.method==='GET'&&['/api/buoy/revenue/retention','/api/buoy/revenue/retention.csv'].includes(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/workspace/home')return c.json(await scopedWorkspaceHome(c.env.DB,actor,c.req.query('person'),profile))
-  if(c.req.method==='GET'&&c.req.path==='/api/buoy/notifications')return c.json(await departureInbox(c.env.DB,actor,profile))
   if(c.req.method==='POST'&&/^\/api\/buoy\/notifications\/[^/]+\/dismiss$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/champion-departures\/[^/]+$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))

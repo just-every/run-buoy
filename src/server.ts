@@ -25,6 +25,7 @@ import { identity } from './identity'
 import { buoyApi } from './buoy/api'
 import { buoyPage } from './buoy/ui/index'
 import { runNotifications } from './buoy/notify-mail'
+import {runOnboarding} from './buoy/onboarding/follow-through'
 import { runReminders } from './buoy/reminders'
 import { surveyReplyPage } from './buoy/surveys/page'
 
@@ -79,6 +80,7 @@ export default withDemo({
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env.DB,at)
     await advanceJourneys(env.DB,at)
+    await runOnboarding(env.DB,at)
     await runReminders(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)

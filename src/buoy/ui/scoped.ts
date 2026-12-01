@@ -1,3 +1,4 @@
+import {inboxItems,type InboxPage} from './notifications'
 import {plansPanel,type PlansPage} from './plans'
 import type {State} from './types'
 import {riskPanel} from './account'
@@ -70,13 +71,19 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   try{
    if(request.method==='POST'){
     fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
-    if(fields.action!=='notification-dismiss')throw new ApiError('This alert action is unavailable.',403)
+    if(!['notification-dismiss','notification-read'].includes(fields.action))throw new ApiError('This alert action is unavailable.',403)
     const result=await mutate(api,request,path,fields)
     return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
    }
    if(!['GET','HEAD'].includes(request.method))throw new ApiError('This alert action is unavailable.',403)
   }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The alert could not be dismissed.'}
-  try{body=departureInboxPage(await apiCall<Awaited<ReturnType<typeof departureInbox>>>(api,request,'/api/buoy/notifications'),fields)}
+  try{
+   type Departure=Awaited<ReturnType<typeof departureInbox>>['items'][number]
+   const {items}=await apiCall<{items:(InboxPage['items'][number]|Departure)[]}>(api,request,'/api/buoy/notifications')
+   body=departureInboxPage({items:items.filter((item):item is Departure=>!!item.departureId)},fields)
+   const onboarding=items.filter((item):item is InboxPage['items'][number]=>!item.departureId)
+   if(onboarding.length)body+=inboxItems(onboarding,fields)
+  }
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Departure alerts unavailable','<p>Reload the inbox to try again.</p>')}
   if(state.accounts.some(account=>account.commercialAccess==='full')){
    try{body+=scopedExpansionInbox(await apiCall<ExpansionState>(api,request,'/api/buoy/expansions'))}
@@ -96,7 +103,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
    return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The custom object record could not be saved.'}
  }
- if(accountForm?.get('action')==='plan-save'&&selected){
+ if(selected&&['plan-save','onboarding-approve'].includes(String(accountForm?.get('action')))){
   let draft:Fields|undefined,message:string|undefined,code=200
   try{draft=Object.fromEntries([...await request.formData()].map(([k,v])=>[k,String(v)]));const result=await mutate(api,request,path,draft,accountId);return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})}catch(caught){code=caught instanceof ApiError?caught.status:400;message=caught instanceof Error?caught.message:'Plan could not be saved.'}
   const plans=await apiCall<PlansPage>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/plans')

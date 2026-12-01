@@ -573,6 +573,12 @@
     },
     {
       "binding": "DB",
+      "name": "0082_buoy_onboarding_follow_through.sql",
+      "sha256": "69711591999ee9bed0322b66fa4d6c5a03a05b5a8637ea22ed4f629325efefe6",
+      "sql": "-- Draft dates are separate from the task schedule until staff approve.\nCREATE TABLE buoy_onboarding_reschedules (\n plan_id TEXT PRIMARY KEY REFERENCES buoy_success_plans(id) ON DELETE CASCADE,\n id TEXT NOT NULL UNIQUE,\n plan_revision TEXT NOT NULL,\n task_snapshot TEXT NOT NULL CHECK(json_valid(task_snapshot)),\n changes TEXT NOT NULL CHECK(json_valid(changes)),\n prepared_at TEXT NOT NULL\n);\n-- Portal delivery is installation-local, like its grants.\nCREATE TABLE buoy_onboarding_portal_reminders (\n task_id TEXT NOT NULL REFERENCES buoy_tasks(id) ON DELETE CASCADE,\n plan_id TEXT NOT NULL REFERENCES buoy_success_plans(id) ON DELETE CASCADE,\n person_id TEXT NOT NULL REFERENCES buoy_customer_people(id) ON DELETE CASCADE,\n operator_id TEXT NOT NULL,\n recorded_at TEXT NOT NULL,\n PRIMARY KEY (task_id,plan_id,person_id,operator_id)\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0082_buoy_renewal_paperwork.sql",
       "sha256": "e6384136d012fca28d5f00159b44853c7628fc454936030c187d142f772e097f",
       "sql": "ALTER TABLE buoy_renewals ADD COLUMN paperwork TEXT CHECK(json_valid(paperwork));\n"
@@ -654,6 +660,12 @@
       "name": "0087_buoy_usage_mapping_custody.sql",
       "sha256": "4278cc6c3dacfc076d397036b16c8f65dddefad0440d1b9b53f86cb647ce432f",
       "sql": "-- An explicit unlink preserves observations pending review. A parent erasure\n-- removes the matching observations, while delivered receipts follow the delivery.\nDROP TRIGGER buoy_usage_mapping_erasure;\nCREATE TRIGGER buoy_usage_mapping_erasure BEFORE DELETE ON buoy_usage_mappings\nWHEN NOT EXISTS(SELECT 1 FROM buoy_accounts WHERE id=OLD.account_id)\n OR (OLD.person_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM buoy_customer_people WHERE id=OLD.person_id))\n OR NOT EXISTS(SELECT 1 FROM buoy_usage_sources WHERE id=OLD.source_id)\nBEGIN\n DELETE FROM buoy_usage_events WHERE source_id=OLD.source_id\n  AND user_id IS OLD.user_id AND group_id IS OLD.group_id\n  AND NOT EXISTS(\n   SELECT 1 FROM buoy_inapp_receipts r WHERE r.event_id=buoy_usage_events.id AND r.delivery_id IS NOT NULL\n  );\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0088_buoy_pending_approval_custody.sql",
+      "sha256": "fe5c286e357422bd5e87069b11db8765db89223f829c522c65079a640d9d17c0",
+      "sql": "-- A risk remedy has its own grouped review notice. Approved lifecycle handoffs\n-- and the individual risk tasks must not create generic approval notices.\nDROP TRIGGER buoy_approval_notice;\nCREATE TRIGGER buoy_approval_notice AFTER INSERT ON buoy_proposals\nWHEN NEW.status='prepared' AND json_extract(NEW.payload,'$.riskId') IS NULL BEGIN\n INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)\n SELECT lower(hex(randomblob(16))),o.id,NEW.account_id,'approval','proposal:'||NEW.id,'Review '||NEW.kind||' proposal','A prepared proposal awaits owner or administrator approval.',NEW.prepared_at\n FROM oa_operators o WHERE o.status='active' AND o.role IN ('owner','admin');\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

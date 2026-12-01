@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 50 | 29 | 105 |
+| Core | 26 | 51 | 28 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 69 | 32 | 127 |
+| Full target | 26 | 70 | 31 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -647,8 +647,8 @@ Core · target · **partial**
 2. Dates recalculate, the project shows at risk with the overdue customer task named, and the onboarding report shows time to value per account.
 3. Then close-won a Salesforce cross-sell opportunity for a new product on an existing account: a second project starts once from that product's template, beside the first.
 
-**Evidence.** `src/buoy/onboarding/`, `src/buoy/portal/onboarding.ts`, `migrations/core/0082_buoy_onboarding.sql`, `tests/onboarding-journey.mjs` via `tests/flows.test.mjs`; `tests/portable.mjs`
-**Gap.** Owners and admins start projects manually from built-in templates with phased tasks, a target go-live, internal and customer owners, dependency-based dates and progress based on portal completion. The installation task calendar determines overdue work and go-live risk. Delegated staff access, template authoring, automatic starts, milestone outcome evidence, time-to-value and slippage reporting remain required.
+**Evidence.** `src/buoy/onboarding/`, `src/buoy/portal/onboarding.ts`, `migrations/core/0082_buoy_onboarding.sql`, `tests/onboarding-journey.mjs` via `tests/flows.test.mjs`; `tests/portable.mjs`; `src/buoy/onboarding/follow-through.ts`; `tests/onboarding-follow-through-journey.mjs`
+**Gap.** Shared onboarding projects provide templates, staff and customer assignment, prerequisite dates, review and portal completion. Success plans also track go-live dates and linked onboarding dependencies, hold proposed dates for approval and notify the assigned staff or customer. Evidence covers the synthetic journeys and archive restore. Full incumbent journey automation remains outside this scope.
 
 #### PLAN-001 — Shared success plans and goals
 
@@ -673,7 +673,7 @@ Core · target · **partial**
 1. Invite a champion, complete a customer task and comment from the portal, then attempt to reach another account's portal URL and an internal note; the task and comment appear on the internal timeline and both cross-boundary reads are refused.
 
 **Evidence.** `tests/portal-journey.mjs` (portalJourney and portalWithdrawalJourney); `tests/portal-browser.mjs` (portalBrowser through the plans browser suite); `tests/onboarding-journey.mjs`; `tests/portable.mjs`
-**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. An explicit onboarding grant binds the confirmed recipient to the assigned contact through a project invitation or a current shared plan on the same account. Completed project tasks appear on the staff account timeline. File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending.
+**Gap.** Owner-issued email invitations, recipient-only reviewed plan access, selected tasks, comments and customer confirmation are implemented. An explicit onboarding grant binds the confirmed recipient to the assigned contact through a project invitation or a current shared plan on the same account. Completed project tasks appear on the staff account timeline. File uploads, company SSO and general customer plan editing remain unbuilt. Native invitation proof substitutes the mail-provider edge; live received-message proof and approval of the candidate’s conservative sharing default remain pending. Shared success plans show overdue customer onboarding task reminders under current recipient authority.
 
 #### REVIEW-001 — Business review preparation and decks
 
@@ -1378,15 +1378,15 @@ Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 
 #### AGENT-006 — Onboarding follow-through
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
 
 **Requirement.** The agent watches onboarding projects, reminds customer and internal owners of overdue tasks in their own channel (email, portal, Slack Connect) within policy, proposes rescheduled dates when a dependency slips, and tells the CSM when go-live is genuinely at risk.
 
 **Acceptance.**
 1. Seed a project with an overdue customer task and a slipped dependency; reminders go to the right people within policy, date changes carry standard and the company’s policy decides them (the held policy waits for CSM approval), and the at-risk alert cites the blocking tasks.
 
-**Evidence.** None.
-**Gap.** No onboarding follow-through agent.
+**Evidence.** `tests/onboarding-follow-through-journey.mjs` through the hourly Worker, staff and customer pages, and HTTP routes; `tests/portable.mjs` through archive export and restore
+**Gap.** Tracked onboarding tasks get repeat-safe reminders in the staff inbox or the assigned customer portal. The account CSM receives an alert with blocking tasks. Revised dates await the current CSM with plan authoring permission, an owner or an administrator. Changes to the account, plan, task state or time zone invalidate earlier proposals. Archives retain plan settings and actual task dates. Pending proposals and portal reminder receipts are installation-local. Onboarding follow-through email and Slack Connect delivery, configurable standard-risk policy decisions and Base tool parity remain unbuilt.
 
 #### AGENT-007 — Data trust upkeep
 

@@ -14,10 +14,10 @@ export function auditIfChanged(db: D1Database, actor: AuditActor | { kind: 'syst
   .bind(crypto.randomUUID(), actor.kind === 'system' ? 'system:' + actor.id : identity(actor), action, subject, detail, new Date().toISOString())
 }
 
-export function accountAudit(db: D1Database, actor: AuditActor, accountId: string, action: string) {
+export function accountAudit(db: D1Database, actor: AuditActor, accountId: string, action: string, detail = '') {
  return [
   db.prepare('INSERT OR IGNORE INTO buoy_audit_subjects(account_id,subject) SELECT id,lower(hex(randomblob(16))) FROM buoy_accounts WHERE id=?').bind(accountId),
-  db.prepare("INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,?,subject,'',? FROM buoy_audit_subjects WHERE account_id=?")
-   .bind(crypto.randomUUID(), identity(actor), action, new Date().toISOString(), accountId),
+  db.prepare("INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) SELECT ?,?,?,subject,?,? FROM buoy_audit_subjects WHERE account_id=?")
+   .bind(crypto.randomUUID(), identity(actor), action, detail, new Date().toISOString(), accountId),
  ]
 }

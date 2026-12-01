@@ -71,7 +71,7 @@
     "test:dashboards-browser": "node tests/record-browser.mjs dashboards",
     "test:reviews-browser": "node tests/record-browser.mjs reviews",
     "test:integration-browser": "node tests/integration-journey.mjs --browser",
-    "test:plans": "node --test --test-concurrency=1 --test-name-pattern=\"^(PLAN-001|ONBOARD-001)\" tests/flows.test.mjs",
+    "test:plans": "node --test --test-concurrency=1 --test-name-pattern=\"^(PLAN-001|ONBOARD-001|AGENT-006)\" tests/flows.test.mjs",
     "test:plans-browser": "node tests/record-browser.mjs plans",
     "test:migrate": "node --test --test-concurrency=1 tests/migrate-journey.mjs tests/planhat-import.test.mjs",
     "delivery:spec": "node scripts/build-deployment-spec.mjs",
