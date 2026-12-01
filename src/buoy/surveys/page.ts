@@ -3,10 +3,9 @@ import {fontHead} from '../../base/font-head'
 import {rejectedResponse} from '../../base/rejected-response'
 import {themeFrame} from '../../base/theme-frame'
 import branding from '../../branding.json'
-import {digest} from '../access'
 import {insist,Problem} from '../core'
 import {button,escape,field} from '../ui/html'
-import {answerInvitation,findInvitation,localNps,npsPath} from './invitations'
+import {answerInvitation,findInvitation,invitationHash,localNps,npsPath} from './invitations'
 
 async function document(title:string,body:string,status:number,method:string){
  const frame=await themeFrame({href:'/rer-theme.css',productName:'Buoy',accentColor:branding.primaryColor})
@@ -50,7 +49,7 @@ export async function surveyReplyPage(request:Request,env:Bindings){
   insist(localNps(env)&&match,'This survey link is unavailable or has expired.',404)
   insist(url.origin===env.AUTH_ORIGIN&&(!request.headers.has('host')||request.headers.get('host')===url.host),'Invalid request host.',403)
   insist(['GET','HEAD','POST'].includes(method),'Choose an allowed request method.',405)
-  const hash=await digest(match[1])
+  const hash=await invitationHash(env,match[1])
   if(method==='POST'){
    insist(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Open the survey link before submitting.',403)
    const result=await answerInvitation(env.DB,hash,await submittedScore(request))

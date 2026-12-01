@@ -6,7 +6,7 @@ export type SurveyPage=Awaited<ReturnType<typeof surveyState>>
 export type NpsOutbox=Awaited<ReturnType<typeof invitationOutbox>>
 const sourceLabel=(kind:string)=>kind==='local-invitation'?'Customer reply':'Staff-recorded'
 
-export function npsInvitationPanel(outbox:NonNullable<NpsOutbox>,data:SurveyPage,accountId:string,fields?:Fields){
+function npsInvitationPanel(outbox:NonNullable<NpsOutbox>,data:SurveyPage,accountId:string,fields?:Fields){
  const draft=fields?.action==='nps-invite'?fields:undefined
  const contacts=data.people.filter(p=>p.kind==='contact'&&p.accountIds.includes(accountId))
   .map(p=>({id:p.personId,displayName:p.name}))

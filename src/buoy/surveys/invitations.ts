@@ -18,6 +18,7 @@ const recentSend='SELECT 1 FROM buoy_nps_invitations WHERE person_id=? AND sent_
 const alreadyInvited='An NPS invitation was already sent to this contact within 90 days.'
 export const localNps=(env:Bindings)=>env.AUTH_LOCAL==='true'&&env.MAIL_PROVIDER==='development'
 export const npsPath=/^\/survey\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/
+export const invitationHash=(env:Bindings,token:string)=>digest(JSON.stringify(['buoy-nps',env.SESSION_SECRET,token]))
 
 export async function inviteContact(env:Bindings,actor:Actor,accountId:string,input:Record<string,unknown>){
  requirePerson(actor)
@@ -33,7 +34,7 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
  const enabledBook='SELECT 1 FROM buoy_playbooks WHERE id=? AND enabled=1'
  insist(await stmt(db,enabledBook,playbookId).first(),'Choose an enabled detractor playbook.',409)
 
- const invitationId=id(),token=id(),tokenHash=await digest(token)
+ const invitationId=id(),token=id(),tokenHash=await invitationHash(env,token)
  const url=new URL('/survey/'+token,env.AUTH_ORIGIN).href
  const message={deliveryId:invitationId,from:'surveys@localhost.test',to:[email],subject:'Buoy relationship survey',text:'How likely are you to recommend us? Open your one-time survey link within seven days.\n'+url}
  try{
@@ -73,7 +74,7 @@ export async function invitationOutbox(env:Bindings,actor:Actor,accountId:string
   messages:(messages.results as {contact:string;message:string;answered:number}[]).map(row=>{
    const {to,text}=JSON.parse(row.message) as {to:string[];text:string}
    const path=new URL(text.split('\n').at(-1)!).pathname
-   return {contact:row.contact,email:to[0],path:npsPath.test(path)?path:null,answered:!!row.answered}
+   return {contact:row.contact,email:to[0],path:!row.answered&&npsPath.test(path)?path:null,answered:!!row.answered}
   }),
   playbooks:playbooks.results as {id:string;name:string}[],
  }
@@ -108,8 +109,7 @@ export async function answerInvitation(db:D1Database,hash:string,value:number){
     ...(plan?.guards??[]),
     ...responseWrites(db,response),
     ...accountAudit(db,respondent,accountId,'survey.response-recorded'),
-    ...(plan?.statements??[]),
-    stmt(db,'DELETE FROM buoy_assertions'),
+    ...(plan?.statements??[stmt(db,'DELETE FROM buoy_assertions')]),
    ])
   }catch(error){
    const conflict=error instanceof Error&&(/SQLITE_CONSTRAINT/i.test(error.message)||error instanceof Problem&&error.status===409)

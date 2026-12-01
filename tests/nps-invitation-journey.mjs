@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {condition,playConfig,playFixture} from './play-fixture.mjs'
 
 export async function npsInvitationJourney(){
- let clock=Date.now()
+ const start=Date.now(),day=86400000
+ let clock=start
  const {app,api,ownerId,create,state}=await playFixture({
   secure:false,bindings:()=>({MAIL_PROVIDER:'development'}),clock:()=>clock,
  })
@@ -89,6 +90,7 @@ export async function npsInvitationJourney(){
   assert.ok(audit[0].subject!==accountId&&!JSON.stringify(audit).includes(input.email))
   const [message]=(await api('/accounts/'+accountId+'/nps-invitations')).messages
   assert.ok(message.answered)
+  assert.equal(message.path,null)
 
   const promoter=await api('/customer-people','POST',{kind:'contact',name:'Promoter contact',accountIds:[otherId],source:'Confirmed contact directory'})
   const promoterBook=await api('/playbooks','POST',{config:playConfig(ownerId)})
@@ -100,8 +102,15 @@ export async function npsInvitationJourney(){
   await status(form(promoterOutbox[0].path,'score=9'),200)
   assert.deepEqual((await state(otherId)).runs,[],'Promoters do not start detractor follow-up')
 
-  clock+=7*86400000
+  clock=start+7*day
   await status(request(path),404)
+  clock=start
+  // Age the saved send without aging the staff session used to issue the next one.
+  const ageSend=sentAt=>app.db.prepare('UPDATE buoy_nps_invitations SET sent_at=? WHERE person_id=?').bind(sentAt,contact.id).run()
+  await ageSend(start-90*day+1)
+  await status(send(otherId),409)
+  await ageSend(start-90*day)
+  await status(send(otherId),201)
   assert.deepEqual(app.outbound,[],'The invitations were captured locally without contacting a provider')
  }finally{await app.close()}
 }
