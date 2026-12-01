@@ -885,7 +885,7 @@ Core · target · **partial**
 **Acceptance.**
 1. Import terms from a Locket contract, send a renewal order through Inkwell and through DocuSign sandbox, and sign both; the renewal shows each term with its source, the signed status and the document link.
 
-**Evidence.** `src/buoy/revenue/model.ts`; `src/buoy/renewals/paperwork.ts`; `src/buoy/ui/renewals.ts`; `tests/renewal-journey.mjs` via the RENEW-005 public route and form journey in `tests/flows.test.mjs`; `tests/renewal-browser.mjs` at 1440 and 390 pixels.
+**Evidence.** `src/buoy/revenue/model.ts`; `src/buoy/renewals/paperwork.ts`; `src/buoy/ui/renewals.ts`; `tests/renewal-journey.mjs` via the RENEW-005 public route and form journey in `tests/flows.test.mjs`; `tests/renewal-browser.mjs` at 1440 and 390 pixels; `tests/record-portability.mjs` via the installation archive journey.
 **Gap.** Owners and admins can confirm notice days, auto-renewal, price uplift and termination rights with a reference and staff attribution for each term. They can attach a signed document link and signing date to the same renewal period. Source refreshes preserve earlier periods and stale edits are refused. Contract imports, quote and order-form routing, and Inkwell and DocuSign signature round-trips remain outstanding.
 
 #### REPORT-001 — NRR, GRR and retention reporting

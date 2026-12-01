@@ -5,6 +5,9 @@ import {confirmedRenewalTerm,signedRenewalDocument} from '../revenue/model'
 import type {RenewalPaperwork} from '../revenue/types'
 import type {Renewal} from './index'
 
+export const contractNoticeRisk='Confirmed account notice terms do not match this contract end date.'
+export const subscriptionNoticeRisk='Confirmed notice terms do not match this subscription end date.'
+
 export async function renewalPeriods(db:D1Database){
  const result=await db.prepare("SELECT id,account_id AS accountId,period_key AS periodKey,document,revision,json_extract(paperwork,'$.noticeDays.value') AS confirmedNoticeDays FROM buoy_renewals")
   .all<{id:string;accountId:string;periodKey:string;document:string;revision:string;confirmedNoticeDays:number|null}>()
@@ -34,7 +37,11 @@ export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:st
   :confirmedRenewalTerm(item,input.value,input.reference,confirmation)
  const prior:RenewalPaperwork=row.paperwork?JSON.parse(row.paperwork):{},next={...prior,...patch}
  const renewal=JSON.parse(row.document) as Renewal
- if(next.noticeDays&&item==='noticeDays')renewal.noticeDeadline=noticeDate({renewalDate:renewal.renewalDate,noticeDays:next.noticeDays.value})
+ if(item==='noticeDays'&&next.noticeDays){
+  renewal.noticeDeadline=noticeDate({renewalDate:renewal.renewalDate,noticeDays:next.noticeDays.value})
+  const sourceRisk=renewal.sourceKind==='stripe-test'?subscriptionNoticeRisk:contractNoticeRisk
+  renewal.riskReasons=renewal.riskReasons.filter(reason=>reason!==sourceRisk)
+ }
 
  await db.batch([authority(db,actor,true),
   guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',recordId,row.revision),

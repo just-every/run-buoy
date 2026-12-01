@@ -28,6 +28,8 @@ function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  if(!manage)return body
 
  const active=fields?.action==='renewal-paperwork'?fields:undefined
+ const recovery=active&&active.revision!==renewal.revision
+  ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-paperwork-editor">Reload this renewal to review the current paperwork</a></p>`:''
  const submitted=(key:keyof RenewalPaperwork)=>active?.item===key?active:undefined
  const editor=(key:keyof RenewalPaperwork,inputs:string,label:string)=>
   form('renewal-paperwork-'+key,path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item',key)+
@@ -48,7 +50,7 @@ function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  const draft=submitted('signature')
  const signatureEditor=editor('signature',field('documentUrl','Signed document link',valueOf(draft,'documentUrl',signature?.documentUrl),'url',true,'maxlength="2000"')+
   field('signedOn','Signing date',valueOf(draft,'signedOn',signature?.signedOn),'date'),'Save signed document')
- body+=disclosure('Record renewal paperwork','Confirm each term against its evidence and attach the signed document for this period.',termEditors+signatureEditor,'renewal-paperwork-editor',!!active)
+ body+=disclosure('Record renewal paperwork','Confirm each term against its evidence and attach the signed document for this period.',recovery+termEditors+signatureEditor,'renewal-paperwork-editor',!!active)
  return body
 }
 

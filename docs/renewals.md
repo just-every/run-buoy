@@ -54,7 +54,10 @@ HTTPS link and signing date, including after an outcome is approved.
 
 Source refreshes retain these confirmations and the signed document on the
 selected period. A new period starts with its own paperwork. If a renewal changes
-while you are editing, reload it and review the current evidence before saving.
+while you are editing, use **Reload this renewal to review the current paperwork**
+before saving. Confirming notice days clears the warning about unmatched notice terms
+and keeps other recorded risks. An installation archive carries the paperwork and
+its confirmation history.
 
 **Define or preview a renewal field** accepts the same typed definition JSON as
 account fields. **Edit renewal custom fields** records values and a source. Formula

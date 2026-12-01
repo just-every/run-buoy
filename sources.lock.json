@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1426c548d1f143502ea2dbdda78f35a1a1319cfa1b7cc121ddb8bdc6167dfe00",
+      "sha256": "7e36142306596b46f3a950e678f4b6a31c993786358c2b8a683aab1afdf48f37",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cafa89f524896ad9c63cae8f697775b2a057036e4dced8daed7d25311401fa02",
+      "sha256": "be4df648be02ca51a2f2918bf301daec6ae9b82501ff5916843902b30caabc5b",
       "executable": false
     },
     "DEMO.md": {
@@ -244,7 +244,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "d1b202f3ad26d925f2c164ba0fee77b8571e689617fd4812f1af80b5429ea507",
+      "sha256": "14fd73f2e8c2da873afe3adbcbedee66898ef05fa5dfa50a36fd488ca3c963df",
       "executable": false
     },
     "docs/reports.md": {
@@ -2264,7 +2264,7 @@
       "executable": false
     },
     "src/buoy/renewals/billing.ts": {
-      "sha256": "a0572e4515e8c0f0da828adebc63cee41b5dcf71e953deba5735b870226a8ed0",
+      "sha256": "e170bf0582370f29ed770d4c6b2e291db1b386b5f020496808965103c9b81884",
       "executable": false
     },
     "src/buoy/renewals/fields.ts": {
@@ -2276,7 +2276,7 @@
       "executable": false
     },
     "src/buoy/renewals/index.ts": {
-      "sha256": "28d2ffb54a629bd42274be22bfa5468384f0f420a2d5391670c393589a706093",
+      "sha256": "451cf00b13c3a4baecd0d385846b9a9f1e70d38ecabfd05ffe575728e22c4955",
       "executable": false
     },
     "src/buoy/renewals/outcomes.ts": {
@@ -2284,7 +2284,7 @@
       "executable": false
     },
     "src/buoy/renewals/paperwork.ts": {
-      "sha256": "15769e400edd4841680caa61e2570e666ab8b79c81263a8e3b836cad306fe74c",
+      "sha256": "045711893641a41ba58228796c19a79ce9cf5a60bb19999d869fe852a06af210",
       "executable": false
     },
     "src/buoy/reports/index.ts": {
@@ -2692,7 +2692,7 @@
       "executable": false
     },
     "src/buoy/ui/renewals.ts": {
-      "sha256": "b35ebe8408e8e6ef38fccea6c213e4d0d16c266ffdd5e4c14e7b5d795782e854",
+      "sha256": "9c0f66ce6c05cbddfe1c8fade06d3976128b8e1727c25b06488f543ae356993d",
       "executable": false
     },
     "src/buoy/ui/reporting.ts": {
@@ -5540,7 +5540,7 @@
       "executable": false
     },
     "tests/record-portability.mjs": {
-      "sha256": "8a81b6c2d4cfa5c7cb632a9861f48c247e7e042fe4e17d7cfc549abb974aa602",
+      "sha256": "c73297817c22af984a2436b639135c81dee832e9a64705d1a8d32ada5b9bd414",
       "executable": false
     },
     "tests/related-health-journey.mjs": {
@@ -5552,7 +5552,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "279f7d8497ebac1a8068676e68d83f048b473860a73db2b3d34f3b0e66df9727",
+      "sha256": "a563f8f00026b63b6519b5bb59b34c6fca20214f01cd7fed90aa33021f49ee81",
       "executable": false
     },
     "tests/renewal-sandbox.mjs": {

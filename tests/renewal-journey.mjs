@@ -35,6 +35,7 @@ export async function renewalPaperworkJourney(){
   }
   const admin=await invite('admin','Contract administrator'),member=await invite('member','Team member')
   const owner=(await api('/state')).operator,adminUser=(await api('/state','GET',undefined,200,admin)).operator
+  const memberUser=(await api('/state','GET',undefined,200,member)).operator
   const accountId='synthetic-buoy-510',name='Paperwork customer'
   await api('/accounts','POST',{id:accountId,name,renewalDate:day(20),noticeDays:45,renewalEvidence:'Account notice reference',billing:null,support:null},201)
   const contract={currency:'USD',contractStart:day(-345),contractEnd:day(20),lines:[{id:'synthetic-buoy-511',product:'Reporting workspace',quantity:20,amountMinor:120000,frequency:'annual',entitlements:'20 reporting seats'}],source:{reference:'Original contract',confirmedOn:day(0)}}
@@ -91,6 +92,12 @@ export async function renewalPaperworkJourney(){
   assert.match(details,/Order form clause 5 · Confirmed by Contract administrator/)
   assert.match(details,/Signed .*<a href="https:\/\/documents.example.test\/signed-order\?version=4&amp;view=customer" rel="noreferrer">Open signed document<\/a><br>Confirmed by Contract administrator/)
   assert.doesNotMatch(await readPage(initial.id,member),/id="renewal-paperwork-editor"/)
+  await api('/roles/assignments','PUT',{revision:(await api('/roles')).revision,personId:memberUser.id,roleId:'csm'})
+  const scoped=await request('/renewals','GET',undefined,member)
+  assert.equal(scoped.status,403)
+  assert.doesNotMatch(await scoped.text(),/Order form clause 4|signed-order/)
+  assert.doesNotMatch(await readPage(initial.id,member),/Order form clause 4|signed-order/)
+  assert.equal((await request(recordPath,'PUT',{...notice,revision:saved.revision},member)).status,403)
 
   await refresh({...contract,lines:[{...contract.lines[0],amountMinor:125000}],source:{...contract.source,reference:'Amended contract source'}})
   const amended=await row()
@@ -99,7 +106,9 @@ export async function renewalPaperworkJourney(){
   assert.deepEqual(amended.paperwork,paperwork)
   const stale=await form({revision:saved.revision,item:'autoRenew',value:'yes',reference:'Stale confirmation'})
   assert.equal(stale.status,409)
-  assert.match(await stale.text(),/Renewal changed\. Reload before saving paperwork\./)
+  const stalePage=await stale.text()
+  assert.match(stalePage,/Renewal changed\. Reload before saving paperwork\./)
+  assert.ok(stalePage.includes(`${pagePath}?renewal=${initial.id}#renewal-paperwork-editor`))
   assert.deepEqual(await row(),amended)
 
   await refresh({...contract,contractStart:day(21),contractEnd:day(55),source:{...contract.source,reference:'Next contract period'}})
@@ -112,6 +121,20 @@ export async function renewalPaperworkJourney(){
   const changes=pipeline.fields.history.filter(entry=>entry.recordId===initial.id&&entry.key.startsWith('paperwork:'))
   assert.equal(changes.length,5)
   assert.deepEqual(changes.find(entry=>entry.key==='paperwork:signature').newValue,paperwork.signature)
+  const next=periods[1],nextPath=`/renewals/${next.id}`
+  assert.equal(next.noticeDeadline,null)
+  assert.deepEqual(next.riskReasons,['Confirmed account notice terms do not match this contract end date.'])
+  await api(nextPath,'PUT',{revision:next.revision,stage:next.stage,forecast:next.forecast,ownerId:null,riskReasons:[...next.riskReasons,'Customer procurement timing']})
+  await api('/renewal-fields','POST',{key:'notice_window',label:'Notice window',type:'formula',formula:'days(renewalDate, noticeDeadline)'},201)
+  const readNext=async()=>(await api('/renewals')).records.find(record=>record.id===next.id)
+  await api(nextPath+'/paperwork','PUT',{revision:(await readNext()).revision,item:'noticeDays',value:0,reference:'Next order form'})
+  const confirmed=await api('/renewals')
+  const nextConfirmed=confirmed.records.find(record=>record.id===next.id)
+  assert.equal(nextConfirmed.noticeDeadline,day(55))
+  assert.deepEqual(nextConfirmed.riskReasons,['Customer procurement timing'])
+  assert.equal(confirmed.fields.records.find(record=>record.id===next.id).values.notice_window,0)
+  assert.ok(confirmed.fields.history.some(entry=>entry.recordId===next.id&&entry.key==='notice_window'&&entry.newValue===0))
+  assert.deepEqual((await row()).paperwork,paperwork)
 
   await api(`/accounts/${accountId}`,'DELETE',{confirmation:name})
   const erased=await api('/renewals')

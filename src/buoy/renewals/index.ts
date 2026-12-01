@@ -9,7 +9,7 @@ import {annualTotals} from '../revenue/model'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
-import {renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
+import {contractNoticeRisk,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
 
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:'commit'|'likely'|'at-risk';riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
 export const SETTINGS_SQL='SELECT json_object(\'document\',document,\'revision\',revision) FROM buoy_renewal_settings WHERE singleton=1'
@@ -32,7 +32,7 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   if(!prior&&on<opensOn)continue
   const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
   if(previous?.outcome)continue
-  const riskReasons=sourceData.noticeDeadline===null?['Confirmed account notice terms do not match this contract end date.']:[]
+  const riskReasons=sourceData.noticeDeadline===null?[contractNoticeRisk]:[]
   const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:previous?.riskReasons??riskReasons,outcome:previous?.outcome??null}
   if(previous&&JSON.stringify(next)===JSON.stringify(previous))continue
   const recordId=prior?.id??id(),stamp=now()
