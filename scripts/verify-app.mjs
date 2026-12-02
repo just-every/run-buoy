@@ -3,10 +3,10 @@ import {spawnSync} from 'node:child_process'
 // The default CLI door still runs the complete wall. Verify's parallel jobs
 // partition these same tests so archive restore has its full execution window.
 const suites={
- 'agent-door':['test:governance'],
+ 'agent-door':['test:governance','test:first-run'],
  plans:['test:plans','test:plans-browser'],
  permissions:['test:roles','test:roles-browser','test:billing'],
- http:['test:first-run','test:ai','test:migrate','test:site','test:flows:core','test:connections','test:email-link'],
+ http:['test:ai','test:migrate','test:site','test:flows:core','test:connections','test:email-link'],
  records:['test:records'],
  volume:['test:volume'],
  'ai-browser':['test:ai-browser'],
