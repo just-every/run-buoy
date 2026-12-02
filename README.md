@@ -52,23 +52,33 @@ rer dev --stop
 rer export --output exports/buoy.rer
 ```
 
-Keep this archive private and record the exact company commit beside it. It includes domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. It excludes native operators, sessions, customer portal grants, agent credentials, outbox mail and private settings. Original upload byte formatting is not retained. Evidence references are retained; files held in other systems are not copied.
+Keep this archive private and record the output of `git rev-parse HEAD` beside it. The archive includes domain records, historical approval identity labels, imported normalized evidence, any original upload bytes Buoy retained, undo history and erasure tombstones. It excludes native operators, sessions, customer portal grants, agent credentials, outbox mail and private settings. Evidence references can point to files that still live in other systems.
 
-Restore into an empty, isolated checkout before running `dev`. Set `BUOY_SOURCE` to the company checkout or repository that contains `BUOY_BACKUP_COMMIT`, the saved commit. Set `BUOY_ARCHIVE` to the absolute path of the private archive.
+Restore into an empty, isolated checkout before running `dev`. Set `BUOY_SOURCE` to the company checkout or repository, `BUOY_BACKUP_COMMIT` to the saved commit SHA and `BUOY_ARCHIVE` to the absolute path of the private backup. For incident recovery, first pause writes and export the damaged installation for undo. Set `BUOY_LATER_ARCHIVE` to the absolute path of that newer archive from the same installation so the restore can check for later erasures.
 
 ```sh
-git clone "$BUOY_SOURCE" buoy-recovery
-cd buoy-recovery
-git switch --detach "$BUOY_BACKUP_COMMIT"
-rer install
-install -d -m 700 .rer/recovery
-install -m 600 "$BUOY_ARCHIVE" .rer/recovery/buoy.rer
-rer import --input .rer/recovery/buoy.rer --yes
+(
+  set -eu
+  git clone -- "$BUOY_SOURCE" buoy-recovery
+  cd buoy-recovery
+  git switch --detach "$BUOY_BACKUP_COMMIT"
+  rer install
+  install -d -m 700 .rer/recovery
+  stage=$(mktemp -d .rer/recovery/import.XXXXXXXX)
+  trap 'rm -f -- "$stage/buoy.rer" "$stage/later.rer"; rmdir -- "$stage"' EXIT
+  install -m 600 "$BUOY_ARCHIVE" "$stage/buoy.rer"
+  set -- rer import --input "$stage/buoy.rer" --yes
+  if [ -n "${BUOY_LATER_ARCHIVE:-}" ]; then
+    install -m 600 "$BUOY_LATER_ARCHIVE" "$stage/later.rer"
+    set -- "$@" --journal "$stage/later.rer"
+  fi
+  "$@"
+)
 ```
 
-Remove the staged archive after the import attempt. After a successful import, run `rer setup --owner-email you@example.com` and `rer dev`, then confirm first-run setup as the new owner. Compare counts, account IDs and retained approval evidence with the backup inventory. A replacement installation needs fresh invitations and newly granted customer plan access. Verify access and share the new portal links before switching people over.
+The command block removes its staged copies on exit. After a successful import, enter `buoy-recovery`, run `rer setup --owner-email you@example.com` and `rer dev`, then confirm first-run setup as the new owner. Compare counts, account IDs and retained approval evidence with the backup inventory. A replacement installation needs fresh invitations and newly granted customer plan access. Verify access and share the new portal links before switching people over.
 
-For accidental data loss, pause writes and export the current installation before repairing it. Use that later archive as `--journal .rer/recovery/later.rer` in the scratch import to carry forward supported erasures. Stage it privately and remove it with the good archive. This option applies erasures. Reconcile later additions and edits separately. When possible, recover only the missing records through Buoy's account routes or reviewed import, retaining their account IDs, later work and current portal links. Compare both copies before applying a repair. Damaged archives and nonempty destinations are refused. Export first if you intend to use `rer reset --yes`.
+The journal can cause rer to refuse an entire backup that predates an erasure. If it does, keep writes paused and use a backup taken after that erasure or plan a repair that preserves it. Reconcile later additions and edits separately. After an accidental undo, recover only the missing records through Buoy's account routes or reviewed import where possible. Compare IDs, relationships and record counts before applying the repair. Verify later work and surviving portal access on the existing installation before reopening writes. Damaged archives and nonempty destinations are refused. Export first if you intend to use `rer reset --yes`.
 
 On an account page the owner can type the account name and erase it. This removes its work, decisions, normalized import source and retained copies together, while keeping nonpersonal erasure receipts and replay tombstones. It does not erase copies you already exported or evidence in other systems. Keep old backups under your retention policy; restoring an old backup into a different empty installation restores its historical contents.
 

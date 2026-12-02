@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "e123b925d4ab9ef298b8bfeac96baae84056602f3d253f7c6de939d139866194",
+      "sha256": "9b94be5860c086ce507c649322ae928e02575ef93031fa00e4d24ae2f6a8bf05",
       "executable": false
     },
     "docs/books.md": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "00f62c02c40f56cd941c1e8dfb0a627f152462e1772b2ef3f618b7932b9bf82a",
+      "sha256": "4dbbdbdd174667afaf301a767d6b32a188c4feecb8f4755a103e843c3e9fac39",
       "executable": false
     },
     "release-history/0.1.0.json": {

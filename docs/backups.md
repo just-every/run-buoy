@@ -11,27 +11,17 @@ rer dev --stop
 rer export --output exports/buoy.rer
 ```
 
-Keep the archive private and record the release commit beside it. Store a copy outside the checkout before losing or replacing the computer. Exports belong under `exports/` in the checkout, or at an absolute path outside it; do not put an archive in a publicly served directory.
+Keep the archive private and record the output of `git rev-parse HEAD` beside it. Store a copy outside the checkout before losing or replacing the computer. Exports belong under `exports/` in the checkout, or at an absolute path outside it; do not put an archive in a publicly served directory.
 
 ## Know what the archive includes
 
-The archive contains domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. Evidence references are retained; documents held in other systems are not copied. Original upload byte formatting is not retained.
+The archive contains domain records, historical approval identity labels, imported normalized evidence, any original upload bytes Buoy retained, undo history and erasure tombstones. Evidence references can point to files that still live in other systems.
 
-It excludes native operators, sessions, agent credentials, outbox mail and private settings. Restoring establishes a new owner and fresh local configuration; historical approval labels remain as part of the domain record. Recreate required agent access deliberately after restoration.
+It excludes native operators, sessions, customer portal grants, agent credentials, outbox mail and private settings. Restoring establishes a new owner and fresh local configuration. Historical approval labels remain as part of the domain record. Recreate required staff, customer and agent access deliberately after restoration.
 
 ## Restore into an empty installation
 
-Use a fresh clone of the same release commit, before starting `dev`. Put the private archive at the path you will import, then run from that fresh checkout:
-
-```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
-rer import --input /path/to/buoy.rer --yes
-rer setup
-rer dev
-```
-
-Replace `/path/to/buoy.rer` with the saved archive’s actual path. Enter the new owner mailbox in the setup prompt, or use the documented `--owner-email` flag. Open the private **RER_OPEN** link, confirm **Finish setup**, then inspect the restored accounts and historical decisions.
+Use the [repository’s restore procedure](https://github.com/just-every/run-buoy/blob/main/README.md#backup-restore-and-erasure) to import in isolation at the recorded company commit and check for erasures that followed the backup. Once import succeeds, set up the new owner, confirm **Finish setup**, then inspect the restored accounts and historical decisions.
 
 Import validates the archive and requires an empty destination. Damaged archives and nonempty destinations are refused. Restoration does not merge the archive into an active installation. Local transfer is supported; remote transfer is unsupported and fails visibly.
 
