@@ -43,10 +43,13 @@ export function gainsightReview() {
       body:{revision:account.revision, name:'Native edit', renewalDate:account.renewalDate,
         renewalEvidence:account.renewalEvidence, noticeDays:account.noticeDays, billing:null, support:null}})
     assert.equal(edited.status,200)
-    const plan = await door.plan(bundle({...initial,Company:companies.replace('Order 17','Order 18')}),true)
-    assert.deepEqual(plan.sourceReview.entities.Company,{input:1,carried:0,rejected:1})
-    assert.deepEqual(plan.sourceReview.entities['Activity Timeline'],{input:1,carried:0,rejected:1})
-    assert.ok(plan.rejected.some(row=>row.sourceId==='T1' && row.reason))
+    for (const csv of [companies.replace('Order 17','Order 18'), companies]) {
+      const plan = await door.plan(bundle({...initial,Company:csv}),true)
+      assert.deepEqual(plan.sourceReview.entities.Company,{input:1,carried:0,rejected:1})
+      assert.deepEqual(plan.sourceReview.entities['Activity Timeline'],{input:1,carried:0,rejected:1})
+      assert.ok(plan.rejected.some(row=>row.sourceId==='T1' && row.reason))
+      await door.json('undo',{planId:plan.planId})
+    }
   }))
 
   test('Gainsight standalone CSV counts every repeated company row', () => review(async (app, door) => {

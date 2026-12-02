@@ -109,7 +109,10 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
   const mapping = {version:options.mapping.version,map(record:typeof source.records[number]):MappingResult {
     const key = recordKey(record), old = prior.get(key);
     let result: MappingResult;
-    if (old && (old.targets.length || old.explanation) && old.sourceHash === record.payloadHash && previous?.plan.mappingVersion === options.mapping.version) {
+    // A raw source reports carried rows (including nested children) from this
+    // plan. Re-evaluate an unchanged source when its retained native target differs.
+    const nativeUnchanged = options.format !== 'raw' || old?.targets.every(target => revisions.get(canonicalJson([target.kind,target.id]))?.matches);
+    if (old && nativeUnchanged && (old.targets.length || old.explanation) && old.sourceHash === record.payloadHash && previous?.plan.mappingVersion === options.mapping.version) {
       result = {effects:[],unmapped:[{reason:'Unchanged source; previous imported targets retained.'}]};
       snapshot.differences.unchanged.push(key);
     } else {

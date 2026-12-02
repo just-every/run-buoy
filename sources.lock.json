@@ -104,7 +104,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "29bd2dafa5858a7f41ec8d9ec3401d29b14fa7d5dc7e1be1c123f26599bd6bda",
+      "sha256": "40ad520036bbbebee0d792a2adef04e5e1e6e537a68b2f2eda45926c96392049",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4112,7 +4112,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/planning.ts": {
-      "sha256": "1f29a47551bfb4469d23d0cdc37a0d700d131902fcbb82db9bba91c6549c6e55",
+      "sha256": "fd359e3a2c7e153f0de70e989d4b848a92cbd5eb7e99bcc331f11255c5b72b52",
       "executable": false
     },
     "src/modules/import-kit/src/door/protocol.ts": {
@@ -5464,7 +5464,7 @@
       "executable": false
     },
     "tests/gainsight-review.mjs": {
-      "sha256": "71ddbb7c87cc1d22ec841f07fcb55500e2ee00bbcaaf25359b0919bf27706028",
+      "sha256": "491a87bf7f3d618083791361f7f45e975b58005029fd4264c36e6ef808d148b5",
       "executable": false
     },
     "tests/governance-browser.mjs": {
