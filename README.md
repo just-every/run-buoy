@@ -52,19 +52,23 @@ rer dev --stop
 rer export --output exports/buoy.rer
 ```
 
-Keep this archive private and record the release commit beside it. It includes domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. It excludes native operators, sessions, agent credentials, outbox mail and private settings. Original upload byte formatting is not retained. Evidence references are retained; files held in other systems are not copied.
+Keep this archive private and record the exact company commit beside it. It includes domain records, historical approval identity labels, imported normalized evidence, undo history and erasure tombstones. It excludes native operators, sessions, customer portal grants, agent credentials, outbox mail and private settings. Original upload byte formatting is not retained. Evidence references are retained; files held in other systems are not copied.
 
-Restore into a fresh clone of the same commit (before running `dev`):
+Restore into an empty, isolated checkout before running `dev`. Set `BUOY_SOURCE` to the company checkout or repository that contains `BUOY_BACKUP_COMMIT`, the saved commit. Set `BUOY_ARCHIVE` to the absolute path of the private archive.
 
 ```sh
-npx -y @runeditrun/rer install just-every/run-buoy
-cd run-buoy
-rer import --input /path/to/buoy.rer --yes
-rer setup --owner-email you@example.com
-rer dev
+git clone "$BUOY_SOURCE" buoy-recovery
+cd buoy-recovery
+git switch --detach "$BUOY_BACKUP_COMMIT"
+rer install
+install -d -m 700 .rer/recovery
+install -m 600 "$BUOY_ARCHIVE" .rer/recovery/buoy.rer
+rer import --input .rer/recovery/buoy.rer --yes
 ```
 
-The destination must be empty. Establish the new owner and confirm first-run setup; the domain records and their historical approval labels remain. Damaged archives and nonempty destinations are refused. `rer reset --yes` is destructive; export first if the data matters.
+Remove the staged archive after the import attempt. After a successful import, run `rer setup --owner-email you@example.com` and `rer dev`, then confirm first-run setup as the new owner. Compare counts, account IDs and retained approval evidence with the backup inventory. A replacement installation needs fresh invitations and newly granted customer plan access. Verify access and share the new portal links before switching people over.
+
+For accidental data loss, pause writes and export the current installation before repairing it. Use that later archive as `--journal .rer/recovery/later.rer` in the scratch import to carry forward supported erasures. Stage it privately and remove it with the good archive. This option applies erasures. Reconcile later additions and edits separately. When possible, recover only the missing records through Buoy's account routes or reviewed import, retaining their account IDs, later work and current portal links. Compare both copies before applying a repair. Damaged archives and nonempty destinations are refused. Export first if you intend to use `rer reset --yes`.
 
 On an account page the owner can type the account name and erase it. This removes its work, decisions, normalized import source and retained copies together, while keeping nonpersonal erasure receipts and replay tombstones. It does not erase copies you already exported or evidence in other systems. Keep old backups under your retention policy; restoring an old backup into a different empty installation restores its historical contents.
 
