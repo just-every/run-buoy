@@ -1,0 +1,7 @@
+{
+  "opens": "Customer success at / and the signed-in renewal workspace at /app",
+  "takes": {
+    "about": { "label": "public company description" },
+    "offers": { "label": "product and service names" }
+  }
+}

@@ -1,6 +1,6 @@
 import type { Actor } from './core'
 
-type AuditActor = Pick<Actor, 'kind' | 'id' | 'door'>
+type AuditActor = Pick<Actor, 'kind' | 'id' | 'door'> | {kind: 'system'; id: string; door?: never}
 const identity=(actor:AuditActor)=>actor.door?`agent:${actor.door.agentId} for person:${actor.id}`:`${actor.kind}:${actor.id}`
 // AUDIT-001: audit identity never includes a person's or agent's display name.
 export function auditRecord(db: D1Database, actor: AuditActor, action: string, subject: string, detail = '') {

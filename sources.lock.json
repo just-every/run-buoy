@@ -696,7 +696,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a8684f58c4ce41841de18008d8a5170514b42ee1a53f6a943cad1e3be810b0e3",
+      "sha256": "d12ffe2328c05b9afb3dff468971cd474f34d1dbed26e70b85a15cb34eae9449",
       "executable": false
     },
     "packaging.json": {
@@ -704,7 +704,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3fdafc08e9b497c975131257032162832736d47dcaddaabe8b8de35a5d2a99e0",
+      "sha256": "f7457b10068c19c90ab3630c2fd12d5dadc3156c29ad1ca63f56ac9f77d8d81f",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f119881f7e55f535c3cd6d309b820ee2be0b498def3c1791e20fdb53915ac6ff",
+      "sha256": "e3f7672c67f190bd9e0ba56de7ed1e9844d2806803da47308bfbf2de6ae18503",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1560,7 +1560,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "23a694a03e2198b6b0694875b71cc6f65aaccc03313ca52362557aa3178493a1",
+      "sha256": "dad34069cccdf75efeb7edfc6a695dc81135109128106efb6cf68eb4f4efe11a",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1624,7 +1624,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "ad61ad3f1295a199f923252117c433a9f79eb19290ede1644ba0675b0461ba10",
+      "sha256": "902c7b942d924befc3a764d9d5318cab2f1be2b8ce323f8a4986f9d37b703cd9",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -1892,7 +1892,7 @@
       "executable": false
     },
     "src/buoy/audit-records.ts": {
-      "sha256": "104a8a992e1f50242d1bbe7161ac5e223175ec733df1aac30fc3b7b5dbcd963d",
+      "sha256": "2e442563cb153aadc12f665206fab2e8897fe16f6361cdf415dc88ae387ace6e",
       "executable": false
     },
     "src/buoy/audit.ts": {
@@ -2041,6 +2041,10 @@
     },
     "src/buoy/fields/model.ts": {
       "sha256": "d77ad2a00202bbddf74e153a0ba17f9a8558bfd01d0aafc23bf869e91ee3782e",
+      "executable": false
+    },
+    "src/buoy/first-run.ts": {
+      "sha256": "419749e46dd71ab7466fa3a6c648e8d12d48026758c4b4541b373347db20ab5f",
       "executable": false
     },
     "src/buoy/health.ts": {
@@ -2607,6 +2611,10 @@
       "sha256": "9da50c8c380e00f0f1cc8fb119b7991cf17ec0a2c7a5951d02489980324b3902",
       "executable": false
     },
+    "src/buoy/ui/customer-home.ts": {
+      "sha256": "824f3849cefbdd381afe6c6b14bb3122b5246f8f5c3bf414a2df3103f77c2e2a",
+      "executable": false
+    },
     "src/buoy/ui/customer-people.ts": {
       "sha256": "3337bc57183259e0651e6cc93bfe152b7464cf38f1f35de04ce35188aa590b9c",
       "executable": false
@@ -2648,7 +2656,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "bf0199dc532efd6e59c0ab718e606e926ba8c7a61957077608b450c96c7bcc74",
+      "sha256": "b54adf86bb4fc5e49ec63ec54b8a96e91bc44c7de9f14adfa2bc83c120e2ad23",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -2740,7 +2748,7 @@
       "executable": false
     },
     "src/buoy/ui/scoped.ts": {
-      "sha256": "156c00a32944526524f84ab04307948d585cda6cb9b8831254f1b8adb530ca4c",
+      "sha256": "ea89991b919cbea8d43fa8b42600203c1e26d32cf5e49478eb3f6406feb8041c",
       "executable": false
     },
     "src/buoy/ui/scorecards.ts": {
@@ -2853,6 +2861,10 @@
     },
     "src/family/customer-success/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "7a7e230387ca87b03466cb2b599ac9e596027bb1365f80d723e57b8adb98daff",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -4976,7 +4988,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "976a0ba169394424877a5040689098ee0de890d0c82c6910cb7d07e61802a900",
+      "sha256": "82ed5a57c9b5b67daf73a9d9a248ac149b0eab5619f09e882add3974ac2f3ef2",
       "executable": false
     },
     "src/site/assets.d.ts": {

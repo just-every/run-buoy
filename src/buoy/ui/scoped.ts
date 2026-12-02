@@ -19,7 +19,7 @@ import {searchPage,type SearchPage} from './search'
 import {shell} from './shell'
 import type {Api} from './types'
 
-export async function scopedPage(request:Request,api:Api,state:ProjectedState){
+export async function scopedPage(request:Request,api:Api,state:ProjectedState,company:string){
  const url=new URL(request.url),path=url.pathname
  let title='Accounts',status=200,body:string,error:string|undefined,fields:Fields|undefined
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
@@ -78,7 +78,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   title='Search'
   try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams):undefined,undefined,true)}
   catch(error){status=error instanceof ApiError?error.status:503;body=searchPage(url.searchParams,undefined,error instanceof Error?error.message:'Search is unavailable. Try again.',true)}
- }else if(path==='/app')body=scopedAccountsPage(state)
+ }else if(path==='/app')body=company+scopedAccountsPage(state)
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
