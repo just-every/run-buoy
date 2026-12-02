@@ -104,7 +104,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e33fb7439f7690b8525bfca8a4ae29e63caf772fc551500f1e6c8f7f862bacdb",
+      "sha256": "29bd2dafa5858a7f41ec8d9ec3401d29b14fa7d5dc7e1be1c123f26599bd6bda",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/migrations.md": {
-      "sha256": "182c3f642b2fbc19ccfaec47e345013ccd73931801bb2bd42049c872228ca515",
+      "sha256": "72715a3083a907e49ad9e3bb1b32eeaa496123e72902d38e4aee254f3a97c3d9",
       "executable": false
     },
     "docs/move-in.md": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "src/buoy/accounts.ts": {
-      "sha256": "9a9974a2296afd3c5afa902696f9c531a23336a71a5a95ef53ad83ec06edb1c8",
+      "sha256": "1645b9ab4e5233c2344e9df36c5405e19d6f969e1998d8ed5dc8967303b8f5af",
       "executable": false
     },
     "src/buoy/activity.ts": {
@@ -2048,7 +2048,7 @@
       "executable": false
     },
     "src/buoy/door/reads.ts": {
-      "sha256": "218d5cc00e3fc53ab6d458856a4d52452aca74d44e172643c2be35f035528306",
+      "sha256": "41505017c1a478713341d83a3720b17bdfc98b6a19ff211860737875acc41db3",
       "executable": false
     },
     "src/buoy/door/schema.ts": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "src/buoy/imports/gainsight-target.ts": {
-      "sha256": "44191db86f77ee6c51fbfaf12cf68074ec7e644e1068ff48b7dc93ff8c65c0c4",
+      "sha256": "23151b29eeeb77d2641cc3e6412dc151a96d24107535e7719d62c4057c8f985d",
       "executable": false
     },
     "src/buoy/imports/index.ts": {
@@ -2148,7 +2148,7 @@
       "executable": false
     },
     "src/buoy/integration/index.ts": {
-      "sha256": "5174fac832ab0bc196ec1de97160030e10d3b3c2e6185465a96fc1ec30055acd",
+      "sha256": "f9169313419f269715a662e5736fbbb9e0542a08119d5fd9cf377895dc846d1b",
       "executable": false
     },
     "src/buoy/integration/openapi.ts": {
@@ -2176,19 +2176,23 @@
       "executable": false
     },
     "src/buoy/migrate/csv.ts": {
-      "sha256": "92baaaf62eb1c3a1e9849afb84df5a349e679f4dcff559462cba75ca12801056",
+      "sha256": "430d14aca39bfbe9068d13045a99a1ca6a43d07c8e3e30da94b4bca41e18fa9b",
       "executable": false
     },
     "src/buoy/migrate/gainsight-bundle.ts": {
-      "sha256": "4e4c4eb2fd2acb57c851eb892d8f62b8e396ea5a6b9eaa4f8c300d5f0689c265",
+      "sha256": "263c738c93b01760ca0c46049234d6a46cb21418ea3c7f9455e1ab356b7aaecf",
+      "executable": false
+    },
+    "src/buoy/migrate/gainsight-review.ts": {
+      "sha256": "953ac9a5966142848b15141be7e506d93b39bb20de4fae95eed2ccfadbf3172f",
       "executable": false
     },
     "src/buoy/migrate/gainsight-tables.ts": {
-      "sha256": "4a93cfbd4354240255ae02d08e8e0ea5108c4ff47b5db2a5fb46b921533f8775",
+      "sha256": "584bbec63e0ce76f0409ff710fb88f85e86b129e1f035cbf9eedd94667a869f8",
       "executable": false
     },
     "src/buoy/migrate/gainsight.ts": {
-      "sha256": "bcd11fe956c279c4b479e490799c8dae2789ffeb8904ed7f7c38ea52054d4811",
+      "sha256": "3446335d3c51e31014d044d1d00aafd1278a415f07abc673a323b10ff9beda87",
       "executable": false
     },
     "src/buoy/migrate/references.ts": {
@@ -4036,7 +4040,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/admission.ts": {
-      "sha256": "e5b0fb787c6e373308f1fc975e1a03f5fd9f87fb9dd6deac5c72ce6826cd8eeb",
+      "sha256": "7a751bd9eca2d180415bf3a8d0646d00b8b0f1960eafc8f1d0e2defcf14e3f64",
       "executable": false
     },
     "src/modules/import-kit/src/door/ADOPTING.md": {
@@ -4092,7 +4096,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/inventory.ts": {
-      "sha256": "0e080c4d14fb501099bf3dece0a2dcb624c4aa4e3a6ec0fe35fc07a944ef9e46",
+      "sha256": "06fd4f854f97e10886dfbea51d67ac465148fd0f885063116cce1fdcda347795",
       "executable": false
     },
     "src/modules/import-kit/src/door/jobs.ts": {
@@ -4108,7 +4112,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/planning.ts": {
-      "sha256": "4c8ee136086420dee44ba179d76261b3899286da73961a27939e8ca343accf51",
+      "sha256": "1f29a47551bfb4469d23d0cdc37a0d700d131902fcbb82db9bba91c6549c6e55",
       "executable": false
     },
     "src/modules/import-kit/src/door/protocol.ts": {
@@ -4136,7 +4140,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/types.ts": {
-      "sha256": "e8ce5b2ba1880be5d7d5e0bba8969e50181d4593540b2a88722a9ac80851c703",
+      "sha256": "d177331f74bcddef08009fb4b9fbe6e261776120df5dfb92c7a90f6021d3dd99",
       "executable": false
     },
     "src/modules/import-kit/src/door/uploads.ts": {
@@ -5459,6 +5463,10 @@
       "sha256": "4b7ce74dace8cf3cf11a9f4beb46b6e8f53645107af377dd0ef3e683453d27cb",
       "executable": false
     },
+    "tests/gainsight-review.mjs": {
+      "sha256": "71ddbb7c87cc1d22ec841f07fcb55500e2ee00bbcaaf25359b0919bf27706028",
+      "executable": false
+    },
     "tests/governance-browser.mjs": {
       "sha256": "7c1f63ac61b2950f0ce20dbad5e6981a081f996d68d6303fb322dd670b3aafa4",
       "executable": false
@@ -5528,7 +5536,7 @@
       "executable": false
     },
     "tests/migrate-journey.mjs": {
-      "sha256": "bfbcfe96fe196ace711c35349d12dc10111ca5de89a79a4dfcee60f06572fdcc",
+      "sha256": "d75071ddbe533d28c78fbdb5016d07d1e6b937bcfc3be6dc1e880aa13d3dadfb",
       "executable": false
     },
     "tests/notifications.mjs": {

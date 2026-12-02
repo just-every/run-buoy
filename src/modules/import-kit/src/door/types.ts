@@ -1,6 +1,6 @@
 import type { D1Database, D1Sql, D1TargetAdapter } from '../d1/types.ts';
 import type { D1ReversalPolicy } from '../d1/undo-types.ts';
-import type { ImportMapping, ImportPlan, Json, ParsedRecord, ReaderLimits, SourceBundle, SourceRecord } from '../types.ts';
+import type { ImportMapping, ImportPlan, Json, ParsedRecord, ReaderLimits, SourceRecord, TargetRow } from '../types.ts';
 import type { DoorGrant } from './protocol.ts';
 import type { ImportDoorIntake } from './intake/types.ts';
 export type { ImportDoorIntake, IntakeFormat } from './intake/types.ts';
@@ -28,8 +28,12 @@ export interface ImportDoorRawSource extends Omit<ImportDoorSource, 'format' | '
   /** Targets identified by source records, including rejected and unchanged rows.
    * Used only to check erasure tombstones and never to write native records. */
   sourceTargets?(records: readonly SourceRecord[]): ReadonlyArray<{kind: string; id: string}>;
-  /** Source-specific review details derived from the fingerprinted source. */
-  describePreview?(source: SourceBundle): Record<string, Json>;
+  /** Check native capacity and the prior lineage before offering a reviewed plan. */
+  checkPlan?(plan: ImportPlan, prior: readonly TargetRow[], database: D1Database): Promise<void>;
+  describePreview?(snapshot: DoorSnapshot): {
+    sourceReview: Record<string, Json>;
+    rejected: {kind: string; sourceId: string; reason: string}[];
+  };
   parse?: undefined;
   intake?: undefined;
 }

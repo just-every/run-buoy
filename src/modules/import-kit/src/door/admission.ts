@@ -24,6 +24,7 @@ async function source(options: ImportDoorOptions, namespace: string): Promise<Im
   return runtimeOptions({...options, parse: listed.parse, mapping: listed.mapping, intake: listed.intake,
     format: listed.format ?? options.format, readRaw: 'readRaw' in listed ? listed.readRaw : undefined,
     sourceTargets: 'sourceTargets' in listed ? listed.sourceTargets : undefined,
+    checkPlan: 'checkPlan' in listed ? listed.checkPlan : undefined,
     describePreview: 'describePreview' in listed ? listed.describePreview : undefined,
     ownerPrincipalId: listed.ownerPrincipalId ?? options.ownerPrincipalId});
 }

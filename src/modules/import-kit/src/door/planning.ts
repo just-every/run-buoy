@@ -20,7 +20,7 @@ export function preview(snapshot: DoorSnapshot, created: boolean, options: Impor
     summary:{sourceRecords:snapshot.sourceCount,created:differences.additions.length,updated:differences.replacements.length,unchanged:differences.unchanged.length,gone:differences.gone.length},
     counts:plan.counts,rejected:plan.entries.filter(e=>e.rejection).map(e=>({kind:e.source.kind,sourceId:e.source.sourceId,reason:e.rejection})),
     diagnostics:plan.diagnostics,differences,
-    ...(options.format==='raw' && options.describePreview ? {sourceReview:options.describePreview(plan.source)} : {})};
+    ...(options.format==='raw' && options.describePreview ? options.describePreview(snapshot) : {})};
 }
 const unreadableSource = (error: DoorError | undefined) => error?.code === 'source_credential'
   || error?.code === 'source_invalid_or_credential_source_data' || error?.code === 'source_raw_reader_failed';
@@ -147,6 +147,7 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
   }
   if (request.access.catchup === 'bounded') assertBounded(snapshot,previous!);
   await refuseErased(request,upload,snapshot.plan);
+  if (options.format === 'raw') await options.checkPlan?.(snapshot.plan, found.flatMap(item => item.current ? [item.current] : []), options.database);
   if (retired) await retire(request,retired,snapshot.plan);
   await saveSnapshot(request,snapshot,upload,retainedFrom);
   await dropCredentialBytes(request,snapshot,upload);

@@ -123,20 +123,3 @@ export function gainsightBundleRecords(text: string): ParsedRecord[] {
   }
   return records
 }
-
-export function gainsightEntityCounts(payloads: BundlePayload[]) {
-  const entities: Record<string, { input: number; carried: number; rejected: number }> = Object.create(null)
-  const add = (entity: string, count: number, rejected = false) => {
-    if (!count) return
-    const totals = entities[entity] ??= { input: 0, carried: 0, rejected: 0 }
-    totals.input += count
-    if (rejected) totals.rejected += count
-    else totals.carried += count
-  }
-  for (const {entity, reason, account, contact} of payloads) {
-    add(entity, 1, !!reason)
-    add('Company Person', contact?.memberships.length ?? 0)
-    add('Activity Timeline', account?.migrationGainsight?.timeline.length ?? 0)
-  }
-  return entities
-}

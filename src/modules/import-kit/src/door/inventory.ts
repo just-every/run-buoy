@@ -5,7 +5,7 @@ import { DoorError } from './protocol.ts';
 import { readD1PersistedImport } from '../d1/index.ts';
 
 export const recordKey = (r: {kind:string;sourceId:string}) => canonicalJson([r.kind,r.sourceId]);
-export interface ImportedTarget { provenance: ProvenanceRow; matches: boolean }
+export interface ImportedTarget { provenance: ProvenanceRow; matches: boolean; current?: TargetRow }
 /** Each distinct owning plan's job, in one read. */
 async function ownerPlans(request: DoorRequest, ids: string[]): Promise<Map<string, Pick<DoorPlanRow,'id'|'job_id'>>> {
   const {results} = await request.options.database.prepare('SELECT id,job_id FROM ik_door_plans WHERE id IN (SELECT value FROM json_each(?)) AND installation_id=? AND namespace=? AND complete=1')
@@ -46,7 +46,7 @@ export async function importedTargets(request: DoorRequest, targets: DoorTarget[
     const current = rows.get(canonicalJson([target.kind,target.id]));
     let matches = false;
     try { matches = !!current && current.revision === provenance.appliedRevision && sha256(canonicalJson(current.value)) === provenance.valueHash && attachmentHash(current.attachment) === provenance.attachmentHash; } catch { /* Corrupt native attachment is a conflict, never replacement authority. */ }
-    return {provenance,matches};
+    return {provenance,matches,current:current ?? undefined};
   });
 }
 export async function inspectRecords(request: DoorRequest, records: DoorRecord[]) {

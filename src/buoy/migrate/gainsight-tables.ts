@@ -10,7 +10,7 @@ export type GainsightTable = { entity: string; csv: string; sha256: string }
 type TableRow = { row: GainsightRow; number: number; badWidth: boolean; extraCells: string[] }
 
 export function tableRows(csv: string): TableRow[] {
-  const [header, ...rows] = csvRows(csv)
+  const [header, ...rows] = csvRows(csv, true)
   return rows.map((cells, index) => ({
     row: Object.fromEntries(header.map((key, i) => [key, cells[i] ?? ''])),
     number: index + 2,
@@ -42,7 +42,11 @@ export function exportTables(text: string): GainsightTable[] {
 }
 
 export function validateTables(tables: GainsightTable[]) {
-  for (const { csv } of tables) assertNoCredentials(tableRows(csv))
+  for (const { csv } of tables) {
+    const [header] = csvRows(csv, true)
+    assertNoCredentials(header)
+    assertNoCredentials(tableRows(csv))
+  }
 }
 
 const identity = (id: string | undefined) => !!id && id.trim() === id &&

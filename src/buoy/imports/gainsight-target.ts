@@ -30,7 +30,9 @@ const dependents = [
 function noContactDependencies(id: string) {
   const predicates = dependents.map(table => `NOT EXISTS(SELECT 1 FROM ${table} WHERE person_id=?)`)
   predicates.push('NOT EXISTS(SELECT 1 FROM buoy_success_plans WHERE customer_owner_id=?)',
-    'NOT EXISTS(SELECT 1 FROM buoy_outcome_accounts WHERE plan_customer_id=?)')
+    'NOT EXISTS(SELECT 1 FROM buoy_outcome_accounts WHERE plan_customer_id=?)',
+    `NOT EXISTS(SELECT 1 FROM buoy_trust_proposals WHERE ? IN(json_extract(evidence,'$.evidence.claim.personId'),
+      json_extract(evidence,'$.evidence.preview.person.id'), json_extract(evidence,'$.evidence.preview.previous.person_id')))`)
   return sql(predicates.join(' AND '), ...predicates.map(() => id))
 }
 

@@ -1,7 +1,7 @@
 import {Hono,type Context} from 'hono'
 import {runtimeBindings,type Bindings} from '../../auth.server'
 import {actorFor,digest,jsonBody} from '../access'
-import {account} from '../accounts'
+import {account, withoutGainsightEvidence} from '../accounts'
 import {auditIfChanged} from '../audit-records'
 import {guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
 import {notErasedSql,parseAccount} from '../imports'
@@ -88,20 +88,15 @@ integrationApi.use(prefix+'/*',async(c,next)=>{
  if(Number((results[1].results[0] as {requests:number}).requests)>token.requests_per_minute){c.header('Retry-After',String(retryAfter));throw new Problem(429,'Token request limit reached. Retry after the indicated seconds.')}
  c.set('token',token);await next()
 })
-// Import custody can include unclassified source notes. The account-only
-// integration scope returns native account fields and existing evidence.
-function integrationAccount<T extends {migrationGainsight?:unknown}>({migrationGainsight: _source, ...account}: T) {
- return account
-}
 integrationApi.get(prefix+'/accounts',async c=>{
  const t=c.get('token'),env=runtimeBindings(c.env);scope(t,'accounts.read')
  const raw=c.req.query('limit')??'50',after=c.req.query('after')??''
  insist(/^\d+$/.test(raw),'Invalid page limit.');const limit=integer(Number(raw),1,100,'Page limit')
  insist(after===''||/^[A-Za-z0-9_-]{1,64}$/.test(after),'Invalid page cursor.')
  const rows=await stmt(env.DB,`SELECT document,revision FROM buoy_accounts WHERE (?='all' OR id IN(SELECT value FROM json_each(?))) AND id>? ORDER BY id LIMIT ?`,t.account_scope,t.account_ids,after,limit+1).all<{document:string;revision:string}>()
- return c.json({items:rows.results.slice(0,limit).map(r=>integrationAccount({...JSON.parse(r.document),revision:r.revision})),next:rows.results.length>limit?JSON.parse(rows.results[limit-1].document).id:null})
+ return c.json({items:rows.results.slice(0,limit).map(r=>withoutGainsightEvidence({...JSON.parse(r.document),revision:r.revision})),next:rows.results.length>limit?JSON.parse(rows.results[limit-1].document).id:null})
 })
-integrationApi.get(prefix+'/accounts/:id',async c=>{const t=c.get('token');scope(t,'accounts.read');accountScope(t,c.req.param('id')!);return c.json(integrationAccount(await account(runtimeBindings(c.env).DB,c.req.param('id')!)))})
+integrationApi.get(prefix+'/accounts/:id',async c=>{const t=c.get('token');scope(t,'accounts.read');accountScope(t,c.req.param('id')!);return c.json(withoutGainsightEvidence(await account(runtimeBindings(c.env).DB,c.req.param('id')!)))})
 
 async function write(db:D1Database,t:Token,request:Request,accountId?:string){
  scope(t,'accounts.write')

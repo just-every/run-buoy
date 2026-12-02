@@ -1,6 +1,6 @@
 import type {Bindings} from '../../auth.server'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
-import {state} from '../accounts'
+import {state,withoutGainsightEvidence} from '../accounts'
 import {projectState} from '../roles/projection'
 import {projectAccounts,type AgentCommand} from '../agent-policy/policy'
 import {nativeActor,nativeCall} from './native'
@@ -9,7 +9,7 @@ import {identifier,objectSchema,string} from './schema'
 export async function renewalAccounts(env:Bindings,ctx:ToolContext,command:AgentCommand='renewals.list'){
  const {actor,person,access}=await nativeActor(env,ctx,command)
  const raw=await state(env.DB,person)
- const accounts=access.restricted?(await projectState(env.DB,person,raw,access)).accounts:raw.accounts
+ const accounts=access.restricted?(await projectState(env.DB,person,raw,access)).accounts:raw.accounts.map(withoutGainsightEvidence)
  return actor.agentPolicy?projectAccounts(accounts as typeof raw.accounts,actor.agentPolicy):accounts
 }
 export async function visibleAccount(env:Bindings,ctx:ToolContext,accountId:string,command:AgentCommand){

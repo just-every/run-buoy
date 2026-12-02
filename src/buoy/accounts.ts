@@ -12,6 +12,10 @@ import { staleness, taskTiming } from './settings'
 import { TASK_COLUMNS, people, taskToday } from './tasks'
 import { notifications } from './reminders'
 
+// Imported source columns may contain private notes outside a renewal or integration grant.
+export function withoutGainsightEvidence<T extends {migrationGainsight?:unknown}>({migrationGainsight: _source, ...account}: T) {
+ return account
+}
 export async function account(db: D1Database, accountId: string) {
  const row = await stmt(db, 'SELECT * FROM buoy_accounts WHERE id=?', accountId).first<{id: string; document: string; revision: string; created_at: string}>()
  if (!row) throw new Problem(404, 'Account not found.')

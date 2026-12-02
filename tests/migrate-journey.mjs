@@ -1,3 +1,4 @@
+import {gainsightReview} from './gainsight-review.mjs'
 import {gainsightFleetJourney} from './gainsight-fleet-journey.mjs'
 import {journeyBundle,journeyDefinition,journeyPointers,structureBundle,structureDefinition,structureMapping,expectedStructure} from './churnzero-journey-fixture.mjs'
 import {csvRows} from '../src/buoy/migrate/csv.ts'
@@ -47,7 +48,7 @@ test('MIGRATE-001 owner reviews a Gainsight Company CSV, reconciles it, replays 
 
    const incomplete = await door.planUpload(await uploadGainsight(door,'GSID,Name,Status\r\n000G-NEW,Harbor,Active\r\n'))
    assert.deepEqual(incomplete.sourceReview,{
-    fieldMappings:{GSID:'Source company ID',Name:'Account name'},unmappedColumns:['Status'],
+    fieldMappings:{GSID:'Source company ID',Name:'Account name'},unmappedColumns:['Status'],entities:{Company:{input:1,carried:0,rejected:1}},
    })
    assert.equal(incomplete.counts.mapped,0)
    assert.match(incomplete.rejected[0].reason,/Missing required CSV columns: Renewal Date, Notice Days, Renewal Evidence/)
@@ -660,3 +661,4 @@ test('MIGRATE-003 and MIGRATE-005 existing Imports screen reviews migration bund
 })
 
 gainsightFleetJourney()
+gainsightReview()

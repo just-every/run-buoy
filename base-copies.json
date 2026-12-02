@@ -4796,7 +4796,8 @@
         "src/modules/import-kit/src/d1/erasure-claims.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
         "src/modules/import-kit/src/door/admission.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
         "src/modules/import-kit/src/door/planning.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
-        "src/modules/import-kit/src/door/types.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+        "src/modules/import-kit/src/door/types.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/inventory.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
       },
       "acknowledged": {
         "src/modules/import-kit/src/d1/erasure-claims.ts": {
@@ -4804,15 +4805,19 @@
           "mode": "100644"
         },
         "src/modules/import-kit/src/door/admission.ts": {
-          "sha256": "e5b0fb787c6e373308f1fc975e1a03f5fd9f87fb9dd6deac5c72ce6826cd8eeb",
+          "sha256": "7a751bd9eca2d180415bf3a8d0646d00b8b0f1960eafc8f1d0e2defcf14e3f64",
           "mode": "100644"
         },
         "src/modules/import-kit/src/door/planning.ts": {
-          "sha256": "4c8ee136086420dee44ba179d76261b3899286da73961a27939e8ca343accf51",
+          "sha256": "1f29a47551bfb4469d23d0cdc37a0d700d131902fcbb82db9bba91c6549c6e55",
           "mode": "100644"
         },
         "src/modules/import-kit/src/door/types.ts": {
-          "sha256": "e8ce5b2ba1880be5d7d5e0bba8969e50181d4593540b2a88722a9ac80851c703",
+          "sha256": "d177331f74bcddef08009fb4b9fbe6e261776120df5dfb92c7a90f6021d3dd99",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/inventory.ts": {
+          "sha256": "06fd4f854f97e10886dfbea51d67ac465148fd0f885063116cce1fdcda347795",
           "mode": "100644"
         }
       }

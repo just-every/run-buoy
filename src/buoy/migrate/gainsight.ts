@@ -1,17 +1,19 @@
+import { checkGainsightPlan, gainsightPreview } from './gainsight-review'
 import type { ImportDoorRawSource } from '../../modules/import-kit/src/door/types.ts'
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types.ts'
 import { KIND } from '../imports/source'
-import { GAINSIGHT_PERSON, companyFields, gainsightAccount, gainsightBundleRecords, gainsightEntityCounts, type GainsightBundlePayload } from './gainsight-bundle'
+import { GAINSIGHT_PERSON, companyFields, gainsightAccount, gainsightBundleRecords, type GainsightBundlePayload } from './gainsight-bundle'
 import { companyKey, personKey } from './gainsight-tables'
 import { csvRows } from './csv'
 import { migrationTarget } from './source'
 
 const requiredHeaders = Object.keys(companyFields)
 const rejectedKind = 'migration-rejected'
-type CompanyRow = {
+export type CompanyRow = {
   company: Record<string, string>
   extraCells: string[]
   reason: string
+  duplicates?: CompanyRow[]
 }
 
 export function gainsightSourceTargets(record: Pick<ParsedRecord, 'kind' | 'sourceId' | 'payload'>) {
@@ -37,7 +39,7 @@ export const gainsightCompanies: ImportDoorRawSource = {
     const [header, ...rows] = csvRows(text)
     const missing = requiredHeaders.filter(field => !header.includes(field))
     const idColumn = header.indexOf('GSID')
-    const companies = new Map<string, { rows: number[]; payload: CompanyRow & { duplicates?: CompanyRow[] } }>()
+    const companies = new Map<string, { rows: number[]; payload: CompanyRow }>()
     const records: ParsedRecord[] = []
     rows.forEach((row, index) => {
       const line = index + 2
@@ -76,18 +78,8 @@ export const gainsightCompanies: ImportDoorRawSource = {
   sourceTargets(records) {
     return records.flatMap(gainsightSourceTargets)
   },
-  describePreview(source): Record<string, Json> {
-    const first = source.records[0].payload as CompanyRow | GainsightBundlePayload
-    if ('entity' in first) return {
-      fieldMappings: companyFields, unmappedColumns: [],
-      entities: gainsightEntityCounts(source.records.map(record => record.payload as unknown as GainsightBundlePayload)),
-    }
-    const columns = Object.keys(first.company)
-    return {
-      fieldMappings: Object.fromEntries(Object.entries(companyFields).filter(([field]) => columns.includes(field))),
-      unmappedColumns: columns.filter(field => !Object.hasOwn(companyFields, field)),
-    }
-  },
+  checkPlan: checkGainsightPlan,
+  describePreview: gainsightPreview,
   mapping: {
     version: 'gainsight-companies-v1',
     map(record) {
