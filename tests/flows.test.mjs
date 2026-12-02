@@ -1,3 +1,4 @@
+import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
 import {trustIdentityJourney,trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
 import {onboardingFollowThroughJourney} from './onboarding-follow-through-journey.mjs'
@@ -421,8 +422,8 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    const proposal=await json(await call('/proposals','POST',{accountId:a.id,kind:'playbook',payload:{title:'NOTIFY-001 call the champion',dueDate:'2027-02-01'}}),201)
    await json(await call('/proposals/'+proposal.id+'/approve','POST',{}))
    assert.ok(worker.mails.slice(baseline).some(m=>m.subject.includes('mentioned you')&&m.text.includes('NOTIFY-001 please review')))
-   assert.equal(worker.mails.slice(baseline).filter(m=>m.subject==='Buoy: NOTIFY-001 call the champion').length,1)
-   assert.ok(!worker.mails.slice(baseline).some(m=>m.subject==='Buoy: Review playbook proposal'&&m.to.includes('owner@example.test')),'approval email disabled; inbox remains')
+   assert.equal(worker.mails.slice(baseline).filter(m=>m.subject===`${branding.name}: NOTIFY-001 call the champion`).length,1)
+   assert.ok(!worker.mails.slice(baseline).some(m=>m.subject===`${branding.name}: Review playbook proposal`&&m.to.includes('owner@example.test')),'approval email disabled; inbox remains')
    // Exact public Cron Trigger timestamps exercise time-zone, daily and weekly semantics.
    await json(await call('/settings/tasks','PUT',{remindDaysBefore:1,escalateAfterDays:1,timeZone:'America/New_York'}))
    const cron=at=>scheduled('0 * * * *',Date.parse(at))
@@ -431,13 +432,13 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    let all=await read(), mine=all.items.filter(i=>i.accountId===a.id)
    assert.deepEqual(mine.map(i=>i.type).sort(),['approval','assignment','mention','signal'])
    const signal=mine.find(i=>i.type==='signal');assert.equal(signal.email,'queued')
-   assert.ok(!worker.mails.slice(baseline).some(m=>m.subject==='Buoy: Account at risk'),'digest-only signal has no immediate mail')
+   assert.ok(!worker.mails.slice(baseline).some(m=>m.subject===`${branding.name}: Account at risk`),'digest-only signal has no immediate mail')
    assert.ok(!(await read(member)).items.some(i=>i.id===mention.id),'a colleague cannot read another inbox')
    assert.equal((await call('/notifications/'+mention.id+'/read','POST',{}, {cookie:member})).status,404)
    await json(await call('/notifications/'+mention.id+'/read','POST',{}))
    assert.ok((await read()).items.find(i=>i.id===mention.id).readAt)
    await cron('2026-10-19T12:00:00Z');await cron('2026-10-19T13:00:00Z')
-   const digests=worker.mails.slice(baseline).filter(m=>m.subject==='Buoy daily digest')
+   const digests=worker.mails.slice(baseline).filter(m=>m.subject===`${branding.name} daily digest`)
    assert.equal(digests.length,1);assert.deepEqual(digests[0].to,['owner@example.test'])
    assert.equal(digests[0].text.split('signal: Account at risk — NOTIFY-001 Renewal Labs').length-1,1)
    assert.match(digests[0].text,/NOTIFY-001 Renewal Labs: \d+ recorded book change/)
@@ -445,7 +446,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    all=await read();assert.equal(all.items.find(i=>i.id===signal.id).email,'digest');assert.equal(all.digests[0].email,'accepted')
    assert.equal(all.items.filter(i=>i.id===signal.id).length,1,'digest does not create another inbox notification')
    await cron('2026-10-20T12:00:00Z')
-   const tomorrow=worker.mails.filter(m=>m.subject==='Buoy daily digest').at(-1)
+   const tomorrow=worker.mails.filter(m=>m.subject===`${branding.name} daily digest`).at(-1)
    assert.doesNotMatch(tomorrow.text,/signal: Account at risk|NOTIFY-001 Renewal Labs: /,'consumed notices and old book changes stay consumed')
    await json(await prefs({frequency:'weekly',modes:{...modes,mention:'digest'}},member))
    const memberId=ownerState.people.find(p=>p.displayName==='CS colleague').id
@@ -453,16 +454,16 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    await cron('2026-10-20T12:00:00Z')
    assert.equal((await read(member)).digests.length,0,'weekly waits for Monday')
    await cron('2026-10-26T12:00:00Z');await cron('2026-10-26T13:00:00Z')
-   const weekly=worker.mails.filter(m=>m.subject==='Buoy weekly digest'&&m.to.includes('member@example.test'))
+   const weekly=worker.mails.filter(m=>m.subject===`${branding.name} weekly digest`&&m.to.includes('member@example.test'))
    assert.equal(weekly.length,1);assert.match(weekly[0].text,/NOTIFY-001 weekly note/)
    await json(await prefs({frequency:'off',modes:{mention:'none',assignment:'none',signal:'none',approval:'none'}},member))
    const before=worker.mails.length
    await json(await call('/accounts/notify-case/mentions','POST',{personId:memberId,note:'NOTIFY-001 inbox only'}),201)
-   const beforeDST=worker.mails.filter(m=>m.subject==='Buoy daily digest').length
+   const beforeDST=worker.mails.filter(m=>m.subject===`${branding.name} daily digest`).length
    await cron('2026-11-02T12:00:00Z')
-   assert.equal(worker.mails.filter(m=>m.subject==='Buoy daily digest').length,beforeDST,'after DST ends, 12Z is still before 8am New York')
+   assert.equal(worker.mails.filter(m=>m.subject===`${branding.name} daily digest`).length,beforeDST,'after DST ends, 12Z is still before 8am New York')
    await cron('2026-11-02T13:00:00Z')
-   assert.equal(worker.mails.filter(m=>m.subject==='Buoy daily digest').length,beforeDST+1)
+   assert.equal(worker.mails.filter(m=>m.subject===`${branding.name} daily digest`).length,beforeDST+1)
    assert.ok(!(worker.mails.slice(before).some(m=>m.to.includes('member@example.test'))))
    assert.equal((await read(member)).items.find(i=>i.body==='NOTIFY-001 inbox only').email,'none')
    for(const [status,label] of [[400,'failed'],[500,'uncertain']]){
@@ -480,7 +481,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    assert.equal(browserForm.status,400,'invalid form action refused')
    await json(await call('/accounts/notify-case','DELETE',{confirmation:a.name}))
    assert.ok(!(await read()).items.some(i=>i.accountId===a.id),'account erasure clears inbox content')
-   assert.doesNotMatch(worker.mails.findLast(m=>m.subject==='Buoy weekly digest').text,/NOTIFY-001 inbox only/)
+   assert.doesNotMatch(worker.mails.findLast(m=>m.subject===`${branding.name} weekly digest`).text,/NOTIFY-001 inbox only/)
   })
   for(const [route,method] of [['/renewals/settings','PUT'],['/renewals/synthetic-buoy-400','PUT'],['/renewal-fields/preview','POST'],['/renewal-fields','POST'],['/renewals/synthetic-buoy-400/fields','PUT']])assert.ok((await call(route,method,{})).status>=400)
   for(const [route,method] of [['/workspace/lists/preview','POST'],['/workspace/views','POST'],['/workspace/views/synthetic-buoy-600','DELETE'],['/workspace/bulk/preview','POST'],['/workspace/bulk/apply','POST']])assert.ok((await call(route,method,{})).status>=400)

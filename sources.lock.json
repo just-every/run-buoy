@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "45c5a036a33e00ee9be5eb9bb357ae261ac82b80365ee65da9d8b156a7061487",
+      "sha256": "212c52c2e9e772c65a8b4c7e09cc7669d180f2bb156daed0c1fe28b7c9ecb653",
       "executable": false
     },
     "COMMANDS.md": {
@@ -856,7 +856,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "60c0b10e3e5094c1b22e75a2b3aa55eef3bbda2dabe0e9efe7030aef70625b68",
+      "sha256": "b76208d8be1c052dfec1ed27bc68be4ef4705456f6142e6d15496450601d92ae",
       "executable": false
     },
     "packaging.json": {
@@ -864,7 +864,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "cba4f8496a683a7b4a8c67a5603e466f73bc74c82f4a0232f2f7673b94b27fcd",
+      "sha256": "d671f0c258d27c342bb9c8e120104303a6583aa5d89993e934fcdc6b6843b8c8",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -904,7 +904,7 @@
       "executable": false
     },
     "public/buoy.css": {
-      "sha256": "27195b8ad1324ad18f1eaf8b1bf579e6c0350f8b4448e2e8fb2a0e5a51106a96",
+      "sha256": "4973e3cfe813950e0efaea6b179e06a7a3f8287e811e34cc52d504a92ae95c0d",
       "executable": false
     },
     "public/favicon-16.svg": {
@@ -996,7 +996,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "80694a9a999115f312af52a39b141ad88f18a8099bb276ad3cbeac2ecd1deebe",
+      "sha256": "9eb95d368bf4e1d77791d9eda847cabe7a4dde035bacd26a26239076f7984308",
       "executable": false
     },
     "rer-project.json": {
@@ -1780,7 +1780,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "09797fea7f177c228abbcb55e678ae37231270bb6dc349dad0148e61d8397e10",
+      "sha256": "6ad3e3ffcd5b09bd52effa6ba39edfad1fd34826a8aadf10dbece32001d92957",
       "executable": false
     },
     "SOURCES.md": {
@@ -2372,7 +2372,7 @@
       "executable": false
     },
     "src/buoy/notify-mail.ts": {
-      "sha256": "1b1704e7165b7f4314b02ba3cd9e196cad2526cedd7cc946b36bf74416ab097d",
+      "sha256": "a01361456dc24861ec8db0bf19244bc04e762125e2002cf7453a7b2354dbc597",
       "executable": false
     },
     "src/buoy/notify.ts": {
@@ -2524,7 +2524,7 @@
       "executable": false
     },
     "src/buoy/reminders.ts": {
-      "sha256": "cb31c06afdd5ab9d822b0fdd920e9a6d632c989d5875a623e6cc5d0b180f0707",
+      "sha256": "a735132d6a9984572b16b5d8949902e94df897c29c59ce949d9e668da8a91d0c",
       "executable": false
     },
     "src/buoy/renewals/billing.ts": {
@@ -2668,7 +2668,7 @@
       "executable": false
     },
     "src/buoy/roles/notifications.ts": {
-      "sha256": "41bd31e965d8b9c9a4bdf33e591e73bfa061b40ff5c48b4b8617721184ad7385",
+      "sha256": "3949788571f49d414bb77aa11a2e012897d7da1e26d330429d5bf7e34afb783f",
       "executable": false
     },
     "src/buoy/roles/projection.ts": {
@@ -2880,7 +2880,7 @@
       "executable": false
     },
     "src/buoy/ui/band.ts": {
-      "sha256": "9596efd4ea1d75a6f9c9f4b8778e554f8912d3d71c77b10e213c3d6ca6699d46",
+      "sha256": "0d3590449c69a554fa4315a705da72e3db6a57b3a638a78a10cf18358fc1ec9e",
       "executable": false
     },
     "src/buoy/ui/billing-actions.ts": {
@@ -2964,7 +2964,7 @@
       "executable": false
     },
     "src/buoy/ui/index.ts": {
-      "sha256": "be2e46d748fed6035c33b7dc328a7b2bf56a86875f2b78f5d7dead0387520845",
+      "sha256": "5b0e10d7a03b95908cc050a695bcc570323140f86af55ac7d9435b81583467ff",
       "executable": false
     },
     "src/buoy/ui/integration.ts": {
@@ -5296,7 +5296,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "ed00183b9a2d73ff33b3aa363273a00f5c55b0e97b868c101422eddf0e5d8298",
+      "sha256": "5348b0d496009d838956bb986871110a0dad9ce5bf35c1d567571e3763cbbdff",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -5728,7 +5728,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "1e9f4118dd14a4a588377c5b5d262034a89ef6ad5ddf5dd81823842216cfd3f3",
+      "sha256": "756b2a73a1afe40b5c9bcba250893cdcd3aab6d0b76430a3d056d0cb4bccfcef",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
@@ -5832,7 +5832,7 @@
       "executable": false
     },
     "tests/notifications.mjs": {
-      "sha256": "c8c966be1228bf518218067c9c566adfed006ef4c3465199773f9da7084be628",
+      "sha256": "44f567bb03f7466d112e91a90a4c45ed528fc14b7befa981821275e0cdeea43b",
       "executable": false
     },
     "tests/nps-invitation-browser.mjs": {

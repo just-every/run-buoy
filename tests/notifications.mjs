@@ -1,10 +1,12 @@
 // NOTIFY-001: use the real inbox forms as a signed-in teammate, at both widths.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { startWorker } from './worker.mjs'
 const app = await startWorker(), browser = await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
 try {
+ const branding=JSON.parse(await readFile(new URL('../src/branding.json',import.meta.url)))
  const call=(path,method='GET',body)=>app.request('/api/buoy'+path,{cookie:app.cookie,method,body})
  const json=async(response,status=200)=>{assert.equal(response.status,status,await response.clone().text());return response.json()}
  const today=new Date().toISOString().slice(0,10), owner=(await json(await call('/state'))).operator.id
@@ -18,7 +20,14 @@ try {
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true});await context.addCookies(cookies)
   const page=await context.newPage()
-  await page.goto(app.origin+'/app');await page.getByRole('link',{name:'Inbox',exact:true}).click()
+  await page.goto(app.origin+'/app')
+  const wordmark=await page.locator('.app-bar [data-rer-name]').textContent()
+  assert.deepEqual([wordmark,(await page.title()).endsWith(branding.name)],[branding.name,true])
+  if(process.env.BRAND_SCREENSHOTS){
+   await page.evaluate(()=>document.fonts.ready)
+   await page.screenshot({path:join(process.env.BRAND_SCREENSHOTS,`buoy-${width}.png`),timeout:120_000})
+  }
+  await page.getByRole('link',{name:'Inbox',exact:true}).click()
   assert.equal(new URL(page.url()).pathname,'/app/notifications')
   const prefs=page.locator('#notification-preferences')
   await prefs.getByLabel('Email digest').selectOption('daily')
