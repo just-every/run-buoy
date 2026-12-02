@@ -10,9 +10,8 @@ import { agentDoorResponse } from './buoy/door'
 import { legacyCommands } from './buoy/door/legacy'
 import { scheduledSegments } from './buoy/segments'
 import { withDemo } from './modules/demo/index.mjs'
-import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
-import firstRun from './first-run.json'
-import { applyFirstRun } from './buoy/first-run'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun, firstRunContent } from './buoy/first-run'
 import { customerHome } from './buoy/ui/customer-home'
 import { seedDemo } from './demo'
 import { rejectedResponse } from './base/rejected-response'
@@ -87,6 +86,6 @@ const worker = {
 } satisfies ExportedHandler<Bindings>
 
 export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
-  content: (firstRun as { content?: FirstRunContent }).content,
+  content: firstRunContent,
   apply: applyFirstRun,
 }), { seed: seedDemo })

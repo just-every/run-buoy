@@ -52,7 +52,8 @@ import { workPage } from './work';
 import { companyProfile } from '../first-run';
 import { companyWorkspace } from './customer-home';
 
-/** Server-rendered account documents use the same authenticated API as other clients. */
+/** Server-rendered product documents use the same authenticated public API as
+ * other clients. No database access or independent authentication lives here. */
 export async function buoyPage(request: Request, env: Bindings, api: Api): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname === '/app/import' ? '/app/imports' : url.pathname;
   if(path==='/portal'||path.startsWith('/portal/'))return portalPage(request,api);
@@ -65,7 +66,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   }
   if(path==='/app/ai/configuration')return configurationPage(request,api,state);
   if(['/app/ai','/app/settings/ai'].includes(path))return aiPage(request,api,state);
-  const profile = path === '/app' && env.RER_DEMO !== '1' ? await companyProfile(env.DB) : null;
+  const profile = path === '/app' && env.RER_DEMO !== '1' ? companyProfile() : null;
   const company = profile ? companyWorkspace(profile) : '';
   if('roleAccess' in state)return scopedPage(request,api,state as unknown as ProjectedState,company);
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) {

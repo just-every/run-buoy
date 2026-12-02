@@ -36,6 +36,7 @@
     "test:portable": "node tests/portable.mjs",
     "build:site": "rer build --site",
     "test:site": "node tests/site.mjs",
+    "test:first-run": "node --test tests/first-run.test.mjs",
     "test:style": "node tests/style.mjs",
     "test:segments": "node tests/segments.mjs",
     "test:outcomes": "node tests/outcomes.mjs",

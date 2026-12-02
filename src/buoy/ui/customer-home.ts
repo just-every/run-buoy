@@ -23,7 +23,7 @@ export function companyWorkspace(profile: CompanyProfile) {
 export async function customerHome(request: Request, env: Bindings): Promise<Response | null> {
  if (env.RER_DEMO === '1' || new URL(request.url).pathname !== '/' || !admitted(request, env.AUTH_ORIGIN)) return null
  if (!['GET', 'HEAD'].includes(request.method)) return null
- const profile = await companyProfile(env.DB)
+ const profile = companyProfile()
  if (!profile) return null
 
  const title = 'Customer success'

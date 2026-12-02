@@ -33,7 +33,7 @@ Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private se
 
 Run `rer setup --answers .rer/local/company-answers.json --non-interactive` with an answers file inside the checkout. Give it an explicit `OWNER_EMAIL` and a `company` object. The company name becomes the default app name. Supply a public description in `about`, product and service names in `offers`, and public contact details in `email`, `phone` and `website`. The installed home displays these details and links to the invitation-only customer plans. Provide only details intended for publication.
 
-The signed-in workspace opens directly to Renewals with the company’s customer success context. Setup initializes the task reminder time zone if no reminder settings exist and records each initial write in Audit. Customer accounts, contract dates and billing and support evidence come from staff records or a reviewed import. Owners and admins can change the reminder timing from Accounts.
+The public profile follows the current setup answers. Rerun setup with updated company details to change it. Installation archives carry customer records without carrying the public profile. The signed-in workspace opens directly to Renewals with the company’s customer success context. Setup initializes the task reminder time zone when no reminder settings exist and records that write in Audit. Customer accounts, contract dates and billing and support evidence come from staff records or a reviewed import. Owners and admins can change the reminder timing from Accounts.
 
 ## First useful journey
 
