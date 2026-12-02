@@ -2,11 +2,19 @@ import {Hono} from 'hono'
 import type {Bindings} from '../auth.server'
 import {jsonBody} from './access'
 import {date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from './core'
-import {auditRecord} from './audit-records'
+import {auditRecord,auditRecordSql} from './audit-records'
 import {erasedIdentity,privacyFingerprint,replayKey} from './privacy/replay'
 import {discover} from './privacy/discovery'
+import {check,preparePrivacy,sql} from './privacy/statements'
+import {GAINSIGHT_PERSON} from './migrate/gainsight-bundle'
+import {gainsightSourceTargets} from './migrate/gainsight'
+import {context as importContext} from './imports/context'
+import {retireD1ImportCustody} from '../modules/import-kit/src/d1/index.ts'
+import {redactionStatements,invalidateTransfersStatements} from '@runeditrun/rer/modules/portability/journal'
+import {toD1Sql} from '@runeditrun/rer/modules/erasure/fence'
 
-export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
+const ownerCheck = (actor: Actor) => check("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')", actor.id)
+export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return preparePrivacy(db,ownerCheck(actor))}
 // One transactionally fenced export image, using fixed table/filter names and
 // schema-owned column names. No user text is interpolated into SQL.
 const stores=[
@@ -84,7 +92,7 @@ export async function privacyPreview(db:D1Database,actor:Actor,personId:string,i
  const current=await image(db,personId)
  insist(current.person.revision===input.revision,'Customer person changed. Reload before continuing.',409)
  const replay=await replayKey(db),discovery=await discover(db,replay.key,current.person,input.emails??[])
- await db.batch([owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),discovery.guard(),stmt(db,'DELETE FROM buoy_assertions')])
+ await db.batch([owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),preparePrivacy(db,discovery.guard()),stmt(db,'DELETE FROM buoy_assertions')])
  return {fingerprint:await privacyFingerprint(replay.key,[current.raw,discovery.raw,discovery.terms]),matches:discovery.matches,
   held:current.data.hold.length>0||current.data.businessReviewHolds.length>0,counts:Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject','usageSources','declaredHolders'].includes(k)).map(([k,v])=>[k,v.length])),
   notice:'Exact, case-sensitive name and email phrases only; longer words and identifiers remain unchanged. Review each selected replacement. Coverage: usage properties, traits and context; proposal titles, reasons and evidence; linked trust proposals and copied customer names; task titles, outcomes and evidence; renewal decision reasons and evidence; sentiment reasons; handover notes; account renewal, billing and support evidence references and their retained proposal copies. Native notes on an account containing held customer records are retained. Other source snapshots, other free text and external systems need separate review. A linked business review with held customer facts retains the affected customer until that hold is explicitly released.'}
@@ -129,18 +137,24 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
   redacted:held?0:selected.length,unreviewedMatches:discovery?discovery.matches.length-selected.length:0,
   outcome:action==='exported'?'exported':held?'held':'erased',
   scope:'Current linked Buoy customer records; selected exact usage and native work-note matches only. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'}
- const statements=[owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),replay.guard()]
+ const statements=[ownerCheck(actor),check(`(${current.sql})=?`,...current.params,current.raw),replay.guardSql()]
  statements.push(reviewed.guard())
  if(discovery)statements.push(...discovery.statements(selected as string[]))
  if(action==='erased'&&!held){
   const identities=[...new Map(current.data.usageMappings.filter(m=>m.user_id).map(m=>[JSON.stringify([m.source_id,m.user_id]),m])).values()]
-  for(const m of identities)statements.push(stmt(db,'INSERT OR IGNORE INTO buoy_erased_usage_identities(source_id,identity_hash) VALUES(?,?)',m.source_id,await erasedIdentity(replay.key,String(m.source_id),String(m.user_id))))
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
+  for(const m of identities)statements.push(sql('INSERT OR IGNORE INTO buoy_erased_usage_identities(source_id,identity_hash) VALUES(?,?)',m.source_id,await erasedIdentity(replay.key,String(m.source_id),String(m.user_id))))
+  statements.push(sql('UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),sql('DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),sql('DELETE FROM buoy_customer_people WHERE id=?',personId))
  }
- statements.push(stmt(db,'INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
-  stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),
-  auditRecord(db,actor,action==='erased'&&held?'customer.erasure-held':'customer.'+action,receipt.subject),stmt(db,'DELETE FROM buoy_assertions'))
- await db.batch(statements)
+ statements.push(sql('INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
+  sql('INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),
+  auditRecordSql(actor,action==='erased'&&held?'customer.erasure-held':'customer.'+action,receipt.subject),sql('DELETE FROM buoy_assertions'))
+ if (action==='erased' && !held && current.data.person[0].gainsight_json) {
+  const checkpoint=[...await invalidateTransfersStatements(db),...await redactionStatements(db)].map(toD1Sql)
+  await retireD1ImportCustody({
+   target:{kind:GAINSIGHT_PERSON,id:personId},
+   related:{source:record=>gainsightSourceTargets(record).some(target=>target.kind===GAINSIGHT_PERSON&&target.id===personId)},
+  },statements,importContext(db,actor),checkpoint)
+ } else await db.batch(statements.map(statement=>preparePrivacy(db,statement)))
  return action==='exported'?{receipt,format:'buoy-customer-export/v1',records:{...current.data,freeTextMatches:reviewed.matches}}: {receipt}
 }
 export const privacyApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()

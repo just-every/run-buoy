@@ -1,4 +1,5 @@
-import {stmt} from '../core'
+import type {D1Sql} from '../../modules/import-kit/src/d1/index.ts'
+import {sql} from './statements'
 import {privacyFingerprint} from './replay'
 import type {Match} from './discovery'
 
@@ -42,18 +43,18 @@ export async function nativeText(db:D1Database,key:CryptoKey,redact:(value:strin
   if(changes.length)patches.push({row,store,changes})
  }
  return {raw,matches,statements(selected:string[]){
-  const statements:D1PreparedStatement[]=[],accounts=new Set<string>()
+  const statements:D1Sql[]=[],accounts=new Set<string>()
   for(const {row,store,changes} of patches){
    const chosen=changes.filter(c=>selected.includes(c.id));if(!chosen.length)continue
    if(store.jsonColumn){
     const document=JSON.parse(row.values[store.jsonColumn]!)
     for(const change of chosen){const path=change.field.split('.');let target=document;for(const part of path.slice(0,-1))target=target[part];target[path.at(-1)!]=change.after}
-    statements.push(stmt(db,`UPDATE ${store.table} SET ${store.jsonColumn}=? WHERE id=?`,JSON.stringify(document),row.id))
-   }else statements.push(stmt(db,`UPDATE ${store.table} SET ${chosen.map(c=>c.field+'=?').join(',')} WHERE id=?`,...chosen.map(c=>c.after),row.id))
+    statements.push(sql(`UPDATE ${store.table} SET ${store.jsonColumn}=? WHERE id=?`,JSON.stringify(document),row.id))
+   }else statements.push(sql(`UPDATE ${store.table} SET ${chosen.map(c=>c.field+'=?').join(',')} WHERE id=?`,...chosen.map(c=>c.after),row.id))
    accounts.add(row.accountId)
   }
   // A review based on the former narrative must never authorize changed work.
-  for(const accountId of accounts)statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id=?',accountId))
+  for(const accountId of accounts)statements.push(sql('UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id=?',accountId))
   return statements
  }}
 }

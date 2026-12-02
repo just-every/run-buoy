@@ -4791,7 +4791,31 @@
         "modules/import-kit/tests/stream-review-integrity.test.ts",
         "modules/import-kit/tests/zendesk.test.ts",
         "modules/import-kit/tests/zendesk/native.test.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/d1/erasure-claims.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/admission.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/planning.ts": "114ef7a61f080da053af783c5fbe06f625d692cc",
+        "src/modules/import-kit/src/door/types.ts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/d1/erasure-claims.ts": {
+          "sha256": "32c60ee7a39899a450cb891eb9fc0d2577d10897e5baa8200cc47cb11abd7cc5",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/admission.ts": {
+          "sha256": "e5b0fb787c6e373308f1fc975e1a03f5fd9f87fb9dd6deac5c72ce6826cd8eeb",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/planning.ts": {
+          "sha256": "4c8ee136086420dee44ba179d76261b3899286da73961a27939e8ca343accf51",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/types.ts": {
+          "sha256": "e8ce5b2ba1880be5d7d5e0bba8969e50181d4593540b2a88722a9ac80851c703",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/mail",

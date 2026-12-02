@@ -10,7 +10,7 @@ import type { Json, ParsedRecord, ImportMapping } from '../../modules/import-kit
 import { parseAccount } from '../imports/validation'
 import { KIND } from '../imports/source'
 import { minorUnitDigits } from '../currencies'
-export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero'] as const
+export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'gainsight'] as const
 export type MigrationSource = typeof migrationSources[number]
 export const migrationNamespace = (source: MigrationSource) => `buoy-migrate-${source}-v1`
 export const migrationSource = (value: string | null): MigrationSource | undefined => migrationSources.find(source => source === value)
@@ -48,7 +48,7 @@ function money(value: unknown, currency: string): number {
 function rejection(id: string, reason: string, pointer: string): ParsedRecord {
  return {kind:'migration-rejected',sourceId:id,payload:{reason},pointer}
 }
-export function parseMigration(value: Json, source: MigrationSource): ParsedRecord[] {
+export function parseMigration(value: Json, source: Exclude<MigrationSource, 'gainsight'>): ParsedRecord[] {
  try {
   const bundle = object(value)
   if (Object.keys(bundle).some(key=>!['format','source','dateOrder','columns','csv','originalSha256','data','exportText','api','references'].includes(key))) throw new Error('Unsupported migration bundle field.')

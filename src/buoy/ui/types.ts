@@ -5,6 +5,7 @@ export interface Billing {
 }
 export interface Support { observedAt: string; reference: string; openTickets: number; urgentTickets: number }
 export interface Account {
+  migrationGainsight?:import('../migrate/gainsight-bundle').GainsightCompanyEvidence;
   migrationJourneys?:import('../migrate/churnzero-journeys').PausedJourneyDraft[];
   migrationHealth?:import('../migrate/churnzero-health').MigrationHealth;
   stripeBilling?:import('../billing-evidence').StripeEvidence|null;

@@ -1,3 +1,5 @@
+import { importedGainsightContact } from './imported-gainsight';
+import type { GainsightContact } from '../migrate/gainsight-bundle';
 import { apiCall, ApiError } from './actions';
 import { button, date, disclosure, escape, field, form, hidden, pathId, section, textarea, valueOf } from './html';
 import { canManage, type Api, type Fields, type State } from './types';
@@ -5,7 +7,7 @@ import { canManage, type Api, type Fields, type State } from './types';
 type FieldType = 'text' | 'number' | 'currency' | 'date' | 'picklist' | 'multi-select' | 'boolean' | 'formula';
 interface Definition { key: string; label: string; type: FieldType; options?: string[]; formula?: string }
 interface RecordValues { id: string; kind: 'contact' | 'user'; name: string; values: Record<string, unknown>; explanations: Record<string, string> }
-interface CustomerPerson extends RecordValues { accountIds: string[]; revision: string; createdAt: string }
+interface CustomerPerson extends RecordValues { gainsight?:Omit<GainsightContact,'name'>|null; accountIds: string[]; revision: string; createdAt: string }
 interface AccountPreview { id: string; name: string; revision: string; records: RecordValues[] }
 export interface CustomerPeoplePage {
   definitions: Definition[]; records: CustomerPerson[]; accounts: AccountPreview[];
@@ -92,7 +94,7 @@ export function customerPeoplePage(data: CustomerPeoplePage, state: State, field
   const manage = canManage(state), selected = data.records.find(record => record.id === selectedPersonId) ?? data.records[0];
   const selection = data.records.length ? `<form method="get" action="${path}"><label>Customer record<select name="person" aria-label="Customer record">${data.records.map(record => `<option value="${escape(record.id)}"${selected?.id === record.id ? ' selected' : ''}>${escape(record.name)} · ${escape(record.kind)}</option>`).join('')}</select></label>${button('Open customer record')}</form>` : '<p>No customer contacts or users recorded.</p>';
   return section('Customer contacts and users', '<p>Customer records carry explicit account memberships, typed evidence and calculated field explanations. Staff access remains managed in Team.</p>' + selection
-    + (selected ? `<article class="record" id="customer-record"><h3>${escape(selected.name)} · ${escape(selected.kind)}</h3><p>Account memberships: ${selected.accountIds.map(id => data.accounts.find(account => account.id === id)).filter((account): account is AccountPreview => !!account).map(accountLink).join(', ') || 'None recorded'}</p>${valueList(data.definitions, selected)}${manage ? personForm(data, selected, fields) + valuesForm(data, selected, fields) : ''}</article>` : ''))
+    + (selected ? `<article class="record" id="customer-record"><h3>${escape(selected.name)} · ${escape(selected.kind)}</h3><p>Account memberships: ${selected.accountIds.map(id => data.accounts.find(account => account.id === id)).filter((account): account is AccountPreview => !!account).map(accountLink).join(', ') || 'None recorded'}</p>${valueList(data.definitions, selected)}${importedGainsightContact(selected.gainsight)}${manage ? personForm(data, selected, fields) + valuesForm(data, selected, fields) : ''}</article>` : ''))
     + (manage ? personForm(data, undefined, fields) : '')
     + section('Customer field definitions', data.definitions.length ? `<ul class="journal">${data.definitions.map(definition => `<li class="record"><h3>${escape(definition.label)}</h3>${definitionDetails(definition)}</li>`).join('')}</ul>` : '<p>No customer fields defined yet.</p>')
     + (manage ? definitionForm(fields) + previewForm(fields) + (preview ? previewResult(data, preview) : '') : '') + history(data, selected)

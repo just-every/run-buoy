@@ -1,0 +1,25 @@
+GSID,Name,Email,Active,System Type,Timezone,Gainsight License Enabled
+1P02BEN6RGTXIU000001,CS specialist 01,cs-01@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000002,CS specialist 02,cs-02@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000003,CS specialist 03,cs-03@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000004,CS specialist 04,cs-04@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000005,CS specialist 05,cs-05@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000006,CS specialist 06,cs-06@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000007,CS specialist 07,cs-07@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000008,CS specialist 08,cs-08@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000009,CS specialist 09,cs-09@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000010,CS specialist 10,cs-10@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000011,CS specialist 11,cs-11@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000012,CS specialist 12,cs-12@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000013,CS specialist 13,cs-13@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000014,CS specialist 14,cs-14@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000015,CS specialist 15,cs-15@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000016,CS specialist 16,cs-16@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000017,CS specialist 17,cs-17@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000018,CS specialist 18,cs-18@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000019,CS specialist 19,cs-19@example.com,true,Internal,America/Los_Angeles,true
+1P02BEN6RGTXIU000020,CS specialist 20,cs-20@example.com,true,Internal,Asia/Kolkata,true
+1P02BEN6RGTXIU000021,CS specialist 21,cs-21@example.com,true,Internal,America/New_York,true
+1P02BEN6RGTXIU000022,CS specialist 22,cs-22@example.com,false,Internal,America/Los_Angeles,false
+1P02BEN6RGTXIU000023,CS specialist 23,cs-23@example.com,false,Internal,Asia/Kolkata,false
+1P02BEN6RGTXIU000024,CS specialist 24,cs-24@example.com,false,Internal,America/New_York,false

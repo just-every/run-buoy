@@ -1,4 +1,5 @@
-import {guard,insist,stmt} from '../core'
+import {insist,stmt} from '../core'
+import {check,sql} from './statements'
 import {privacyFingerprint} from './replay'
 import {nativeText,NATIVE_TEXT_SQL} from './native-text'
 export interface Match {id:string;recordId:string;recordKind:string;path:string;before:string;after:string;held:boolean}
@@ -42,7 +43,7 @@ export async function discover(db:D1Database,key:CryptoKey,person:{id:string;nam
  }
  const native=await nativeText(db,key,value=>redact(value,terms))
  matches.push(...native.matches)
- return {raw:JSON.stringify([raw,native.raw]),matches,terms,guard:()=>guard(db,`(${DISCOVERY_SQL.replace(' AS snapshot','')})=? AND (${NATIVE_TEXT_SQL})=?`,person.id,raw,native.raw),
+ return {raw:JSON.stringify([raw,native.raw]),matches,terms,guard:()=>check(`(${DISCOVERY_SQL.replace(' AS snapshot','')})=? AND (${NATIVE_TEXT_SQL})=?`,person.id,raw,native.raw),
   statements(selected:string[]){
    insist(new Set(selected).size===selected.length&&selected.every(id=>matches.some(m=>m.id===id&&!m.held)),'Select only current, unheld preview matches.')
    const statements=native.statements(selected)
@@ -50,7 +51,7 @@ export async function discover(db:D1Database,key:CryptoKey,person:{id:string;nam
     const changes=patch.changes.filter(c=>selected.includes(c.id));if(!changes.length)continue
     const document=JSON.parse(patch.payload)
     for(const change of changes){let target=document;for(const key of change.path.slice(0,-1))target=target[key];target[change.path.at(-1)!]=change.after}
-    statements.push(stmt(db,'UPDATE buoy_usage_events SET payload=? WHERE id=? AND payload=?',JSON.stringify(document),id,patch.payload))
+    statements.push(sql('UPDATE buoy_usage_events SET payload=? WHERE id=? AND payload=?',JSON.stringify(document),id,patch.payload))
    }
    return statements
   }

@@ -6,11 +6,12 @@ import { targetIdentity } from './erasure-index.ts';
 
 /** Tombstones survive every job's undo. Both source and native target digests
  * fence a stale reviewed plan, including one with a new source namespace. */
-export function erasedSourcePredicates(plan: ImportPlan): D1Sql[] {
+export function erasedSourcePredicates(plan: ImportPlan, sourceTargets: ReadonlyArray<{kind: string; id: string}> = []): D1Sql[] {
   const predicates: D1Sql[] = [];
   const live = plan.entries.filter(entry => !entry.erased);
   const sources = live.map(entry => entry.identity);
   const targets = live.flatMap(entry => entry.effects.map(effect => targetIdentity(plan.destination, effect.targetKind, effect.targetId)));
+  for (const {kind, id} of sourceTargets) targets.push(targetIdentity(plan.destination, kind, id));
   for (const [table, identities] of [['ik_d1_erased_sources', sources], ['ik_d1_erased_targets', targets]] as const) {
     for (const chunk of jsonChunks([...new Set(identities)])) {
       const predicate = sql(`NOT EXISTS(SELECT 1 FROM ${table} WHERE destination=? AND identity IN (SELECT value FROM json_each(?)))`, plan.destination, chunk);

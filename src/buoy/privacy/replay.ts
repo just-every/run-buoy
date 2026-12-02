@@ -1,4 +1,5 @@
 import {guard,insist,stmt} from '../core'
+import {check,preparePrivacy} from './statements'
 import {digest} from '../usage/model'
 const bytes=new TextEncoder()
 const hex=(value:ArrayBuffer)=>[...new Uint8Array(value)].map(x=>x.toString(16).padStart(2,'0')).join('')
@@ -20,7 +21,8 @@ export async function replayKey(db:D1Database){
   for(const r of old.results)changes.push(stmt(db,'UPDATE buoy_erased_usage_identities SET identity_hash=? WHERE source_id=? AND identity_hash=?','legacy-hmac:'+await sign(key,JSON.stringify([r.source_id,r.identity_hash])),r.source_id,r.identity_hash))
   await db.batch([guard(db,'EXISTS(SELECT 1 FROM buoy_privacy_key WHERE singleton=1 AND secret=?)',row.secret),...changes,stmt(db,'DELETE FROM buoy_assertions')])
  }
- return {key,guard:()=>guard(db,'EXISTS(SELECT 1 FROM buoy_privacy_key WHERE singleton=1 AND secret=?)',row.secret)}
+ const guardSql=()=>check('EXISTS(SELECT 1 FROM buoy_privacy_key WHERE singleton=1 AND secret=?)',row.secret)
+ return {key,guard:()=>preparePrivacy(db,guardSql()),guardSql}
 }
 export async function erasedIdentity(key:CryptoKey,sourceId:string,userId:string){return 'hmac:'+await sign(key,JSON.stringify([sourceId,userId]))}
 export async function replayIdentities(key:CryptoKey,sourceId:string,userId:string){return [await erasedIdentity(key,sourceId,userId),'legacy-hmac:'+await sign(key,JSON.stringify([sourceId,await digest(userId)]))]}

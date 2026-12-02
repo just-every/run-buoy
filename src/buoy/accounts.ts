@@ -23,6 +23,7 @@ export async function saveAccount(db: D1Database, actor: Actor, input: Record<st
  const statements: D1PreparedStatement[] = []
  if (accountId) {
   const prior = await account(db, accountId)
+  if(prior.migrationGainsight)value.migrationGainsight=prior.migrationGainsight
   if(prior.migrationHealth)value.migrationHealth=prior.migrationHealth
   if(prior.migrationJourneys)value.migrationJourneys=prior.migrationJourneys
   insist(input.revision === prior.revision, 'Account changed. Reload before saving.', 409)

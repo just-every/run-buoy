@@ -27,11 +27,40 @@ Choose `iso` (the default), `day-first` or `month-first`. ISO calendar dates are
 
 Optional invoice columns are `invoiceTotal`, `invoiceCurrency`, `invoiceObservedAt` and `invoiceDueDate`. Supply all four, or leave all four empty. Amounts are exact decimal text with a dot and no grouping separators or currency symbols. Currency codes are trimmed and uppercased; precision follows the installation's ISO minor-unit table. No rounding or conversion occurs. Credits and allocations start at zero. Invoice observations are source-referenced snapshots, never recurring revenue or health configuration.
 
-The original UTF-8 CSV or incumbent export text, including its byte-order mark and line endings, is embedded losslessly in the JSON bundle with its SHA-256 digest. The server verifies that digest before parsing. The shared door uploads and retains the original JSON bundle bytes and therefore the embedded source text; it does not accept a bare CSV file. Bundle output is a new private file and never overwrites an existing file. Keep source and bundle files private.
+The original UTF-8 CSV or incumbent export text, including its byte-order mark and line endings, is embedded losslessly in the JSON bundle with its SHA-256 digest. The server verifies that digest before parsing. For this preparation flow, the shared door uploads and retains the original JSON bundle bytes, including the embedded source text. Bundle output is a new private file and never overwrites an existing file. Keep source and bundle files private.
 
 Upload `reviewed.json` in Imports. Inspect counts, every rejected row, every unmapped field and collection, and the exact fingerprint. Explicit approval applies valid account rows only. Source IDs are trimmed text or exact integers rendered as decimal text, stable and namespaced by source; the native ID is a deterministic digest of source and original ID. Imports are inert. Reconciliation reads actual native accounts; strict undo refuses later native edits and dependent work. History and reload retain the selected source namespace. Business grants retain their existing Buoy JSON source and quota; these migration mappings are owner-session only.
 
 The parser accepts up to 2,000 CSV data rows, 2,100 total source records and a 2 MB bundle. The existing installation limit is still 500 accounts. A full 2,000-valid-account migration is unproved and unsupported at that bound; split files alone does not increase installation capacity. Conflicts in a later catch-up remain protected by the existing door. Reviewer-selected replacement, deletion proposals, cutover ownership and full delta undo acceptance remain MIGRATE-006 work.
+
+## Gainsight Data Designer CSV
+
+In Gainsight CS Data Designer, create a tabular dataset for each object and select the fields you want to carry. In Explore, select **Download Data**. Use unaggregated, unfiltered exports and select the original GSIDs for identity and lookups. The column labels below are the selected export headers. Where a tenant displays a different label, alias the field in Data Designer. If using an existing Data Designer S3 export, use UTF-8, comma separators, double quotes and no compression. [Gainsight Data Designer downloads](https://support.gainsight.com/docs/explore-details-in-data-designer) · [Data Designer S3 CSV options](https://support.gainsight.com/docs/export-to-s3-from-data-designer)
+
+| Object | Required selected fields | Destination |
+| --- | --- | --- |
+| Company | `GSID`, `Name`, `Renewal Date` (YYYY-MM-DD), `Notice Days`, `Renewal Evidence` | Native account and renewal terms. Include `Status` to check that it can enter the active portfolio. The CSV package also preserves selected fields as historical account evidence. |
+| Person | `GSID`, `Name` | Native customer contact. Include `Email` and `Email Opt-Out` to preserve their original values in the contact evidence. |
+| Company Person | `GSID`, `Company ID`, `Person ID`, `Active` (true or false) | Active links are native account memberships. Former links, title, role and company email remain visible in contact evidence. |
+| Activity Timeline | `GSID`, `Company ID`, `Subject`, `Activity Date`, `Source` | Read-only account history for Company activity with exported notes, authors and timestamp offsets. Attachment links remain as source text, with a diagnostic for unavailable bytes. |
+| Other datasets | `GSID` where available | Each row is counted and explains why it did not become a native record. |
+
+Use your confirmed contract fields for `Notice Days` and `Renewal Evidence`. Retain Gainsight's own `Renewal Date` separately. Customer opt-out data and other source fields remain historical evidence. Buoy creates zero operator logins, portal shares, invitations, mail, playbook executions or decisions from these exports. Gainsight User records cannot establish equivalent roles or customer sharing on their own. A hard-deleted record can be reported only if an exported row or reference identifies it. [Company fields](https://support.gainsight.com/docs/gainsight-company-object) · [Person and Company Person fields](https://support.gainsight.com/docs/gainsight-person-object-model) · [Activity Timeline fields](https://support.gainsight.com/docs/timeline-objects)
+
+Upload an original Company CSV directly when moving only the account terms. For multiple original CSV files, prepare a package without rewriting source rows:
+
+```sh
+node scripts/pack-gainsight.mjs reviewed.json Company=Company.csv Person=Person.csv \
+  'Company Person=CompanyPerson.csv' 'Activity Timeline=ActivityTimeline.csv' User=User.csv
+```
+
+Each input uses the entity label and downloaded file path. Preparation creates a new private file with the exact CSV text and its SHA-256 digest. The server rechecks the digests and inspects every cell for credentials, including rejected rows. Both routes use the same owner-only reviewed import door and Gainsight namespace. The package is limited to 20 datasets, 2,100 total data rows and 2 MB, and the installation holds at most 500 accounts. The direct Company CSV has a 2,000-row limit. Use a fresh installation for a full-capacity rehearsal.
+
+In **Imports**, upload the file, inspect dataset counts and rejected row IDs or CSV record numbers, then approve the exact fingerprint. Reconcile and open Accounts and Customer contacts and users to see the resulting records. The nested affiliations and Timeline rows reconcile through the complete native contact and account documents. An identical retry reuses the existing plan and job. A later export uses the existing catch-up option and its native-edit protection. As with other imports, strict undo protects later changes and dependent work.
+
+An agent operating with the owner session can also call the existing `POST /api/operator/import/{uploads,plan,apply,reconcile}` endpoints with the installation Origin and `X-Buoy-Import-Source: gainsight`. Send 64 KiB upload chunks with `name`, `bundleSha256`, `totalBytes`, `totalChunks`, `index`, `chunkSha256` and `base64`; reuse the returned `uploadId` on later chunks and pass it to `plan`. Review the plan's `sourceReview.entities`, `rejected` and `diagnostics` before approval. Pass `planId` and `reviewedFingerprint` to `apply` until the job state is terminal, then pass `planId` to `reconcile`. Use your normal local owner session and keep its credentials private.
+
+MIGRATE-001 remains partial. The synthetic Data Designer rehearsal covers the mapped records and named refusals in [the fixture](../fixtures/move-in/gainsight/README.md). Operator access, customer portal grants, custom object schemas, scorecard configuration and trends, approved Cockpit work, plans, Salesforce cutover, and live tenant verification remain open.
 
 ## Totango account segment CSV
 

@@ -1,0 +1,4 @@
+GSID,Name,Template Type,Entity Type,Playbook Id,Is Active,Deleted
+1P02BEN6RGTXIX000001,Renewal routine 1,CTA,Company,1P02BEN6RGTXIB000001,true,false
+1P02BEN6RGTXIX000002,Renewal routine 2,CTA,Company,1P02BEN6RGTXIB000002,false,false
+1P02BEN6RGTXIX000003,Renewal routine 3,CTA,Company,1P02BEN6RGTXIB000003,false,true

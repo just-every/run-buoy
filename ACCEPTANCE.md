@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 41 | 38 | 105 |
+| Core | 26 | 42 | 37 | 105 |
 | Agent surface | 0 | 19 | 3 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 60 | 41 | 127 |
+| Full target | 26 | 61 | 40 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -63,7 +63,7 @@ Core · published · **done** · Cites BASE-AGENT-007, BASE-AGENT-008, BASE-AGEN
 
 Core · published · **done** · Cites BASE-DATA-001, BASE-INPUT-003, BASE-ACCESS-004
 
-**Requirement.** Every import, including each incumbent migration in MIGRATE-001 to MIGRATE-005, runs through the single Base import door: original-byte upload, no-write plan, the exact reviewed fingerprint, idempotent apply, native reconciliation and a journal with strict undo that survives restart. Business imports require an enabled door and a signed action-bound grant; self-hosted installs start disabled. Revoked signing keys stay revoked. The import page alone permits same-origin static scripts and connections; its mutations require the current owner session and exact Origin. The current format is a JSON account snapshot (up to 50 records and 256 KB); unsupported records are reported, credential removals are disclosed, imported accounts are inert, and installation archives remain separate. A later snapshot uses explicit catch-up; absent source records are retained with that explanation, never deleted. Undo refuses accounts edited since import or with dependent work. Erasure withdraws original bytes and door snapshots together with native rows and the portable restore checkpoint. Transport details are specified in [domain rules](docs/contract/domain-rules.md).
+**Requirement.** Every import, including each incumbent migration in MIGRATE-001 to MIGRATE-005, runs through the single Base import door: original-byte upload, no-write plan, the exact reviewed fingerprint, idempotent apply, native reconciliation and a journal with strict undo that survives restart. Business imports require an enabled door and a signed action-bound grant; self-hosted installs start disabled. Revoked signing keys stay revoked. The import page alone permits same-origin static scripts and connections; its mutations require the current owner session and exact Origin. The door accepts JSON account snapshots (up to 50 records and 256 KB), versioned migration bundles, and owner-session Gainsight Data Designer CSV (2,000 data rows per CSV and up to 2,100 total in a 2 MB package). Unsupported records are reported, credential removals or refusals are disclosed, imported accounts are inert, and installation archives remain separate. A later snapshot uses explicit catch-up; absent source records are retained with that explanation, never deleted. Undo refuses accounts edited since import or with dependent work. Erasure withdraws original bytes and door snapshots together with native rows and the portable restore checkpoint. Transport details are specified in [domain rules](docs/contract/domain-rules.md).
 
 **Acceptance.**
 1. Through the migrated Worker, upload and plan a JSON account file; native reads are unchanged.
@@ -1026,15 +1026,15 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-OPS-0
 
 #### MIGRATE-001 — Gainsight CS migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Buoy accepts Gainsight companies, relationships, people, scorecard configuration and measures, Account Scorecard History (MIGRATE-007), CTAs and tasks, playbooks, success plans, timeline activities, NPS responses, renewal data, and custom objects from Data Management with their field types, lookups and records (into ACCOUNT-006 objects) from Gainsight's exports and API, maps them to Buoy objects with a reviewed plan (IMPORT-001) and reports what could not be mapped. It runs in parallel with Gainsight until cutover through delta re-imports (MIGRATE-006), and at cutover Buoy takes over the Salesforce fields Gainsight wrote (CRM-004).
 
 **Acceptance.**
 1. Import a Gainsight sample export with 500 companies and their objects; the preview shows counts per object and unmapped fields, apply creates matching records, a sample of 20 accounts reconciles field by field, a custom object arrives with its record count and field types matching the export, scorecard history arrives as health history, a delta re-import of a changed export updates without duplicating, and undo removes the import.
 
-**Evidence.** None.
-**Gap.** IMPORT-001 accepts Buoy's own account JSON only; no Gainsight mapping, including custom objects.
+**Evidence.** `src/buoy/migrate/gainsight.ts`; `docs/migrations.md`; `tests/migrate-journey.mjs`; `tests/gainsight-fleet-journey.mjs`
+**Gap.** The reviewed owner door accepts a Company CSV or a package of original Gainsight Data Designer CSVs. The synthetic 500-company journey reconciles native accounts, customer contacts, active memberships and read-only Timeline and former membership evidence. It reports refused source rows and attachment references, replays without changing native state, and grants no mail or execution authority. Live tenant verification, equivalent staff and portal access, other related objects, scorecard history, API intake, full delta acceptance and Salesforce cutover remain open.
 
 #### MIGRATE-002 — ChurnZero migration
 
