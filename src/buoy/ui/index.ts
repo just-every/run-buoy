@@ -62,6 +62,8 @@ import { canManage, type Api, type Fields, type Job, type State } from './types'
 import { teamPage, type TeamPage, type TeamPreview } from './team';
 import { notificationsPage, type InboxPage } from './notifications';
 import { workPage } from './work';
+import { companyProfile } from '../first-run';
+import { companyWorkspace } from './customer-home';
 
 /** Server-rendered product documents use the same authenticated public API as
  * other clients. No database access or independent authentication lives here. */
@@ -81,7 +83,9 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
     const response=await portfolioHealthPage(request,api,state);
     return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
   }
-  if('roleAccess' in state)return scopedPage(request,api,state as unknown as ProjectedState);
+  const profile = path === '/app' && env.RER_DEMO !== '1' ? companyProfile() : null;
+  const company = profile ? companyWorkspace(profile) : '';
+  if('roleAccess' in state)return scopedPage(request,api,state as unknown as ProjectedState,company);
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
     const response = await shell({ title: 'Action unavailable', body: section('Action unavailable', '<p>This request method is not supported. <a href="/app">Return to accounts</a>.</p>'), state, current: '/app', status: 405 });
     response.headers.set('allow', 'GET, HEAD, POST');
@@ -256,6 +260,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
     body+=section('Product usage evidence',usage.sources.length?`<ul class="records">${usage.sources.map(s=>`<li class="record"><h3>${escape(s.name)}</h3><p>${s.eventCount} observations · ${escape(s.freshness)} · stale after ${s.staleDays} UTC days</p><p>Source: ${escape(s.sourceSystem)} · reference: ${escape(s.sourceReference)}</p><p>Last observed ${escape(s.observedAt)} · received ${escape(s.receivedAt)}</p></li>`).join('')}</ul>`:'<p>Missing: no usage observation has an explicitly reviewed mapping to this account.</p>','product-usage');
   } else {
     ({ head, body, style } = workPage(state, fields, open, today));
+    body = company + body;
     if (url.searchParams.get('intro') === 'hidden') body = body.replace('<div data-introduction>', '<div data-introduction hidden>');
     body+=section('Your workspace','<p><a href="/app/workspace">Open today’s work, live account/user lists and saved views</a>.</p>');
     body+=section('Revenue and retention','<p><a href="/app/revenue">Open revenue and retention reporting</a> from confirmed terms and explicit reporting rates.</p>');

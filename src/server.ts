@@ -12,6 +12,9 @@ import { agentDoorResponse } from './buoy/door'
 import { legacyCommands } from './buoy/door/legacy'
 import { scheduledSegments } from './buoy/segments'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun, firstRunContent } from './buoy/first-run'
+import { customerHome } from './buoy/ui/customer-home'
 import { seedDemo } from './demo'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
@@ -43,7 +46,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
@@ -66,6 +69,8 @@ export default withDemo({
     if (page) return page
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
+    const customer = await customerHome(request, runtimeBindings(env))
+    if (customer) return customer
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
@@ -87,4 +92,9 @@ export default withDemo({
     await runScheduledAi(runtimeBindings(env), at)
     await dispatchHealthWebhooks(runtimeBindings(env))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
+  content: firstRunContent,
+  apply: applyFirstRun,
+}), { seed: seedDemo })

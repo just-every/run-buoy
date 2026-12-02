@@ -104,12 +104,13 @@ Core · published · **partial** · Cites BASE-DATA-001, BASE-BACKUP-001, BASE-S
 
 Core · published · **done** · Cites BASE-PUBLIC-001
 
-**Requirement.** The static run site contains the product homepage, `/run`, Markdown owner guides and a 404. It reads no installation data and links only public routes. Installed `/` keeps the shared Lobby. Run-site deployment stays gated off until its release gate.
+**Requirement.** The static run site contains the product homepage, `/run`, Markdown owner guides and a 404. It reads no installation data and links only public routes. On an installation set up with company answers, `/` serves that installation's public customer success profile and links to the invitation-only customer portal and staff sign-in. The shared Lobby serves installations configured through ordinary setup. Public profile content follows the installation's current setup answers and stays outside portable archives. Run-site deployment stays gated off until its release gate.
 
 **Acceptance.**
 1. Build with `rer build --site` and crawl the output through Cloudflare's static-asset server; the homepage reaches `/run` and `/docs`, every guide renders and unknown paths return the 404.
+2. Set up an installation with company answers. Read the company profile at `/`, follow the customer and staff sign-in links, and open the signed-in workspace. Rerun setup with a new mailbox and the phone omitted. The public page uses the new mailbox and omits the old details. Restore an archive into a fresh copy and verify its own Lobby and owner setup.
 
-**Evidence.** `tests/site.mjs` — Run-site journey: Cloudflare static-asset crawl reaches the homepage, run instructions and docs, checks public links and fragments, and returns 404 for an unknown path; Owner-guide content: every emitted Markdown article has its own visible headings, paragraphs, list items, commands, inline code and links at 1440 pixels. Release captures cover every guide at 1440 and 390 pixels.
+**Evidence.** `tests/site.mjs` — Run-site journey: Cloudflare static-asset crawl reaches the homepage, run instructions and docs, checks public links and fragments, and returns 404 for an unknown path; Owner-guide content: every emitted Markdown article has its own visible headings, paragraphs, list items, commands, inline code and links at 1440 pixels. Release captures cover every guide at 1440 and 390 pixels. `tests/first-run.test.mjs` exercises company setup, public and staff access, contact changes and archive isolation.
 **Gap.** None.
 
 #### STYLE-001 — One theme at every width

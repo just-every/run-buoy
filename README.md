@@ -40,6 +40,12 @@ To choose your own owner mailbox on a fresh checkout, run `rer install`, `rer se
 
 Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private settings are in `.dev.vars`. Neither belongs in Git. Do not run build, backup or restore while serving.
 
+### Set up with company details
+
+Run `rer setup --answers .rer/local/company-answers.json --non-interactive` with an answers file inside the checkout. Give it an explicit `OWNER_EMAIL` and a `company` object. The company name becomes the default app name. Supply a public description in `about`, product and service names in `offers`, and public contact details in `email`, `phone` and `website`. The installed home displays these details and links to the invitation-only customer plans. Provide only details intended for publication.
+
+The public profile follows the current setup answers. Rerun setup with updated company details to change it. Installation archives carry customer records without carrying the public profile. The signed-in workspace opens directly to Renewals with the company’s customer success context. Setup initializes the task reminder time zone when no reminder settings exist and records that write in Audit. Customer accounts, contract dates and billing and support evidence come from staff records or a reviewed import. Owners and admins can change the reminder timing from Accounts.
+
 ## First useful journey
 
 1. On **Accounts**, enter the account name, confirmed renewal date, notice days and the contract/source reference. Add a billing observation and a support observation, or leave them absent to see **Unknown** health. No business data is preloaded.
@@ -100,6 +106,6 @@ Verify builds, typechecks, and runs the public Worker/D1 and browser suites, ord
 
 ## Run site and owner guides
 
-`rer build --site` writes the public homepage, `/run`, `/docs` and owner guides to `dist/site`. Guides are compiled from [docs/](docs/index.md). Edit those Markdown files to update the website. The installed `/` is the Buoy Lobby. `rer dev` also prints `RER_SITE` for the local run-site preview when the site starts.
+`rer build --site` writes the public homepage, `/run`, `/docs` and seven owner guides to `dist/site`. Guides are compiled from [docs/](docs/index.md); edit those Markdown files to update the website. The installed `/` shows the company’s Customer success page after company setup, or the Buoy Lobby after ordinary setup. `rer dev` also prints `RER_SITE` for the local run-site preview.
 
 The run-site workflow remains disabled unless the release gate enables `RUN_SITE_DEPLOY`. No site deployment is part of a local build.
