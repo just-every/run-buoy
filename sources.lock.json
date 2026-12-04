@@ -96,7 +96,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "d5732ab44f1f5864f8d473aede514e02c1e4b450cd81525f004675a23efa63fb",
+      "sha256": "ed5652bb0de385fc9c9fa42007ef8c469390b4159df7952f0a9d4dd54522658b",
       "executable": false
     },
     "base-copies.json": {
@@ -148,7 +148,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "6e56cc11cfcca32a0978a1bd2948e6339d9766c1c91e5f73eb76c66fb1d7eb0a",
+      "sha256": "452d812806d716539ed0eaf3a7fc6d9f38a25f0e75cc32cc41bf1fe2c6ac85f8",
       "executable": false
     },
     "docs/ai-schedules.md": {

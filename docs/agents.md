@@ -10,6 +10,14 @@ identify a sponsoring native person and an agent; existing local credentials
 retain their issuing-owner, command and data-class limits. Neither credential
 grants more native authority than the sponsor currently holds.
 
+For a paired installation, request access with `rer business call app.access`.
+Identify the Buoy installation and list only the scopes needed for the job,
+such as `renewals.list` for a renewal read. Use the returned MCP resource and
+keep the five-minute bearer in memory. If Business reports
+`seed_token_unavailable`, check the installation’s pairing. Each call checks
+the native sponsor, scope, consent and current policy. See the
+[paired Business door](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md#the-door).
+
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
@@ -47,6 +55,14 @@ The declared capabilities are tools, policy, pause, audit, idempotency and
 resources. Prompts, events and subscriptions are undeclared and return
 `capability_not_declared` when called. The repository’s `docs/agent-door.md`
 guide describes transport limits and source versions.
+
+## Scheduled work
+
+Follow the [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
+Use the company’s standing access and respect Pause and current holds on every
+pass. Buoy’s hourly Worker schedule runs the installation’s configured jobs
+under their own authority. Follow the backup and restore and release update
+steps in `AGENTS.md` before changing an installation.
 
 ## Follow renewal evidence
 
