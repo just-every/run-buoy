@@ -1,0 +1,13 @@
+{
+  "opens": "the company’s signed-in renewal workspace at /app",
+  "takes": {
+    "about": {
+      "label": "company description for staff",
+      "optional": true
+    },
+    "offers": {
+      "label": "product and service names for staff",
+      "optional": true
+    }
+  }
+}

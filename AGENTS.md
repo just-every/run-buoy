@@ -1,143 +1,74 @@
-# Agent instructions
+# Buoy: agent instructions
+
+Buoy is a Run Edit Run seed at just-every/run-buoy with the run site run-buoy.com.
+Run commands from the seed root. Use the exact `@runeditrun/rer` version in
+`package.json` for package-mode seeds. For example, run
+`npx -y --cache .rer-home/npm @runeditrun/rer@PIN dev` with the recorded pin.
 
 ## Launch for review
 
-When asked to launch, run or review this app, run this from the checkout root
-and nothing else:
+Run `rer dev` for a local look. It sets up a fresh checkout on its own.
+Share the ready address and keep `RER_OPEN`, a sign-in credential, private to
+the owner. Stop with `rer dev --stop` before building or verifying.
 
-```sh
-rer dev
-```
+## Set up for a company
 
-- It installs and sets up a fresh checkout by itself and prints progress; a
-  first launch can take several minutes. Give the shell tool at least 10
-  minutes. If the tool times out, run the same `rer dev` again: it resumes.
-- Never run install, setup, reset or deploy for this, and never ask for an
-  email, port, password or answers file.
-- `RER_READY` is the address. `RER_OPEN` grants owner access. Keep it private
-  and open it only on the machine running the checkout.
-- Stop the app with `rer dev --stop`. If a start is refused, the message names
-  the cause and the next command: run that command.
+Run `rer install`, then `rer setup --answers PATH --non-interactive` with
+a private mode-0600 JSON file keyed by `rer-setup.json`. Use the company's
+approved details and owner mailbox. Keep answers, credentials and sign-in
+links out of Git and logs. Use `rer dev` to check setup and sign-in locally.
+Follow [bring-it-up](https://github.com/runeditrun/agent-harness/blob/main/skills/bring-it-up/SKILL.md)
+for handover and owner approvals.
 
-Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
-`curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
-For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
-If RER cannot acquire one of the exact runtime pins, follow the [Node and pnpm recovery steps](RUN-LOCALLY.md#recover-a-pinned-runtime-download), then repeat `rer dev`.
-If first-run setup fails after owner claim in a Linux container, see [container setup recovery](RUN-LOCALLY.md#recover-first-run-setup-in-a-linux-container).
+## Change, deploy and prove
 
-## Run it locally
+Read `CONTRACT.md` and the seed notes below. Change the UI, rules, schema or
+infrastructure to meet the company’s requirements. Run typecheck, the affected
+journeys and `rer build`. Use the owner-approved account and settings for
+`rer deploy`. After an authorized deployment, run `rer smoke` against that
+environment and check the declared job and its cleanup. Use synthetic records
+and local mail sinks during development. The owner handles provider sign-in
+and payments.
 
-This guide ships with Buoy, a package-mode seed. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-published `@runeditrun/rer` package.
+## Take an update
 
-```sh
-rer install
-rer setup --owner-email you@example.com
-rer dev
-```
+Follow [take-update](https://github.com/runeditrun/agent-harness/blob/main/skills/take-update/SKILL.md)
+to merge the release tag and rehearse schema changes on restored data.
+For a rer pin move, run `node /path/to/base/foundation/pin-move.mjs --to VERSION`
+from the seed root. Review the reported migrations and run the door tests.
+Regenerate the edition source lock after the last source or documentation change.
 
-Commands that run project work select the exact Node version declared by the
-project. They use an exact matching installed runtime or a checksum-verified
-copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
-supported platforms, the runner retrieves the official Node release and checks
-its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
-Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
-or acquisition fails, the command reports a repair invocation in this form:
-`npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
-Help, check, describe, doctor and stop do not select or acquire Node.
+## Agent door and data
 
-After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that URL on this computer: the app opens signed in as the owner and
-finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. Buoy suppresses outbound mail in local development.
+Keep the shared [agent door](https://github.com/runeditrun/base/blob/main/modules/agent-door/ADOPTING.md)
+and its declared conformance journey current with the rer pin. Enforce live
+authority, scoped grants and consent at the server. Require native human
+approval when the door declares it. Preserve audit and erasure guarantees.
 
-The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
-integers from 1 through 65535 and must be free; a busy requested port fails
-instead of silently moving. Only `127.0.0.1`, `localhost` and `::1` are allowed.
-Dev applies the selected host and port to both the listener and runtime bindings;
-readiness is bounded and failure stops the owned processes.
+Keep applied migrations byte-for-byte and put schema changes in new numbered
+files. Back up before destructive work and rehearse restore in an empty
+destination. Use the product’s signed-in move-in flow to review and reconcile
+incoming records. Keep exports private and follow
+[backup-and-restore](https://github.com/runeditrun/agent-harness/blob/main/skills/backup-and-restore/SKILL.md).
 
-Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
-owner and origin preserves existing owner/data and exact private settings.
-Conflicting saved identity or origin reports an actionable recovery path.
-Review reset's exact removal inventory before confirmation; export domain data
-first if it should be restored, and import only into an empty destination.
+<!-- The sections above are Base's, regenerated from Base's foundation/template/AGENTS.md. Everything below is this seed's own and is kept as it is. -->
 
-Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
+## Work on Buoy
 
-Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. Stop `dev` with
-`rer dev --stop` or Ctrl-C, and stop `preview` with
-`rer preview --stop` before build or verification.
-
-```sh
-rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
-rer deploy
-rer describe
-```
-
-Reset removes declared local data and settings. Import requires an empty
-destination and explicit confirmation. Read `RUN-LOCALLY.md` for supported
-flags, private state, deployment inputs and remote limitations.
-
-`pnpm typecheck` and `rer verify` use checkout-local, gitignored
-`.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
-`rer build` builds the real Worker and assets.
-
-## Work on this foundation
-
-Choose and verify the edition UX before changing product functionality. Buoy
-already owns its account and renewal workflows under `src/buoy` and uses Base
-for operator auth, D1 lifecycle, and local identity.
-
-When adding private HTTP routes or Start functions, reuse native sessions and
-enforce authorization in every server function handler, including direct
-transport calls; route guards alone are insufficient. Use server-only modules
-and dynamic imports inside `createServerFn` handlers so secrets never enter the
-client. Consult the pinned Base migration recipe and default-seed reference and
-run equivalent direct unauthenticated transport checks.
-
-Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
-when adding those capabilities. The dispatcher only selects HTTP ownership; it
-does not authenticate or catch failures.
-
-`setup` builds, applies migrations, prepares the explicit first owner and stops
-its temporary Worker. `dev`
-serves actual Vite HMR with the same auth and data. Managed foreground servers
-remain active in their first invocation; compatible repeated invocations reuse
-the server and exit. Stop before build or verification.
-
-`deploy --dry-run` validates and builds locally without provider requests. Real
-owner-account deploy applies declared D1 migrations and checks health. Local
-validation does not establish provider acceptance or remote health.
-
-Read [Adapt Buoy](ONBOARDING.md#adapt-buoy) before changing the branding, account
-category or workflow. Keep `rer-setup.json` as the single setup manifest and
-preserve the shared RER command path. The owner may change any source, core
-schema, UI, framework or infrastructure. Preserve owner requirements and
-applied migration history; choose any integration method and verify the result.
-Roll useful implementations and tests into shared source where that supports
-their maintenance.
-
-Pinned reference: https://github.com/runeditrun/base/blob/fc0e1041efa55771142bbb57c4ab4743147e264d/TANSTACK-START-MIGRATION.md
-Native-session/runtime evidence: https://github.com/runeditrun/base/tree/fc0e1041efa55771142bbb57c4ab4743147e264d/default-seed
-
-## Contract documents
-
-CONTRACT.md is the acceptance and status source. Regenerate its derived documents before locking, and run the contract document check with Verify.
+- Use `rer-setup.json` for `OWNER_EMAIL`, branding and mail settings. Supply the
+  company name and optional staff-facing description and offer names through
+  `company` in the private answers file. Keep installation-specific
+  `src/branding.json` and `src/first-run.json` when merging an update.
+- Open `/app` for Renewals, `/app/import` for reviewed move-in, `/agents`
+  for company policy and `/mcp` for the declared agent tools.
+- Read `CONTRACT.md` and [Adapt Buoy](ONBOARDING.md#adapt-buoy). Keep native
+  account IDs, exact renewal revisions, source evidence and erasure custody.
+  Move customer records through the reviewed import, with preview and undo.
+- Match the caller’s live account, field and action permissions in every
+  server handler. Keep agent grants limited to their declared scopes and
+  data classes. Human approval binds the exact revision before applicable
+  commitments or messages. Keep local email suppressed.
+- Run `pnpm typecheck` and the affected journeys. Keep the published test
+  budget and regenerate the contract documents before locking sources.
 
 Lander-Regenerate: node src/base/contract-docs.mjs write
-Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock

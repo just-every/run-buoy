@@ -97,8 +97,8 @@ This is a partial implementation of REPORT-002. Other object kinds, the rest of
 the prebuilt dashboard catalog beyond the two starters and portfolio health trend,
 engagement and onboarding measures, delegated access to fields outside the native
 account allowlist and scheduled email or
-Slack delivery remain required. Creating a report never sends anything. RL-105
-requires explicitly assigned author rights under ROLE-001; assigned authors can
-now create native account reports within their current account and field scope. Explicit role
+Slack delivery remain required. Creating a report never sends anything. Under
+ROLE-001, explicitly assigned authors can create native account reports within
+their current account and field scope. Explicit role
 sharing never broadens the viewer's existing field or record authority. Delivery
 stays disabled until its own delivery clause and approved destinations ship.

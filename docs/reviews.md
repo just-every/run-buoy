@@ -36,8 +36,8 @@ deck and keeps an affected erasure request held until explicit release. Previous
 REVIEW-001 remains partial. Direct Google Slides export needs an authorized Google
 connection and is unavailable; a PowerPoint download is not labeled Google Slides
 export. Connected-source completeness, full historical adoption and support review
-windows remain unfinished. RL-106 permits the current owner and administrator
-local preparation, review and export door while delegated CSM account, field and
-export rights remain unfinished under ROLE-001. Customer disclosure, provider
+windows remain unfinished. Owners and administrators can prepare, review and
+export locally. Delegated CSM account, field and export rights remain unfinished
+under ROLE-001. Customer disclosure, provider
 upload and broader linked-person custody retain their separate authority and
 provider prerequisites; local export establishes none of them.

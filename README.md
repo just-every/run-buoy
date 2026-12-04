@@ -42,6 +42,13 @@ Stop with `rer dev --stop`. Local data persists in `.wrangler/state`; private se
 
 ## First useful journey
 
+For company setup, supply a private answers file to `rer setup --answers PATH --non-interactive`
+with the owner’s `OWNER_EMAIL` and a `company` object. Its name brands the workspace.
+Include a staff-facing `about` and product and service names in `offers` to show a company
+overview on the signed-in Renewals page. Setup saves the overview in `src/first-run.json`.
+Keep that file with the installation’s source when updating. Start with real account records
+through the form or reviewed import below.
+
 1. On **Accounts**, enter the account name, confirmed renewal date, notice days and the contract/source reference. Add a billing observation and a support observation, or leave them absent to see **Unknown** health. No business data is preloaded.
 2. Billing uses an invoice total minus credits and allocated payments. For an overdue unpaid invoice or urgent open support ticket, the account becomes **At risk**, with the source and observation dates shown. Observations older than 30 days remain labeled stale. No risk signal with fresh billing and support gives **Healthy**; this is a defined rule, not a churn prediction.
 3. Open the account. Prepare a playbook action and due date. Review its retained evidence, approve it as an owner/admin, then record completion evidence. Approval does not send a message or imply completion.

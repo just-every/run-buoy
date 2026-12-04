@@ -5619,20 +5619,6 @@
       "originFiles": [
         "default-seed/src/router.tsx"
       ]
-    },
-    {
-      "path": "VERIFY-WORKFLOW.md",
-      "originPath": "export/VERIFY-WORKFLOW.md",
-      "revision": "114ef7a61f080da053af783c5fbe06f625d692cc",
-      "files": {
-        "VERIFY-WORKFLOW.md": "dc9d4cf979d29c2217d5250edf5fa5d84e89683de5fe0bd11ecdab868c6aa6c8"
-      },
-      "modes": {
-        "VERIFY-WORKFLOW.md": "100644"
-      },
-      "originFiles": [
-        "export/VERIFY-WORKFLOW.md"
-      ]
     }
   ]
 }

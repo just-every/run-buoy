@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+Company setup adds a staff-only overview to Renewals with the company's name, description and offers. The existing MCP door exposes scoped renewal reads and inert preparation tools. Updated agent instructions cover setup, adaptation and taking an update. The release manifest lists the migrations since 0.1.6.
+
 ## 0.1.6 (2026-12-01)
 
 - Use the installation name in the signed-in header, browser titles and staff email subjects. Long names wrap.

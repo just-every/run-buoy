@@ -33,7 +33,7 @@ import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues'
 import type {AccountCustomObjects} from '../custom-objects'
 import {customObjectPanel} from './custom-objects'
 
-export async function scopedPage(request:Request,api:Api,state:ProjectedState){
+export async function scopedPage(request:Request,api:Api,state:ProjectedState,company:string){
  const url=new URL(request.url),path=url.pathname
  let title='Accounts',status=200,body:string,error:string|undefined,fields:Fields|undefined
  let accountId='';try{if(/^\/app\/accounts\/[^/]+$/.test(path))accountId=decodeURIComponent(path.slice('/app/accounts/'.length))}catch{}
@@ -196,7 +196,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState){
   try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams):undefined,undefined,true)}
   catch(error){status=error instanceof ApiError?error.status:503;body=searchPage(url.searchParams,undefined,error instanceof Error?error.message:'Search is unavailable. Try again.',true)}
  }else if(path==='/app'){
-  body=scopedAccountsPage(state)
+  body=company+scopedAccountsPage(state)
   if(state.accounts.some(account=>account.commercialAccess==='full'))body+=section('Expansion','<p><a href="/app/expansions">Open the seat expansion pipeline</a> · <a href="/app/notifications">Open your seat expansion alerts</a></p>')
  }
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
