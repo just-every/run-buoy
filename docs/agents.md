@@ -38,8 +38,8 @@ Business Pause stops agent calls. Review supplies no native undo for these
 tools.
 
 For mutating MCP calls, supply a unique `idempotency_key` and reuse it only for
-the same request. Replay returns the saved result. Playbook and renewal
-preparations can bind the account's exact opaque string `expected_revision`;
+the same request. Completed calls retain their replay result for 30 days. Playbook
+and renewal preparations can bind the account's exact opaque string `expected_revision`;
 changed evidence refuses a stale call. Experiment preparation additionally
 requires its native `operationKey`.
 

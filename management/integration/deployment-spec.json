@@ -684,6 +684,18 @@
       "name": "0088_buoy_pending_approval_custody.sql",
       "sha256": "fe5c286e357422bd5e87069b11db8765db89223f829c522c65079a640d9d17c0",
       "sql": "-- A risk remedy has its own grouped review notice. Approved lifecycle handoffs\n-- and the individual risk tasks must not create generic approval notices.\nDROP TRIGGER buoy_approval_notice;\nCREATE TRIGGER buoy_approval_notice AFTER INSERT ON buoy_proposals\nWHEN NEW.status='prepared' AND json_extract(NEW.payload,'$.riskId') IS NULL BEGIN\n INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)\n SELECT lower(hex(randomblob(16))),o.id,NEW.account_id,'approval','proposal:'||NEW.id,'Review '||NEW.kind||' proposal','A prepared proposal awaits owner or administrator approval.',NEW.prepared_at\n FROM oa_operators o WHERE o.status='active' AND o.role IN ('owner','admin');\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0089_agent_door_replay_custody.sql",
+      "sha256": "7ceb8a2d03d73bf08c157b721012053f7942a7efb411e8f1f24bc9ebd01e3429",
+      "sql": "ALTER TABLE agent_door_agents ADD COLUMN tombstone TEXT;\nALTER TABLE agent_door_calls ADD COLUMN expires_at INTEGER;\n-- Bound completed claims from their original start, including after restore.\nUPDATE agent_door_calls SET expires_at=created_at + 30*24*60*60*1000\nWHERE state NOT IN ('running','pending') AND expires_at IS NULL;\nCREATE INDEX agent_door_calls_expiry ON agent_door_calls(expires_at);\n\n-- Installation-private replay custody, never included in an archive or export.\n-- The call's fixed replay horizon bounds the alias; deletion is atomic below.\nCREATE TABLE IF NOT EXISTS agent_door_replay_aliases (\n  agent TEXT NOT NULL, alias TEXT NOT NULL, call_id TEXT NOT NULL, tombstone TEXT NOT NULL,\n  PRIMARY KEY(agent,alias)\n);\n\nCREATE TRIGGER IF NOT EXISTS agent_door_delete_replay_aliases AFTER DELETE ON agent_door_calls\nBEGIN\n  DELETE FROM agent_door_replay_aliases WHERE agent=OLD.agent AND call_id=OLD.decision_id;\nEND;\nCREATE INDEX IF NOT EXISTS agent_door_replay_aliases_call ON agent_door_replay_aliases(agent,call_id);\n\nCREATE TABLE agent_door_retired_refs (digest TEXT PRIMARY KEY, marker TEXT NOT NULL);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0090_business_retired.sql",
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

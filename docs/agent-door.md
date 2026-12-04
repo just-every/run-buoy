@@ -7,10 +7,10 @@ experiment reports. The sixth tool is a read-only preparation-state witness.
 These tools do not cover the full customer-success registry in CONTRACT.md.
 
 The shared agent-door and Business settings source comes from Base
-`114ef7a61f080da053af783c5fbe06f625d692cc`; `base-copies.json` records the copied
-files and modes. The independently pinned CLI is `@runeditrun/rer` 0.2.88.
-Migrations `0078_business_settings.sql`, `0079_business_people.sql` and
-`0080_agent_door.sql` use Buoy's ordinary D1 migration lifecycle.
+`125433419f539aba1f49128403c7529ee4e62c25`, the revision behind
+`@runeditrun/rer` 0.2.190. The copy record lists the retained Buoy adaptations.
+Buoy applies `0089_agent_door_replay_custody.sql` and `0090_business_retired.sql`
+through its ordinary D1 migration lifecycle.
 
 ## Declared capabilities
 
@@ -105,7 +105,8 @@ Buoy revisions remain opaque strings. The two account preparation tools accept
 the exact string as `expected_revision`; a mismatch refuses execution. Every
 mutating MCP call requires `idempotency_key`. Replay returns the saved result
 instead of creating another draft, while changing a request under the same key
-is refused. Experiment preparation also preserves its native `operationKey`.
+is refused within the replay window. Completed replay claims expire after 30 days.
+Experiment preparation also preserves its native `operationKey`.
 
 These operations incur no metered agent charge and exercise no provider-spend
 cap. Shared provider-spend enforcement is not implemented; this subset grants

@@ -2,7 +2,9 @@
 
 ## 0.1.7
 
-Company setup adds a staff-only overview to Renewals with the company's name, description and offers. The existing MCP door exposes scoped renewal reads and inert preparation tools. Updated agent instructions cover setup, adaptation and taking an update. The release manifest lists the migrations since 0.1.6.
+- Pins Run Edit Run 0.2.190 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- Company setup adds a staff-only Renewals overview with the company’s name, description and offers.
+- Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody and the Business retirement table.
 
 ## 0.1.6 (2026-12-01)
 
