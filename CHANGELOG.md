@@ -2,7 +2,8 @@
 
 ## 0.1.7
 
-- Pins Run Edit Run 0.2.190 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- Pins Run Edit Run 0.2.191 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- Deployed owner-mail smoke uses the installation’s ordinary sender and reports its receipt when the sender confirms acceptance. Explicit mail-off skips the send.
 - Company setup adds a staff-only Renewals overview with the company’s name, description and offers.
 - Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody and the Business retirement table.
 

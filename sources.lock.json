@@ -100,11 +100,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "bce8bd1024e43988f8ca1a634a7d406f877deacf34448780a605e1622722d487",
+      "sha256": "7e89fd3ad0c64043820da759986420e60a14653312d58d49f4bf4f232c3ffe5a",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6ce6fd9f3eebc4ac0319bf319ed80c33f5736894abe9cbdceaefa4466115ceb4",
+      "sha256": "b0a0ce4a9b3dcb8259ca42c609917bfc2b124e7a6177bd0aa134e63ae2619bc5",
       "executable": false
     },
     "COMMANDS.md": {
@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "50bba1d7b4b1e8feabdb583ebf29154339705215c53ee070d11a42bcad3e3daf",
+      "sha256": "8dbfa8e686ef3102d94b3264fc47e7f490733f68b0e5f0c0448328ea1a43f1a8",
       "executable": false
     },
     "docs/agents.md": {
@@ -864,7 +864,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d7990779ddbcabae87c1edd074cfd114f6f49b77bb83bb977e380304e160436f",
+      "sha256": "8df5224c1151afaa8a5101eed7cc3149511eaa2138b9a365708907f53ed2da70",
       "executable": false
     },
     "packaging.json": {
@@ -872,7 +872,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "11c40f30c1a80e289b1dcc884081ea8bdce7cefa2e57a3236216ef65b03cbb8b",
+      "sha256": "13dc4fcc53cfaa51d276a6a4ef1768d841cbee96d79108c2265d18b743aba057",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1004,7 +1004,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6b0bd14b71e2cf1992d0b961aa4bfac8d2897d25fd03456c24828d2f8174ab79",
+      "sha256": "2147f73c765dbb7a76d19bf967d7569c8ff11601bc9520cd12c26bb519aa64f4",
       "executable": false
     },
     "rer-project.json": {
@@ -1792,7 +1792,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d7d1f4db0b05955363a5cd99ba33108942c1b73ba4c547d1d264764e8a3c2d06",
+      "sha256": "fa20b358efca2a0eab30ca56d219549648bf76fd607a9f81def68e9c2810d8c5",
       "executable": false
     },
     "src/base/contract-docs.mjs": {

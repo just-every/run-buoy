@@ -6,9 +6,9 @@ inert playbook and renewal proposals, matched-experiment preparation and retaine
 experiment reports. The sixth tool is a read-only preparation-state witness.
 These tools do not cover the full customer-success registry in CONTRACT.md.
 
-The shared agent-door and Business settings source comes from Base
-`125433419f539aba1f49128403c7529ee4e62c25`, the revision behind
-`@runeditrun/rer` 0.2.190. The copy record lists the retained Buoy adaptations.
+The shared agent door comes from Base
+`9adaa7ddd1b59e660a05511798ed5ade659ce205`, the revision behind
+`@runeditrun/rer` 0.2.191. The copy record lists the retained Buoy adaptations and Business settings provenance.
 Buoy applies `0089_agent_door_replay_custody.sql` and `0090_business_retired.sql`
 through its ordinary D1 migration lifecycle.
 
