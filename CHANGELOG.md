@@ -2,9 +2,10 @@
 
 ## 0.1.7
 
-- Pins Run Edit Run 0.2.190 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- Pins Run Edit Run 0.2.200 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- A fresh installation starts with a private Renewals by date report. It opens from Reports and counts accounts by renewal date as the team adds its own data.
 - Company setup adds a staff-only Renewals overview with the company’s name, description and offers.
-- Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody and the Business retirement table.
+- Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody, the Business retirement table, and installation-local storage for Base installer grants. Buoy leaves installer grant issuance disabled.
 
 ## 0.1.6 (2026-12-01)
 

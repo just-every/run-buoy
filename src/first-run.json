@@ -9,5 +9,69 @@
       "label": "product and service names for staff",
       "optional": true
     }
+  },
+  "starter": {
+    "whenEmpty": [
+      "buoy_accounts",
+      "buoy_dashboards"
+    ],
+    "bootstrap": [
+      {
+        "table": "buoy_agent_settings",
+        "values": {
+          "singleton": 1,
+          "disabled": 0
+        }
+      },
+      {
+        "table": "buoy_ai_settings",
+        "values": {
+          "singleton": 1,
+          "revision": "initial",
+          "document": "{\"enabled\":false,\"provider\":\"anthropic\",\"model\":\"claude-sonnet-4-5\",\"classes\":[],\"budgetMinor\":0,\"requestMinor\":100,\"inputUsdPerMillion\":3,\"outputUsdPerMillion\":15,\"requestsPerMinute\":5,\"termsReference\":\"\"}"
+        }
+      },
+      {
+        "table": "buoy_communication_state",
+        "values": {
+          "singleton": 1,
+          "configured": 0
+        }
+      },
+      {
+        "table": "buoy_renewal_settings",
+        "values": {
+          "singleton": 1,
+          "document": "{\"leadDays\":90,\"stages\":[\"Upcoming\",\"Discovery\",\"Negotiation\",\"Decision\"]}",
+          "revision": "initial"
+        }
+      },
+      {
+        "table": "buoy_role_settings",
+        "values": {
+          "singleton": 1,
+          "revision": "initial"
+        }
+      },
+      {
+        "table": "buoy_team_settings",
+        "values": {
+          "singleton": 1,
+          "document": "{\"teams\":[],\"capacities\":[],\"rules\":[]}"
+        }
+      }
+    ],
+    "rows": [
+      {
+        "table": "buoy_reports",
+        "values": {
+          "id": "starter-renewals-by-date",
+          "document": "{\"name\":\"Renewals by date\",\"object\":\"account\",\"rules\":{\"match\":\"all\",\"conditions\":[]},\"segmentId\":null,\"groupBy\":\"renewalDate\",\"measure\":\"count\",\"operation\":\"count\",\"formula\":null,\"chart\":\"table\",\"sharedRoles\":[]}",
+          "revision": "starter-renewals-by-date-v1",
+          "created_by": "system:installer",
+          "created_at": "2026-12-05T00:00:00.000Z"
+        }
+      }
+    ]
   }
 }
