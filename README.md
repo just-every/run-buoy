@@ -80,6 +80,8 @@ On an account page the owner can type the account name and erase it. This remove
 
 ## Deploy to your Cloudflare account
 
+Before a hosted upgrade, change, retry or restore, [check the installed launcher and recovery requirements](docs/backups.md#hosted-upgrades-and-recovery). Never use a pre-fix record to restore a Worker with hidden secrets, even if they appear unchanged.
+
 No run-site domain is needed; the app can use its Worker address. Use an account you control (fleet operations use only the RunEditRun account). In `deploy.json`, set `vars.MAIL_FROM` to your verified sender and select/configure your supported mail provider. The initial provider is Resend; its API key is required for hosted sign-in. Do not change project, edition, Worker, D1 or package identifiers.
 
 Provide `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OWNER_EMAIL`, `SESSION_SECRET`, `SETUP_TOKEN` and `MAIL_API_KEY` privately through your shell or secret manager. Generate independent random secrets of at least 32 characters for session/setup. Never commit them or paste them into command arguments. The Cloudflare token must permit this account's Worker deployment and D1 provisioning/migrations.

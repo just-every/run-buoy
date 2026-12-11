@@ -55,6 +55,10 @@ incoming records. Keep exports private and follow
 
 ## Work on Buoy
 
+- For hosted work, follow [hosted upgrades and recovery](docs/backups.md#hosted-upgrades-and-recovery)
+  before upgrading and before each change, retry or restore. Use the verified
+  fixed launcher first on the job’s PATH. Never invoke the checkout pin
+  directly for these operations or restore hidden secrets from a pre-fix record.
 - Use `rer-setup.json` for `OWNER_EMAIL`, branding and mail settings. Supply the
   company name and optional staff-facing description and offer names through
   `company` in the private answers file. Keep installation-specific

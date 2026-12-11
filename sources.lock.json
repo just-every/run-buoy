@@ -96,7 +96,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "d5732ab44f1f5864f8d473aede514e02c1e4b450cd81525f004675a23efa63fb",
+      "sha256": "701766711d8fbe2eeb0c67e393c3968d6fae591cef9163c1a8a1e7142c28b841",
       "executable": false
     },
     "base-copies.json": {
@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "103cc812093c14e6bc81a95bf2f2ea43094e65c5a9511bc91f8b8e1cc35287f7",
+      "sha256": "4d516b72626114782796e76e0bd3ec6019221de639a64194bf8667bc7eeab98e",
       "executable": false
     },
     "COMMANDS.md": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "253db2d88367a924307674701ec8528dc7b36f74a0cbb4a268bdbbffd40d1311",
+      "sha256": "61757e78070c39f3dac6a472f0523caf99e1b8b6da04900c2605dfde43223085",
       "executable": false
     },
     "docs/books.md": {
@@ -864,7 +864,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "2ac7680f2fa97c9164b64db3134abdbeb32c8d5cec4bd76946c64af135d3ab21",
+      "sha256": "e091517bf8d7313e5e7845548cdcee62ed31cfc486ca37b6c43ca09e030e2d3d",
       "executable": false
     },
     "package.json": {
@@ -992,7 +992,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "7ef62fc085d8c5d29bbfc287c46c9d841d6b2b2127aa3cf76ca5db6b1a82eb9d",
+      "sha256": "777ee18dde79c3c945108584de497476b3731283561ed3e24879cd81169f49be",
       "executable": false
     },
     "release-history/0.1.0.json": {

@@ -6,6 +6,44 @@ installation archive when you need to restore records, their history and
 configuration. Use the reviewed **Move in** screen for supported JSON source
 formats. [Export current rows from a saved view](https://github.com/just-every/run-buoy/blob/main/docs/fields.md#list-search-and-export-values).
 
+## Hosted upgrades and recovery
+
+**Do not return to an earlier Worker using a pre-fix record with hidden
+secrets**, even if you believe they are unchanged. This supersedes the
+Worker and bindings advice in the signed Buoy 0.1.7 changelog. A later
+launcher cannot add missing proof.
+
+Before upgrading and before each change, retry or restore, run
+`command -v rer` and `rer --version` in the deployment job. Check that an
+independently verified, released launcher with the settings continuity fix
+is installed first on that job’s PATH. Stop if you cannot confirm this.
+Never bypass the launcher by calling the checkout pin directly.
+
+Rehearse migrations on a restored copy. Pause writes and scheduled work,
+record the serving Worker version and binding names privately and take a
+D1 Time Travel bookmark immediately before upgrading. Use the bookmark
+for hosted preflight. The archive steps below are for local recovery or
+transfer. Keep live D1 exports out of preflight. Restoring a bookmark
+discards later D1 writes, requires the owner’s authority and excludes R2
+and Durable Objects.
+
+Keep the same stores, forward schema and migration ledger. In a local
+trial with synthetic data, Buoy 0.1.6 could read renewals on the 0.1.7
+schema but lost owner verification. A successful rehearsal, signed source,
+exact previous Worker ID and bookmark cannot establish secret inheritance.
+
+For any return with hidden secrets, require a recorded upload acknowledgement
+that the new Worker inherited all secrets from that exact predecessor
+without replacement. Match the prior source SHA and Worker ID to the receipt.
+The launcher must also verify the serving version, settings, bindings and
+adjacent version history before acting, including on retries.
+
+**If evidence is incomplete, settings changed or recovery stalled, stop.**
+Keep the serving Worker, settings, data, receipt, journal and private backups
+intact. Refer the case privately to the deployment maintainer. Never switch
+Workers or detach resources manually, restore old bindings or redeploy
+an old checkout.
+
 ## Save the adapted installation
 
 Stop local writers. If preview is running, stop it with

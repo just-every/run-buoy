@@ -7,9 +7,19 @@
 - Company setup adds a staff-only Renewals overview with the company’s name, description and offers.
 - Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody and the Business retirement table.
 
-The 30 D1 migrations include an empty table for installer grants, excluded from exports. Rehearse on a restored copy. Keep the same owner, trust, settings and branding. After deploying, verify the owner and read renewals. To undo the Worker update, restore the recorded 0.1.6 Worker and bindings on the forward schema. Owner verification will be unavailable again. The upgrade and Worker put-back were exercised on local D1 with synthetic data.
+### Hosted upgrade and recovery
 
-<!-- hosted-d1-upgrade -->
+**Correction to the signed 0.1.7 instructions.** Do not restore the 0.1.6 Worker or its bindings from a pre-fix record with secrets the provider hides, even if you believe nothing changed. Installing a newer launcher later cannot supply missing proof.
+
+**Before upgrading and before every change, retry or restore**, run `command -v rer` and `rer --version` in the deployment job. Require an independently verified, released launcher with the settings continuity fix installed first on that job’s PATH. Do not invoke the checkout pin directly. Stop if you cannot verify the launcher.
+
+Rehearse the 30 D1 migrations on a restored copy. The new installer grants table starts empty and stays out of exports. Preserve the owner, trust, settings and branding. Pause writes and scheduled work, record the serving Worker version and binding names privately and take a D1 Time Travel bookmark immediately before upgrading. Use the bookmark for hosted preflight. Skip live D1 exports. A portable archive is optional for an off-host move. After deployment, verify the owner and read renewals.
+
+**Keep the same stores, forward schema and migration ledger.** The local exercise with synthetic data showed that 0.1.6 could read renewals after migration but lost owner verification. Even with the signed source SHA, the exact prior Worker ID and a bookmark, that trial cannot prove that secrets carried over.
+
+Returning to earlier code with hidden secrets requires a recorded upload acknowledgement proving inheritance without replacement for that exact Worker pair. Match the prior source SHA and Worker ID to the receipt. The launcher must also verify the serving version, settings, bindings and adjacent version history before acting, including on retries. If proof is missing, settings changed or recovery stalled, stop. Preserve the serving Worker, settings, data, receipt, journal and private backups. Refer the case privately to the deployment maintainer. Never switch Workers or detach resources manually, restore old bindings or redeploy an old checkout.
+
+Restoring a D1 bookmark discards later D1 writes and requires the owner’s authority. It excludes R2 and Durable Object storage. Any migration of those stores needs its own documented recovery rehearsal.
 
 ## 0.1.6 (2026-12-01)
 
