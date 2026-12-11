@@ -1,10 +1,15 @@
 # Changelog
 
-## 0.1.7
+## 0.1.7 (2026-12-11)
 
-- Pins Run Edit Run 0.2.190 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
+- A paired Business can verify the claimed owner before opening Buoy or requesting agent access. The signed check needs no browser session and leaves the import switch unchanged.
+- Pins Run Edit Run 0.2.223 and refreshes the shared MCP door. Scoped renewal reads and inert preparations remain available under the installation’s answered policy.
 - Company setup adds a staff-only Renewals overview with the company’s name, description and offers.
 - Updated agent instructions cover setup, adapting Buoy and taking an update. The release manifest lists the migrations since 0.1.6, including replay custody and the Business retirement table.
+
+The 30 D1 migrations include an empty table for installer grants, excluded from exports. Rehearse on a restored copy. Keep the same owner, trust, settings and branding. After deploying, verify the owner and read renewals. To undo the Worker update, restore the recorded 0.1.6 Worker and bindings on the forward schema. Owner verification will be unavailable again. The upgrade and Worker put-back were exercised on local D1 with synthetic data.
+
+<!-- hosted-d1-upgrade -->
 
 ## 0.1.6 (2026-12-01)
 

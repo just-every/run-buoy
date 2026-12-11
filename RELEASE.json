@@ -1,6 +1,6 @@
 {
   "version": "0.1.7",
-  "publicReleaseNotes": "Pins Run Edit Run 0.2.190 and refreshes the shared MCP door. Company answers can populate a staff-only overview on Renewals. Updated agent instructions cover adapting Buoy and taking an update.",
+  "publicReleaseNotes": "A paired Business can verify the claimed owner without a browser session. Pins Run Edit Run 0.2.223 and refreshes the shared MCP door. Company answers can populate a staff-only overview on Renewals. Updated agent instructions cover adapting Buoy and taking an update.",
   "migrations": [
     "migrations/core/0082_buoy_champion_departure_alerts.sql",
     "migrations/core/0082_buoy_custom_objects.sql",
@@ -30,9 +30,10 @@
     "migrations/core/0087_buoy_usage_mapping_custody.sql",
     "migrations/core/0088_buoy_pending_approval_custody.sql",
     "migrations/core/0089_agent_door_replay_custody.sql",
-    "migrations/core/0090_business_retired.sql"
+    "migrations/core/0090_business_retired.sql",
+    "migrations/core/0091_agent_installer_grants.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and preserve src/branding.json and src/first-run.json. Rehearse the declared migrations on restored data, then update with the exact RER 0.2.190 pin. The door migration bounds existing completed replay claims from their original start. The Business retirement migration adds the digest table.",
+  "agentUpdateInstructions": "Back up the installation and preserve src/branding.json and src/first-run.json. Rehearse the declared migrations on restored data, then update with the exact RER 0.2.223 pin. The door migration bounds existing completed replay claims from their original start. The Business retirement migration adds the digest table. Keep the same owner and pairing trust. The installer grants table is excluded from exports. Verify the owner and read renewals after deployment.",
   "previousVersion": "0.1.6"
 }
