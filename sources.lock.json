@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "50bba1d7b4b1e8feabdb583ebf29154339705215c53ee070d11a42bcad3e3daf",
+      "sha256": "7c811e8c9c8e9bbe3c2bb945c10ae5a4f51e7366640b75ea6e12e479e9431238",
       "executable": false
     },
     "docs/agents.md": {
@@ -2167,6 +2167,10 @@
       "sha256": "72c27f121476a4d0409e5502c0968d013ecd01d0d99f47552f9d3945209c0dbe",
       "executable": false
     },
+    "src/buoy/door/cohorts.ts": {
+      "sha256": "46abb47100ec72c7b4a9b73b7e738a6fac05e94f0f60954d94af8e798466745a",
+      "executable": false
+    },
     "src/buoy/door/credentials.ts": {
       "sha256": "ec7bd87a8c44096fc89bb362aa8f0f6a7f36ce1a058d789a074cd7adb9d911b7",
       "executable": false
@@ -2183,6 +2187,10 @@
       "sha256": "a0ecab4533045aac72505867578d7ad79e2f8c016c0e8c7afc2a704f27f359af",
       "executable": false
     },
+    "src/buoy/door/member-cohorts.ts": {
+      "sha256": "d6da1aee6fa0a687ce79d50a05a746a92e8ea029b7b544b7d18aa01bed49cb4c",
+      "executable": false
+    },
     "src/buoy/door/native.ts": {
       "sha256": "a4b07ab3d76a43bb5f05f6d80bdb24026c0e2835a0b7dfbfd385420493bd313e",
       "executable": false
@@ -2196,7 +2204,7 @@
       "executable": false
     },
     "src/buoy/door/reads.ts": {
-      "sha256": "6434d2c92041cd7a68b5293db520fe839ba9c0c98f6052835ffaf8ead86518fa",
+      "sha256": "171cb61538885f3ec38751db10aa56ba23d3de9cc56f042fc351c1a7a358f59e",
       "executable": false
     },
     "src/buoy/door/resources.ts": {
@@ -2205,6 +2213,10 @@
     },
     "src/buoy/door/schema.ts": {
       "sha256": "7ee96860b70676c4cc3d7e586414e65b65a3835d98d31e4a6549abfd6fc2cc37",
+      "executable": false
+    },
+    "src/buoy/door/term-cohorts.ts": {
+      "sha256": "b88a3371c761721e981adb196306a338b97ddfb6944114cc1e61146a0b8bbb4c",
       "executable": false
     },
     "src/buoy/door/tools.ts": {
@@ -5743,6 +5755,10 @@
       "sha256": "49c25fa4d1be11944d00bce78f7b955cba378fbfbebc53964c0c53194afd4647",
       "executable": false
     },
+    "tests/cohort-journey.mjs": {
+      "sha256": "5b1204329aa7dcb753c0d0cd79d63ab1af52e6f45c47da01021fda8da19a3d48",
+      "executable": false
+    },
     "tests/communication-browser.mjs": {
       "sha256": "390670066d33a556baf2eee7dfc471c4f4a1d6c17b2209d0050dd97307db5d98",
       "executable": false
@@ -5820,7 +5836,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "756b2a73a1afe40b5c9bcba250893cdcd3aab6d0b76430a3d056d0cb4bccfcef",
+      "sha256": "1c85bca59b17dccbb85707c338d0b127e2854e8261acdba902427ab35becf5e1",
       "executable": false
     },
     "tests/forecast-journey.mjs": {
