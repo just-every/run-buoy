@@ -4,7 +4,9 @@ import { adoptionFixture } from './adoption-fixture.mjs'
 import { startWorker } from './worker.mjs'
 
 export async function expansionJourney({browser} = {}) {
- const clock = Date.parse('2026-11-15T12:00:00Z')
+ // Hourly alert measurement reads the current UTC date, not the scheduled
+ // time, so the fixture's activity and seat evidence are dated a minute ago.
+ const clock = Date.now() - 60000
  const app = await startWorker({clock})
  try {
   const {api, sdk, accounts} = await adoptionFixture(app, {count: 2, users: 2, days: 1})
