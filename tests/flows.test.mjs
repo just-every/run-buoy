@@ -578,6 +578,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    assert.equal((await call('/billing/synthetic-buoy-2190/webhook','POST',{})).status,404,'The public signed delivery door refuses an unknown connector')
    assert.equal((await call('/ai/questions','POST',{})).status,403)
    const unauthenticatedWrites=[
+    ['POST','/outreach/reply'],
     ['POST','/accounts/harbour/issues'],
     ['POST','/accounts/harbour/issues/synthetic-buoy-4182/release'],
     ['POST','/accounts/harbour/champion-departures'],
