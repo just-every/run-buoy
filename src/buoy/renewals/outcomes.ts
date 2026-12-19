@@ -5,7 +5,10 @@ export async function linkedRenewal(db:D1Database,accountId:string,recordId:unkn
  const key=text(recordId,'Renewal opportunity',100),row=await stmt(db,'SELECT document,revision FROM buoy_renewals WHERE id=? AND account_id=?',key,accountId).first<{document:string;revision:string}>();insist(row,'Renewal opportunity not found on this account.',404);return {id:key,revision:row.revision,document:JSON.parse(row.document) as Renewal}
 }
 export async function renewalPreparation(db:D1Database,accountId:string,payload:Record<string,unknown>):Promise<Record<string,string>>{
- if(payload.renewalId===undefined)return {}
+ if(payload.renewalId===undefined){
+  insist(payload.resultArrMinor===undefined,'Outcome ARR requires a renewal opportunity.')
+  return {}
+ }
  const current=await linkedRenewal(db,accountId,payload.renewalId),outcome=String(payload.outcome),value=payload.resultArrMinor
  insist(!current.document.outcome,'This renewal already has an approved outcome.',409)
  insist(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0,'Record expected outcome ARR in nonnegative native minor units.')

@@ -1,3 +1,5 @@
+import {outreachReport,reportAccounts,type OutreachQuery} from '../outreach/report'
+import {templates} from '../outreach/receiver'
 import type {Bindings} from '../../auth.server'
 import {ToolRefusal,type ToolContext,type JsonSchemaObject} from '../../modules/agent-door/index.ts'
 import {date,insist,now,text} from '../core'
@@ -12,7 +14,10 @@ const dates={from:day,to:day}
 const event={type:'string',minLength:1,maxLength:200}
 const usage={...dates,sourceId:identifier,event}
 export const termInput=objectSchema({
- cohort:objectSchema({metric:{enum:['renewals','churn']},...dates},['metric','from','to']),
+ cohort:{oneOf:[
+  objectSchema({metric:{enum:['renewals','churn']},...dates},['metric','from','to']),
+  objectSchema({metric:{const:'outreach'},template:{enum:[...templates]},...dates},['metric','template','from','to']),
+ ]},
 })
 export const memberInput=objectSchema({
  cohort:{oneOf:[
@@ -23,10 +28,11 @@ export const memberInput=objectSchema({
 const count={type:'integer',minimum:0}
 const value={...count,type:['integer','null']}
 const cohortOutput=objectSchema({cohort:objectSchema({
- metric:{enum:['renewals','churn','retained','day7']},...dates,returnFrom:day,returnTo:day,
+ metric:{enum:['renewals','churn','retained','day7','outreach']},...dates,returnFrom:day,returnTo:day,
  asOf:{type:'string',format:'date-time'},timezone:{const:'UTC'},source:{type:'string'},definition:{type:'string'},
  sourceId:identifier,event,signupEvent:event,coverage:{enum:['complete','no_source','partial','read_failure']},
  reason:{type:'string'},numerator:value,denominator:value,forecasts:count,missingAccounts:count,unknown:count,immature:count,
+ template:{enum:[...templates]},requested:count,churned:count,responses:count,cancellations:count,stops:count,unconfirmed:count,httpErrors:count,
 },['metric','from','to','asOf','timezone','source','definition','coverage','reason','numerator','denominator'])},['cohort'])
 export const withCohort=(ordinary:JsonSchemaObject)=>({type:'object',oneOf:[ordinary,cohortOutput]})
 
@@ -59,8 +65,12 @@ function validate(query:Query){
 // Native pipeline evidence is available only to unrestricted staff with
 // account access. Churn also uses commercial history. Usage mapping and
 // source access require a Business sponsor with the native admin read.
-async function cohortAuthority(env:Bindings,ctx:ToolContext,metric:Query['metric']){
+async function cohortAuthority(env:Bindings,ctx:ToolContext,metric:Query['metric']|'outreach'){
  const {person,access,grant}=await nativeAuthority(env,ctx,'renewals.list')
+ if(metric==='outreach'){
+  if(grant&&(!grant.policy.dataClasses.includes('account')||!grant.policy.dataClasses.includes('billing')))throw new ToolRefusal('native_authority_refused')
+  return reportAccounts(env.DB,person,access)
+ }
  const permissions=evidenceAccess(person,access,grant?.policy)
  if(!permissions.account || metric==='churn'&&!permissions.billing ||
     (metric==='retained'||metric==='day7')&&(!ctx.consent||!['owner','admin'].includes(person.role)))
@@ -68,15 +78,20 @@ async function cohortAuthority(env:Bindings,ctx:ToolContext,metric:Query['metric
 }
 
 export async function cohortMeasure(env:Bindings,ctx:ToolContext,input:unknown){
- await cohortAuthority(env,ctx,(input as TermQuery).metric)
+ const visible=await cohortAuthority(env,ctx,(input as TermQuery|OutreachQuery).metric)
+ if(visible)return visible.length
  const total=await env.DB.prepare('SELECT count(*) AS total FROM buoy_accounts').first<number>('total')
  if(total===null)throw new ToolRefusal('read_failure')
  return total
 }
 
 export async function cohortRead(env:Bindings,ctx:ToolContext,input:unknown){
- const query={...input as Query,asOf:now()}
- await cohortAuthority(env,ctx,query.metric)
+ const query={...input as Query|OutreachQuery,asOf:now()}
+ const visible=await cohortAuthority(env,ctx,query.metric)
+ if(query.metric==='outreach'){
+  insist(visible,'Manager access required.',403)
+  return {result:{cohort:await outreachReport(env.DB,visible,query)}}
+ }
  validate(query)
  const report={...query,timezone:'UTC',definition:definitions[query.metric],
   source:'event' in query?'Reviewed product usage events':'Person-confirmed contracts and native renewal approvals'}

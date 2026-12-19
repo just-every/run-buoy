@@ -702,6 +702,12 @@
       "name": "0091_agent_installer_grants.sql",
       "sha256": "9fe617e3df02d7d9ac895376e509b206449c9ce0661529f2825b38c086c0a8a6",
       "sql": "-- Installer-issued agent grants: the installing agent's own scoped, revocable grant, minted under install\n-- authority (a key ring only the deployer can set). Installation authority: never archived, exported or restored.\nCREATE TABLE IF NOT EXISTS agent_door_installer_grants (\n  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, request_jti TEXT NOT NULL UNIQUE, kid TEXT NOT NULL,\n  agent TEXT NOT NULL, agent_name TEXT NOT NULL, job TEXT NOT NULL, scopes TEXT NOT NULL, sponsor TEXT NOT NULL,\n  issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT\n);\nCREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0092_buoy_outreach.sql",
+      "sha256": "cec22dace8ec15b92f31715d94082e32ed7c4dbb70179aa10094ad4f427b065d",
+      "sql": "CREATE TABLE buoy_outreach (\n id TEXT PRIMARY KEY,\n renewal_id TEXT NOT NULL UNIQUE REFERENCES buoy_renewals(id) ON DELETE CASCADE,\n renewal_revision TEXT NOT NULL,\n template TEXT NOT NULL CHECK(template IN ('check-in','review')),\n requested_at TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('unconfirmed','accepted','http-error')),\n reply_hash TEXT NOT NULL,\n response TEXT CHECK(response IN ('replied','cancelled','stop')),\n responded_at TEXT\n);\nCREATE INDEX buoy_outreach_window ON buoy_outreach(template,requested_at);\n\n-- Extend the native credential ledger without changing existing grants.\nALTER TABLE buoy_agent_ledger RENAME TO buoy_agent_ledger_before_outreach;\nCREATE TABLE buoy_agent_ledger (\n id TEXT PRIMARY KEY, request_id TEXT NOT NULL, token_id TEXT NOT NULL,\n command TEXT NOT NULL CHECK(command IN ('renewals.list','playbook.prepare','renewal.prepare','experiment.prepare','experiment.report','outreach.send','commands.read','commands.request','other.route')),\n status TEXT NOT NULL CHECK(status IN ('attempt','succeeded','refused')), reason TEXT NOT NULL,\n spent_minor INTEGER NOT NULL DEFAULT 0 CHECK(spent_minor>=0), occurred_at TEXT NOT NULL\n);\nINSERT INTO buoy_agent_ledger SELECT * FROM buoy_agent_ledger_before_outreach;\nDROP TABLE buoy_agent_ledger_before_outreach;\nCREATE INDEX buoy_agent_ledger_time ON buoy_agent_ledger(occurred_at DESC,id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -728,7 +734,9 @@
     "AI_COMPATIBLE_URL",
     "AI_ANTHROPIC_API_KEY",
     "AI_OPENAI_API_KEY",
-    "AI_COMPATIBLE_API_KEY"
+    "AI_COMPATIBLE_API_KEY",
+    "BUOY_OUTREACH_URL",
+    "BUOY_OUTREACH_SECRET"
   ],
   "schedules": [
     "0 * * * *"

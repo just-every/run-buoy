@@ -89,6 +89,10 @@ export async function afterStep(context) {
  const call = personApi(context), state = await call('/state'), prior = before.get(stepKey(context))
  assert.ok(prior, 'Native observation precedes each successful step')
  const {step, args, result} = context
+ if (step.tool === 'buoy.outreach.send') {
+  assert.equal(result.status,'accepted')
+  assert.equal(result.renewalId,args.renewalId)
+ }
  if (step.tool === 'buoy.renewals.list') assert.deepEqual(result.accounts, state.accounts, 'MCP account read matches the current native owner view')
  if (['buoy.playbook.prepare', 'buoy.renewal.prepare'].includes(step.tool)) await proposalEvidence(call, context, state, prior)
  if (step.tool==='buoy.playbook.prepare' && context.phase==='autonomous') {

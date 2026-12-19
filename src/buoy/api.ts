@@ -1,3 +1,4 @@
+import {managerOutreach} from './outreach/report'
 import {configurationApi} from './ai/configuration'
 import {trustApi} from './data-trust'
 import {portalApi,sharingState,sharePlan} from './portal'
@@ -59,6 +60,7 @@ import {runtimeBindings,type Bindings} from '../auth.server'
 import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
+import {recordReply} from './outreach/receiver'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
 import { riskChecklist } from './risk-evidence'
 import { recordSentiment, healthOn, today } from './sentiment'
@@ -80,6 +82,7 @@ buoyApi.use('/api/buoy/billing/:id/webhook',async(c,next)=>{await next();if(c.re
 buoyApi.route('/',integrationApi)
 buoyApi.route('/',billingIngest)
 buoyApi.route('/',playIngest)
+buoyApi.post('/api/buoy/outreach/reply',c=>recordReply(c.env,c.req.raw))
 buoyApi.route('/',usageIngest)
 buoyApi.route('/',inappIngest)
 buoyApi.use('/api/buoy/*', async (c, next) => {
@@ -109,6 +112,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  if(c.req.path==='/api/buoy/custom-objects'||/^\/api\/buoy\/accounts\/[^/]+\/custom-objects(?:\/[^/]+)?$/.test(c.req.path))return next()
  const profile=await roleAccess(c.env.DB,actor)
  if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
+ if(c.req.method==='GET'&&c.req.path==='/api/buoy/renewals/outreach')return c.json(await managerOutreach(c.env.DB,actor,profile,new URL(c.req.url).searchParams))
  if(profile.restricted){
   if((c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/issues$/.test(c.req.path))||
    (c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/issues(?:\/[^/]+\/release)?$/.test(c.req.path)))return next()

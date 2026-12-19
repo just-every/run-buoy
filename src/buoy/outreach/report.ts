@@ -1,0 +1,45 @@
+import {date,insist,now,stmt,type Actor} from '../core'
+import {commercialFor,readableIds,scopeImage,type RoleAccess} from '../roles/access'
+import {templates,type Template} from './receiver'
+
+export async function reportAccounts(db:D1Database,person:Actor,access:RoleAccess){
+ insist(!access.stale&&(!access.restricted?['owner','admin'].includes(person.role):access.roleId==='cs-manager'),'Manager access required.',403)
+ const {value}=await scopeImage(db)
+ const visible=new Set(readableIds(value,person,access))
+ return value.accounts.filter(a=>visible.has(a.id)&&commercialFor(access,person,a.ownerId)==='full').map(a=>a.id)
+}
+
+export type OutreachQuery={metric:'outreach';template:Template;from:string;to:string;asOf:string}
+export async function outreachReport(db:D1Database,accounts:string[],query:OutreachQuery){
+ const {template,from,to,asOf}=query
+ insist(templates.includes(template)&&date(from,'From')<date(to,'To'),'Choose a template and nonempty UTC window.')
+ const report={...query,timezone:'UTC',source:'Renewal receiver handoffs, authenticated replies and approved renewal decisions',
+  definition:'Approved renewals over distinct accepted handoffs requested in [from,to) UTC for this template. Replies also confirm handoff. Acceptance does not establish delivery or causation.'}
+ // Admission is unique per opportunity. Decisions may arrive after the
+ // outreach window, but must belong to this exact opportunity.
+ const counts=await stmt(db,`WITH exposure AS (
+  SELECT o.status,o.response,(o.status='accepted' OR o.response IS NOT NULL) AS accepted,
+   CASE WHEN json_extract(r.document,'$.approvedAt') BETWEEN o.requested_at AND ?
+    AND json_extract(r.document,'$.approvedBy') LIKE 'person:%' THEN json_extract(r.document,'$.outcome') END AS outcome
+  FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
+  WHERE o.template=? AND o.requested_at>=? AND o.requested_at<? AND o.requested_at<=?
+   AND r.account_id IN (SELECT value FROM json_each(?)))
+ SELECT count(*) AS requested,count(*) FILTER(WHERE accepted) AS denominator,
+  count(*) FILTER(WHERE accepted AND outcome IN ('renewed','renewed-with-expansion','renewed-with-contraction')) AS numerator,
+  count(*) FILTER(WHERE accepted AND outcome='churned') AS churned,
+  count(response) AS responses,count(*) FILTER(WHERE response='cancelled') AS cancellations,
+  count(*) FILTER(WHERE response='stop') AS stops,
+  count(*) FILTER(WHERE NOT accepted AND status='unconfirmed') AS unconfirmed,
+  count(*) FILTER(WHERE NOT accepted AND status='http-error') AS httpErrors FROM exposure`,
+ asOf,template,from,to,asOf,JSON.stringify(accounts)).first<Record<string,number>>()
+ insist(counts,'Unable to read outreach.',503)
+ const unknown=counts.denominator-counts.numerator-counts.churned
+ const partial=unknown||counts.unconfirmed||to>asOf.slice(0,10)
+ return {...report,...counts,unknown,coverage:partial?'partial':'complete',
+  reason:partial?'Open decisions, uncertain handoffs or an unfinished window limit coverage.':'All observed handoffs in the window assessed.'}
+}
+
+export async function managerOutreach(db:D1Database,person:Actor,access:RoleAccess,params:URLSearchParams){
+ const accounts=await reportAccounts(db,person,access)
+ return outreachReport(db,accounts,{metric:'outreach',template:params.get('template') as Template,from:params.get('from')!,to:params.get('to')!,asOf:now()})
+}

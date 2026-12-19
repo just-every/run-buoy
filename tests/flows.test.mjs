@@ -1,3 +1,4 @@
+import {outreachJourney} from './outreach-journey.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
@@ -652,6 +653,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 })
 
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
+test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
 test('RENEW-002 seat utilization opens one editable CS-sourced expansion',expansionJourney)

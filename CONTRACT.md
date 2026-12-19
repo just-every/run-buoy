@@ -1265,7 +1265,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares six tools over the five
+**Current native subset.** `agent-surface.json` declares seven tools over the six
 native agent-admissible operations and a read-only preparation-state witness,
 plus templates for retained renewal records, Stripe billing observations and
 experiment reports.
@@ -1278,6 +1278,7 @@ clauses above are preserved in full.
 | Installed tool | Scope | Computed class and facts | Clause metadata |
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | standard, visible account count | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.outreach.send` | `outreach.send` | external, one known recipient | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | standard, measure 1 | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | standard, measure 1 | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | standard, measure 1 | AGENT-002, SURFACE-001, SURFACE-002 |
@@ -1292,11 +1293,12 @@ The signed Business owner binding uses the native owner claim and setup lifecycl
 Account preparation preserves opaque string revisions and shared idempotency;
 experiment preparation additionally retains its native operation key.
 
-All six operations read retained evidence or prepare inert internal records.
-Their current account and commercial fields are not treated as regulated
-identity or bank data. No tool approves work, confirms a renewal, enrolls an
-intervention, changes terms, calls a model/billing/connector/customer-send
-provider, or supplies native undo. Standard review in a held company policy
+Six operations read evidence or prepare inert records. Outreach requests one
+permitted renewal template from an installation-configured receiver. It binds
+a current at-risk term to a contact with recorded permission. The renewal
+resource distinguishes receiver acceptance, authenticated response and the
+later approved outcome. Managers can count those facts by template and window.
+No tool approves work, confirms a renewal, changes terms or supplies native undo. Standard review in a held company policy
 does not substitute for the separate native person approval. No metered agent
 charge or provider-spend enforcement is established by these tools; existing
 internal notification mail remains a separate native flow with provider fees.

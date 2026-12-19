@@ -63,6 +63,16 @@
     {
       "binding": "INSTALLATION_KEY",
       "environment": "INSTALLATION_KEY"
+    },
+    {
+      "binding": "BUOY_OUTREACH_URL",
+      "environment": "BUOY_OUTREACH_URL",
+      "optional": true
+    },
+    {
+      "binding": "BUOY_OUTREACH_SECRET",
+      "environment": "BUOY_OUTREACH_SECRET",
+      "optional": true
     }
   ],
   "crons": [

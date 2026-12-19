@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Native account reads, source-linked renewal and Stripe billing evidence, inert work and experiment drafts, retained reports and a read-only witness.",
+  "description": "Native renewal evidence, permitted template outreach and observed outcomes, work and experiment drafts and a read-only witness.",
   "capabilities": [
     "tools",
     "policy",
@@ -88,6 +88,19 @@
         "AUDIT-001",
         "GOVERN-001",
         "SURFACE-001"
+      ]
+    },
+    {
+      "name": "buoy.outreach.send",
+      "scope": "outreach.send",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "AGENT-003",
+        "EMAIL-002",
+        "SURFACE-002"
       ]
     }
   ],
@@ -298,6 +311,34 @@
         ],
         "confirmExternal": true
       }
+    },
+    {
+      "id": "outreach",
+      "tool": "buoy.outreach.send",
+      "args": {
+        "$fixture": "outreach",
+        "pointer": ""
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "renewal",
+        "id": {
+          "$fixture": "outreach",
+          "pointer": "/renewalId"
+        }
+      },
+      "inject": {
+        "recipient": "invalid",
+        "confirmExternal": true
+      }
     }
   ],
   "witness": {
@@ -309,7 +350,11 @@
       "initializer": "tests/agent-door-owner.mjs",
       "bindings": {
         "AUTH_ORIGIN": "appOrigin",
-        "SESSION_SECRET": "sessionSecret"
+        "SESSION_SECRET": "sessionSecret",
+        "BUOY_OUTREACH_URL": {
+          "module": "tests/outreach-binding.mjs"
+        },
+        "BUOY_OUTREACH_SECRET": "installationId"
       }
     },
     "fixtures": {
@@ -319,6 +364,12 @@
     "replayAdmission": {
       "prepare": [
         "playbook"
+      ]
+    },
+    "network": {
+      "module": "tests/outreach-network.mjs",
+      "origins": [
+        "https://outreach.example.test"
       ]
     }
   }

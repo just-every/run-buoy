@@ -49,7 +49,9 @@
         "AI_COMPATIBLE_URL",
         "AI_ANTHROPIC_API_KEY",
         "AI_OPENAI_API_KEY",
-        "AI_COMPATIBLE_API_KEY"
+        "AI_COMPATIBLE_API_KEY",
+        "BUOY_OUTREACH_URL",
+        "BUOY_OUTREACH_SECRET"
       ],
       "providerEffects": [
         "outbound-mail",

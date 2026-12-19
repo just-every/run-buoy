@@ -1,3 +1,4 @@
+import {permit} from './outreach-fixture.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {personApi} from './agent-door-http.mjs'
@@ -42,11 +43,12 @@ export default async function prepare(context) {
   name: `Door cohort ${stamp.slice(0, 8)}`, mode: 'static', rules: {match: 'all', conditions: []},
   accountIds: ids, tier: null, stage: null, playbook: null,
  }, 201)
+ const outreach=await permit(call,ids[0])
  const state = await call('/state'), account = state.accounts.find(row => row.id === ids[0])
  for (const id of ids) assert.equal(state.accounts.find(row => row.id === id)?.health.status, 'at-risk', 'Native source evidence creates a matching at-risk cohort')
  assert.ok((await call('/renewals')).records.some(row => row.accountId === account.id), 'The MCP fixture has a native renewal record')
  return {values: {
-  account,
+  account,outreach,
   playbook: {title: 'Review the cited incident with the customer', dueDate},
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},
   experiment: {name: `Optional check-ins ${stamp.slice(0, 8)}`, segmentId: segment.id, tenureField: `custom.${tenureKey}`,

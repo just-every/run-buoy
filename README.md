@@ -61,7 +61,7 @@ The owner and admins manage accounts, approvals and completion. Members read and
 
 ## Agents
 
-[COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. A short-lived scoped agent credential can only use those commands. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
+[COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. The default grant covers those three commands. [Renewal outreach](docs/agent-door.md#renewal-outreach) requires its own explicit grant and a configured receiver. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
 
 ## Adapt Buoy for your business
 

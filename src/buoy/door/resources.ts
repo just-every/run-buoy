@@ -1,6 +1,7 @@
+import {outreachEvidence} from '../outreach/send'
 import type {Bindings} from '../../auth.server'
 import type {ResourceDefinition} from '../../modules/agent-door/index.ts'
-import type {AgentPolicy} from '../agent-policy/policy'
+import {DATA_CLASSES,type AgentPolicy} from '../agent-policy/policy'
 import type {BillingDocument} from '../billing/types'
 import type {Actor} from '../core'
 import type {ConfirmedContract} from '../revenue/types'
@@ -76,6 +77,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    const {document,...source}=contract??{}
    return {untrusted:true,json:{
     ...renewal,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env.DB,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),
     reconciliationObservationUri:observationUri(row.actualObservationId),

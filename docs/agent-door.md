@@ -1,7 +1,7 @@
 # Native agent door
 
 Buoy mounts one MCP endpoint at `/mcp` for a customer success operator. Its
-current surface is six tools over five native agent operations: account reads,
+seven tools support account reads, consented template outreach,
 inert playbook and renewal proposals, matched-experiment preparation and retained
 experiment reports. The sixth tool reads preparation state and linked participation cohorts.
 These tools do not cover the full customer-success registry in CONTRACT.md.
@@ -27,7 +27,7 @@ in for company policy or authorize a native action.
 
 ## Tools and native actions
 
-All six tools compute `standard`. Renewal-list facts count the visible native
+Outreach computes `external` for one known recipient. Six tools compute `standard`. Renewal-list facts count the visible native
 accounts; the other tools measure one internal operation. Account and commercial evidence in this subset is not
 classified as regulated identity or bank data. Agent arguments claiming a class
 or confirmation cannot change classification.
@@ -35,11 +35,72 @@ or confirmation cannot change classification.
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or count confirmed term outcomes | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | Read preparation state or count linked participation and returns | AUDIT-001, GOVERN-001, SURFACE-001 |
+
+### Renewal outreach
+
+1. Configure `BUOY_OUTREACH_URL` with the company's exact HTTPS receiver URL
+   and `BUOY_OUTREACH_SECRET` with a dedicated random bearer secret of at least
+   32 characters. URLs cannot contain credentials, a query or a fragment.
+   Local mode also accepts HTTP loopback. Demo dispatch is disabled.
+   The receiver must resolve the native contact, enforce current permission,
+   suppression and send windows, deduplicate by delivery ID and use the
+   corresponding approved, immutable template. Use a no-charge receiver.
+2. On a current confirmed contract, record the at-risk forecast. For a linked
+   customer contact with permission, record the exact value
+   `<renewal-id>:check-in` or `<renewal-id>:review` in a manual text customer
+   field keyed `renewal_outreach`. Cite the source and select the matching
+   source account. Preserve other field values on PUT. Clear permission on
+   withdrawal. Only staff with native customer-field authority can record it.
+3. Use an owner or admin sponsor with `renewals.list` and `outreach.send`.
+   Local send grants require all four data classes and explicit scope selection.
+   Read `buoy.renewals.list`, then follow the `buoy://renewals/{id}` link. Use
+   its `id`, `revision` and a current `outreach.permissions` entry in
+   `buoy.outreach.send`. Supply a unique operation key.
+
+```json
+{"renewalId":"<id>","renewalRevision":"<revision>","contactRevision":"<contactRevision>","template":"check-in","idempotency_key":"<operation>"}
+```
+
+The receiver gets a JSON POST with `deliveryId`, `renewalId`, `accountId`,
+`contactId` and `template`. Authenticate the bearer, use the matching
+`Idempotency-Key` and protect the per-delivery `Buoy-Reply-Key` as a secret.
+A 2xx means accepted. Redirects and other HTTP errors produce `http-error`.
+An interrupted or uncertain request remains `unconfirmed`. Inspect the
+delivery with the receiver if uncertain. Retry the original operation key to
+retrieve the saved result. The unique renewal claim prevents another send
+even under a fresh key.
+
+When a response arrives, POST `{"deliveryId":"<id>","response":"replied"}`
+to `/api/buoy/outreach/reply` using the reply key as bearer. Send only
+`replied`, `cancelled` or `stop`. Repeats are idempotent. A stop supersedes
+a prior response and suppresses future outreach on the account. A cancellation
+response alone cannot close a renewal. Reopen the renewal resource to see
+`outreach.delivery` and the separate approved outcome. For a linked decision
+include `renewalId` and `resultArrMinor` in the `buoy.renewal.prepare` payload
+with the outcome, reason and evidence. The existing person approval records
+the decision.
+
+Use the following `buoy.renewals.list` arguments to count outcomes. The cohort
+contains handoffs requested in the UTC window, including later responses and
+approved decisions on those exact opportunities. The denominator counts
+receiver acceptance or a confirmed response. The numerator counts approved
+renewals. Unresolved outcomes, churn, response categories, HTTP errors and
+uncertain requests remain separate. This measures association only.
+
+```json
+{"cohort":{"metric":"outreach","template":"check-in","from":"2026-12-01","to":"2027-01-01"}}
+```
+
+A signed-in CS manager can read the same figures with
+`GET /api/buoy/renewals/outreach?template=check-in&from=2026-12-01&to=2027-01-01`.
+Only readable accounts with full commercial access contribute. Local agents
+need account and billing classes for this report.
 
 ### Cohort counts
 
@@ -128,9 +189,8 @@ access. The report shows the draft's actual status immediately after preparation
 
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
-confirmed renewal, intervention enrollment or measured customer outcome. These
-tools read retained evidence and write local drafts; they expose no billing,
-model, customer-message or connector execution. Existing internal notification
+confirmed renewal, intervention enrollment or measured customer outcome. Only the separately
+scoped outreach tool contacts the configured template receiver. Existing internal notification
 mail remains a separate native flow, with its own recipient permissions and
 provider fees.
 
@@ -159,7 +219,7 @@ Under an all-autonomous policy, the permitted operation runs. Under a held
 policy with standard set to review, these same inert operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,
 admins and explicitly authorized staff still use their native approval doors;
-these six tools grant no person approval, account edit, commercial change,
+these tools grant no person approval, account edit, commercial change,
 erasure or credential-management operation. No tool supplies native undo.
 
 ## Revisions, replay and accounting

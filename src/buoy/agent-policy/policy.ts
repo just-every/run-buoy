@@ -1,5 +1,5 @@
 import { insist } from '../core'
-export const COMMANDS = ['renewals.list', 'playbook.prepare', 'renewal.prepare', 'experiment.prepare', 'experiment.report'] as const
+export const COMMANDS = ['renewals.list', 'playbook.prepare', 'renewal.prepare', 'experiment.prepare', 'experiment.report', 'outreach.send'] as const
 export const DATA_CLASSES = ['account', 'billing', 'support', 'sentiment'] as const
 export const COST_LABEL = 'No metered agent charge; internal notification mail may use your provider. Provider fees are outside this budget.'
 export type AgentCommand = typeof COMMANDS[number]
@@ -27,7 +27,7 @@ export function mintPolicy(input: Record<string, unknown>) {
 }
 export function requireCommand(policy: AgentPolicy, command: AgentCommand) {
  insist(policy.scopes.includes(command), 'This command is outside the agent grant.', 403)
- if (command !== 'renewals.list') insist(DATA_CLASSES.every(kind => policy.dataClasses.includes(kind)), 'Preparation requires account, billing, support and sentiment data access.', 403)
+ if (command !== 'renewals.list') insist(DATA_CLASSES.every(kind => policy.dataClasses.includes(kind)), 'This command requires account, billing, support and sentiment data access.', 403)
 }
 export function projectAccounts<T extends {id: string; revision: unknown; health: {sentiment: unknown}}>(accounts: T[], policy: AgentPolicy) {
  if (DATA_CLASSES.every(kind => policy.dataClasses.includes(kind))) return accounts

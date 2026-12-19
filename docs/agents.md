@@ -4,8 +4,8 @@ Give an assistant a credential to list renewals and prepare proposals. People ap
 
 ## Connect through MCP
 
-Use the installation's `/mcp` endpoint. It serves the five existing native agent
-operations and a read-only preparation-state snapshot. Business credentials
+Use the installation's `/mcp` endpoint. It serves renewal reads, drafts,
+[permitted outreach](agent-door.md#renewal-outreach) and reports. Business credentials
 identify a sponsoring native person and an agent; existing local credentials
 retain their issuing-owner, command and data-class limits. Neither credential
 grants more native authority than the sponsor currently holds.
@@ -17,7 +17,9 @@ grants more native authority than the sponsor currently holds.
 - `buoy.experiment.report` uses scope `experiment.report`. Class: standard. Clauses: AGENT-002, SURFACE-001.
 - `buoy.workspace.snapshot` uses scope `workspace.snapshot`. Class: standard. Clauses: AUDIT-001, GOVERN-001, SURFACE-001.
 
-Each call computes `standard`. Renewal listing measures the visible account
+- `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient.
+
+The other calls compute `standard`. Renewal listing measures the visible account
 count; other operations use `{"measure":1}` for one internal operation.
 The reads expose retained evidence; preparations save inert drafts. They create
 no approved task, confirmed renewal or measured outcome, and grant no provider
