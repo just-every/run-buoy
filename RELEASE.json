@@ -1,8 +1,10 @@
 {
-  "version": "0.1.8",
-  "publicReleaseNotes": "The existing renewal and workspace reads can answer one window's figure instead of records: renewals, churn, retained participants or day-seven return, each with its numerator, denominator, window, as-of time, definition and coverage. Coverage keeps a complete zero, no source, partial evidence and a failed read distinct, and a caller without the needed scope is refused with no counts. Figures come only from evidence Buoy retains; this release connects no new source. No migration.",
-  "migrations": [],
+  "version": "0.1.9",
+  "publicReleaseNotes": "An agent with separate permission can request one check-in or review for an at-risk renewal through a configured receiver. Managers can compare accepted handoffs, authenticated replies and person-approved renewal outcomes by template. Acceptance alone does not establish delivery.",
+  "migrations": [
+    "migrations/core/0092_buoy_outreach.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and preserve src/branding.json and src/first-run.json. No migration and the same RER 0.2.223 pin: keep the same stores, owner, pairing trust and settings, and follow the 0.1.7 hosted upgrade and recovery guidance in CHANGELOG.md. After deployment, verify the owner, read renewals, and read one cohort as docs/agent-door.md describes, checking coverage before using the counts.",
-  "previousVersion": "0.1.7"
+  "agentUpdateInstructions": "Follow the hosted upgrade and recovery steps in 0.1.7, including the launcher and settings checks. Rehearse and apply `0092_buoy_outreach.sql` before switching Workers. Keep outreach disabled until an authorized receiver is configured. For recovery, pause outreach, retain the forward schema, ledger and delivery records, and release a forward fix. Reconcile uncertain requests without resending.",
+  "previousVersion": "0.1.8"
 }

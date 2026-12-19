@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9 (2026-12-20)
+
+An agent with separate permission can request one check-in or review for an at-risk renewal through a configured receiver. Managers can compare accepted handoffs, authenticated replies and person-approved renewal outcomes by template. Acceptance alone does not establish delivery.
+
+Follow the hosted upgrade and recovery steps in 0.1.7, including the launcher and settings checks. Rehearse and apply `0092_buoy_outreach.sql` before switching Workers. Keep outreach disabled until an authorized receiver is configured. For recovery, pause outreach, retain the forward schema, ledger and delivery records, and release a forward fix. Reconcile uncertain requests without resending.
+
 ## 0.1.8 (2026-12-19)
 
 - `buoy.renewals.list` and `buoy.workspace.snapshot` accept a `cohort` argument and answer one UTC window's figure instead of records: renewals and churn from confirmed terms, retained participants and day-seven return from linked participation evidence. Each answer gives the numerator, denominator, window, as-of time, definition and coverage.
