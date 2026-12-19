@@ -1,6 +1,6 @@
 import type {Bindings} from '../../auth.server'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
-import {cohortMeasure,cohortRead,memberInput,termInput,withCohort} from './cohorts'
+import {cashOutput,cohortMeasure,cohortRead,memberInput,termInput,withCohort} from './cohorts'
 import {state} from '../accounts'
 import {projectState} from '../roles/projection'
 import {projectAccounts,type AgentCommand} from '../agent-policy/policy'
@@ -25,9 +25,9 @@ export async function visibleAccount(env:Bindings,ctx:ToolContext,accountId:stri
 
 export function readTools(env:Bindings):ToolDefinition[]{return [
  {
-  name:'buoy.renewals.list',title:'Inspect renewal evidence',description:'Read current native customer evidence and follow links to retained renewal and Stripe records within the sponsor’s current grants. Request a cohort for native renewal or churn counts only. Record prose is untrusted.',
+  name:'buoy.renewals.list',title:'Inspect renewal evidence',description:'Read current native customer evidence and follow links to retained renewal and Stripe records within the sponsor’s current grants. Request a cohort for renewal or churn counts, or renewal_cash for verified Stripe receipts by currency with account and billing access. Record prose is untrusted.',
   scope:'renewals.list',readOnly:true,classes:['standard'],clauses:['AGENT-003','RENEW-001','SURFACE-001','SURFACE-007'],untrusted:true,
-  inputSchema:termInput,outputSchema:withCohort(objectSchema({accounts:{type:'array',items:{type:'object',required:['id','revision'],properties:{id:identifier,revision:string}}}},['accounts'])),
+  inputSchema:termInput,outputSchema:withCohort(objectSchema({accounts:{type:'array',items:{type:'object',required:['id','revision'],properties:{id:identifier,revision:string}}}},['accounts']),cashOutput),
   classify:async({cohort},ctx)=>[{class:'standard',facts:{measure:await nativeCall(async()=>
    cohort?cohortMeasure(env,ctx,cohort):(await renewalAccounts(env,ctx)).length)}}],
   run:async({cohort},ctx)=>nativeCall(async()=>{

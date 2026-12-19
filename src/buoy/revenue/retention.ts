@@ -1,4 +1,4 @@
-import {providerRetention,type RetentionRow,type SourceException} from './provider-retention'
+import {providerRenewalCash,providerRetention,type RetentionRow,type SourceException} from './provider-retention'
 import {providerArrMatches,PROVIDER_HISTORY_SQL,type ProviderVersion} from './provider'
 import {authority,date,guard,insist} from '../core'
 import type {Actor} from '../core'
@@ -79,4 +79,48 @@ export async function retentionReport(db:D1Database,actor:Actor,query:URLSearchP
  if(accountAllowlist!==undefined)await db.batch([...readFences,guard(db,`(${revenueImageSql(window.end)})=?`,raw),guard(db,`(${HISTORY_SQL})=?`,historyRaw),guard(db,`(${PROVIDER_HISTORY_SQL})=?`,providerRaw),guard(db,`(${SNAPSHOT})=?`,sourceRaw),db.prepare('DELETE FROM buoy_assertions')])
  if(accountAllowlist!==undefined||actor.role==='member')for(const row of report.rows){if('sourceReference' in row.endSource){row.href='/app/accounts/'+encodeURIComponent(row.accountId);row.sourceLinks=row.sourceLinks.map(l=>({...l,href:row.href}))}}
  return report
+}
+
+// Separate from ARR boundary selection and contract precedence. A single read
+// matches retained facts to today's exact reviewed binding, even after a move.
+export async function renewalCash(db:D1Database,{from,to,asOf}:{from:string;to:string;asOf:string}){
+ type Read={accountId:string;observedAt:string;document:string;reduced:number}
+ const {results}=await db.prepare(`SELECT a.id AS accountId,s.observed_at AS observedAt,s.document,
+  c.disconnected_at IS NOT NULL OR t.last_error IS NOT NULL OR
+  NOT EXISTS(SELECT 1 FROM buoy_connection_credentials k WHERE k.connection_id=c.id) OR
+  julianday(?) - julianday(substr(s.observed_at,1,10))>t.stale_days AS reduced
+  FROM buoy_accounts a LEFT JOIN buoy_billing_bindings b ON b.account_id=a.id
+  LEFT JOIN buoy_connections c ON c.id=b.connection_id
+  LEFT JOIN buoy_billing_settings t ON t.connection_id=c.id
+  LEFT JOIN buoy_billing_snapshots s ON s.account_id=a.id AND s.binding_id=b.id
+   AND s.connection_id=b.connection_id AND s.customer_id=b.customer_id
+   AND s.observed_at<=? AND s.received_at<=?
+  ORDER BY a.id,s.observed_at,s.received_at,s.id`).bind(asOf.slice(0,10),asOf,asOf).all<Read>()
+ const accounts=new Map<string,Read[]>()
+ for(const row of results){
+  const history=accounts.get(row.accountId)??[]
+  if(row.document)history.push(row)
+  accounts.set(row.accountId,history)
+ }
+ const totals=new Map<string,{currency:string;payments:number;refunds:number;collectedMinor:number;refundedMinor:number;netMinor:number}>()
+ let missingAccounts=0,reducedAccounts=0,unverified=0
+ for(const history of accounts.values()){
+  if(!history.length){missingAccounts++;continue}
+  if(history.at(-1)!.reduced)reducedAccounts++
+  const evidence=providerRenewalCash(history)
+  unverified+=evidence.unverified
+  for(const currency of evidence.currencies)if(!totals.has(currency))totals.set(currency,{currency,payments:0,refunds:0,collectedMinor:0,refundedMinor:0,netMinor:0})
+  for(const {currency,at,kind,minor} of evidence.receipts){
+   const day=at.slice(0,10)
+   if(day<from||day>=to)continue
+   const row=totals.get(currency)!
+   if(kind==='payment'){row.payments++;row.collectedMinor=safe(row.collectedMinor+minor)}
+   else{row.refunds++;row.refundedMinor=safe(row.refundedMinor+minor)}
+   row.netMinor=row.collectedMinor-row.refundedMinor
+  }
+ }
+ const native=[...totals.values()].sort((a,b)=>a.currency.localeCompare(b.currency))
+ const missing=missingAccounts===accounts.size
+ return {native,missingAccounts,reducedAccounts,unverified,coverage:missing?'no_source':'partial',
+  reason:missing?'No retained Stripe reads for a reviewed binding.':'Observed receipts only. Retained reads cannot establish complete coverage. Unverified invoices and refunds are excluded.'}
 }

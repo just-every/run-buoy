@@ -34,16 +34,16 @@ or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
-| `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or count confirmed term outcomes | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence, count confirmed term outcomes or total renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | Read preparation state or count linked participation and returns | AUDIT-001, GOVERN-001, SURFACE-001 |
 
-### Cohort counts
+### Cohort summaries
 
-On either read, omit `cohort` for the usual records. To request counts only,
+On either read, omit `cohort` for the usual records. To request a summary,
 pass one of the following `tools/call` argument objects. Use UTC calendar dates.
 Each window includes its first midnight and excludes its last. The Worker
 supplies `asOf` at read time. Reopen the same tool with the same arguments and
@@ -52,7 +52,7 @@ evidence and current permissions and mappings. Later evidence can change it.
 
 **buoy.renewals.list** requires `renewals.list` and native pipeline access.
 Local grants need the account class. Churn also requires billing access and
-an owner or admin sponsor. Both reads exclude Stripe.
+an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 
 ```json
 {"cohort":{"metric":"renewals","from":"2026-01-01","to":"2026-01-10"}}
@@ -103,6 +103,38 @@ the retained native scope, including a possible zero. `partial` flags limited
 evidence. `no_source` marks missing evidence and `read_failure` a failed source
 read. Unavailable counts are null. A zero denominator has no rate. Scope,
 native authority and policy refusals return MCP errors without counts.
+
+### Renewal cash
+
+Call `buoy.renewals.list` with scope `renewals.list`, an unrestricted owner or
+admin sponsor and both `account` and `billing` access. Use UTC dates with an
+inclusive start and exclusive end.
+
+```json
+{"cohort":{"metric":"renewal_cash","from":"2026-08-01","to":"2026-12-01"}}
+```
+
+Read `result.structuredContent.cohort.native` by currency. Each row counts
+payments and refunds and reports nonnegative `collectedMinor` and `refundedMinor`.
+Their difference is `netMinor`. Use the whole window for cumulative cash or
+repeat with adjacent months. A payment settled on October 1 and partly
+refunded on November 1 contributes to October collections and November
+refunds, even if the first payment attempt failed in August. ARR, forecasts,
+approved outcomes and credit notes do not supply receipts.
+
+The read matches Stripe subscription-cycle invoices to successful payment
+intents and uses the invoice paid time. Successful refunds use their creation
+time and must link to a verified payment. Repeated observations of the same
+provider record count once within its reviewed binding. No FX is applied.
+
+Check `coverage` first. `no_source` means no reviewed Stripe observations and
+`read_failure` means evidence could not be read. Both return an empty list.
+Observed totals are `partial`. Zero means no verified movement in that
+currency in the window. `missingAccounts` counts accounts without observations
+and `reducedAccounts` counts stale or impaired sources. `unverified` counts
+excluded invoices and successful refunds across retained evidence, including
+older reads without settlement or attribution details. A later sync can
+supply missing facts.
 
 ### Renewal evidence resources
 
