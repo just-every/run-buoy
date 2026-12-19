@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8 (2026-12-19)
+
+- `buoy.renewals.list` and `buoy.workspace.snapshot` accept a `cohort` argument and answer one UTC window's figure instead of records: renewals and churn from confirmed terms, retained participants and day-seven return from linked participation evidence. Each answer gives the numerator, denominator, window, as-of time, definition and coverage.
+- Coverage keeps a complete zero, `no_source`, `partial` and `read_failure` distinct, and unavailable counts are null rather than zero. A caller without the needed scope or authority is refused with no counts. See docs/agent-door.md.
+- Figures come only from evidence Buoy retains; this release connects no new source. No migration; the RER 0.2.223 pin is unchanged and the 0.1.7 hosted upgrade and recovery guidance still applies.
+
 ## 0.1.7 (2026-12-11)
 
 - A paired Business can verify the claimed owner before opening Buoy or requesting agent access. The signed check needs no browser session and leaves the import switch unchanged.
