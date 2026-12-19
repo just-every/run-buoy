@@ -5,7 +5,7 @@ Give an assistant a credential to list renewals and prepare proposals. People ap
 ## Connect through MCP
 
 Use the installation's `/mcp` endpoint. It serves renewal reads, drafts,
-[permitted outreach](agent-door.md#renewal-outreach) and reports. Business credentials
+[permitted outreach](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach) and reports. Business credentials
 identify a sponsoring native person and an agent; existing local credentials
 retain their issuing-owner, command and data-class limits. Neither credential
 grants more native authority than the sponsor currently holds.
