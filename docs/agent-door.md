@@ -3,7 +3,7 @@
 Buoy mounts one MCP endpoint at `/mcp` for a customer success operator. Its
 current surface is six tools over five native agent operations: account reads,
 inert playbook and renewal proposals, matched-experiment preparation and retained
-experiment reports. The sixth tool is a read-only preparation-state witness.
+experiment reports. The sixth tool reads preparation state and linked participation cohorts.
 These tools do not cover the full customer-success registry in CONTRACT.md.
 
 The shared agent-door and Business settings source comes from Base
@@ -34,12 +34,75 @@ or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
-| `buoy.renewals.list` | `renewals.list` | Read current account evidence and link to retained renewal and billing records | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or count confirmed term outcomes | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
-| `buoy.workspace.snapshot` | `workspace.snapshot` | Read visible account revisions and proposal/experiment identities, statuses and preparers | AUDIT-001, GOVERN-001, SURFACE-001 |
+| `buoy.workspace.snapshot` | `workspace.snapshot` | Read preparation state or count linked participation and returns | AUDIT-001, GOVERN-001, SURFACE-001 |
+
+### Cohort counts
+
+On either read, omit `cohort` for the usual records. To request counts only,
+pass one of the following `tools/call` argument objects. Use UTC calendar dates.
+Each window includes its first midnight and excludes its last. The Worker
+supplies `asOf` at read time. Reopen the same tool with the same arguments and
+read `result.structuredContent.cohort`. The result is computed from retained
+evidence and current permissions and mappings. Later evidence can change it.
+
+**buoy.renewals.list** requires `renewals.list` and native pipeline access.
+Local grants need the account class. Churn also requires billing access and
+an owner or admin sponsor. Both reads exclude Stripe.
+
+```json
+{"cohort":{"metric":"renewals","from":"2026-01-01","to":"2026-01-10"}}
+{"cohort":{"metric":"churn","from":"2026-01-01","to":"2026-01-10"}}
+```
+
+- **Renewals** counts each person-confirmed account, start and end combination
+  once by due date. Only evidenced, approved renewals count, including expansion
+  and contraction. The denominator includes all due terms. Open forecasts,
+  unresolved terms (including deferrals) and accounts without terms appear as
+  `forecasts`, `unknown` and `missingAccounts`.
+- **Churn** uses the last confirmed positive recurring coverage active immediately
+  before `from`. Each account counts once. A native approved churn decision
+  becomes effective at midnight after the inclusive contract end, only once
+  that boundary has passed without continuing positive coverage. An expired
+  term alone leaves the outcome unknown. A scheduled end contributes no loss.
+  Coverage needs confirmed opening terms and dated, approved outcomes through
+  the requested window.
+
+**buoy.workspace.snapshot** requires a consenting Business grant with
+`workspace.snapshot` and an owner or admin sponsor. Replace the example source
+ID and event names with the authorized product source and its exact definitions.
+
+```json
+{"cohort":{"metric":"retained","sourceId":"example","event":"Report published","from":"2026-01-01","to":"2026-01-10","returnFrom":"2026-01-10","returnTo":"2026-01-15"}}
+{"cohort":{"metric":"day7","sourceId":"example","signupEvent":"Registration completed","event":"Report published","from":"2026-01-01","to":"2026-01-14"}}
+```
+
+- **Retained** counts distinct original participants who repeat the same event
+  in a later, non-overlapping window over all original participants.
+- **Day seven** takes each person's first observed completed registration.
+  A return needs meaningful activity on the UTC date seven days later.
+  Signups enter the denominator after that full day ends. `immature` counts
+  those still waiting, even if activity has already arrived.
+
+Both require source-authorized, timestamped `track` or `event` records with
+stable message IDs and reviewed user-to-person and account membership links.
+A receipt without a producer timestamp cannot date a return. A participation
+window without linked follow-up evidence leaves the numerator unavailable.
+The product owner establishes which events mean participation,
+completed signup and meaningful use. Complete coverage would require the
+producer to attest delivery across both windows and registration firstness.
+Buoy has no such guarantee. Observed counts remain partial. Anonymous traffic
+and identify calls cannot supply these events.
+
+Check `coverage` before using the numerator and denominator. `complete` covers
+the retained native scope, including a possible zero. `partial` flags limited
+evidence. `no_source` marks missing evidence and `read_failure` a failed source
+read. Unavailable counts are null. A zero denominator has no rate. Scope,
+native authority and policy refusals return MCP errors without counts.
 
 ### Renewal evidence resources
 
