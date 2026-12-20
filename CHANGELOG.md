@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.10 (2026-12-20)
+
+Agents with `renewals.list` and unrestricted account and billing access can request the `renewal_cash` cohort from `buoy.renewals.list`. It shows observed Stripe subscription renewals by settlement date, less linked successful refunds by refund creation date. Each currency stays separate. ARR and renewal decisions are unchanged.
+
+Coverage is always partial for observed receipts. Contracts alone return `no_source`. Missing evidence cannot establish zero cash.
+
+Follow the hosted upgrade and recovery steps in 0.1.7, including the launcher and settings checks. No migration is required from v0.1.9. Check the same UTC window for receipts and refunds. To roll back, restore signed v0.1.9 on the same stores and keep all data, the migration ledger, billing observations and outreach history. Reconcile uncertain requests without resending.
+
 ## 0.1.9 (2026-12-20)
 
 An agent with separate permission can request one check-in or review for an at-risk renewal through a configured receiver. Managers can compare accepted handoffs, authenticated replies and person-approved renewal outcomes by template. Acceptance alone does not establish delivery.
