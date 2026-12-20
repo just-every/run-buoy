@@ -2,6 +2,35 @@ import assert from 'node:assert/strict'
 import {scriptedQuestions} from './ai-question-edge.mjs'
 import {submit} from './a11y-checks.mjs'
 
+// Check what Chromium requested on the source page as well as what the new tab rendered.
+// A response can precede the page event, and a newly reported tab can still be blank.
+export async function checkCitationTab(link,check){
+ const context=link.page().context()
+ const url=await link.evaluate(anchor=>anchor.href)
+ const source=await context.newCDPSession(link.page())
+ try{
+  await source.send('Page.enable')
+  let navigation
+  source.once('Page.frameRequestedNavigation',event=>{navigation=event})
+  const [response,tab]=await Promise.all([
+   context.waitForEvent('response',response=>response.request().isNavigationRequest()),
+   context.waitForEvent('page'),
+   link.click({button:'middle'}),
+  ])
+  try{
+   assert.equal(navigation?.disposition,'newTab')
+   assert.equal(navigation.url,url)
+   assert.equal(response.status(),200)
+   // A blank tab has a body too. Wait for content instead of a load event that can be missed.
+   await tab.locator('body').filter({hasText:/\S/}).waitFor()
+   const navigations=(await tab.requests()).filter(request=>request.isNavigationRequest())
+   assert.equal(navigations.length,1,'Citation must open directly without a redirect')
+   assert.ok(navigations[0]===response.request(),'The response must belong to the new tab’s navigation')
+   await check(tab,response)
+  }finally{await tab.close()}
+ }finally{await source.detach()}
+}
+
 export async function scriptedQuestionBrowser({fixture,page,person,api,proof}){
  for(const accountId of ['synthetic-buoy-8002','synthetic-buoy-8020'])await api('/accounts/'+accountId+'/owner','PUT',{ownerId:person.id})
  fixture.setScripted(true)
@@ -37,14 +66,14 @@ export async function scriptedQuestionBrowser({fixture,page,person,api,proof}){
     for(const link of links){
      // A middle click opens the real link in a tab on every desktop platform.
      // Modified clicks can leave macOS headless Chromium without a new tab.
-     const [destination]=await Promise.all([page.context().waitForEvent('page'),page.getByRole('link',{name:link.label,exact:true}).click({button:'middle'})])
-     try{
-      // The page event can precede navigation; about:blank is already loaded.
-      await destination.waitForURL(new URL(link.href,fixture.app.origin).href,{waitUntil:'networkidle'})
-      assert.equal(new URL(destination.url()).pathname,new URL(link.href,fixture.app.origin).pathname)
+     const anchor=page.getByRole('link',{name:link.label,exact:true})
+     await checkCitationTab(anchor,async(destination,response)=>{
+      const expected=new URL(link.href,fixture.app.origin).href
+      assert.equal(destination.url(),expected)
+      assert.equal(response.url(),expected)
       if(generated){const source=JSON.parse(await destination.locator('body').innerText());assert.equal(source.source.accountName,link.label.split(': ')[0])}
       else assert.equal(await destination.getByRole('heading',{name:link.label,exact:true,level:1}).count(),1)
-     }finally{await destination.close()}
+     })
     }
    }
   }

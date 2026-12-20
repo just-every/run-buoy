@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {aiFixture,seedQuestionEvidence} from './ai-journey.mjs'
 import {assertSponsorDestination,sponsorEvidence} from './ai-renewal-sponsors.mjs'
-import {scriptedQuestionBrowser} from './ai-question-browser.mjs'
+import {checkCitationTab,scriptedQuestionBrowser} from './ai-question-browser.mjs'
 import {scan,submit,failures} from './a11y-checks.mjs'
 const evidence=process.env.EVIDENCE_DIR??'../evidence/ai';await mkdir(evidence,{recursive:true})
 const browser=await chromium.launch({headless:true,...(process.env.BUOY_CHROMIUM_PATH?{executablePath:process.env.BUOY_CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
@@ -59,22 +59,14 @@ try{
    const link=sponsorResult.getByRole('link',{name:label+' for Selected Harbour',exact:true})
    const expected=sponsorEvidence(selected,field,value)
    assert.equal(await link.getAttribute('href'),expected.citation)
-   const [tab]=await Promise.all([context.waitForEvent('page'),link.click({button:'middle'})])
-   try{
-    // The page event can precede the document. Inspect this tab's navigation, even if it already finished.
-    await tab.waitForURL(url=>url.href!=='about:blank',{waitUntil:'domcontentloaded'})
-    const navigations=(await tab.requests()).filter(request=>request.isNavigationRequest())
-    assert.equal(navigations.length,1,'Evidence must open directly without a redirect')
-    const response=await navigations[0].response()
-    assert.ok(response,'Evidence navigation received a response')
-    assert.equal(response.status(),200)
+   await checkCitationTab(link,async(tab,response)=>{
     assert.match(response.headers()['content-type'],/^application\/json(?:;|$)/i)
     assertSponsorDestination(tab.url(),app.origin,expected)
     assertSponsorDestination(response.url(),app.origin,expected)
     const body=await response.json()
     assert.deepEqual(body.source,expected)
     assert.deepEqual(JSON.parse(await tab.locator('body').innerText()),body)
-   }finally{await tab.close()}
+   })
   }
   assert.equal(await page.locator('button').filter({hasText:/^[+−×]$/}).count(),0,'AI screens introduce no icon-only controls');console.log('AI browser proof passed',width)
  }finally{await context.close();await app.close()}
