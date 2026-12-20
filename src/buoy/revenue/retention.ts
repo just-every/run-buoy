@@ -1,3 +1,5 @@
+import {renewalFailures} from './renewal-failures'
+import type {BillingDocument} from '../billing/types'
 import {providerRenewalCash,providerRetention,type RetentionRow,type SourceException} from './provider-retention'
 import {providerArrMatches,PROVIDER_HISTORY_SQL,type ProviderVersion} from './provider'
 import {authority,date,guard,insist} from '../core'
@@ -83,9 +85,9 @@ export async function retentionReport(db:D1Database,actor:Actor,query:URLSearchP
 
 // Separate from ARR boundary selection and contract precedence. A single read
 // matches retained facts to today's exact reviewed binding, even after a move.
-export async function renewalCash(db:D1Database,{from,to,asOf}:{from:string;to:string;asOf:string}){
- type Read={accountId:string;observedAt:string;document:string;reduced:number}
- const {results}=await db.prepare(`SELECT a.id AS accountId,s.observed_at AS observedAt,s.document,
+export async function renewalCash(db:D1Database,{from,to,asOf,metric}:{from:string;to:string;asOf:string;metric:'renewal_cash'|'renewal_recovery'}){
+ type Read={id:string;accountId:string;observedAt:string;document:string;reduced:number}
+ const {results}=await db.prepare(`SELECT a.id AS accountId,s.id,s.observed_at AS observedAt,s.document,
   c.disconnected_at IS NOT NULL OR t.last_error IS NOT NULL OR
   NOT EXISTS(SELECT 1 FROM buoy_connection_credentials k WHERE k.connection_id=c.id) OR
   julianday(?) - julianday(substr(s.observed_at,1,10))>t.stale_days AS reduced
@@ -103,12 +105,18 @@ export async function renewalCash(db:D1Database,{from,to,asOf}:{from:string;to:s
   accounts.set(row.accountId,history)
  }
  const totals=new Map<string,{currency:string;payments:number;refunds:number;collectedMinor:number;refundedMinor:number;netMinor:number}>()
+ const failures:ReturnType<typeof renewalFailures>=[]
  let missingAccounts=0,reducedAccounts=0,unverified=0
  for(const history of accounts.values()){
   if(!history.length){missingAccounts++;continue}
   if(history.at(-1)!.reduced)reducedAccounts++
-  const evidence=providerRenewalCash(history)
+  const observations=history.map(row=>({...row,document:JSON.parse(row.document) as BillingDocument}))
+  const evidence=providerRenewalCash(observations)
   unverified+=evidence.unverified
+  if(metric==='renewal_recovery'){
+   failures.push(...renewalFailures(observations,evidence.receipts,from,to))
+   continue
+  }
   for(const currency of evidence.currencies)if(!totals.has(currency))totals.set(currency,{currency,payments:0,refunds:0,collectedMinor:0,refundedMinor:0,netMinor:0})
   for(const {currency,at,kind,minor} of evidence.receipts){
    const day=at.slice(0,10)
@@ -121,6 +129,7 @@ export async function renewalCash(db:D1Database,{from,to,asOf}:{from:string;to:s
  }
  const native=[...totals.values()].sort((a,b)=>a.currency.localeCompare(b.currency))
  const missing=missingAccounts===accounts.size
- return {native,missingAccounts,reducedAccounts,unverified,coverage:missing?'no_source':'partial',
-  reason:missing?'No retained Stripe reads for a reviewed binding.':'Observed receipts only. Retained reads cannot establish complete coverage. Unverified invoices and refunds are excluded.'}
+ const coverage={missingAccounts,reducedAccounts,unverified,coverage:missing?'no_source':'partial',
+  reason:missing?'No retained Stripe reads for a reviewed binding.':metric==='renewal_recovery'?'Observed failures only. Missing or conflicting evidence cannot establish recovery.':'Observed receipts only. Retained reads cannot establish complete coverage. Unverified invoices and refunds are excluded.'}
+ return metric==='renewal_recovery'?{...coverage,failures}:{...coverage,native}
 }

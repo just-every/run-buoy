@@ -203,6 +203,39 @@ excluded invoices and successful refunds across retained evidence, including
 older reads without settlement or attribution details. A later sync can
 supply missing facts.
 
+### Follow failed renewals
+
+Use the same scope and permissions as renewal cash. Send these JSON-RPC
+requests to `/mcp`, replacing the example URI with an exact returned link.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"buoy.renewals.list","arguments":{"cohort":{"metric":"renewal_recovery","from":"2026-08-01","to":"2026-09-01"}}}}
+{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"buoy://observations/{id}"}}
+```
+
+Read `result.structuredContent.cohort.failures`. Each row identifies a cycle
+invoice within its reviewed binding. The UTC window selects its first observed
+failed payment, inclusive of `from` and exclusive of `to`. Stripe's retained
+error has no attempt timestamp. Repeated observations of the failure count
+once. A failed intent must match the open invoice and outstanding amount.
+An attempt count or overdue invoice alone cannot establish failure.
+
+Follow `failureUri` and `latestUri` with `resources/read`. Check freshness
+and `reduced` before acting. Outcomes use retained evidence through `asOf`,
+including movements after the window.
+
+- `open` means the latest read still shows a failed payment on the open invoice.
+- `collected` links the verified later payment in `paymentUri`. Each verified
+  refund has its own `observationUri`. Compare `failedMinor` with the separate
+  collected, refunded and net amounts in the invoice currency.
+- `unknown` needs review. Examples include a missing latest invoice, a changed
+  intent or an unverified settlement date. Cash amounts are null for open and
+  unknown rows.
+
+Coverage is partial even when every observed failure has a payment. A sync
+can miss failures between reads. Use `renewal_cash` for settlement periods.
+Neither metric establishes ARR, approves a renewal or attributes cash to outreach.
+
 ### Renewal evidence resources
 
 Follow the MCP resource links in `buoy.renewals.list` using `resources/read`.

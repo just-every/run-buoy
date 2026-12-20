@@ -4,7 +4,7 @@ import type {Bindings} from '../../auth.server'
 import {ToolRefusal,type ToolContext,type JsonSchemaObject} from '../../modules/agent-door/index.ts'
 import {date,insist,now,text} from '../core'
 import {nativeAuthority} from './native'
-import {evidenceAccess} from './resources'
+import {evidenceAccess,observationUri} from './resources'
 import {identifier,objectSchema} from './schema'
 import {renewalCash} from '../revenue/retention'
 import {termCounts} from './term-cohorts'
@@ -16,7 +16,7 @@ const event={type:'string',minLength:1,maxLength:200}
 const usage={...dates,sourceId:identifier,event}
 export const termInput=objectSchema({
  cohort:{oneOf:[
-  objectSchema({metric:{enum:['renewals','churn','renewal_cash']},...dates},['metric','from','to']),
+  objectSchema({metric:{enum:['renewals','churn','renewal_cash','renewal_recovery']},...dates},['metric','from','to']),
   objectSchema({metric:{const:'outreach'},template:{enum:[...templates]},...dates},['metric','template','from','to']),
  ]},
 })
@@ -38,12 +38,25 @@ const cohortOutput=objectSchema({cohort:objectSchema({
  sourceId:identifier,event,signupEvent:event,numerator:value,denominator:value,forecasts:count,missingAccounts:count,unknown:count,immature:count,
  template:{enum:[...templates]},requested:count,churned:count,responses:count,cancellations:count,stops:count,unconfirmed:count,httpErrors:count,
 },[...required,'numerator','denominator'])},['cohort'])
+const currency={type:'string',pattern:'^[A-Z]{3}$'}
 const money=objectSchema({
- currency:{type:'string',pattern:'^[A-Z]{3}$'},payments:count,refunds:count,collectedMinor:count,refundedMinor:count,netMinor:{type:'integer'},
+ currency,payments:count,refunds:count,collectedMinor:count,refundedMinor:count,netMinor:{type:'integer'},
 },['currency','payments','refunds','collectedMinor','refundedMinor','netMinor'])
 export const cashOutput=objectSchema({cohort:objectSchema({
  ...metadata,metric:{const:'renewal_cash'},native:{type:'array',items:money},missingAccounts:count,reducedAccounts:count,unverified:count,
 },[...required,'native'])},['cohort'])
+const instant={type:'string',format:'date-time'},reference={type:'string'}
+const refund={refundId:reference,at:instant,minor:count,observationUri:reference}
+const failure={
+ accountId:identifier,invoiceId:reference,paymentIntentId:reference,currency,
+ firstObservedAt:instant,failedMinor:count,failureUri:reference,latestObservedAt:instant,latestUri:reference,reduced:{type:'boolean'},
+ status:{enum:['open','collected','unknown']},paidAt:{type:['string','null']},paymentUri:{type:['string','null']},
+ collectedMinor:value,refundedMinor:value,netMinor:value,refunds:{type:'array',items:objectSchema(refund,Object.keys(refund))},
+}
+export const recoveryOutput=objectSchema({cohort:objectSchema({
+ ...metadata,metric:{const:'renewal_recovery'},failures:{type:'array',items:objectSchema(failure,Object.keys(failure))},
+ missingAccounts:count,reducedAccounts:count,unverified:count,
+},[...required,'failures'])},['cohort'])
 export const withCohort=(ordinary:JsonSchemaObject,...additional:JsonSchemaObject[])=>({type:'object',oneOf:[ordinary,cohortOutput,...additional]})
 
 type Window={from:string;to:string;asOf:string}
@@ -51,8 +64,9 @@ export type TermQuery=Window & {metric:'renewals'|'churn'}
 export type MemberQuery=Window & {sourceId:string;event:string} & (
  {metric:'retained';returnFrom:string;returnTo:string}|{metric:'day7';signupEvent:string}
 )
-type Query=TermQuery|MemberQuery|(Window & {metric:'renewal_cash'})
+type Query=TermQuery|MemberQuery|(Window & {metric:'renewal_cash'})|(Window & {metric:'renewal_recovery'})
 const definitions={
+ renewal_recovery:'Distinct cycle invoices in each reviewed binding first observed failed in [from,to). Follow verified payments and refunds through asOf in native minor units. Open means still observed failed. No ARR, renewal decision or causal attribution.',
  renewal_cash:'Native minor units in [from,to). Succeeded subscription-cycle payments by invoice paid time, less linked successful refunds by refund creation time. Excludes ARR and renewal decisions.',
  renewals:'Distinct confirmed account terms due in [from,to) with an approved renewal, including expansion or contraction, over all due terms. Open forecasts are separate.',
  churn:'Distinct effective losses in [from,to) over positive accounts active immediately before from. Approved churn takes effect the UTC day after the inclusive end, without continuing coverage.',
@@ -83,7 +97,7 @@ async function cohortAuthority(env:Bindings,ctx:ToolContext,metric:Query['metric
   return reportAccounts(env.DB,person,access)
  }
  const permissions=evidenceAccess(person,access,grant?.policy)
- if(!permissions.account || (metric==='churn'||metric==='renewal_cash')&&!permissions.billing ||
+ if(!permissions.account || (metric==='churn'||metric==='renewal_cash'||metric==='renewal_recovery')&&!permissions.billing ||
     (metric==='retained'||metric==='day7')&&(!ctx.consent||!['owner','admin'].includes(person.role)))
   throw new ToolRefusal('native_authority_refused')
 }
@@ -105,12 +119,26 @@ export async function cohortRead(env:Bindings,ctx:ToolContext,input:unknown){
  }
  validate(query)
  const report={...query,timezone:'UTC',definition:definitions[query.metric],
-  source:query.metric==='renewal_cash'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Person-confirmed contracts and native renewal approvals'}
+  source:query.metric==='renewal_cash'||query.metric==='renewal_recovery'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Person-confirmed contracts and native renewal approvals'}
  try{
-  if(query.metric==='renewal_cash')return {result:{cohort:{...report,...await renewalCash(env.DB,query)}}}
+  if(query.metric==='renewal_cash'||query.metric==='renewal_recovery'){
+   const cash=await renewalCash(env.DB,query)
+   if(!('failures' in cash))return {result:{cohort:{...report,...cash}}}
+   const links=new Set<string>()
+   const link=(id:string|null)=>{
+    const uri=observationUri(id)
+    if(uri)links.add(uri)
+    return uri
+   }
+   const failures=cash.failures.map(({failureId,latestId,paymentSourceId,refunds,...row})=>({
+    ...row,failureUri:link(failureId),latestUri:link(latestId),paymentUri:link(paymentSourceId),
+    refunds:refunds.map(({sourceId,...refund})=>({...refund,observationUri:link(sourceId)})),
+   }))
+   return {result:{cohort:{...report,...cash,failures}},resources:[...links].map(uri=>({uri,name:'Retained Stripe billing observation'}))}
+  }
   const counts='event' in query?await memberCounts(env.DB,query):await termCounts(env.DB,query)
   return {result:{cohort:{...report,...counts}}}
  }catch{
-  return {result:{cohort:{...report,coverage:'read_failure',reason:'Retained evidence could not be read.',...(query.metric==='renewal_cash'?{native:[]}:{numerator:null,denominator:null})}}}
+  return {result:{cohort:{...report,coverage:'read_failure',reason:'Retained evidence could not be read.',...(query.metric==='renewal_cash'?{native:[]}:query.metric==='renewal_recovery'?{failures:[]}:{numerator:null,denominator:null})}}}
  }
 }

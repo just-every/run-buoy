@@ -46,11 +46,11 @@ export function providerRetention(account:{accountId:string;name:string},version
 // Each reviewed binding has its own provider ID namespace. Keep the latest
 // observed state of each retained ID across repeated snapshots,
 // including a later success for a previously failed or pending attempt.
-export function providerRenewalCash(history:{observedAt:string;document:string}[]){
+export function providerRenewalCash(history:{observedAt:string;document:BillingDocument}[]){
  const invoices=new Map<string,BillingInvoice & {observedAt:string}>(),payments=new Map<string,BillingPayment>(),refunds=new Map<string,BillingRefund & {observedAt:string}>()
  const subscriptions=new Set<string>()
  for(const row of history){
-  const document=JSON.parse(row.document) as BillingDocument
+  const {document}=row
   for(const sub of document.subscriptions)for(const line of sub.lines)subscriptions.add(sub.id+':'+line.currency)
   for(const invoice of document.invoices)invoices.set(invoice.id,{...invoice,observedAt:row.observedAt})
   for(const payment of document.payments)payments.set(payment.id,payment)
@@ -62,7 +62,7 @@ export function providerRenewalCash(history:{observedAt:string;document:string}[
   linked.add(id)
  }
  const currencies=new Set<string>(),settled=new Map<string,{payment:BillingPayment;paidAt:string;remaining:number}>()
- const receipts:{currency:string;at:string;kind:'payment'|'refund';minor:number}[]=[]
+ const receipts:{currency:string;at:string;kind:'payment'|'refund';minor:number;paymentId:string;refundId?:string}[]=[]
  let unverified=0
  for(const invoice of invoices.values()){
   if(invoice.subscriptionCycle===false)continue
@@ -81,7 +81,7 @@ export function providerRenewalCash(history:{observedAt:string;document:string}[
      ambiguous.has(payment.id)||(payment.invoiceId&&payment.invoiceId!==invoice.id)||
      !payment.amountReceivedMinor||payment.amountReceivedMinor!==invoice.amountPaidMinor){unverified++;continue}
   settled.set(payment.id,{payment,paidAt,remaining:payment.amountReceivedMinor})
-  receipts.push({currency,at:paidAt,kind:'payment',minor:payment.amountReceivedMinor})
+  receipts.push({currency,at:paidAt,kind:'payment',paymentId:payment.id,minor:payment.amountReceivedMinor})
  }
  // Match against all verified receipts before selecting a window. A refund
  // can reverse a payment that settled months earlier.
@@ -92,7 +92,7 @@ export function providerRenewalCash(history:{observedAt:string;document:string}[
      (match.payment.latestChargeId&&match.payment.latestChargeId!==refund.chargeId)||
      !refund.amountMinor||refund.amountMinor>match.remaining){unverified++;continue}
   match.remaining-=refund.amountMinor
-  receipts.push({currency:refund.currency,at:refund.createdAt,kind:'refund',minor:refund.amountMinor})
+  receipts.push({currency:refund.currency,at:refund.createdAt,kind:'refund',paymentId:match.payment.id,refundId:refund.id,minor:refund.amountMinor})
  }
  return {currencies,receipts,unverified}
 }

@@ -9,25 +9,30 @@ const renewals='buoy.renewals.list',workspace='buoy.workspace.snapshot'
 
 // Use the shipped Business conformance signer against the emitted Worker.
 // Ordinary local agent grants have no workspace.snapshot scope.
-async function pairedWorker(){
+export async function pairedWorker({mailSink=false,...options}={}){
+ const time=()=>options.clock?.()??clock
  const {publicKey,privateKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},issuer='https://business.example.test',installationId='test-cohorts'
- const app=await startWorker({clock,bindings:origin=>({
-  MAIL_PROVIDER:'none',
+ const trust=origin=>({
   RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
   RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys}),
- })})
+ })
+ const app=await startWorker({clock,...options,bindings:origin=>({...trust(origin),...(mailSink?{}:{MAIL_PROVIDER:'none'})})})
  try{
   const {origin}=app,person={email:'owner@example.test',sub:'fixture-owner'},business='test-business'
-  const context={now:clock,origin,person,business,surface,signer:{issuer,installationId,kid:'test',privateKey},agentId:'fixture-reader',consent:crypto.randomUUID(),seq:0,revision:0}
-  const iat=Math.floor(clock/1000)
+  const context={now:time(),origin,person,business,surface,signer:{issuer,installationId,kid:'test',privateKey},agentId:'fixture-reader',consent:crypto.randomUUID(),seq:0,revision:0}
+  const iat=Math.floor(time()/1000)
   const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{
    v:1,iss:issuer,aud:origin,sub:installationId,business,email:person.email,owner_id:person.sub,
    jti:crypto.randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null,
   })
   assert.equal((await app.request('/api/rer/business-settings',{method:'POST',body:{settings}})).status,200)
-  const {policy}=await policyEnvelope(context,autonomousPolicy())
-  assert.equal((await app.request('/api/rer/agent-policy',{method:'POST',body:{policy}})).status,200)
+  const refresh=async()=>{
+   context.now=time()
+   const {policy}=await policyEnvelope(context,autonomousPolicy(),{seq:++context.seq})
+   assert.equal((await app.request('/api/rer/agent-policy',{method:'POST',body:{policy}})).status,200)
+  }
+  await refresh()
   const call=async(name,args,scope=name.slice(5))=>{
    const method='tools/call',token=await accessToken(context,{scope})
    const response=await app.request('/mcp',{method:'POST',token,headers:{'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method,'Mcp-Name':name},body:{jsonrpc:'2.0',id:1,method,params:{name,arguments:args}}})
@@ -48,7 +53,7 @@ async function pairedWorker(){
    assert.ok(summary.definition&&summary.source&&summary.reason)
    return summary
   }
-  return {...app,api,call,read}
+  return {...app,api,call,read,refresh,trust:trust(origin),signed:scope=>accessToken({...context,now:time()},{scope})}
  }catch(error){await app.close();throw error}
 }
 
