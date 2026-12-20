@@ -1,5 +1,6 @@
+import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
-import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
+import {type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
 import {cashOutput,recoveryOutput,cohortMeasure,cohortRead,memberInput,termInput,withCohort} from './cohorts'
 import {state} from '../accounts'
 import {projectState} from '../roles/projection'
@@ -19,7 +20,7 @@ export async function renewalAccounts(env:Bindings,ctx:ToolContext,command:Agent
 }
 export async function visibleAccount(env:Bindings,ctx:ToolContext,accountId:string,command:AgentCommand){
  const row=(await renewalAccounts(env,ctx,command)).find(row=>row.id===accountId)
- if(!row)throw new ToolRefusal('resource_unavailable')
+ if(!row)throw refusal('resource_unavailable')
  return row
 }
 

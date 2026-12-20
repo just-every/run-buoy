@@ -1,5 +1,6 @@
+import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
-import {ToolRefusal,type ToolContext} from '../../modules/agent-door/index.ts'
+import {type ToolContext} from '../../modules/agent-door/index.ts'
 import {Problem,type Actor} from '../core'
 import {roleAccess, type RoleAccess} from '../roles/access'
 import {COMMANDS,requireCommand} from '../agent-policy/policy'
@@ -9,14 +10,14 @@ import {localAgentGrant} from './credentials'
 export async function nativeAuthority(env:Bindings,ctx:Pick<ToolContext,'person'|'agent'|'consent'>,command:DoorCommand,write=false) {
  const person:Actor={id:ctx.person.id,role:ctx.person.role,displayName:ctx.person.name,kind:'person'}
  const access=await roleAccess(env.DB,person)
- if(access.stale || write && access.restricted && !command.startsWith('recovery.') || command.startsWith('experiment.') && (access.restricted || !['owner','admin'].includes(person.role))) throw new ToolRefusal('native_authority_refused')
+ if(access.stale || write && access.restricted && !command.startsWith('recovery.') || command.startsWith('experiment.') && (access.restricted || !['owner','admin'].includes(person.role))) throw refusal('native_authority_refused')
  const paused=await env.DB.prepare('SELECT disabled FROM buoy_agent_settings WHERE singleton=1').first<{disabled:number}>()
- if(paused?.disabled)throw new ToolRefusal('agents_paused')
+ if(paused?.disabled)throw refusal('agents_paused')
  const grant=ctx.consent?null:await localAgentGrant(env,ctx.agent.id)
- if(!ctx.consent && (!grant||grant.ownerId!==person.id))throw new ToolRefusal('unauthenticated')
+ if(!ctx.consent && (!grant||grant.ownerId!==person.id))throw refusal('unauthenticated')
  if(grant){
   const local=COMMANDS.find(scope=>scope===command)
-  if(!local)throw new ToolRefusal('insufficient_scope')
+  if(!local)throw refusal('insufficient_scope')
   requireCommand(grant.policy,local)
  }
  return {person,access,grant}
@@ -36,8 +37,8 @@ export async function nativeActor(env:Bindings,ctx:ToolContext,command:DoorComma
 
 export async function nativeCall<T>(call:()=>Promise<T>):Promise<T>{
  try{return await call()}catch(error){
-  if(error instanceof Problem)throw new ToolRefusal(error.status===404?'resource_unavailable':error.status===409?'native_conflict':error.status===403?'native_authority_refused':'invalid_arguments')
-  if(error instanceof Error && /constraint|SQLITE_CONSTRAINT/i.test(error.message))throw new ToolRefusal('native_conflict')
+  if(error instanceof Problem)throw refusal(error.status===404?'resource_unavailable':error.status===409?'native_conflict':error.status===403?'native_authority_refused':'invalid_arguments')
+  if(error instanceof Error && /constraint|SQLITE_CONSTRAINT/i.test(error.message))throw refusal('native_conflict')
   throw error
  }
 }

@@ -4,6 +4,13 @@ Delegate internal onboarding and recovery through Business. The company chooses 
 
 ## Connect through MCP
 
+Call `tools/list` with the same credential used for execution. A listed tool
+still checks the target account, current role, consent, policy and revisions.
+After bearer expiry, obtain a fresh credential. A pending request keeps its
+own deadline and the elected person acts with their current authority.
+Revoking consent prevents execution. A signed token retirement at
+`POST /api/rer/agent-access/revoke` affects that bearer only.
+
 Use the installation's `/mcp` endpoint. It serves account work, renewal reads, drafts,
 [permitted outreach](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach) and reports. Business credentials
 identify a sponsoring native person and an agent; existing local credentials

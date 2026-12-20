@@ -1,7 +1,8 @@
+import {refusal} from './refusal'
 import {outreachReport,reportAccounts,type OutreachQuery} from '../outreach/report'
 import {templates} from '../outreach/receiver'
 import type {Bindings} from '../../auth.server'
-import {ToolRefusal,type ToolContext,type JsonSchemaObject} from '../../modules/agent-door/index.ts'
+import {type ToolContext,type JsonSchemaObject} from '../../modules/agent-door/index.ts'
 import {date,insist,now,text} from '../core'
 import {nativeAuthority} from './native'
 import {evidenceAccess,observationUri} from './resources'
@@ -93,20 +94,20 @@ function validate(query:Query){
 async function cohortAuthority(env:Bindings,ctx:ToolContext,metric:Query['metric']|'outreach'){
  const {person,access,grant}=await nativeAuthority(env,ctx,'renewals.list')
  if(metric==='outreach'){
-  if(grant&&(!grant.policy.dataClasses.includes('account')||!grant.policy.dataClasses.includes('billing')))throw new ToolRefusal('native_authority_refused')
+  if(grant&&(!grant.policy.dataClasses.includes('account')||!grant.policy.dataClasses.includes('billing')))throw refusal('native_authority_refused')
   return reportAccounts(env.DB,person,access)
  }
  const permissions=evidenceAccess(person,access,grant?.policy)
  if(!permissions.account || (metric==='churn'||metric==='renewal_cash'||metric==='renewal_recovery')&&!permissions.billing ||
     (metric==='retained'||metric==='day7')&&(!ctx.consent||!['owner','admin'].includes(person.role)))
-  throw new ToolRefusal('native_authority_refused')
+  throw refusal('native_authority_refused')
 }
 
 export async function cohortMeasure(env:Bindings,ctx:ToolContext,input:unknown){
  const visible=await cohortAuthority(env,ctx,(input as Query|OutreachQuery).metric)
  if(visible)return visible.length
  const total=await env.DB.prepare('SELECT count(*) AS total FROM buoy_accounts').first<number>('total')
- if(total===null)throw new ToolRefusal('read_failure')
+ if(total===null)throw refusal('read_failure')
  return total
 }
 

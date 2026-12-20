@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.12 (2026-12-20)
+
+A Business agent with explicit grants can check sponsor coverage, inspect one account, start private onboarding, reschedule or complete internal tasks and record recovery evidence. Use `tools/list` to see granted tools. Company policy can allow, review, hold or block work. Tasks and action evidence send no invitations and establish no customer confirmation, renewal or ARR.
+
+Owners can choose longer local credential lifetimes and higher minute limits. Existing grants and defaults stay in place. The shared MCP limit still applies. Signed Business token retirement is supported.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. Apply `0093_buoy_agent_rate.sql` and `0094_agent_access_revocations.sql` before switching Workers. To return to signed v0.1.11, hold writes and close Business bearer access. Keep the forward migrations, ledger, plans, receipts, keys and retirement records on the same stores. The old Worker cannot enforce token retirement or safely edit recovery fields. Keep access closed through the last denied token expiry and resume writes only on a compatible build. Reconcile pending work before retrying.
+
 ## 0.1.11 (2026-12-20)
 
 With `renewals.list` and unrestricted account and billing access, agents can use `renewal_recovery` on `buoy.renewals.list` to find Stripe cycle invoices by the first observed failure in a UTC window. Follow the evidence links to see which remain open, which collected later and how verified refunds changed net cash in each invoice’s currency.

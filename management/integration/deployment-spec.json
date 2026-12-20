@@ -708,6 +708,18 @@
       "name": "0092_buoy_outreach.sql",
       "sha256": "cec22dace8ec15b92f31715d94082e32ed7c4dbb70179aa10094ad4f427b065d",
       "sql": "CREATE TABLE buoy_outreach (\n id TEXT PRIMARY KEY,\n renewal_id TEXT NOT NULL UNIQUE REFERENCES buoy_renewals(id) ON DELETE CASCADE,\n renewal_revision TEXT NOT NULL,\n template TEXT NOT NULL CHECK(template IN ('check-in','review')),\n requested_at TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('unconfirmed','accepted','http-error')),\n reply_hash TEXT NOT NULL,\n response TEXT CHECK(response IN ('replied','cancelled','stop')),\n responded_at TEXT\n);\nCREATE INDEX buoy_outreach_window ON buoy_outreach(template,requested_at);\n\n-- Extend the native credential ledger without changing existing grants.\nALTER TABLE buoy_agent_ledger RENAME TO buoy_agent_ledger_before_outreach;\nCREATE TABLE buoy_agent_ledger (\n id TEXT PRIMARY KEY, request_id TEXT NOT NULL, token_id TEXT NOT NULL,\n command TEXT NOT NULL CHECK(command IN ('renewals.list','playbook.prepare','renewal.prepare','experiment.prepare','experiment.report','outreach.send','commands.read','commands.request','other.route')),\n status TEXT NOT NULL CHECK(status IN ('attempt','succeeded','refused')), reason TEXT NOT NULL,\n spent_minor INTEGER NOT NULL DEFAULT 0 CHECK(spent_minor>=0), occurred_at TEXT NOT NULL\n);\nINSERT INTO buoy_agent_ledger SELECT * FROM buoy_agent_ledger_before_outreach;\nDROP TABLE buoy_agent_ledger_before_outreach;\nCREATE INDEX buoy_agent_ledger_time ON buoy_agent_ledger(occurred_at DESC,id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0093_buoy_agent_rate.sql",
+      "sha256": "8b417a8671cab341896370c20ca294b799ce3645cd5c034893c64a91286576f2",
+      "sql": "-- Widen only the owner-selected rate. Preserve every existing grant, expiry,\n-- issuer fence and revocation. Minute reservations and the ledger stay in place.\nALTER TABLE buoy_agent_tokens RENAME TO buoy_agent_tokens_before_rate;\nCREATE TABLE buoy_agent_tokens (\n id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL,\n owner_id TEXT NOT NULL, owner_version INTEGER NOT NULL,\n expires_at INTEGER NOT NULL, revoked_at INTEGER,\n scopes TEXT NOT NULL DEFAULT '[\"renewals.list\",\"playbook.prepare\",\"renewal.prepare\"]' CHECK(json_valid(scopes)),\n data_classes TEXT NOT NULL DEFAULT '[\"account\",\"billing\",\"support\",\"sentiment\"]' CHECK(json_valid(data_classes)),\n requests_per_minute INTEGER NOT NULL DEFAULT 60 CHECK(requests_per_minute BETWEEN 1 AND 9007199254740991),\n budget_minor INTEGER NOT NULL DEFAULT 0 CHECK(budget_minor BETWEEN 0 AND 9007199254740991)\n);\nINSERT INTO buoy_agent_tokens\n SELECT id,token_hash,label,owner_id,owner_version,expires_at,revoked_at,scopes,data_classes,requests_per_minute,budget_minor\n FROM buoy_agent_tokens_before_rate;\nDROP TABLE buoy_agent_tokens_before_rate;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_agent_access_revocations.sql",
+      "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
+      "sql": "CREATE TABLE IF NOT EXISTS agent_door_access_revocations (\n  issuer TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  business TEXT NOT NULL,\n  installation_id TEXT NOT NULL,\n  token_id TEXT NOT NULL,\n  token_exp INTEGER NOT NULL,\n  PRIMARY KEY (issuer, origin, business, installation_id, token_id)\n);\nCREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

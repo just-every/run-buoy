@@ -1,4 +1,5 @@
 import { runtimeBindings, type Bindings } from '../../auth.server'
+import {roleAccess,commercialFor} from '../roles/access'
 import type { Principal } from '../../modules/agent-door/index.ts'
 import { COMMANDS, DATA_CLASSES, policyFromRow, type AgentPolicy, type PolicyRow, type RequestCommand } from '../agent-policy/policy'
 
@@ -99,7 +100,25 @@ export function doorLocalCredentials(original: Bindings) {
 export async function currentDoorScopes(original: Bindings, principal: Principal): Promise<string[]> {
  // Business tokens carry consent. Their client id can equal a local token id
  // without borrowing that local token's grant or changing their authority.
- if (principal.consent !== undefined) return [...principal.scopes]
+ if (principal.consent !== undefined) {
+  const {person,scopes}=principal
+  if (['owner','admin'].includes(person.role)) return [...scopes]
+  const actor={id:person.id,role:person.role,displayName:person.name,kind:'person' as const}
+  const db=runtimeBindings(original).DB, access=await roleAccess(db,actor)
+  if (access.stale) return []
+  // Discovery checks role capabilities. Every target still needs live
+  // account visibility, edit authority and field access at execution.
+  const readable=!access.restricted||!['none','crm'].includes(access.permissions.read)
+  const recovery=readable && access.restricted && ['own','team','all'].includes(access.permissions.edit)
+   && commercialFor(access,actor,actor.id)==='full'
+  return scopes.filter(scope=>{
+   if (scope.startsWith('onboarding.')||scope.startsWith('experiment.')||scope==='outreach.send') return false
+   if (scope==='account.inspect'||scope==='sponsor.read') return readable
+   if (scope.startsWith('recovery.')) return recovery
+   if (access.restricted && (scope==='playbook.prepare'||scope==='renewal.prepare')) return false
+   return true
+  })
+ }
  if (principal.clientId !== principal.agent.id) return []
  const grant = await localAgentGrant(original, principal.agent.id)
  return grant && grant.ownerId === principal.person.id ? [...grant.policy.scopes] : []

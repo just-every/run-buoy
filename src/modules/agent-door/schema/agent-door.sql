@@ -57,9 +57,9 @@ BEGIN
     OR (json_extract(NEW.row,'$.decision_id') IS NOT NULL AND NOT EXISTS(
       SELECT 1 FROM agent_door_relay WHERE decision_id=json_extract(NEW.row,'$.decision_id'))));
 END;
--- Updating a local audit cannot create Business membership.
 CREATE TRIGGER IF NOT EXISTS agent_door_relay_audit_update AFTER UPDATE ON agent_door_audit
 WHEN EXISTS(SELECT 1 FROM agent_door_relay WHERE decision_id=NEW.id)
+  OR (json_extract(NEW.row,'$.door')='mcp' AND json_extract(NEW.row,'$.consent') IS NOT NULL)
 BEGIN
   INSERT INTO agent_door_relay(decision_id,business)
     SELECT NEW.id,business FROM (SELECT CASE WHEN json_extract(NEW.row,'$.decision_id') IS NOT NULL THEN
@@ -99,3 +99,14 @@ CREATE TABLE IF NOT EXISTS agent_door_installer_grants (
   issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT
 );
 CREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);
+
+CREATE TABLE IF NOT EXISTS agent_door_access_revocations (
+  issuer TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  business TEXT NOT NULL,
+  installation_id TEXT NOT NULL,
+  token_id TEXT NOT NULL,
+  token_exp INTEGER NOT NULL,
+  PRIMARY KEY (issuer, origin, business, installation_id, token_id)
+);
+CREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);

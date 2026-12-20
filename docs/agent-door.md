@@ -6,7 +6,7 @@ work under company policy. Existing proposals, experiment reports, cohorts
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`292b029e7baa3ad5675d5721f99a0057044226c3` and Business settings to
+`24e5e9d80b010453909014bc019b1d9e863fd5b7` and Business settings to
 `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
 `@runeditrun/rer` 0.2.223. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
@@ -24,14 +24,19 @@ defaults are 600 requests per minute and a 1 MiB request body. Local bearer
 grants additionally retain their own rate limits. Runtime limits do not stand
 in for company policy or authorize a native action.
 
-The shared runtime in `src/modules/agent-door` has three constraints for
-upstream. In `transport.ts`, `tools/list` filters by policy answers and can
-describe tools beyond the current grant. Check the required scope before
-calling. Execution enforces it. In `policy/decide.ts`, rules select classes,
-so separate consent scopes distinguish these standard operations. In
-`credentials.ts`, a signed Business access token lasts at most 900 seconds.
-Renew it through Business under current consent. Local grant settings do
-not control this limit.
+The shared door intersects credential scopes with current native grants for
+`tools/list` and invocation. Policy answers also govern discovery. A listed
+tool still checks its target account and revisions. Grant each action
+separately. Policy rules select classes, so separate consent scopes
+distinguish these standard operations. A signed Business access token lasts
+at most 900 seconds. Renew it through Business under current consent. Local
+grant settings do not control this limit.
+
+Migration `0094_agent_access_revocations.sql` retains signed bearer retirements.
+Keep these denials in same-installation backups. Hold writes and close
+Business bearer access on rollback to v0.1.11, which cannot enforce them.
+Keep enforcement through the last denied expiry. Pending approvals have
+their own deadline and recheck authority when the elected person acts.
 
 ## Tools and native actions
 

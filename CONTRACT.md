@@ -1268,7 +1268,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 **Current native subset.** `agent-surface.json` declares fourteen tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
-`292b029e7baa3ad5675d5721f99a0057044226c3`,
+`24e5e9d80b010453909014bc019b1d9e863fd5b7`,
 with CLI `@runeditrun/rer` 0.2.223. The declared capabilities are tools, policy,
 pause, audit, idempotency and resources. Prompts, events and subscriptions
 remain undeclared and return `capability_not_declared`. The canonical Base

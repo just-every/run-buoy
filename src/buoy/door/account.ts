@@ -1,5 +1,6 @@
+import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
-import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
+import {type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
 import {digest} from '../access'
 import {state} from '../accounts'
 import {stmt} from '../core'
@@ -16,13 +17,13 @@ import {identifier,objectSchema,string} from './schema'
 
 type Args=Record<string,unknown>
 async function permitted(env:Bindings,ctx:ToolContext,scope:AccountScope,accountId:string){
- if(!ctx.consent)throw new ToolRefusal('insufficient_scope')
+ if(!ctx.consent)throw refusal('insufficient_scope')
  const {person,actor,access}=await nativeActor(env,ctx,scope,scope!=='account.inspect'&&scope!=='sponsor.read')
  const image=await scopeImage(env.DB)
- if(!readableIds(image.value,person,access).includes(accountId))throw new ToolRefusal('resource_unavailable')
+ if(!readableIds(image.value,person,access).includes(accountId))throw refusal('resource_unavailable')
  const account=image.value.accounts.find(row=>row.id===accountId)!
  const manager=['owner','admin'].includes(person.role)
- if(scope.startsWith('onboarding.')&&!manager)throw new ToolRefusal('native_authority_refused')
+ if(scope.startsWith('onboarding.')&&!manager)throw refusal('native_authority_refused')
  if(scope.startsWith('recovery.'))await planAccess(env.DB,person,accountId,true)
  return {person,actor,access,image,account,manager}
 }
@@ -32,7 +33,7 @@ async function inspect(db:D1Database,{person,access,account,manager}:Admission){
  const {id,revision,ownerId}=account
  const raw=await state(db,person)
  const row=raw.accounts.find(a=>a.id===id)
- if(!row||row.revision!==revision)throw new ToolRefusal('native_conflict')
+ if(!row||row.revision!==revision)throw refusal('native_conflict')
  const full=commercialFor(access,person,ownerId)==='full'
  const plans=manager||access.restricted&&full?await plansState(db,person,id):null
  const onboarding=manager?await onboardingState(db,person,id):null
@@ -60,7 +61,7 @@ async function inspect(db:D1Database,{person,access,account,manager}:Admission){
 async function sponsor(db:D1Database,id:string){
  const row=await stmt(db,`SELECT revision,${STAKEHOLDER_SPONSOR_SQL} AS status FROM buoy_accounts a WHERE id=?`,id)
   .first<{revision:string;status:StakeholderSponsorStatus}>()
- if(!row)throw new ToolRefusal('resource_unavailable')
+ if(!row)throw refusal('resource_unavailable')
  return {id,revision:row.revision,status:row.status}
 }
 
@@ -101,7 +102,7 @@ export function accountTools(env:Bindings):ToolDefinition[]{
      await db.batch([doorAuthority(db,actor,false,scope),roleFence(db,person,access),scopeFence(db,image),stmt(db,'DELETE FROM buoy_assertions')])
      return {result}
     }
-    if(args.accountRevision!==revision)throw new ToolRefusal('revision_conflict')
+    if(args.accountRevision!==revision)throw refusal('revision_conflict',{next:'Inspect the account again and submit its current accountRevision after reviewing the changes.'})
     switch(scope){
      case 'onboarding.start':return {result:await createProject(db,actor,id,{...args,staffOwnerId:person.id,
       operationKey:await digest(JSON.stringify([ctx.agent.id,ctx.idempotencyKey]))})}
@@ -109,7 +110,7 @@ export function accountTools(env:Bindings):ToolDefinition[]{
      case 'onboarding.complete':return {result:await updateProject(db,actor,id,String(args.projectId),{...args,action:scope==='onboarding.complete'?'complete':'reschedule',revision:args.projectRevision})}
      case 'recovery.plan':return {result:await planRecovery(db,person,actor,id,args)}
      case 'recovery.record':return {result:await recordRecovery(db,person,actor,id,args)}
-     default:throw new ToolRefusal('invalid_arguments')
+     default:throw refusal('invalid_arguments')
     }
    }),
   } satisfies ToolDefinition

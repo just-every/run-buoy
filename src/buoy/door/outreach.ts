@@ -1,5 +1,6 @@
+import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
-import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
+import {type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
 import {templates,type Template} from '../outreach/receiver'
 import {sendOutreach} from '../outreach/send'
 import {nativeActor,nativeCall} from './native'
@@ -9,7 +10,7 @@ export function outreachTool(env:Bindings):ToolDefinition{
  const scope='outreach.send'
  const operator=async(ctx:ToolContext)=>{
   const {actor}=await nativeActor(env,ctx,scope,true)
-  if(!['owner','admin'].includes(actor.role))throw new ToolRefusal('native_authority_refused')
+  if(!['owner','admin'].includes(actor.role))throw refusal('native_authority_refused')
   return actor
  }
  const template={enum:[...templates]}

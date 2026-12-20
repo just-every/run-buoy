@@ -1,3 +1,4 @@
+import {nativeAnswers} from './refusal'
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import branding from '../../branding.json'
 import { createAgentDoor, type Trust } from '../../modules/agent-door/index.ts'
@@ -19,6 +20,7 @@ export function ownerClaimTrust(original: Bindings): Trust | null {
 export function buoyDoor(original: Bindings, name = branding.name) {
  const env = runtimeBindings(original)
  return createAgentDoor({
+  answers: nativeAnswers,
   seed: 'buoy', name, specialist: 'customer success operator', origin: env.AUTH_ORIGIN, db: env.DB,
   instructions: 'Inspect renewal risk with buoy.renewals.list. For a signed Business delegation, use buoy.sponsor.read for role status alone or buoy.account.inspect for private onboarding and recovery work. Use exact IDs and revisions. Follow company review and approval decisions at /agents. Never infer customer confirmation, renewal, ARR or send permission from an action. See /docs/agents.',
   capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources'],
@@ -38,7 +40,7 @@ export function buoyDoor(original: Bindings, name = branding.name) {
 export async function agentDoorResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), path = new URL(request.url).pathname
  if (['/api/rer/business-settings', '/rer-business-logo', '/rer-business.css'].includes(path)) return businessSettings(env).handle(request)
- if (!['/mcp', '/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions'].includes(path) && !path.startsWith('/agents/')) return null
+ if (!['/mcp', '/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/api/rer/agent-access/revoke'].includes(path) && !path.startsWith('/agents/')) return null
  const url=new URL(request.url)
  if(url.origin!==env.AUTH_ORIGIN || request.headers.has('host')&&request.headers.get('host')!==url.host)return Response.json({code:'origin_refused'},{status:403})
  const name = await businessSettings(env).resolve('display_name', branding.name)

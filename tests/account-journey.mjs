@@ -24,7 +24,7 @@ async function setup(api,id,role){
 }
 
 async function discovery(app){
- const token=await app.signed(surface.tools.map(t=>t.scope).join(' '))
+ let token=await app.signed(surface.tools.map(t=>t.scope).join(' '))
  const rpc=async method=>(await (await app.request('/mcp',{method:'POST',token,
   headers:{'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method},body:{jsonrpc:'2.0',id:1,method,params:{}}})).json()).result
  const {tools}=await rpc('tools/list')
@@ -34,6 +34,8 @@ async function discovery(app){
   assert.equal(tool._meta['com.runeditrun/scope'],declared.scope)
   assert.deepEqual(tool._meta['com.runeditrun/classes'],declared.classes)
   assert.equal(tool.annotations.readOnlyHint,declared.readOnly)
+  token=await app.signed(declared.scope)
+  assert.deepEqual((await rpc('tools/list')).tools.map(t=>t.name),[declared.name])
  }
 }
 
