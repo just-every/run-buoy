@@ -11,7 +11,7 @@ own deadline and the elected person acts with their current authority.
 Revoking consent prevents execution. A signed token retirement at
 `POST /api/rer/agent-access/revoke` affects that bearer only.
 
-Use the installation's `/mcp` endpoint. It serves account work, renewal reads, drafts,
+Use the installation's `/mcp` endpoint. It serves account work, renewal reads, delegated pipeline updates, drafts,
 [permitted outreach](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach) and reports. Business credentials
 identify a sponsoring native person and an agent; existing local credentials
 retain their issuing-owner, command and data-class limits. Neither credential
@@ -25,6 +25,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.recovery.plan` uses `recovery.plan` for PLAN-001, AGENT-001.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
+- `buoy.renewals.update` requires separate signed Business scope `renewals.update` for RENEW-001, AGENT-003 and SURFACE-002. It measures one internal renewal update under `standard`.
 - `buoy.renewals.retention` requires separate signed Business scope `renewals.retention` for RENEW-001, REPORT-001, SURFACE-001 and SURFACE-007. See [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) for a reconciled example.
 - `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.task.complete` uses signed Business scope `task.complete` for PLAY-002, AGENT-001, SURFACE-002.
@@ -164,6 +165,31 @@ grants links to Stripe observations. Stripe-backed renewal records require both.
 The experiment preparation tool also links to `buoy://experiments/{id}` for
 agents with `experiment.report`. That resource reads the retained experiment
 report under the same scope and class as the report tool.
+
+### Delegate a renewal pipeline update
+
+A company can opt in with signed Business scopes `renewals.list renewals.update`.
+The sponsoring owner or administrator must currently own both the account
+and the open renewal. Local credentials cannot perform this update.
+
+1. Follow a renewal link from `buoy.renewals.list` with `resources/read`.
+   Look for `pipelineUpdate`. If absent, leave the record to staff.
+2. Call `buoy.renewals.update` with the resource's `accountId`, `id` as
+   `renewalId`, `revision` as `renewalRevision`, `sourceVersionId`, and
+   the `accountRevision` and `settingsRevision` from `pipelineUpdate`.
+   Use a fresh `idempotency_key` and include the full `pipeline` object.
+   Choose a stage from `pipelineUpdate.stages` and a forecast of `commit`,
+   `likely` or `at-risk`. Supply up to 20 nonblank `riskReasons` of at most
+   1,000 characters each. At-risk requires at least one reason.
+3. Follow any approval instructions at `/agents`. After execution, reopen
+   the returned link to verify the new revisions, stage, forecast and reasons.
+   Retry a lost receipt with the identical call. For a conflict, reread the
+   record and review the newer evidence before making a new request.
+
+The update keeps both owners, terms, amounts, billing and approved decisions.
+It makes pending outcome proposals stale. It sends no message. The
+[synthetic lab](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#update-an-assigned-renewal)
+shows the exact calls and staff reversal.
 
 ## Create a local credential
 

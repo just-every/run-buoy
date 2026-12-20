@@ -72,6 +72,18 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     sql(`DELETE FROM buoy_health_webhook_subscriptions AS s
       WHERE EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id=?)
       AND NOT EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id<>?)`, id, id),
+    // Pipeline reasons belong to the account, including copies in company
+    // review, held inputs and approved resource reads. Keep opaque receipts,
+    // review marks and decisions. A pending change can no longer execute.
+    sql(`UPDATE agent_door_reviews SET saved=json_remove(saved,'$.summary.items')
+      WHERE json_extract(saved,'$.tool')='buoy.renewals.update'
+      AND json_extract(saved,'$.summary.nativeTarget.id') IN (SELECT id FROM buoy_renewals WHERE account_id=?)`,id),
+    sql(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.accountId','$.args.pipeline','$.summary.items'),
+      state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
+      WHERE json_extract(saved,'$.tool')='buoy.renewals.update' AND json_extract(saved,'$.args.accountId')=?`,id),
+    sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')
+      WHERE json_extract(saved,'$.tool')='resources/read' AND json_extract(saved,'$.args.uri') LIKE 'buoy://renewals/%'
+      AND json_extract(json_extract(result,'$.result.contents[0].text'),'$.accountId')=?`,id),
     // An executed read held for company approval can contain the old book.
     // Drop that entire projection (including sums and links), preserving the
     // person's decision and receipt. The shared door re-reads on replay.

@@ -15,6 +15,7 @@ export default async function prepare(context) {
   await call('/fields', 'POST', {key: tenureKey, label: 'Customer since', type: 'date'}, 201)
  }
  const owner=(await call('/state')).operator.id
+ const pipeline=await pipelineFixture(call,owner,today,dueDate)
  const ids = []
  for (let i = 0; i < 4; i++) {
   const id = `door-${stamp}-${i}`
@@ -53,6 +54,7 @@ export default async function prepare(context) {
  const experiment={name: `Optional check-ins ${stamp.slice(0, 8)}`, segmentId: segment.id, tenureField: `custom.${tenureKey}`,
    pairs: 2, windowDays: 30, successMetric: 'renewed', intervention: 'additional-check-in', operationKey: `door-${stamp}`}
  return {values: {
+  pipeline,
   retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
@@ -60,4 +62,22 @@ export default async function prepare(context) {
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},
   experiment,checkIn:{...experiment,operationKey:'check-in-'+stamp},
  }, clients: {}}
+}
+
+// Separate from the contact permission and matched experiment cohort.
+export async function pipelineFixture(call,owner,today,dueDate){
+ const accountId='pipeline-'+randomUUID()
+ await call('/accounts','POST',{id:accountId,name:'Pipeline lab',renewalDate:dueDate,noticeDays:3,
+  renewalEvidence:'Synthetic signed term',billing:null,support:null},201)
+ await call('/accounts/'+accountId+'/owner','PUT',{ownerId:owner})
+ const revision=async()=>(await call('/state')).accounts.find(a=>a.id===accountId).revision
+ await call('/accounts/'+accountId+'/contract','POST',{revision:await revision(),contract:{
+  contractStart:today,contractEnd:dueDate,currency:'USD',source:{reference:'Pipeline lab order',confirmedOn:today},
+  lines:[{product:'Internal lab',quantity:1,amountMinor:37000,frequency:'annual',entitlements:'Lab service'}],
+ }},201)
+ const {settings,records}=await call('/renewals'),r=records.find(r=>r.accountId===accountId)
+ assert.equal(r.ownerId,owner)
+ return {accountId,accountRevision:await revision(),renewalId:r.id,renewalRevision:r.revision,
+  sourceVersionId:r.sourceVersionId,settingsRevision:settings.revision,
+  pipeline:{stage:settings.stages.at(-1),forecast:'at-risk',riskReasons:['Outstanding support issue']}}
 }

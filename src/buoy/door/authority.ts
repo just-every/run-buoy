@@ -4,7 +4,8 @@ import type {AgentCommand} from '../agent-policy/policy'
 // Business consent is required for these scopes. They are never local token defaults.
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
-export type DoorCommand = AgentCommand | AccountScope | ExperimentScope | 'renewals.retention'
+export type PipelineScope = 'renewals.update'
+export type DoorCommand = AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
@@ -48,7 +49,7 @@ export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,ac
  ]
 }
 
-export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope,kind:string,targetId:string,measure?:number){
+export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope,kind:string,targetId:string,measure?:number){
  return guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
    AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
    AND json_extract(a.row,'$.resource.kind')=? AND json_extract(a.row,'$.resource.id')=?

@@ -1,9 +1,10 @@
 import {generateBillingRenewals} from './billing'
+import {saveRenewal} from './pipeline'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
-import {accountAudit,auditRecord} from '../audit-records'
-import {authority,date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
+import {auditRecord} from '../audit-records'
+import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
 import {annualTotals} from '../revenue/model'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import type {Account} from '../health'
@@ -11,6 +12,7 @@ import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalF
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
 import {contractNoticeRisk,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
 
+export {saveRenewal}
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:'commit'|'likely'|'at-risk';riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
 export const SETTINGS_SQL='SELECT json_object(\'document\',document,\'revision\',revision) FROM buoy_renewal_settings WHERE singleton=1'
 export const GENERATION_SQL=`SELECT json_group_array(json_object('id',a.id,'document',a.document,'revision',a.revision,'ownerId',o.owner_id,'versionId',v.id,'contract',v.document)) FROM(SELECT * FROM buoy_accounts ORDER BY id) a JOIN buoy_recurring_contract_current c ON c.account_id=a.id JOIN buoy_recurring_contract_versions v ON v.id=c.version_id LEFT JOIN buoy_account_owners o ON o.account_id=a.id`
@@ -58,11 +60,6 @@ export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearc
  const visible=all.filter(r=>!quarter||r.quarter===quarter)
  const evidence=visible.length&&['owner','admin'].includes(actor.role)?await renewalReadinessState(db,actor,visible,now().slice(0,10)):null
  return {settings:await renewalSettings(db),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:visible.map(r=>({...r,goalReadiness:evidence?.plans.get(r.accountId)?.summary,readiness:evidence?.readiness.get(r.id)})),fields:await renewalFieldsState(db),interpretation:'Expected ARR is confirmed contract annualized native-currency minor units. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. A changed contract period creates its own opportunity; source revisions within the same period refresh one opportunity. Earlier periods remain as history.'}
-}
-export async function saveRenewal(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){
- requirePerson(actor);insist(Object.keys(input).every(k=>['revision','stage','forecast','ownerId','riskReasons'].includes(k)),'Unsupported renewal update property.');const row=await stmt(db,'SELECT document,revision FROM buoy_renewals WHERE id=?',recordId).first<{document:string;revision:string}>();insist(row,'Renewal not found.',404);insist(row.revision===input.revision,'Renewal changed. Reload before saving.',409)
- const prior=JSON.parse(row.document) as Renewal,settings=await renewalSettings(db);insist(!prior.outcome,'An outcome has already been approved for this renewal.',409);insist(settings.stages.includes(String(input.stage)),'Choose a configured renewal stage.');insist(['commit','likely','at-risk'].includes(String(input.forecast)),'Choose commit, likely or at-risk.');insist(input.ownerId===null||typeof input.ownerId==='string','Choose a renewal owner or null.');insist(Array.isArray(input.riskReasons)&&input.riskReasons.length<=20,'List at most 20 risk reasons.');const reasons=input.riskReasons.map(v=>text(v,'Risk reason',1000));const next={...prior,ownerId:input.ownerId,stage:input.stage,forecast:input.forecast,riskReasons:reasons}
- await db.batch([authority(db,actor,true),guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',recordId,row.revision),guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),...(input.ownerId?[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",input.ownerId)]:[]),stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',JSON.stringify(next),id(),recordId),stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',id(),recordId,'pipeline',JSON.stringify(prior),JSON.stringify(next),`person:${actor.id}`,'Human pipeline review',now()),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),prior.accountId),...accountAudit(db,actor,prior.accountId,'renewal.pipeline-changed'),stmt(db,'DELETE FROM buoy_assertions')]);return {id:recordId}
 }
 export const renewalsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 renewalsApi.get('/api/buoy/renewals',async c=>c.json(await renewalsState(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))

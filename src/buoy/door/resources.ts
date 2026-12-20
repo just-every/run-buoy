@@ -1,3 +1,5 @@
+import {assignedPipeline} from '../renewals/pipeline-access'
+import {pipelineScope} from '../renewals/pipeline'
 import {outreachEvidence} from '../outreach/send'
 import type {Bindings} from '../../auth.server'
 import type {ResourceDefinition} from '../../modules/agent-door/index.ts'
@@ -75,8 +77,12 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    const contract=row.sourceKind==='stripe-test'?null:await env.DB.prepare(`SELECT id,revision,source_kind AS sourceKind,recorded_at AS recordedAt,document
     FROM buoy_recurring_contract_versions WHERE account_id=? AND id=?`).bind(row.accountId,renewal.sourceVersionId).first<ContractRow>()
    const {document,...source}=contract??{}
+   const assigned=ctx.consent&&ctx.scopes.includes(pipelineScope)?await assignedPipeline(env.DB,person.id,row.id):null
+   const pipelineUpdate=assigned?.revision===row.revision?{
+    accountRevision:assigned.accountRevision,settingsRevision:assigned.settingsRevision,stages:assigned.stages,
+   }:undefined
    return {untrusted:true,json:{
-    ...renewal,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    ...renewal,pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
     ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env.DB,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),

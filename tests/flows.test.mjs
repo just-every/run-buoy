@@ -1,5 +1,9 @@
 import {outreachJourney} from './outreach-journey.mjs'
 import {renewalCashJourney} from './renewal-cash.mjs'
+import {pipelineReplayJourney} from './pipeline-replay.mjs'
+import {pipelineAssignmentJourney,pipelineSourceJourney,pipelineObservationJourney} from './pipeline-authority.mjs'
+import {pipelinePolicyJourney,pipelineErasureJourney} from './pipeline-policy.mjs'
+import {renewalPipelineJourney,pipelineReviewJourney} from './renewal-pipeline.mjs'
 import {renewalRetentionJourney} from './renewal-retention.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
@@ -681,6 +685,14 @@ test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
 test('RENEW-001 REPORT-001 signed renewal retention by due term and book',renewalRetentionJourney)
 test('RENEW-001 REPORT-001 verified renewal cash by settlement and refund date',renewalCashJourney)
+test('RENEW-001 signed pipeline update, replay, native history and independent retention',renewalPipelineJourney)
+test('RENEW-001 signed pipeline concurrent edits and company review',pipelineReviewJourney)
+test('RENEW-001 signed pipeline live sponsor and both assignments',pipelineAssignmentJourney)
+test('RENEW-001 signed pipeline stale settings, staff edits, sources and closed outcomes',pipelineSourceJourney)
+test('RENEW-001 signed pipeline approval, Pause, withdrawal and Stop',pipelinePolicyJourney)
+test('RENEW-001 signed pipeline erasure and replay custody',pipelineErasureJourney)
+test('RENEW-001 signed pipeline declared example, staff reversal and retained replay',pipelineReplayJourney)
+test('RENEW-001 signed pipeline current billing observation with no provider action',pipelineObservationJourney)
 test('RENEW-001 native renewal pipeline and inherited field carrier',renewalJourney)
 test('RENEW-002 seat utilization opens one editable CS-sourced expansion',expansionJourney)
 test('RENEW-005 confirmed terms and signed documents stay with their renewal period',renewalPaperworkJourney)

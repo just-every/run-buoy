@@ -111,6 +111,22 @@ export async function afterStep(context) {
   assert.equal(result.renewalId,args.renewalId)
  }
  if (step.tool === 'buoy.renewals.list') assert.deepEqual(result.accounts, state.accounts, 'MCP account read matches the current native owner view')
+ if(step.tool==='buoy.renewals.update'){
+  const {records,fields}=await call('/renewals')
+  const renewal=records.find(r=>r.id===args.renewalId)
+  const history=fields.history.filter(h=>h.recordId===renewal.id&&h.key==='pipeline')
+  assert.equal(history.length,1)
+  assert.deepEqual(history[0].newValue,{...history[0].oldValue,...args.pipeline})
+  assert.ok(history[0].actor.startsWith('agent:')&&history[0].actor.endsWith(' for person:'+state.operator.id))
+  assert.equal(renewal.ownerId,state.operator.id)
+  assert.equal(renewal.outcome,null)
+  assert.equal(renewal.expectedArrMinor,37000)
+  assert.equal(renewal.sourceVersionId,args.sourceVersionId)
+  const accountRevision=state.accounts.find(r=>r.id===args.accountId).revision
+  assert.notEqual(accountRevision,args.accountRevision)
+  assert.notEqual(renewal.revision,args.renewalRevision)
+  assert.deepEqual(result,{renewalId:renewal.id,renewalRevision:renewal.revision,accountRevision})
+ }
  if (step.tool === 'buoy.renewals.retention') {
   const due=(await call('/renewals')).records.filter(r=>r.renewalDate>=args.from&&r.renewalDate<args.to)
   assert.ok(due.length)

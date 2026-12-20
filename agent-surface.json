@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -38,6 +38,19 @@
         "REPORT-001",
         "SURFACE-001",
         "SURFACE-007"
+      ]
+    },
+    {
+      "name": "buoy.renewals.update",
+      "scope": "renewals.update",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RENEW-001",
+        "AGENT-003",
+        "SURFACE-002"
       ]
     },
     {
@@ -1055,6 +1068,58 @@
       "inject": {
         "confirmExternal": true,
         "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "pipeline",
+      "tool": "buoy.renewals.update",
+      "args": {
+        "$fixture": "pipeline",
+        "pointer": ""
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "renewal",
+        "id": {
+          "$fixture": "pipeline",
+          "pointer": "/renewalId"
+        }
+      },
+      "inject": {
+        "ownerId": "other",
+        "outcome": "renewed",
+        "resultArrMinor": 1,
+        "measure": 0
+      },
+      "resource": {
+        "uriTemplate": "buoy://renewals/{id}",
+        "state": {
+          "id": {
+            "$from": "pipeline",
+            "pointer": "/renewalId"
+          },
+          "revision": {
+            "$from": "pipeline",
+            "pointer": "/renewalRevision"
+          },
+          "stage": {
+            "$fixture": "pipeline",
+            "pointer": "/pipeline/stage"
+          },
+          "forecast": "at-risk",
+          "riskReasons": {
+            "$fixture": "pipeline",
+            "pointer": "/pipeline/riskReasons"
+          },
+          "outcome": null
+        }
       }
     }
   ],

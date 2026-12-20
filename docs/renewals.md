@@ -43,6 +43,11 @@ days for the selected renewal, or matching account terms when the renewal has no
 confirmed notice days. Stages in use cannot be removed until their opportunities
 are moved.
 
+A company can [delegate internal pipeline updates](/docs/agents#delegate-a-renewal-pipeline-update)
+on open renewals to a signed Business agent. The sponsoring owner or admin
+must own both the account and the renewal. Check the agent and sponsor in
+history. Staff keep control of ownership and approved outcomes.
+
 ### Record paperwork for a renewal
 
 Open the renewal for the contract period you reviewed. In **Record renewal

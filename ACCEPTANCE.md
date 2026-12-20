@@ -845,7 +845,7 @@ Core · target · **partial**
 **Acceptance.**
 1. With twelve subscriptions ending across two quarters, let Buoy create renewals, move stages, record one churn with a reason and one contraction; each renewal appears once at the right lead time, notice dates match terms, outcomes need approval and the ARR change matches billing after the next sync.
 
-**Evidence.** `src/buoy/renewals/`; `src/buoy/ui/renewals.ts`; `migrations/core/0047_buoy_renewals.sql`; `tests/renewal-journey.mjs`; `tests/flows.test.mjs`; `tests/renewal-browser.mjs`; `tests/record-browser.mjs`; `tests/record-portability.mjs`; `tests/portable.mjs`; `src/buoy/renewals/billing.ts`; `tests/billing-portability.mjs`; `tests/renewal-sandbox.mjs`
+**Evidence.** `src/buoy/renewals/`; `src/buoy/door/pipeline.ts`; `tests/renewal-pipeline.mjs`; `tests/pipeline-authority.mjs`; `tests/pipeline-policy.mjs`; `tests/pipeline-replay.mjs`; `src/buoy/ui/renewals.ts`; `migrations/core/0047_buoy_renewals.sql`; `tests/renewal-journey.mjs`; `tests/flows.test.mjs`; `tests/renewal-browser.mjs`; `tests/record-browser.mjs`; `tests/record-portability.mjs`; `tests/portable.mjs`; `src/buoy/renewals/billing.ts`; `tests/billing-portability.mjs`; `tests/renewal-sandbox.mjs`
 **Gap.** Not asserted by the cited baseline evidence: Each stage movement and required outcome approval, including churn reason, is asserted on the stated provider scenario. Asserted: No renewal is generated before the lead window; Each twelve-contract renewal is created once across quarters; Notice deadline matches terms; Expected ARR matches source contract; Twelve provider subscriptions become twelve unique renewals; Provider end and notice dates match; Billing actual independently reconciles churn and contraction; Billing source link points to retained snapshot.
 
 #### RENEW-002 — Expansion pipeline and CS-qualified leads
@@ -1672,7 +1672,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE
 2. An account task created through its native action and its MCP tool has equal account, owner, evidence and event type on the same fixture.
 
 **Evidence.** Source/declaration: `agent-surface.json`; `src/buoy/door/`; `docs/agent-door.md`
-**Gap.** Fourteen native tools include private onboarding and recovery, scoped sponsor evidence and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity.
+**Gap.** The current tools include private onboarding and recovery, scoped sponsor evidence, assigned renewal updates and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity.
 
 #### SURFACE-002 — Internal work and outside exposure
 
@@ -1684,8 +1684,8 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 1. An internal reversible task or draft carries standard with item and account facts.
 2. A message, connector writeback or plan change newly visible to a customer carries external with exact recipients and known/new/public counterparty; the equivalent internal-only edit does not.
 
-**Evidence.** Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/experiments.ts`; `agent-surface.json`
-**Gap.** Private account actions compute standard with measure 1. Consented outreach uses external. General writeback and changes to externally shared plans still lack complete exposure and recipient proof.
+**Evidence.** Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/experiments.ts`; `src/buoy/door/pipeline.ts`; `tests/renewal-pipeline.mjs`; `agent-surface.json`
+**Gap.** Private account actions and assigned renewal updates compute standard with measure 1. Consented outreach uses external. General writeback and changes to externally shared plans still lack complete exposure and recipient proof.
 
 #### SURFACE-003 — Commercial facts and binding decisions
 
@@ -1752,7 +1752,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-003
 2. A sourced health or revenue read links to the exact retained observation; missing inputs and unresolved monetary variance remain explicit.
 
 **Evidence.** `agent-surface.json`; `src/buoy/door/resources.ts`; `tests/renewal-journey.mjs`
-**Gap.** Renewal and Stripe observation templates are discoverable. The renewal list links the frozen amount source and exact provider comparison observation, and read-back retains revision, missing input and variance details. The remaining resource templates and sourced health links are still owed.
+**Gap.** Renewal and Stripe observation templates are discoverable. Signed pipeline updates link the changed renewal for callers with read access. The renewal list links the frozen amount source and exact provider comparison observation, and read-back retains revision, missing input and variance details. The remaining resource templates and sourced health links are still owed.
 
 #### SURFACE-008 — Outcome events and specialist handoffs
 

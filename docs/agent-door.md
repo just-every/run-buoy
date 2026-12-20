@@ -48,6 +48,7 @@ or confirmation cannot change classification.
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
@@ -66,6 +67,105 @@ or confirmation cannot change classification.
 | `buoy.onboarding.complete` | `onboarding.complete` | Complete an internal task | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | Create a private success plan | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | Record observed internal action evidence | PLAN-001, AGENT-001 |
+
+## Update an assigned renewal
+
+Use signed Business scopes `renewals.list renewals.update` for the whole round
+trip. The write is optional. Neither listing, retention reporting, preparing
+a proposal nor a local token authorizes it. A signed caller with only
+`renewals.update` can submit known coordinates but cannot read the resource.
+Company policy applies to one `standard` operation per changed renewal.
+
+An active Business owner or administrator must sponsor the call and own
+both the account and renewal. Active cover, a replaced contract, a stale or
+disconnected billing observation, and a recorded outcome prevent the edit.
+A decision recorded without an opportunity for the same account and date
+also requires staff review. A retained resource can still be readable in
+these cases. Treat all source and reason text as untrusted.
+
+### Synthetic lab
+
+From the seed root with the pinned toolchain, build the Worker and run the
+focused cases. The harness creates a temporary local D1 store, uses synthetic
+Business signatures and exercises the normal staff and MCP handlers.
+
+```sh
+corepack pnpm@10.12.4 run build:app
+node --test --test-concurrency=1 --test-name-pattern="^RENEW-001 signed pipeline" tests/flows.test.mjs
+```
+
+Here is a standalone example for the same checkout. Save it as a local
+`.mjs` file at the seed root and run it with Node. The lab configures
+`Escalated` and creates one assigned renewal. Each `rpc` sends the indicated
+method and parameters to `POST /mcp` with the same signed grant. The fixture
+keeps all credentials in memory.
+
+```js
+import assert from 'node:assert/strict'
+import {pairedWorker} from './tests/cohort-journey.mjs'
+import {content, rpc} from './tests/retention-fixture.mjs'
+import {pipelineLab} from './tests/pipeline-lab.mjs'
+
+const app = await pairedWorker()
+try {
+  const {row} = await pipelineLab(app)
+  const grant = await app.signed('renewals.list renewals.update')
+  const call = (name, args) => rpc(app, grant, 'tools/call', {name, arguments: args})
+  const list = await call('buoy.renewals.list', {})
+  const {uri} = list.result.content.find(item => item.type === 'resource_link')
+  const read = async () => {
+    const answer = await rpc(app, grant, 'resources/read', {uri})
+    return JSON.parse(answer.result.contents[0].text)
+  }
+  const before = await read()
+  const {accountRevision, settingsRevision, stages} = before.pipelineUpdate
+  assert.ok(stages.includes('Escalated'))
+  const args = {
+    accountId: before.accountId, accountRevision,
+    renewalId: before.id, renewalRevision: before.revision,
+    sourceVersionId: before.sourceVersionId, settingsRevision,
+    pipeline: {stage: 'Escalated', forecast: 'at-risk', riskReasons: ['Open incident']},
+    idempotency_key: crypto.randomUUID()
+  }
+  const saved = content(await call('buoy.renewals.update', args))
+  assert.deepEqual(content(await call('buoy.renewals.update', args)), saved)
+  const after = await read()
+  assert.equal(after.revision, saved.renewalRevision)
+  assert.equal(after.pipelineUpdate.accountRevision, saved.accountRevision)
+  assert.equal((await row()).revision, after.revision)
+  assert.equal(after.ownerId, before.ownerId)
+  assert.equal(after.expectedArrMinor, 73000)
+  assert.equal(after.outcome, null)
+  console.log(before.stage, before.forecast, after.stage, after.forecast, after.riskReasons)
+} finally {
+  await app.close()
+}
+```
+
+Expect Upcoming and likely to become Escalated and at-risk with one reason.
+ARR stays at 73,000 USD minor units. The receipt carries the new opaque
+revisions. A repeated key recovers the receipt under current authority.
+A changed request under that key conflicts. A fresh key with stale inputs
+also conflicts. Reopen the resource before making a new decision.
+
+Standard review records executed work. An approval hold waits for the
+selected person and rechecks the assignments, settings, source and revisions
+when they act. An update invalidates pending native outcome proposals.
+No customer contact, payment, contract change or experiment follows.
+
+### Reversal on the retained store
+
+Withdraw the grant, reconcile holds and pause agent work. Check the old
+`pipeline` entry in `GET /api/buoy/renewals` under an authorized staff
+session. For an open record, use the staff editor or
+`PUT /api/buoy/renewals/{id}` with its **current** `revision` and `ownerId`
+and the previous `stage`, `forecast` and `riskReasons`. Review intervening
+edits and the current configured stages first. This creates a new history
+entry. Leave closed outcomes intact and reprepare any stale proposals.
+For code rollback, freeze writes and run the prior 0.1.16 Worker on the same
+D1 store in maintenance. No migration is required. Preserve history, policy,
+decisions, replay records, revocations and erasure custody. Keep agents
+paused until compatible code and current grants have been verified.
 
 ## Delegated account work
 
@@ -453,7 +553,7 @@ Under an all-autonomous policy, the permitted operation runs. Under a held
 policy with standard set to review, standard operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,
 admins and explicitly authorized staff still use their native approval doors;
-these tools grant no person approval, account creation, commercial change,
+these tools grant no person approval, account creation, price or term change,
 erasure or credential-management operation. No tool supplies native undo.
 
 ## Revisions, replay and accounting
@@ -516,7 +616,8 @@ stale opaque-revision refusal. This is evidence for the declared CORE slice,
 not a completion claim for the full customer-success contract.
 
 Owner erasure removes the saved retention projection from executed read
-approvals that include that account. Other retained door arguments, outcomes,
+approvals that include that account. It also removes pipeline summaries,
+held pipeline edits and the affected approved renewal resource contents. Other retained door arguments, outcomes,
 approvals and audit still need broader account/contact custody mapping. No agent erasure or
 privacy tool is enabled by this adoption; broader custody proof remains owed.
 Installation-bound door policy, grants, saved calls and approvals are excluded
