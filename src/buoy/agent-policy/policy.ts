@@ -22,8 +22,10 @@ function integer(value: unknown, fallback: number, min: number, max: number, lab
 }
 export function mintPolicy(input: Record<string, unknown>) {
  insist(Object.keys(input).every(key => ['label','scopes','dataClasses','expiresDays','requestsPerMinute','budgetMinor'].includes(key)), 'Unknown agent policy field.')
- return {scopes: selection(input.scopes??['renewals.list','playbook.prepare','renewal.prepare'], COMMANDS, 'commands'), dataClasses: selection(input.dataClasses, DATA_CLASSES, 'data classes'),
-  expiresDays: integer(input.expiresDays, 7, 1, 365, 'Expiry days'), requestsPerMinute: integer(input.requestsPerMinute, 60, 1, 10000, 'Requests per minute'), budgetMinor: integer(input.budgetMinor, 0, 0, Number.MAX_SAFE_INTEGER, 'USD budget in cents')}
+ // Date's TimeClip bound is the last expiry that can be persisted as ISO.
+ const calendarDays = Math.floor((8_640_000_000_000_000 - Date.now()) / 86_400_000)
+ return {scopes: selection(input.scopes === undefined ? ['renewals.list','playbook.prepare','renewal.prepare'] : input.scopes, COMMANDS, 'commands'), dataClasses: selection(input.dataClasses, DATA_CLASSES, 'data classes'),
+  expiresDays: integer(input.expiresDays, 7, 1, calendarDays, 'Expiry days'), requestsPerMinute: integer(input.requestsPerMinute, 60, 1, Number.MAX_SAFE_INTEGER, 'Requests per minute'), budgetMinor: integer(input.budgetMinor, 0, 0, Number.MAX_SAFE_INTEGER, 'USD budget in cents')}
 }
 export function requireCommand(policy: AgentPolicy, command: AgentCommand) {
  insist(policy.scopes.includes(command), 'This command is outside the agent grant.', 403)

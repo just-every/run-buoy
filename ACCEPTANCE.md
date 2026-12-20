@@ -1318,7 +1318,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-004, BASE-AGENT-005, BAS
 7. The owner form chooses the actual grant, displays the token once, then pauses/resumes/revokes it at 1440 and 390.
 8. Every message a preparation induces is the single-recipient internal approval notice, never a customer send or billing/model action.
 
-**Evidence.** `src/buoy/access.ts`; `src/buoy/core.ts`; `src/buoy/api.ts`; `src/buoy/agent-policy/`; `src/buoy/ui/agents.ts`; `migrations/core/0031_buoy_agent_policy.sql`; `tests/governance.mjs`; `tests/governance-browser.mjs`
+**Evidence.** `src/buoy/access.ts`; `src/buoy/core.ts`; `src/buoy/api.ts`; `src/buoy/agent-policy/`; `src/buoy/ui/agents.ts`; `migrations/core/0031_buoy_agent_policy.sql`; `tests/governance.mjs`; `tests/governance-browser.mjs`; `tests/agent-grant-journey.mjs`; `migrations/core/0093_buoy_agent_rate.sql`
 **Gap.** Not asserted by the cited baseline evidence: A send-within-policy grant executes a permitted email; A send-within-policy grant refuses an out-of-policy email; Provider notification fees are excluded from the metered-operation ledger, rather than inferred from zero spend; Budget/ledger label. Asserted: Prepare-only grant can prepare; Held-policy person-approval is refused; Held-policy discount is refused; Pause stops both grants; Metered agent spend is zero; Ledger redaction and outcome distinction; Preparation mail has single internal recipient; Expiry bounds are asserted; Invalid policy inputs are refused; Excluded classes do not leak through derived fields; Missing preparation classes are refused; Concurrent minute cap is enforced; Retry-After reaches next UTC minute; Pause creates no work; Revoked credential is refused; One-time token is shown at 1440; Actual form-selected grant is returned at 1440; Reload hides token at 1440; Pause stops token at 1440; Resume restores grant at 1440; Revoke invalidates token at 1440; One-time token is shown at 390; Actual form-selected grant is returned at 390; Reload hides token at 390; Pause stops token at 390; Resume restores grant at 390; Revoke invalidates token at 390.
 
 #### AGENT-001 — Verified risk resolution
@@ -1330,8 +1330,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 **Acceptance.**
 1. Seed an account whose urgent ticket is marked solved but whose feature usage is still zero and whose engineering issue is open; the agent reports the problem as unresolved with citations, proposes a remedy with three owners, chases overdue steps, and marks it resolved only after usage recovers and the customer confirms; under the held company policy the CSM approves the standard remedy and each external message before it is sent.
 
-**Evidence.** `src/buoy/work.ts`; `src/buoy/ui/account.ts`; `tests/risk-journey.mjs` (Worker journey in `tests/flows.test.mjs`)
-**Gap.** The account checklist cites support snapshots and reviewed feature usage, assigns a three-owner remedy after the CSM reviews the current account revision, and records one closure after staff complete the tasks, feature usage recovers, and the customer confirms through an explicitly shared plan. Engineering issue, billing and email verification, agent-driven follow-up and the MCP journey remain owed.
+**Evidence.** `src/buoy/work.ts`; `src/buoy/ui/account.ts`; `tests/risk-journey.mjs` (Worker journey in `tests/flows.test.mjs`) and `tests/account-journey.mjs`
+**Gap.** The signed door records private plan action evidence independently of customer confirmation. The account checklist cites support snapshots and reviewed feature usage, assigns a three-owner remedy after the CSM reviews the current account revision, and records one closure after staff complete the tasks, feature usage recovers, and the customer confirms through an explicitly shared plan. Joined engineering, billing and email verification and full three-owner MCP follow-up remain owed.
 
 #### AGENT-002 — Retention interventions measured against comparable accounts
 
@@ -1390,8 +1390,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 **Acceptance.**
 1. Seed a project with an overdue customer task and a slipped dependency; reminders go to the right people within policy, date changes carry standard and the company’s policy decides them (the held policy waits for CSM approval), and the at-risk alert cites the blocking tasks.
 
-**Evidence.** `tests/onboarding-follow-through-journey.mjs` through the hourly Worker, staff and customer pages, and HTTP routes; `tests/portable.mjs` through archive export and restore
-**Gap.** Tracked onboarding tasks get repeat-safe reminders in the staff inbox or the assigned customer portal. The account CSM receives an alert with blocking tasks. Revised dates await the current CSM with plan authoring permission, an owner or an administrator. Changes to the account, plan, task state or time zone invalidate earlier proposals. Archives retain plan settings and actual task dates. Pending proposals and portal reminder receipts are installation-local. Onboarding follow-through email and Slack Connect delivery, configurable standard-risk policy decisions and Base tool parity remain unbuilt.
+**Evidence.** `tests/onboarding-follow-through-journey.mjs` through the hourly Worker, staff and customer pages, and HTTP routes; `tests/portable.mjs` through archive export and restore and `tests/account-journey.mjs`
+**Gap.** Business can start projects and schedule and complete internal tasks under policy. Tracked onboarding tasks get repeat-safe reminders in the staff inbox or the assigned customer portal. The account CSM receives an alert with blocking tasks. Revised dates await the current CSM with plan authoring permission, an owner or an administrator. Changes to the account, plan, task state or time zone invalidate earlier proposals. Archives retain plan settings and actual task dates. Pending proposals and portal reminder receipts are installation-local. Onboarding follow-through email and Slack Connect delivery, configurable standard-risk policy decisions and Base tool parity remain unbuilt.
 
 #### AGENT-007 — Data trust upkeep
 
@@ -1671,7 +1671,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE
 2. An account task created through its native action and its MCP tool has equal account, owner, evidence and event type on the same fixture.
 
 **Evidence.** Source/declaration: `agent-surface.json`; `src/buoy/door/`; `docs/agent-door.md`
-**Gap.** Six native tools cover five agent-admissible operations plus a read-only witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. The declared CORE conformance passes 588/588; it does not prove complete native parity.
+**Gap.** Fourteen native tools include private onboarding and recovery, scoped sponsor evidence and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity.
 
 #### SURFACE-002 — Internal work and outside exposure
 
@@ -1684,7 +1684,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 2. A message, connector writeback or plan change newly visible to a customer carries external with exact recipients and known/new/public counterparty; the equivalent internal-only edit does not.
 
 **Evidence.** Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/experiments.ts`; `agent-surface.json`
-**Gap.** Current reads and inert drafts compute standard with measure 1. External messages, writeback and changes to externally shared plans lack MCP adapters and exact exposure/recipient classification proof.
+**Gap.** Private account actions compute standard with measure 1. Consented outreach uses external. General writeback and changes to externally shared plans still lack complete exposure and recipient proof.
 
 #### SURFACE-003 — Commercial facts and binding decisions
 
@@ -1738,7 +1738,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 3. Changing an enabled playbook, connector, health or outreach schedule carries live with the service and version; saving an inert draft alone does not.
 
 **Evidence.** Source/declaration: `agent-surface.json`; `src/buoy/door/`
-**Gap.** Current tools read retained evidence and prepare local records. Provider account creation, person-held provider setup and running-automation changes have no declared MCP adapter or accounts/gated/live journey; inert preparation proves none of them.
+**Gap.** Tools also update private account work. Provider account creation, person-held provider setup and running-automation changes have no declared MCP adapter or accounts/gated/live journey; inert preparation proves none of them.
 
 #### SURFACE-007 — Source-linked customer resources
 
@@ -1780,7 +1780,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-013 · Re
 4. Run both policy journeys with native action parity and observable account, task, revenue and outcome end states at 1440 and 390.
 
 **Evidence.** Harness declaration: `tests/agent-door-fixtures.mjs`; `tests/agent-door-journey.mjs`; `agent-surface.json`
-**Gap.** Fresh native fixtures cover retained evidence, inert proposals and experiment preparation/reporting. The declared CORE journey passes 588/588; it does not prove the complete seeded week. The joined CRM/billing/support/usage week, three-owner remedy, actual customer-confirmed recovery, commercial follow-through, both-policy end states at 1440/390 and R-7 through R-10 client receipts remain owed.
+**Gap.** Native fixtures cover retained evidence, private onboarding, plan recovery, proposals and experiments. The historical 588/588 CORE journey predates the new account tools. The joined CRM/billing/support/usage week, three-owner remedy, actual customer-confirmed recovery, commercial follow-through, both-policy end states at 1440/390 and R-7 through R-10 client receipts remain owed.
 
 ## Later
 

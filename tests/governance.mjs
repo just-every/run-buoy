@@ -13,11 +13,11 @@ try {
  await json(await owner('/accounts/harbour/sentiment','POST',{rating:'red',reason:'Customer executive requested recovery review',days:30}),201)
  const snapshot=(await json(await owner('/state'))).accounts[0]
  const all=['account','billing','support','sentiment']
- for(const invalid of [{scopes:[]},{scopes:['email.send']},{dataClasses:[]},{dataClasses:['transcripts']},{expiresDays:0},{expiresDays:366},{requestsPerMinute:0},{requestsPerMinute:10001},{budgetMinor:-1},{budgetMinor:1.5},{budgetMinor:Number.MAX_SAFE_INTEGER+1}])assert.equal((await owner('/agent-tokens','POST',{label:'Refused policy',...invalid})).status,400,'GOVERN-001 invalid policy is refused')
+ for(const invalid of [{scopes:[]},{scopes:['email.send']},{dataClasses:[]},{dataClasses:['transcripts']},{expiresDays:0},{expiresDays:100000000},{expiresDays:1.5},{requestsPerMinute:0},{requestsPerMinute:Number.MAX_SAFE_INTEGER+1},{requestsPerMinute:1.5},{budgetMinor:-1},{budgetMinor:1.5},{budgetMinor:Number.MAX_SAFE_INTEGER+1}])assert.equal((await owner('/agent-tokens','POST',{label:'Refused policy',...invalid})).status,400,'GOVERN-001 invalid policy is refused')
  const beforeMint=Date.now(), legacy=await mint({label:'Legacy renewal assistant'}), afterMint=Date.now()
  assert.ok(legacy.expiresAt>=beforeMint+7*86400000&&legacy.expiresAt<=afterMint+7*86400000,'GOVERN-001 default expiry is seven days from issue')
  assert.deepEqual((await json(await command(legacy.token,'renewals.list'))).accounts,[snapshot],'GOVERN-001 legacy grants preserve the current account representation')
- for(const expiresDays of [1,365]) {const before=Date.now(),credential=await mint({label:'Bounded expiry',expiresDays});assert.ok(credential.expiresAt>=before+expiresDays*86400000&&credential.expiresAt<=Date.now()+expiresDays*86400000,'GOVERN-001 owner-selected expiry is bounded from issuance');await json(await owner('/agent-tokens/'+credential.id,'DELETE'))}
+ for(const expiresDays of [1,365,366]) {const before=Date.now(),credential=await mint({label:'Owner-selected expiry',expiresDays,requestsPerMinute:10001});assert.equal(credential.policy.requestsPerMinute,10001);assert.ok(credential.expiresAt>=before+expiresDays*86400000&&credential.expiresAt<=Date.now()+expiresDays*86400000,'GOVERN-001 owner-selected expiry is bounded from issuance');await json(await owner('/agent-tokens/'+credential.id,'DELETE'))}
  const reader=await mint({label:'Account terms only',scopes:['renewals.list'],dataClasses:['account'],budgetMinor:0,requestsPerMinute:60})
  const listed=(await json(await command(reader.token,'renewals.list'))).accounts
  assert.equal(listed[0].name,account.name);assert.equal(listed[0].id,account.id)

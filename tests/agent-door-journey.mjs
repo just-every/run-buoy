@@ -89,6 +89,23 @@ export async function afterStep(context) {
  const call = personApi(context), state = await call('/state'), prior = before.get(stepKey(context))
  assert.ok(prior, 'Native observation precedes each successful step')
  const {step, args, result} = context
+ if(step.tool==='buoy.sponsor.read')assert.equal(result.status,'unavailable')
+ if(step.tool.startsWith('buoy.onboarding.')){
+  const projects=(await call('/accounts/'+args.accountId+'/onboarding')).projects
+  assert.equal(projects.find(p=>p.id===result.id)?.revision,result.revision)
+ }
+ if(step.tool.startsWith('buoy.recovery.')){
+  const plans=(await call('/accounts/'+args.accountId+'/plans')).plans
+  const plan=plans.find(p=>p.id===result.id)
+  assert.equal(plan.revision,result.revision)
+  assert.equal(plan.recovery.result?.evidence,args.evidence)
+ }
+ if(step.id==='recorded'){
+  assert.equal(result.projects[0].completed,1)
+  assert.equal(result.plans[0].recovery.result.evidence,'Synthetic incident report')
+  assert.equal(result.plans[0].objectives[0].status,'awaiting-customer-confirmation')
+  assert.equal(result.arrMinor,120000)
+ }
  if (step.tool === 'buoy.outreach.send') {
   assert.equal(result.status,'accepted')
   assert.equal(result.renewalId,args.renewalId)

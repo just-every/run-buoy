@@ -9,7 +9,7 @@ const renewals='buoy.renewals.list',workspace='buoy.workspace.snapshot'
 
 // Use the shipped Business conformance signer against the emitted Worker.
 // Ordinary local agent grants have no workspace.snapshot scope.
-export async function pairedWorker({mailSink=false,...options}={}){
+export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolicy(),...options}={}){
  const time=()=>options.clock?.()??clock
  const {publicKey,privateKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},issuer='https://business.example.test',installationId='test-cohorts'
@@ -27,12 +27,15 @@ export async function pairedWorker({mailSink=false,...options}={}){
    jti:crypto.randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null,
   })
   assert.equal((await app.request('/api/rer/business-settings',{method:'POST',body:{settings}})).status,200)
-  const refresh=async()=>{
+  const refresh=async(document=autonomousPolicy(),options={},restarted)=>{
    context.now=time()
-   const {policy}=await policyEnvelope(context,autonomousPolicy(),{seq:++context.seq})
-   assert.equal((await app.request('/api/rer/agent-policy',{method:'POST',body:{policy}})).status,200)
+   const {policy}=await policyEnvelope(context,document,{seq:++context.seq,revision:++context.revision,...options})
+   const path='/api/rer/agent-policy'
+   const response=restarted?await restarted.dispatchFetch(origin+path,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({policy})})
+    :await app.request(path,{method:'POST',body:{policy}})
+   assert.equal(response.status,200)
   }
-  await refresh()
+  await refresh(initialPolicy)
   const call=async(name,args,scope=name.slice(5))=>{
    const method='tools/call',token=await accessToken(context,{scope})
    const response=await app.request('/mcp',{method:'POST',token,headers:{'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method,'Mcp-Name':name},body:{jsonrpc:'2.0',id:1,method,params:{name,arguments:args}}})
@@ -53,7 +56,7 @@ export async function pairedWorker({mailSink=false,...options}={}){
    assert.ok(summary.definition&&summary.source&&summary.reason)
    return summary
   }
-  return {...app,api,call,read,refresh,trust:trust(origin),signed:scope=>accessToken({...context,now:time()},{scope})}
+  return {...app,api,call,read,refresh,consent:context.consent,trust:trust(origin),signed:scope=>accessToken({...context,now:time()},{scope})}
  }catch(error){await app.close();throw error}
 }
 

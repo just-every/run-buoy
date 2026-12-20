@@ -3,6 +3,8 @@ import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {commit, date, guard, id, insist, now, requirePerson, stmt, text, type Actor} from '../core'
 import {onboardingGrants, revokeOnboarding, shareOnboarding, type OnboardingGrant} from '../portal/onboarding'
+import {accountAuthority} from '../door/authority'
+import {accountAudit} from '../audit-records'
 import {taskToday} from '../tasks'
 import {completeTask, findTask, projectSchedule, startSchedule, templates, type ProjectRow, type Schedule} from './model'
 
@@ -12,7 +14,7 @@ const STAFF = `SELECT o.id,o.display_name AS name FROM oa_operators o WHERE o.st
  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.email=o.email OR r.operator_id=o.id)`
 type Person = {id:string; name:string}
 
-async function onboardingState(db: D1Database, actor: Actor, accountId: string) {
+export async function onboardingState(db: D1Database, actor: Actor, accountId: string) {
  requirePerson(actor)
  const [account, contacts, staff, projects, grants] = await db.batch([
   stmt(db, 'SELECT id FROM buoy_accounts WHERE id=?', accountId),
@@ -36,8 +38,21 @@ async function onboardingState(db: D1Database, actor: Actor, accountId: string) 
 }
 export type OnboardingState = Awaited<ReturnType<typeof onboardingState>>
 
-async function createProject(db: D1Database, actor: Actor, accountId: string, input: Record<string, unknown>) {
- requirePerson(actor)
+function projectActor(actor:Actor) {
+ if(actor.kind==='person')return requirePerson(actor)
+ insist(actor.door?.consent && ['owner','admin'].includes(actor.role),'Onboarding management is required.',403)
+}
+
+async function commitProject(db:D1Database,actor:Actor,accountId:string,revision:unknown,action:string,writes:D1PreparedStatement[]){
+ if(actor.kind==='person')return commit(db,actor,accountId,action,writes,true)
+ insist(action==='onboarding.started'||action==='onboarding.internal-task-completed'||action==='onboarding.task-rescheduled','Internal onboarding only.',403)
+ const scope=action==='onboarding.started'?'onboarding.start':action==='onboarding.task-rescheduled'?'onboarding.reschedule':'onboarding.complete'
+ await db.batch([...accountAuthority(db,actor,scope,accountId,revision),...writes,
+  ...accountAudit(db,actor,accountId,action),stmt(db,'DELETE FROM buoy_assertions')])
+}
+
+export async function createProject(db: D1Database, actor: Actor, accountId: string, input: Record<string, unknown>) {
+ projectActor(actor)
  const operationKey = text(input.operationKey, 'Start reference', 100)
  const staffId = text(input.staffOwnerId, 'Internal owner', 100)
  const contactId = text(input.customerOwnerId, 'Customer owner', 100)
@@ -52,19 +67,20 @@ async function createProject(db: D1Database, actor: Actor, accountId: string, in
  insist(account.results.length, 'Account not found.', 404)
  insist(staff.results.length, 'Choose a current owner or administrator for internal tasks.')
  insist(contact.results.length, 'Choose a contact on this account for customer tasks.')
- const projectId = id()
- await commit(db, actor, accountId, 'onboarding.started', [
+ const projectId = id(), revision = id()
+ await commitProject(db, actor, accountId, input.accountRevision, 'onboarding.started', [
   guard(db, 'EXISTS('+STAFF+' AND o.id=?)', staffId),
   guard(db, 'EXISTS('+CONTACT+' AND p.id=?)', accountId, contactId),
   stmt(db, `INSERT INTO buoy_onboarding_projects
    (id,account_id,operation_key,revision,staff_owner_id,customer_owner_id,document,created_at) VALUES(?,?,?,?,?,?,?,?)`,
-   projectId, accountId, operationKey, id(), staffId, contactId, document, now()),
- ], true)
- return {id:projectId}
+   projectId, accountId, operationKey, revision, staffId, contactId, document, now()),
+ ])
+ return {id:projectId, revision}
 }
 
-async function updateProject(db: D1Database, actor: Actor, accountId: string, projectId: string, input: Record<string, unknown>) {
- requirePerson(actor)
+export async function updateProject(db: D1Database, actor: Actor, accountId: string, projectId: string, input: Record<string, unknown>) {
+ projectActor(actor)
+ insist(actor.kind==='person'||input.action==='complete'||input.action==='reschedule','Only internal task scheduling and completion can be delegated.',403)
  const row = await stmt(db, 'SELECT * FROM buoy_onboarding_projects WHERE account_id=? AND id=?', accountId, projectId).first<ProjectRow>()
  insist(row, 'Onboarding project not found.', 404)
  insist(input.revision === row.revision, 'The onboarding project changed. Reload before continuing.', 409)
@@ -102,6 +118,7 @@ async function updateProject(db: D1Database, actor: Actor, accountId: string, pr
  if (input.action === 'reschedule') {
   const today = await taskToday(db)
   const task = findTask(schedule, taskId, today)
+  insist(actor.kind==='person'||task.side==='internal','Only internal tasks can be rescheduled by an agent.',403)
   insist(!task.completedAt, 'Completed tasks keep their scheduled dates.', 409)
   const plannedOn = date(input.dueOn, 'Task due date')
   schedule.tasks.find(item => item.id === taskId)!.plannedOn = plannedOn
@@ -112,10 +129,13 @@ async function updateProject(db: D1Database, actor: Actor, accountId: string, pr
   completeTask(schedule, taskId, 'internal', stamp)
   action = 'onboarding.internal-task-completed'
  }
- await commit(db, actor, accountId, action, [
-  fence, stmt(db, 'UPDATE buoy_onboarding_projects SET revision=?,document=? WHERE id=?', id(), JSON.stringify(schedule), row.id),
- ], true)
- return {id:row.id}
+ const revision=id()
+ await commitProject(db, actor, accountId, input.accountRevision, action, [
+  fence,
+  ...(actor.door?[guard(db,'NOT EXISTS(SELECT 1 FROM buoy_onboarding_grants WHERE project_id=? AND revoked_at IS NULL AND expires_at>?)',row.id,Date.now())]:[]),
+  stmt(db, 'UPDATE buoy_onboarding_projects SET revision=?,document=? WHERE id=?', revision, JSON.stringify(schedule), row.id),
+ ])
+ return {id:row.id, revision}
 }
 
 export const onboardingApi = new Hono<{Bindings:Bindings; Variables:{actor:Actor}}>()

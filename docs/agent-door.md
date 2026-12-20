@@ -1,16 +1,15 @@
 # Native agent door
 
-Buoy mounts one MCP endpoint at `/mcp` for a customer success operator. Its
-seven tools support account reads, consented template outreach,
-inert playbook and renewal proposals, matched-experiment preparation and retained
-experiment reports. The sixth tool reads preparation state and linked participation cohorts.
-These tools do not cover the full customer-success registry in CONTRACT.md.
+Buoy serves customer success tools through `/mcp`. Business agents can
+inspect one account, start and update onboarding, and record private recovery
+work under company policy. Existing proposals, experiment reports, cohorts
+and permitted template outreach retain their own scopes.
 
-The shared agent-door and Business settings source comes from Base
-`125433419f539aba1f49128403c7529ee4e62c25`, the revision behind
-`@runeditrun/rer` 0.2.190. The copy record lists the retained Buoy adaptations.
-Buoy applies `0089_agent_door_replay_custody.sql` and `0090_business_retired.sql`
-through its ordinary D1 migration lifecycle.
+The copy record pins agent-door to Base
+`292b029e7baa3ad5675d5721f99a0057044226c3` and Business settings to
+`125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
+`@runeditrun/rer` 0.2.223. Buoy migration `0093_buoy_agent_rate.sql`
+preserves local grants while widening the owner-selectable rate.
 
 ## Declared capabilities
 
@@ -25,9 +24,18 @@ defaults are 600 requests per minute and a 1 MiB request body. Local bearer
 grants additionally retain their own rate limits. Runtime limits do not stand
 in for company policy or authorize a native action.
 
+The shared runtime in `src/modules/agent-door` has three constraints for
+upstream. In `transport.ts`, `tools/list` filters by policy answers and can
+describe tools beyond the current grant. Check the required scope before
+calling. Execution enforces it. In `policy/decide.ts`, rules select classes,
+so separate consent scopes distinguish these standard operations. In
+`credentials.ts`, a signed Business access token lasts at most 900 seconds.
+Renew it through Business under current consent. Local grant settings do
+not control this limit.
+
 ## Tools and native actions
 
-Outreach computes `external` for one known recipient. Six tools compute `standard`. Renewal-list facts count the visible native
+Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal-list facts count the visible native
 accounts; the other tools measure one internal operation. Account and commercial evidence in this subset is not
 classified as regulated identity or bank data. Agent arguments claiming a class
 or confirmation cannot change classification.
@@ -41,6 +49,27 @@ or confirmation cannot change classification.
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | Read preparation state or count linked participation and returns | AUDIT-001, GOVERN-001, SURFACE-001 |
+| `buoy.sponsor.read` | `sponsor.read` | Read only the customer executive sponsor status | AI-001, ACCOUNT-001 |
+| `buoy.account.inspect` | `account.inspect` | Read one permitted account and current outcomes | ACCOUNT-001, PLAN-001, RENEW-001 |
+| `buoy.onboarding.start` | `onboarding.start` | Start private onboarding | ONBOARD-001, AGENT-006 |
+| `buoy.onboarding.reschedule` | `onboarding.reschedule` | Move an internal task date | ONBOARD-001, AGENT-006 |
+| `buoy.onboarding.complete` | `onboarding.complete` | Complete an internal task | ONBOARD-001, AGENT-006 |
+| `buoy.recovery.plan` | `recovery.plan` | Create a private success plan | PLAN-001, AGENT-001 |
+| `buoy.recovery.record` | `recovery.record` | Record observed internal action evidence | PLAN-001, AGENT-001 |
+
+## Delegated account work
+
+Use a signed Business credential with explicit consent for the needed scopes.
+Each operation below measures one account under `standard`. A missing policy
+answer refuses the call. Review records the executed action for the elected
+reviewers. Approval waits for the named person at the supplied URL. A blocked
+action stays blocked. Never use a staff session to bypass a decision.
+
+Follow the [on-site agent guide](agents.md#delegated-account-work) for arguments
+and sequence. The project and plan tools operate on private revisions. A live
+portal grant prevents delegated project edits, and a live share or authenticated
+goal confirmation prevents replacing that plan revision. Keep customer decisions
+and consent separate from internal work.
 
 ### Renewal outreach
 
@@ -279,18 +308,17 @@ and the current native person as sponsor. Suspended or revoked authority cannot
 be recovered from an earlier saved principal.
 
 One company-policy pipeline decides MCP calls and the former local
-`/api/buoy/commands` operations. A new installation has no answered company
-policy, so tools are unavailable until the owner supplies a complete policy at
+`/api/buoy/commands` operations. A new installation needs an explicit answer for each class used. The owner can answer at
 `/agents` or Business adopts one through `/api/rer/agent-policy`. A local grant
 cannot widen that policy, and company permission cannot widen native authority.
 The owner can Pause through `/agents`; the existing native Pause control also
-stops agent dispatch and guarded preparation commits.
+stops dispatch and guarded account writes.
 
 Under an all-autonomous policy, the permitted operation runs. Under a held
-policy with standard set to review, these same inert operations run and enter
+policy with standard set to review, standard operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,
 admins and explicitly authorized staff still use their native approval doors;
-these tools grant no person approval, account edit, commercial change,
+these tools grant no person approval, account creation, commercial change,
 erasure or credential-management operation. No tool supplies native undo.
 
 ## Revisions, replay and accounting
@@ -298,7 +326,7 @@ erasure or credential-management operation. No tool supplies native undo.
 Buoy revisions remain opaque strings. The two account preparation tools accept
 the exact string as `expected_revision`; a mismatch refuses execution. Every
 mutating MCP call requires `idempotency_key`. Replay returns the saved result
-instead of creating another draft, while changing a request under the same key
+without repeating the effect, while changing a request under the same key
 is refused within the replay window. Completed replay claims expire after 30 days.
 Experiment preparation also preserves its native `operationKey`.
 
@@ -313,8 +341,8 @@ provider execution, delivery, revenue retention or customer confirmation.
 The manifest declares a native phase fixture and journey through public owner
 and agent doors. They prepare fresh source-evidenced accounts, typed tenure and
 matched cohorts and inspect retained proposals, attribution and inert outcomes.
-Their source presence alone is not a passing conformance receipt; the measured
-CORE receipt below covers this declared subset. Canonical
+The historical CORE receipt below predates the added signed account tools.
+The focused Worker journeys cover those tools. Canonical
 BASE-AGENT-001 through BASE-AGENT-013 requirements remain in CONTRACT.md; omitted
 capability families retain explicit partial gaps rather than disappearing.
 
@@ -324,9 +352,25 @@ specialist handoffs and the joined CRM/billing/support/usage recovery week still
 require implementation and their own proof. Native source copies and a small
 tool registry do not establish those outcomes.
 
-## Measured CORE conformance
+### Signed account proof and rollback
 
-Runtime copies are pinned to Base `2135c394939f4a737adabdc8003b0e667b31ac5a`.
+`tests/account-journey.mjs` exercises separate autonomous and standard-review
+installations over the emitted Worker, with mail disabled. It checks native
+state, a person-selected approval, changed policy, Pause, consent revocation
+and replay after a fresh Worker starts on retained D1. `tests/agent-grant-journey.mjs`
+checks first permission, limits and old scopes. Run both after building with
+`node --test --test-concurrency=1 --test-name-pattern="^AGENT-001 (delegated|grant)" tests/flows.test.mjs`.
+
+For rollback, stop writes, retain the migrated store and use the previous
+Worker. Keep migration 0093 applied. The earlier build can read existing
+renewals but lacks the new tools and recovery fields. Avoid editing recovery
+plans on that build because it can discard unfamiliar fields on save.
+Restore the newer Worker against the same store to read the retained plan,
+project, audit and replay state. Do not restore earlier grants or clear claims.
+
+## Historical CORE conformance
+
+That historical run used Base `2135c394939f4a737adabdc8003b0e667b31ac5a`.
 
 On 29 October 2026, `BUOY_VERIFY_SUITE=agent-door pnpm exec rer verify --json`
 with the installed rer 0.2.91 passed 588/588 BASE-AGENT points, including
@@ -343,8 +387,8 @@ Installation-bound door policy, grants, saved calls and approvals are excluded
 from portable transfers, while audit evidence remains retained.
 
 The preparation-state witness has its own `workspace.snapshot` Business scope.
-Existing local credentials retain their original five command grants and cannot
-use that witness. Assigned native profiles receive no proposal or experiment
+Existing local credentials retain their issued command grants and cannot
+use that witness or the signed account scopes. Assigned native profiles receive no proposal or experiment
 metadata beyond their existing scoped account projection.
 
 The earlier production-Worker walkthrough used Avery Chen (owner), Blair Morgan (Business

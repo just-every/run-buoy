@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import {readdir,readFile,realpath,rm} from 'node:fs/promises'
-import {createRequire} from 'node:module'
-import {join,resolve} from 'node:path'
+import {rm} from 'node:fs/promises'
+import {restartedWorker} from './restarted-worker.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
 import {billingFixtureKey} from './billing-fixture.mjs'
 
@@ -60,15 +59,7 @@ function call(...dates){
 // Start a fresh emitted Worker over the same migrated D1 without bootstrapping
 // another owner. Only the agent read is needed, with outbound traffic refused.
 async function restarted(directory,origin,token,trust,signed,expected){
- const {Miniflare,convertV4MiniflareOptions}=createRequire(await realpath('node_modules/wrangler/package.json'))('miniflare')
- const config=JSON.parse(await readFile('dist/server/wrangler.json','utf8')),db=config.d1_databases.find(d=>d.binding==='DB')
- const mf=new Miniflare({...convertV4MiniflareOptions({
-  host:'127.0.0.1',port:Number(new URL(origin).port),https:true,modulesRoot:resolve('dist/server'),compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
-  modules:[config.main,...(await readdir('dist/server/assets')).filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)].map(file=>({type:'ESModule',path:resolve('dist/server',file)})),
-  d1Databases:{DB:db.preview_database_id??db.database_id??db.binding},bindings:{...trust,AUTH_ORIGIN:origin,OWNER_EMAIL:'owner@example.test',MAIL_PROVIDER:'none',SESSION_SECRET:crypto.randomUUID()},
-  outboundService:()=>assert.fail('Unexpected outbound call after restart'),
- }),resourcePersistencePath:join(directory,'state')})
- try{
+ return restartedWorker(directory,origin,trust,async mf=>{
   const response=await mf.dispatchFetch(origin+'/api/buoy/commands',{method:'POST',headers:{origin,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(query())})
   const body=await response.json()
   assert.equal(response.status,200,body.code)
@@ -78,7 +69,7 @@ async function restarted(directory,origin,token,trust,signed,expected){
   const resumed=await mf.dispatchFetch(origin+'/mcp',{method:'POST',headers:{...headers,origin,authorization:'Bearer '+signed,'content-type':'application/json'},body:JSON.stringify({...request,params:recovery})})
   assert.deepEqual((await resumed.json()).result.structuredContent.cohort.failures,expected)
   return body.cohort
- }finally{await mf.dispose()}
+ })
 }
 
 export async function renewalCashJourney(){

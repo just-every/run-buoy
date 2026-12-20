@@ -2,7 +2,11 @@ import type {Onboarding} from '../onboarding/follow-through-model'
 import type {ScorecardValue} from '../scorecards/types'
 export interface Objective {id:string;title:string;kind:'metric'|'customer-statement';field?:string;target?:number;direction?:'at-least'|'at-most';dueOn:string}
 export interface Milestone {id:string;title:string;objectiveId:string;outcomeId:string}
-export interface PlanDocument {name:string;objectives:Objective[];taskIds?:string[];milestones?:Milestone[];onboarding?:Onboarding}
+export interface RecoveryAction {
+ action:string; dueOn:string; plannedBy:string; plannedAt:string
+ result?:{outcome:string;evidence:string;recordedBy:string;recordedAt:string}
+}
+export interface PlanDocument {recovery?:RecoveryAction;name:string;objectives:Objective[];taskIds?:string[];milestones?:Milestone[];onboarding?:Onboarding}
 export function shareableTaskIds(plan:PlanDocument){
  const internal=new Set(plan.onboarding?.tasks.filter(task=>!task.customer).map(task=>task.taskId))
  return (plan.taskIds??[]).filter(taskId=>!internal.has(taskId))
@@ -16,7 +20,8 @@ export function objectiveState(objective:Objective,values:Record<string,Scorecar
  return {...objective,value:available?value:null,status:!available?'unavailable' as const:(objective.direction==='at-most'?value<=objective.target!:value>=objective.target!)?'achieved' as const:'in-progress' as const}
 }
 export function planProjection(row:PlanRow,values:Record<string,ScorecardValue>){
- const document=JSON.parse(row.document) as PlanDocument
+ // Internal recovery notes never enter goal, reporting or portal projections.
+ const {recovery:_private,...document}=JSON.parse(row.document) as PlanDocument
  return {...row,document:undefined,...document,objectives:document.objectives.map(o=>objectiveState(o,values,(JSON.parse(row.confirmations??'[]') as {objectiveId:string;personId:string}[]).some(c=>c.objectiveId===o.id&&c.personId===row.customerOwnerId))),visibility:'Private plan; only an explicit current portal grant shares its reviewed revision.'}
 }
 export function goalMeasure(rows:PlanRow[],accountId:string,values:Record<string,ScorecardValue>){

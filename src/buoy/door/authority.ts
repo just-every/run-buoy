@@ -1,6 +1,10 @@
 import {guard, insist, type Actor} from '../core'
 import type {AgentCommand} from '../agent-policy/policy'
 
+// Business consent is required for these scopes. They are never local token defaults.
+export type AccountScope = 'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
+export type DoorCommand = AgentCommand | AccountScope
+
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
  sponsorId:string; sponsorRole:string; sponsorVersion:number; agentId:string;
@@ -8,21 +12,39 @@ export interface DoorActor {
  envelope:string|null; document:string|null; localRevision:number; roleRevision:string;
 }
 
-export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, command?:AgentCommand) {
+export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, command?:DoorCommand) {
  const admission=actor.door!
  insist(actor.kind==='agent' && !approval && command && admission.scopes.includes(command), 'This action requires a current native grant.',403)
  return guard(db, `EXISTS(SELECT 1 FROM oa_operators o,agent_door_state s,buoy_role_settings r,buoy_agent_settings p
  WHERE o.id=? AND o.status='active' AND o.role=? AND o.version=?
  AND o.role IN ('owner','admin','member') AND r.singleton=1 AND r.revision=?
- AND (o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=o.id))
+ AND (? IN ('account.inspect','sponsor.read','recovery.plan','recovery.record') OR o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=o.id))
  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE operator_id=o.id OR email=o.email)
  AND p.singleton=1 AND p.disabled=0 AND s.id=1 AND s.local_paused=0
  AND s.envelope IS ? AND s.local_document IS ? AND s.local_revision=?
  AND (? IS NULL OR (json_extract(s.envelope,'$.paused')=0 AND json_extract(s.envelope,'$.exp')*1000>?
+  AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)
+  AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=?)
   AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=?)))
  AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)
  AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_agent_tokens t WHERE t.id=? AND t.owner_id=o.id AND t.owner_version=o.version AND t.revoked_at IS NULL AND t.expires_at>? AND EXISTS(SELECT 1 FROM json_each(t.scopes) WHERE value=?) AND (SELECT count(DISTINCT value) FROM json_each(t.data_classes) WHERE value IN ('account','billing','support','sentiment'))=4)))`,
- admission.sponsorId,admission.sponsorRole,admission.sponsorVersion,admission.roleRevision,
- admission.envelope,admission.document,admission.localRevision,admission.consent??null,Date.now(),admission.consent??null,admission.agentId,
+ admission.sponsorId,admission.sponsorRole,admission.sponsorVersion,admission.roleRevision,command,
+ admission.envelope,admission.document,admission.localRevision,admission.consent??null,Date.now(),admission.agentId,admission.consent??null,admission.agentId,
  actor.tokenId??null,actor.tokenId??null,Date.now(),command)
+}
+
+// Bind the Business write to its running decision even if policy changed
+// between admission and dispatch. Plan writes also carry planAccess fences.
+export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown){
+ const door=actor.door
+ insist(door?.consent && door.sponsorId===actor.id && !actor.tokenId && typeof revision==='string','Signed account authority and revision required.',403)
+ return [
+  doorAuthority(db,actor,false,scope),
+  guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
+  guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
+   AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
+   AND json_extract(a.row,'$.resource.kind')='account' AND json_extract(a.row,'$.resource.id')=?
+   AND json_extract(a.row,'$.tool')=? AND json_extract(a.row,'$.revision')=json_extract(s.envelope,'$.revision'))`,
+   door.agentId,door.operationId,accountId,'buoy.'+scope),
+ ]
 }

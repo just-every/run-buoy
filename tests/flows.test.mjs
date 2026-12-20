@@ -46,6 +46,15 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 const today=new Date().toISOString().slice(0,10)
 const account=(id='harbour')=>({id,name:'Harbour Software',renewalDate:'2027-03-31',noticeDays:30,renewalEvidence:'Signed order form section 4, approved by customer',billing:{observedAt:today,reference:'Nectar invoice INV-1042',currency:'AUD',totalMinor:120000,creditsMinor:10000,allocatedMinor:20000,dueDate:'2026-01-01'},support:{observedAt:today,reference:'Support case CS-42',openTickets:3,urgentTickets:1}})
+test('AGENT-001 grant limits and first permission by class',async()=>{
+ const {grantJourney}=await import('./agent-grant-journey.mjs')
+ await grantJourney()
+})
+test('AGENT-001 delegated account onboarding and recovery under signed company policy',async()=>{
+ const {accountJourney}=await import('./account-journey.mjs')
+ await accountJourney('autonomous')
+ await accountJourney('review')
+})
 test('AGENT-001 verified account risk resolution', verifiedRiskJourney)
 
 test('Buoy public JOURNEY-001 lifecycle journeys through the product relay',lifecycleJourney)

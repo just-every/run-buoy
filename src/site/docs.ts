@@ -23,7 +23,7 @@ const guides = [
   { slug: 'accounts', title: 'Accounts and evidence', description: 'Record renewal terms, understand evidence-based health and refresh account sources.', source: accounts, file: 'accounts.md' },
   { slug: 'playbooks', title: 'Playbooks', description: 'Prepare a playbook, approve its task and record completion evidence.', source: playbooks, file: 'playbooks.md' },
   { slug: 'renewals', title: 'Renewal decisions', description: 'Prepare and approve renewal decisions with retained evidence and terms.', source: renewals, file: 'renewals.md' },
-  { slug: 'agents', title: 'Agents', description: 'Use scoped agent credentials to list renewals and prepare proposals for people to approve.', source: agents, file: 'agents.md' },
+  { slug: 'agents', title: 'Agents', description: 'Inspect renewals, manage onboarding and record recovery with scoped agents under company policy.', source: agents, file: 'agents.md' },
   { slug: 'move-in', title: 'Move in', description: 'Preview, apply and undo your account JSON imports in Buoy.', source: moveIn, file: 'move-in.md' },
   { slug: 'backups', title: 'Backup, restore and upgrade', description: 'Back up Buoy records and rehearse a restore or upgrade in a separate checkout.', source: backups, file: 'backups.md' },
   { slug: 'usage', title: 'Product usage intake', description: 'Configure server credentials, authenticated product relays and reviewed customer attribution.', source: usage, file: 'usage.md' },

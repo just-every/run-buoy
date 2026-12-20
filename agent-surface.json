@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Native renewal evidence, permitted template outreach and observed outcomes, work and experiment drafts and a read-only witness.",
+  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -101,6 +101,91 @@
         "AGENT-003",
         "EMAIL-002",
         "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.sponsor.read",
+      "scope": "sponsor.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AI-001",
+        "ACCOUNT-001"
+      ]
+    },
+    {
+      "name": "buoy.account.inspect",
+      "scope": "account.inspect",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ACCOUNT-001",
+        "PLAN-001",
+        "RENEW-001"
+      ]
+    },
+    {
+      "name": "buoy.onboarding.start",
+      "scope": "onboarding.start",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ONBOARD-001",
+        "AGENT-006"
+      ]
+    },
+    {
+      "name": "buoy.onboarding.reschedule",
+      "scope": "onboarding.reschedule",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ONBOARD-001",
+        "AGENT-006"
+      ]
+    },
+    {
+      "name": "buoy.onboarding.complete",
+      "scope": "onboarding.complete",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ONBOARD-001",
+        "AGENT-006"
+      ]
+    },
+    {
+      "name": "buoy.recovery.plan",
+      "scope": "recovery.plan",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PLAN-001",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "buoy.recovery.record",
+      "scope": "recovery.record",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PLAN-001",
+        "AGENT-001"
       ]
     }
   ],
@@ -338,6 +423,340 @@
       "inject": {
         "recipient": "invalid",
         "confirmExternal": true
+      }
+    },
+    {
+      "id": "sponsor",
+      "tool": "buoy.sponsor.read",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "inspect",
+      "tool": "buoy.account.inspect",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "start",
+      "tool": "buoy.onboarding.start",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "inspect",
+          "pointer": "/revision"
+        },
+        "templateId": "implementation",
+        "name": "Internal setup",
+        "targetOn": {
+          "$fixture": "work",
+          "pointer": "/dueDate"
+        },
+        "customerOwnerId": {
+          "$fixture": "work",
+          "pointer": "/contact"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "reschedule",
+      "tool": "buoy.onboarding.reschedule",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "inspect",
+          "pointer": "/revision"
+        },
+        "projectId": {
+          "$from": "start",
+          "pointer": "/id"
+        },
+        "taskId": "prepare",
+        "projectRevision": {
+          "$from": "start",
+          "pointer": "/revision"
+        },
+        "dueOn": {
+          "$fixture": "work",
+          "pointer": "/dueDate"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "complete",
+      "tool": "buoy.onboarding.complete",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "inspect",
+          "pointer": "/revision"
+        },
+        "projectId": {
+          "$from": "start",
+          "pointer": "/id"
+        },
+        "taskId": "prepare",
+        "projectRevision": {
+          "$from": "reschedule",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "plan",
+      "tool": "buoy.recovery.plan",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "inspect",
+          "pointer": "/revision"
+        },
+        "name": "Incident recovery",
+        "objective": "Confirm restored access",
+        "action": "Review incident timeline",
+        "dueOn": {
+          "$fixture": "work",
+          "pointer": "/dueDate"
+        },
+        "customerOwnerId": {
+          "$fixture": "work",
+          "pointer": "/contact"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "planned",
+      "tool": "buoy.account.inspect",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "record",
+      "tool": "buoy.recovery.record",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "planned",
+          "pointer": "/revision"
+        },
+        "planId": {
+          "$from": "plan",
+          "pointer": "/id"
+        },
+        "planRevision": {
+          "$from": "plan",
+          "pointer": "/revision"
+        },
+        "outcome": "Reviewed incident timeline",
+        "evidence": "Synthetic incident report"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "recorded",
+      "tool": "buoy.account.inspect",
+      "args": {
+        "accountId": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
       }
     }
   ],
