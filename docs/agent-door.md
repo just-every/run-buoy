@@ -172,7 +172,7 @@ outcome cohort. Internal workload counts still reflect the completion.
 ### Local proof and retained-store rollback
 
 From the seed root with Node 22.20.0 and the pinned pnpm, run the following
-commands. In the Cloud lab, prefix each command with `"$HOME/reap"`.
+commands.
 The journeys use the emitted Worker, synthetic sign-ins, local D1 and a
 mail sink for sign-in fixtures. They need no live provider.
 
@@ -197,7 +197,8 @@ completion, outcome and evidence but cannot display the new finisher label.
 Tasks created on that build require staff completion. Return to this Worker
 on the same store to see retained attribution. Recheck current authority
 before resuming. Never restore withdrawn grants, reopen completed tasks or
-clear audit and replay records to retry work.
+clear audit and replay records to retry work. Preserve explicit revocations
+and retirement records across both version changes.
 
 ### Renewal outreach
 

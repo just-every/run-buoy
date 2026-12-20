@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.14 (2026-12-20)
+
+With separate signed `task.complete` consent, a Business agent can record the outcome and evidence for its own private follow-up. Inspect `completableTaskIds` and use the current account revision with `buoy.task.complete`. Cover suspends completion and handover ends the delegation. Staff can see who created and completed the task. Tasks created in v0.1.13 have only a creator label and require staff completion. Customer access, reminders, renewal decisions and ARR stay unchanged.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. No new migration is required from v0.1.13. To return to signed v0.1.13, pause agents, scheduling and delivery, hold writes, reconcile pending calls and explicitly revoke completion access. Keep the same stores, migration history including 0095, task sources, outcomes, evidence, audit history, receipts, grants, retirements and revocations. The older Worker cannot show finisher attribution. Restore compatible code and check current authority and outstanding work before resuming.
+
 ## 0.1.13 (2026-12-20)
 
 A Business agent with separate `task.create` consent can use `buoy.task.create` for a private follow-up on an at-risk account or an explicitly delegated playbook step. Company policy can allow, review, hold or block the action. Preparation grants and held proposals stay unchanged. The task stays internal and silent. It records no renewal decision or customer confirmation.

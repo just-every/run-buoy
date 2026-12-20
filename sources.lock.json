@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f673a977aaf5e1bc5b4cd5447b7f7e4beb67b214b515302a5dc1484710e3cb66",
+      "sha256": "7b23235be9d1a7976d89377128aa7b56ba1d3a906fd7298308af17b01dc716b5",
       "executable": false
     },
     "COMMANDS.md": {
@@ -144,11 +144,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "a55323c6b02575d8aa05cf14d130ecfe2bc4302ec9634c08b976456ed8c4bca7",
+      "sha256": "570e9f5593e369406b969f2c5597fe5cc622376d1f47f5a453388f03f66257cf",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "ad410362db7dbc89bac734bcddb15e8ff0fd7f085047bd19adf7f8c875f21bdc",
+      "sha256": "819ef5ee872709efcea409becac63a8301a3263ee3b27eefca42014d70d9eec1",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -884,7 +884,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "58cdb523224a14070a90211a4cae88c38f03316ff78a0dc5eb64db61812f0e15",
+      "sha256": "5329af2fedcd812519678ebc4d1d729c4adc47c8a38df9cf4e4260b05a5c707d",
       "executable": false
     },
     "packaging.json": {
@@ -1024,7 +1024,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1beb05d4f1cb279261d1f195937f13aac60e1801dbe1a920579d37577cedb98c",
+      "sha256": "3bc1ad4ec1c3dadea35a2fe18a61030121d77aad6ac45cecdce0326c87479d54",
       "executable": false
     },
     "rer-project.json": {
@@ -1804,7 +1804,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f70138573d23dc25f0b707682d6041581358509bfcaa1cdd903714119eaafcfe",
+      "sha256": "d88a49de3f22586eb3481930ec178e653aefcdb2c7a507d8eee455a25532d837",
       "executable": false
     },
     "SOURCES.md": {

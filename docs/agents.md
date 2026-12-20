@@ -128,6 +128,8 @@ An approval rule holds the exact action until the elected person acts.
    `completableTaskIds`. Review its current owner and evidence. Only the
    creating agent acting for the same owner or administrator can finish
    it. A handover ends the delegation. During cover, leave it with staff.
+   Tasks created in v0.1.13 lack a verified creator ID. Ask staff to
+   complete them even when the display name matches.
 6. Call `buoy.task.complete` with the exact `accountId`, fresh
    `accountRevision`, `taskId`, internal `outcome`, `evidence` and a new
    `idempotency_key`. Retry an interrupted call unchanged. Inspect once
