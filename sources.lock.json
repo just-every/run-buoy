@@ -5696,7 +5696,7 @@
       "executable": false
     },
     "tests/ai-browser.mjs": {
-      "sha256": "6b0c49c77e57b25649c076d7cbc34ac37d62d58ebaae536bb5e58c49c2776c43",
+      "sha256": "527bd368ac57c90f9fc89cd925428164bf1b45e6f02631c32b8141610cbac981",
       "executable": false
     },
     "tests/ai-journey.mjs": {
@@ -5712,7 +5712,7 @@
       "executable": false
     },
     "tests/ai-renewal-sponsors.mjs": {
-      "sha256": "01da3c4c69c259ed0993e46047c8bd74a5191321311bc2ae612d7b343f9371f9",
+      "sha256": "ddc69885cfe3458fbb80fcb8790f3afc8862fa3bc1e177935abbf0cfc6493dc8",
       "executable": false
     },
     "tests/audit-view.mjs": {
@@ -5820,7 +5820,7 @@
       "executable": false
     },
     "tests/custom-objects-journey.mjs": {
-      "sha256": "fea1486d236b14a899c070cfdadfeb76b859a7d2ead084bde6ff2f66a82edcf9",
+      "sha256": "5e5a2f74ee1033deb6c820c33579e3a2958290e51d3af9ab0b6a19386487798e",
       "executable": false
     },
     "tests/customer-people-browser.mjs": {

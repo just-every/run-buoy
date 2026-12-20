@@ -3,6 +3,7 @@ import {mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {aiFixture,seedQuestionEvidence} from './ai-journey.mjs'
+import {assertSponsorDestination,sponsorEvidence} from './ai-renewal-sponsors.mjs'
 import {scriptedQuestionBrowser} from './ai-question-browser.mjs'
 import {scan,submit,failures} from './a11y-checks.mjs'
 const evidence=process.env.EVIDENCE_DIR??'../evidence/ai';await mkdir(evidence,{recursive:true})
@@ -46,18 +47,33 @@ try{
   assert.match(await sponsorResult.innerText(),/Stakeholder evidence unavailable[\s\S]*Selected Harbour/)
   assert.equal(sent.length,callsBeforeSponsorQuestion)
   await proof('renewal-sponsor-answer')
+  const scoped=await api('/state','GET',undefined,scopedCookie)
+  assert.equal(scoped.roleAccess.roleId,'support')
+  assert.ok(!scoped.accounts.some(account=>account.id==='synthetic-buoy-8003'))
+  const selected=scoped.accounts.find(account=>account.id==='synthetic-buoy-8020')
+  assert.equal(selected.name,'Selected Harbour')
   for(const [label,field,value] of [
    ['Renewal date evidence','renewal',{renewalDate:'2027-02-15'}],
    ['Stakeholder role evidence','stakeholders',{executiveSponsor:'unavailable'}],
   ]){
    const link=sponsorResult.getByRole('link',{name:label+' for Selected Harbour',exact:true})
-   const href=await link.getAttribute('href')
+   const expected=sponsorEvidence(selected,field,value)
+   assert.equal(await link.getAttribute('href'),expected.citation)
    const [tab]=await Promise.all([context.waitForEvent('page'),link.click({button:'middle'})])
    try{
-    await tab.waitForURL(new URL(href,app.origin).href,{waitUntil:'networkidle'})
-    const {source}=JSON.parse(await tab.locator('body').innerText())
-    assert.equal(source.field,field)
-    assert.deepEqual(source.value,value)
+    // The page event can precede the document. Inspect this tab's navigation, even if it already finished.
+    await tab.waitForURL(url=>url.href!=='about:blank',{waitUntil:'domcontentloaded'})
+    const navigations=(await tab.requests()).filter(request=>request.isNavigationRequest())
+    assert.equal(navigations.length,1,'Evidence must open directly without a redirect')
+    const response=await navigations[0].response()
+    assert.ok(response,'Evidence navigation received a response')
+    assert.equal(response.status(),200)
+    assert.match(response.headers()['content-type'],/^application\/json(?:;|$)/i)
+    assertSponsorDestination(tab.url(),app.origin,expected)
+    assertSponsorDestination(response.url(),app.origin,expected)
+    const body=await response.json()
+    assert.deepEqual(body.source,expected)
+    assert.deepEqual(JSON.parse(await tab.locator('body').innerText()),body)
    }finally{await tab.close()}
   }
   assert.equal(await page.locator('button').filter({hasText:/^[+−×]$/}).count(),0,'AI screens introduce no icon-only controls');console.log('AI browser proof passed',width)

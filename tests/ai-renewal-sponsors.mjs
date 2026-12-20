@@ -1,5 +1,22 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {aiFixture} from './ai-journey.mjs'
+
+// Bind each link to the reader's account revision and the exact quoted field.
+export function sponsorEvidence(account, field, value) {
+ const quote = JSON.stringify(value)
+ const revision = account.revision + ':' + createHash('sha256').update(quote).digest('hex')
+ const citation = '/api/buoy/ai/evidence/' + encodeURIComponent(account.id) + '/' + field + '?revision=' + encodeURIComponent(revision)
+ return {accountId: account.id, accountName: account.name, field, revision, value, quote, citation}
+}
+
+export function assertSponsorDestination(location, origin, expected) {
+ const url = new URL(location)
+ // Decode once so %3A and : agree, while duplicate or double-encoded revisions fail.
+ assert.deepEqual([...url.searchParams], [['revision', expected.revision]])
+ url.search = ''
+ assert.equal(url.href, origin + '/api/buoy/ai/evidence/' + encodeURIComponent(expected.accountId) + '/' + expected.field)
+}
 
 export async function aiRenewalSponsorJourney() {
  const clock = Date.parse('2026-12-01T12:00:00Z')
@@ -55,10 +72,13 @@ export async function aiRenewalSponsorJourney() {
    assert.deepEqual(ids(answer.claims), ['first', 'last'].map(key))
    assert.deepEqual(ids(answer.unavailable), ['unknown'].map(key))
    assert.doesNotMatch(JSON.stringify(answer), /Other portfolio renewal|Sponsored renewal|Private stakeholder name/)
+   const scoped = await api('/state', 'GET', undefined, cookie)
    for (const row of [...answer.claims, ...answer.unavailable]) {
+    const account = scoped.accounts.find(account => account.id === row.id)
     assert.deepEqual(row.citations.map(source => source.field), ['renewal', 'stakeholders'])
     assert.deepEqual(row.citations.map(source => source.value), [{renewalDate: row.renewalDate}, {executiveSponsor: row.stakeholderStatus}])
     for (const citation of row.citations) {
+     assert.deepEqual(citation, sponsorEvidence(account, citation.field, citation.value))
      const response = await app.request(citation.citation, {cookie})
      assert.equal(response.status, 200)
      assert.deepEqual((await response.json()).source, citation)
@@ -78,7 +98,9 @@ export async function aiRenewalSponsorJourney() {
   const html = await pageResult.text()
   assert.match(html, /No executive sponsor recorded[\s\S]*January opening day[\s\S]*March closing day[\s\S]*Stakeholder evidence unavailable[\s\S]*Unreviewed stakeholder roles/)
   assert.doesNotMatch(html, /Other portfolio renewal|Private stakeholder name/)
-  for (const citation of answer.claims[0].citations) assert.ok(html.includes(`href="${citation.citation}"`))
+  for (const row of [...answer.claims, ...answer.unavailable]) {
+   for (const citation of row.citations) assert.ok(html.includes(`href="${citation.citation}"`))
+  }
 
   await configure({enabled: false})
   assert.equal((await call('/ai/questions', 'POST', input, cookie)).status, 403)

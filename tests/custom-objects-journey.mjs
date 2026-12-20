@@ -60,6 +60,8 @@ export async function customObjectsJourney() {
   assert.equal((await save(own,{...update,values:{active_seats:23,last_deploy:'no date'}})).status,400)
   const records=await read(own)
   assert.equal(records.length,1)
+  assert.equal(records[0].id,created.id)
+  assert.equal(records[0].externalId,first.externalId)
   assert.deepEqual(records[0].values,{...first.values,active_seats:19})
   assert.equal(records[0].history.length,2)
   const [change,creation]=records[0].history
@@ -67,6 +69,7 @@ export async function customObjectsJourney() {
   assert.equal(change.actor,'person:'+personId)
   assert.equal(change.source,update.source)
   assert.ok(Date.parse(change.recordedAt))
+  assert.equal(creation.source,first.source)
   assert.equal(creation.changes.length,3)
   assert.ok(creation.changes.every(value=>value.oldValue===null))
   const timeline=(await json(await call('/accounts/'+own+'/activity'))).records.filter(entry=>entry.kind.startsWith('custom-object'))
@@ -82,11 +85,40 @@ export async function customObjectsJourney() {
   const page=await app.request('/app/accounts/'+outside,{cookie:csm})
   assert.equal(page.status,404)
   assert.doesNotMatch(await page.text(),/shared-instance-id|Outside source reference/)
-  assert.doesNotMatch(JSON.stringify(await read(own)),/shared-instance-id|Outside source reference/)
+  assert.deepEqual(await read(own),records)
   const sameId=await json(await save(own,{...first,externalId:secret.externalId}))
   assert.notEqual(sameId.id,outsideRecord.id,'Another account cannot reserve this account’s external ID')
-  assert.doesNotMatch(JSON.stringify(await read(own)),/Outside source reference|788/)
-  assert.deepEqual((await read(outside,app.cookie))[0].values,secret.values)
+  const [other]=await read(outside,app.cookie)
+  assert.equal(other.id,outsideRecord.id)
+  assert.deepEqual(other.values,secret.values)
+  const scoped=await read(own)
+  assert.equal(scoped.length,2)
+  const shared=scoped[1]
+  assert.equal(shared.history.length,1)
+  const [event]=shared.history
+  const recordedAt=new Date(event.recordedAt).toISOString()
+  function assertOwnRecords(rows,id){
+   assert.ok(rows.every(row=>row.id!==outsideRecord.id))
+   assert.deepEqual(rows,[...records,{
+    id,externalId:secret.externalId,revision:1,values:first.values,
+    history:[{revision:1,actor:'person:'+personId,source:first.source,recordedAt,
+     changes:Object.entries(first.values).map(([key,newValue])=>({key,oldValue:null,newValue}))}],
+   }])
+  }
+  assertOwnRecords(scoped,sameId.id)
+
+  // The outside seat count can occur inside a legitimate UUID. Check each leak independently.
+  const collision='00000000-0000-4000-8000-29c78860d277'
+  assertOwnRecords([...records,{...shared,id:collision}],collision)
+  const leakedSeats=other.values.active_seats
+  const leakedChange=key=>event.changes.map(change=>change.key==='active_seats'?{...change,[key]:leakedSeats}:change)
+  for(const leak of [
+   {id:other.id},
+   {values:{...shared.values,active_seats:leakedSeats}},
+   {history:[{...event,source:other.history[0].source}]},
+   {history:[{...event,changes:leakedChange('oldValue')}]},
+   {history:[{...event,changes:leakedChange('newValue')}]},
+  ])assert.throws(()=>assertOwnRecords([...records,{...shared,...leak}],sameId.id),assert.AssertionError)
   await json(await call('/accounts/'+outside,'DELETE',{confirmation:'Outside account'}))
   assert.equal((await call(collection(outside),'GET',undefined,app.cookie)).status,404)
   assert.deepEqual(await json(await save(own,{...first,externalId:secret.externalId})),sameId)
