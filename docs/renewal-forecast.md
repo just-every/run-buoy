@@ -132,12 +132,14 @@ request without `requestState` for a new decision. Pause, revocation and
 Business Stop still apply.
 
 The read creates no snapshot, override, proposal, update, contact or billing
-action. To withdraw it, pause agents and revoke forecast consent. For code
-rollback, reconcile open holds, freeze writes and use the prior Worker at
-`ce3326cd0640827a260f948a26d78e0786c41258` for maintenance on the same stores.
-Keep the schema through 0095, snapshots and rates, outcomes, policy, audit,
-usage, receipts, revocations and erasures. No schema reversal is needed.
-The prior code lacks forecast approval cleanup. Use compatible code for
-erasure and before resuming access. Erasure drops saved forecast projections
-because aggregates carry no account index. It preserves approval decisions
-and receipts. Never rewind the store past erasure or revocation.
+action. For rollback, pause schedules, delivery and agents. Reconcile
+outstanding holds and staff edits, withdraw forecast consent and freeze writes.
+Use signed v0.1.17 at `ce3326cd0640827a260f948a26d78e0786c41258` for
+maintenance only on the same stores. Keep the schema through 0095, snapshots,
+rates, outcomes, approvals, policy, audit, usage, grants, receipts, revocations
+and erasures. Never rewind the store or replay requests.
+
+The prior Worker cannot clear saved forecast approvals on account erasure.
+Restore compatible code before any erasure or resumption. Recheck current
+authority and pending work. Erasure drops saved forecast projections because
+aggregates carry no account index. It preserves decisions and receipts.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.18 (2026-12-20)
+
+With separate signed Business consent for `renewals.forecast`, an owner, administrator or CS manager with full commercial access can read private monthly or quarterly renewal ARR totals. Current account permissions apply to both the live and retained figures. Closed periods show actual minus forecast only for the same complete set of renewals. Missing rates and incomplete outcomes can leave amounts unknown. The read creates no snapshot and leaves staff edits and final approvals to people.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. No migration is required from v0.1.17. Pause schedules, delivery and agents. Reconcile holds and staff edits, withdraw access and freeze writes. Run signed v0.1.17 for maintenance only on the same stores through 0095. Keep snapshots, rates, outcomes, approvals, audit, usage, receipts, grants, revocations and erasures. It cannot clear saved forecast results on erasure. Restore compatible code before erasing accounts or resuming work and recheck current permissions and pending requests. Never replay calls.
+
 ## 0.1.17 (2026-12-20)
 
 With explicit signed Business consent for `renewals.update`, an agent can change the private stage, forecast and risk reasons on an open renewal. The sponsoring owner or administrator must own both the account and the renewal when the change executes, including after approval. Read evidence separately with `renewals.list`. Staff retain control of reassignment, paperwork, terms and final approval. The update leaves ARR unchanged, makes pending outcome proposals stale and sends no message.
