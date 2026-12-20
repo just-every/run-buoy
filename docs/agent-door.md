@@ -162,10 +162,13 @@ session. For an open record, use the staff editor or
 and the previous `stage`, `forecast` and `riskReasons`. Review intervening
 edits and the current configured stages first. This creates a new history
 entry. Leave closed outcomes intact and reprepare any stale proposals.
-For code rollback, freeze writes and run the prior 0.1.16 Worker on the same
-D1 store in maintenance. No migration is required. Preserve history, policy,
-decisions, replay records, revocations and erasure custody. Keep agents
-paused until compatible code and current grants have been verified.
+For code rollback, pause schedules and delivery and freeze staff writes after
+reconciliation. Run signed v0.1.16 in maintenance on the same D1 store,
+including migration 0095. Preserve history, audit, usage, grants, decisions,
+receipts, revocations and erasure custody. That Worker cannot remove saved
+pipeline reasons from agent approvals and reviews on account erasure.
+Return to compatible code before erasure. Verify current grants and open
+work before resuming.
 
 ## Delegated account work
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.17 (2026-12-20)
+
+With explicit signed Business consent for `renewals.update`, an agent can change the private stage, forecast and risk reasons on an open renewal. The sponsoring owner or administrator must own both the account and the renewal when the change executes, including after approval. Read evidence separately with `renewals.list`. Staff retain control of reassignment, paperwork, terms and final approval. The update leaves ARR unchanged, makes pending outcome proposals stale and sends no message.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. No migration is required from v0.1.16. Before rollback, pause agents, schedules and delivery. Reconcile staff edits, proposals and outstanding holds, withdraw delegation and freeze writes. Retain D1 including 0095, history, audit, usage, receipts, grants, revocations, erasures and approved outcomes. Run signed v0.1.16 for maintenance only. It lacks this tool and cannot scrub its saved approval and review data on erasure. Restore compatible code and verify current authority and open work before resuming.
+
 ## 0.1.16 (2026-12-20)
 
 A signed Business agent can use `experiment.enroll` on its own matched draft to create private agenda tasks for enrolled accounts. The owner or administrator sponsoring the agent must be assigned to both halves of every pair. Each task needs separate `experiment.complete` consent to record internal work and evidence. Both calls recheck the assignments and ARR sources under current policy. Comparison accounts receive no tasks. No customer contact, renewal decision or measured outcome follows from completion.
