@@ -1265,7 +1265,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares seventeen tools and
+**Current native subset.** `agent-surface.json` declares nineteen tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `270c0a32603162ce6a0ac1c945230a0d3fe2e419`,
@@ -1284,6 +1284,8 @@ clauses above are preserved in full.
 | `buoy.playbook.prepare` | `playbook.prepare` | standard, measure 1 | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | standard, measure 1 | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | standard, measure 1 | AGENT-002, SURFACE-001, SURFACE-002 |
+| `buoy.experiment.enroll` | `experiment.enroll` | standard, enrolled task count | AGENT-002, PLAY-002, SURFACE-002 |
+| `buoy.experiment.complete` | `experiment.complete` | standard, measure 1 | AGENT-002, PLAY-002, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | standard, measure 1 | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | standard, measure 1 | AUDIT-001, GOVERN-001, SURFACE-001 |
 | `buoy.sponsor.read` | `sponsor.read` | standard, measure 1 | AI-001, ACCOUNT-001 |
@@ -1319,6 +1321,13 @@ sponsor and account revision. Handover ends the delegation. Staff see
 who created and completed it. Completion leaves customer access, messages,
 renewal decisions and ARR unchanged.
 Preparation and existing playbook approvals keep their separate review paths.
+
+A signed Business agent with `experiment.enroll` can run its own exact
+check-in draft when the sponsoring owner or administrator still owns every
+paired account. Each intervention creates one private agenda task. The same
+agent needs separate `experiment.complete` consent to record work on that
+assignment. Both actions follow current company policy, including any hold.
+Comparison accounts receive no work. See `docs/experiments.md`.
 
 Signed account work uses explicit Business scopes with live sponsor and
 field access. Internal onboarding and recovery writes bind the account and
@@ -1439,7 +1448,7 @@ alone is not a passing conformance or field receipt.
 | `buoy.ai.feature_specific_consent_for_scheduled_model_work` | Feature-specific consent for scheduled model work | AI-006 | standard or external (+ sensitive or commitment or money or live) | not implemented as MCP |
 | `buoy.govern.agent_authority_and_action_ledger` | Agent authority and action ledger | GOVERN-001 | access · security | local grants and shared company-policy pipeline; no MCP grant-management tool |
 | `buoy.agent.verified_risk_resolution` | Verified risk resolution | AGENT-001 | standard or external (+ sensitive or commitment or money or live) | not implemented as MCP |
-| `buoy.agent.retention_interventions_measured_against_comparable_accounts` | Retention interventions measured against comparable accounts | AGENT-002 | standard or external (+ sensitive or commitment or money or live) | buoy.experiment.prepare; buoy.experiment.report: preparation/report slice only |
+| `buoy.agent.retention_interventions_measured_against_comparable_accounts` | Retention interventions measured against comparable accounts | AGENT-002 | standard or external (+ sensitive or commitment or money or live) | buoy.experiment.prepare, buoy.experiment.enroll, buoy.experiment.complete and buoy.experiment.report for private check-ins |
 | `buoy.agent.evidence_backed_renewal_readiness` | Evidence-backed renewal readiness | AGENT-003 | standard or external (+ sensitive or commitment or money or live) | not implemented as MCP |
 | `buoy.agent.portfolio_wide_causes_of_risk` | Portfolio-wide causes of risk | AGENT-004 | standard or external (+ sensitive or commitment or money or live) | not implemented as MCP |
 | `buoy.agent.scaled_tier_digital_csm` | Scaled-tier digital CSM | AGENT-005 | standard or external (+ sensitive or commitment or money or live) | not implemented as MCP |
@@ -1591,6 +1600,7 @@ alone is not a passing conformance or field receipt.
 
 **Acceptance.**
 1. Under the held company policy, on a seeded history with a known effect, approve an experiment; the agent's holdout matches on the stated factors, the reported effect falls within the seeded range with an interval, and an experiment that would withhold a contracted service is refused.
+2. With explicit signed authority, create one private agenda task per enrolled account under company policy. Require separate completion evidence from the same assigned agent. Verify the original pairs, segment, active ARR source, baseline and live sponsor at execution. Changed authority, erased subjects and stale evidence prevent action. Replay adds no work. Comparison accounts, customer contact and actual outcomes remain unchanged.
 
 #### AGENT-003 — Evidence-backed renewal readiness
 
@@ -1824,7 +1834,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `BOUNDARY-005` | Certifications are the deployment's | target | done | `tests/site.mjs` — Run-site journey: code-derived connector, model, mail and OpenID provider inventory has data-flow sections and real terms links; Buyer-operated relay guide: independently checks server authentication, exact reviewed mapping, campaign content, all three receipt kinds, external copies, deployment responsibility and no fabricated provider or outbound call. `docs/providers.md`; `src/site/docs.ts`. |  |
 | `GOVERN-001` | Agent authority and action ledger | push-further | partial | `src/buoy/access.ts`; `src/buoy/core.ts`; `src/buoy/api.ts`; `src/buoy/agent-policy/`; `src/buoy/ui/agents.ts`; `migrations/core/0031_buoy_agent_policy.sql`; `tests/governance.mjs`; `tests/governance-browser.mjs`; `tests/agent-grant-journey.mjs`; `migrations/core/0093_buoy_agent_rate.sql` | Not asserted by the cited baseline evidence: A send-within-policy grant executes a permitted email; A send-within-policy grant refuses an out-of-policy email; Provider notification fees are excluded from the metered-operation ledger, rather than inferred from zero spend; Budget/ledger label. Asserted: Prepare-only grant can prepare; Held-policy person-approval is refused; Held-policy discount is refused; Pause stops both grants; Metered agent spend is zero; Ledger redaction and outcome distinction; Preparation mail has single internal recipient; Expiry bounds are asserted; Invalid policy inputs are refused; Excluded classes do not leak through derived fields; Missing preparation classes are refused; Concurrent minute cap is enforced; Retry-After reaches next UTC minute; Pause creates no work; Revoked credential is refused; One-time token is shown at 1440; Actual form-selected grant is returned at 1440; Reload hides token at 1440; Pause stops token at 1440; Resume restores grant at 1440; Revoke invalidates token at 1440; One-time token is shown at 390; Actual form-selected grant is returned at 390; Reload hides token at 390; Pause stops token at 390; Resume restores grant at 390; Revoke invalidates token at 390. |
 | `AGENT-001` | Verified risk resolution | push-further | partial | `src/buoy/work.ts`; `src/buoy/ui/account.ts`; `tests/risk-journey.mjs` (Worker journey in `tests/flows.test.mjs`) and `tests/account-journey.mjs` | The signed door records private plan action evidence independently of customer confirmation. The account checklist cites support snapshots and reviewed feature usage, assigns a three-owner remedy after the CSM reviews the current account revision, and records one closure after staff complete the tasks, feature usage recovers, and the customer confirms through an explicitly shared plan. Joined engineering, billing and email verification and full three-owner MCP follow-up remain owed. |
-| `AGENT-002` | Retention interventions measured against comparable accounts | push-further | done | `src/buoy/experiments/index.ts`; `migrations/core/0066_buoy_experiments.sql`; `docs/experiments.md`; `tests/flows.test.mjs`; `tests/outcome-journey.mjs` |  |
+| `AGENT-002` | Retention interventions measured against comparable accounts | push-further | done | `src/buoy/experiments/index.ts`; `migrations/core/0066_buoy_experiments.sql`; `docs/experiments.md`; `tests/flows.test.mjs`; `tests/outcome-journey.mjs`; `tests/experiment-journey.mjs`; `tests/experiment-refusals.mjs` |  |
 | `AGENT-003` | Evidence-backed renewal readiness | push-further | partial | `src/buoy/renewals/readiness.ts`; `src/buoy/renewals/billing.ts`; `src/buoy/ui/renewals.ts`; `src/buoy/renewals/index.ts`; `tests/renewal-journey.mjs`; `tests/renewal-browser.mjs`; `tests/flows.test.mjs` | The native renewal page provides a 120-day default checklist and draft customer timeline with account-scoped stakeholder, goal and billing citations. The public journey proves that a later matching Stripe snapshot clears the ARR mismatch independently of the missing buyer and unconfirmed goal. An open Stripe opportunity needs independent confirmed terms for an ARR check. Stale or incomplete Stripe evidence leaves current readiness unavailable and preserves prior reconciliation. Dedicated agent preparation, explicit champion departure and engagement evidence, CRM verification and the full held commercial-policy scenario remain open. |
 | `AGENT-004` | Portfolio-wide causes of risk | push-further | partial | `src/buoy/reports/shared-risk.ts`; `src/buoy/ui/reports.ts`; `tests/shared-risk-journey.mjs` | The report groups shared active support defect IDs, cites retained observations and totals visible ARR by currency, including for a scoped CSM. Clustering other types of evidence, agent access, approved issue and feature-request handoffs, and post-release recovery verification remain owed. |
 | `AGENT-005` | Scaled-tier digital CSM | push-further | missing |  | No scaled-tier agent. |

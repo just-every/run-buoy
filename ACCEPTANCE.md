@@ -1341,8 +1341,9 @@ Core · push-further · **done** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-A
 
 **Acceptance.**
 1. Under the held company policy, on a seeded history with a known effect, approve an experiment; the agent's holdout matches on the stated factors, the reported effect falls within the seeded range with an interval, and an experiment that would withhold a contracted service is refused.
+2. With explicit signed authority, create one private agenda task per enrolled account under company policy. Require separate completion evidence from the same assigned agent. Verify the original pairs, segment, active ARR source, baseline and live sponsor at execution. Changed authority, erased subjects and stale evidence prevent action. Replay adds no work. Comparison accounts, customer contact and actual outcomes remain unchanged.
 
-**Evidence.** `src/buoy/experiments/index.ts`; `migrations/core/0066_buoy_experiments.sql`; `docs/experiments.md`; `tests/flows.test.mjs`; `tests/outcome-journey.mjs`
+**Evidence.** `src/buoy/experiments/index.ts`; `migrations/core/0066_buoy_experiments.sql`; `docs/experiments.md`; `tests/flows.test.mjs`; `tests/outcome-journey.mjs`; `tests/experiment-journey.mjs`; `tests/experiment-refusals.mjs`
 **Gap.** None.
 
 #### AGENT-003 — Evidence-backed renewal readiness

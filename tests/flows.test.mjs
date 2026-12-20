@@ -742,6 +742,14 @@ test('PLAN-001 observed source goals and honest customer confirmation',planAttai
 test('PLAN-001 current authority and version-bound concurrent edits',planAuthorityJourney)
 test('PLAN-001 account handover and erased ownership custody',planCustodyJourney)
 
+test('AGENT-002 signed private check-ins and reviewed repeat',async()=>{
+ const {experimentRunJourney}=await import('./experiment-journey.mjs')
+ await experimentRunJourney()
+})
+test('AGENT-002 signed experiment boundaries and policy withdrawal',async()=>{
+ const {experimentRefusals}=await import('./experiment-refusals.mjs')
+ await experimentRefusals()
+})
 test('AGENT-002 approved matched interventions and independently seeded effects',async()=>{const {experimentJourney}=await import('./outcome-journey.mjs');await experimentJourney()})
 test('AGENT-004 shared support defects with scoped ARR and retained citations',async()=>{const {sharedRiskJourney}=await import('./shared-risk-journey.mjs');await sharedRiskJourney()})
 

@@ -58,13 +58,13 @@ export function taskAttribution(actor:Actor){
 // writes and the native audit together. Only delegated sources need a label.
 export function taskCompletion(db:D1Database,actor:Actor,accountId:string,taskId:string,input:Record<string,unknown>){
  const outcome=text(input.outcome,'Outcome reason',500),evidence=text(input.evidence,'Completion evidence')
- const completedAt=now()
- return {completedAt,writes:[
+ const completedAt=now(),revision=id()
+ return {completedAt,revision,writes:[
   guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=? AND completed_at IS NULL)',taskId,accountId),
   stmt(db,'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?',completedAt,outcome,evidence,taskId),
   stmt(db,`UPDATE buoy_proposals SET payload=json_set(payload,'$.completedBy',?)
    WHERE id=(SELECT proposal_id FROM buoy_tasks WHERE id=?) AND account_id=? AND json_extract(payload,'$.delegatedTask')=1`,
    taskAttribution(actor),taskId,accountId),
-  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),accountId),
+  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',revision,accountId),
  ]}
 }

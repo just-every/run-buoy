@@ -3,7 +3,8 @@ import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
-export type DoorCommand = AgentCommand | AccountScope | 'renewals.retention'
+export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
+export type DoorCommand = AgentCommand | AccountScope | ExperimentScope | 'renewals.retention'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
@@ -43,11 +44,17 @@ export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,ac
  return [
   doorAuthority(db,actor,false,scope),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
-  guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
+  runningDecision(db,door,scope,task?'task':'account',task?taskId!:accountId),
+ ]
+}
+
+export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope,kind:string,targetId:string,measure?:number){
+ return guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
    AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
    AND json_extract(a.row,'$.resource.kind')=? AND json_extract(a.row,'$.resource.id')=?
    AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=?
+   AND (? IS NULL OR (json_extract(a.row,'$.classes[0].class')='standard'
+    AND json_extract(a.row,'$.classes[0].facts.measure')=? AND json_extract(a.row,'$.client_id')=?))
    AND json_extract(a.row,'$.tool')=? AND json_extract(a.row,'$.revision')=json_extract(s.envelope,'$.revision'))`,
-   door.agentId,door.operationId,task?'task':'account',task?taskId:accountId,door.sponsorId,door.consent,'buoy.'+scope),
- ]
+   door.agentId,door.operationId,kind,targetId,door.sponsorId,door.consent,measure??null,measure??null,door.clientId??null,'buoy.'+scope)
 }

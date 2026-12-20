@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.16 (2026-12-20)
+
+A signed Business agent can use `experiment.enroll` on its own matched draft to create private agenda tasks for enrolled accounts. The owner or administrator sponsoring the agent must be assigned to both halves of every pair. Each task needs separate `experiment.complete` consent to record internal work and evidence. Both calls recheck the assignments and ARR sources under current policy. Comparison accounts receive no tasks. No customer contact, renewal decision or measured outcome follows from completion.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. No new migration is required from v0.1.15. To roll back, pause agents, schedules and delivery, freeze staff writes, reconcile pending requests and withdraw delegation. Retain D1 including 0095, assignments, task sources, observations, approvals, audit, usage, receipts, erasures and revocations. Run signed v0.1.15 in maintenance only. It lacks both new tools. Ordinary agent completion cannot take over these tasks, but staff with completion authority can still close them. Return to compatible code and check open work and current authority before resuming.
+
 ## 0.1.15 (2026-12-20)
 
 With separate signed `renewals.retention` consent, a CS manager, owner or administrator can ask `buoy.renewals.retention` which terms came due in a UTC window and how they turned out. The report uses current assignments, shows later approvals and reconciles ARR by currency. Missing or disputed evidence stays unresolved. Evidence links require separate `renewals.list` access and native permissions. The report does not establish collections or customer churn.

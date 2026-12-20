@@ -14,6 +14,7 @@ export default async function prepare(context) {
  if (!fields.definitions.some(field => field.key === tenureKey)) {
   await call('/fields', 'POST', {key: tenureKey, label: 'Customer since', type: 'date'}, 201)
  }
+ const owner=(await call('/state')).operator.id
  const ids = []
  for (let i = 0; i < 4; i++) {
   const id = `door-${stamp}-${i}`
@@ -37,6 +38,7 @@ export default async function prepare(context) {
   await call(`/accounts/${id}/fields`, 'PUT', {
    revision: current.revision, values: {[tenureKey]: '2025-01-01'}, source: `Synthetic customer-since order ${id}`,
   })
+  await call('/accounts/'+id+'/owner','PUT',{ownerId:owner})
   ids.push(id)
  }
  const segment = await call('/segments', 'POST', {
@@ -48,13 +50,14 @@ export default async function prepare(context) {
  const state = await call('/state'), account = state.accounts.find(row => row.id === ids[0])
  for (const id of ids) assert.equal(state.accounts.find(row => row.id === id)?.health.status, 'at-risk', 'Native source evidence creates a matching at-risk cohort')
  assert.ok((await call('/renewals')).records.some(row => row.accountId === account.id), 'The MCP fixture has a native renewal record')
+ const experiment={name: `Optional check-ins ${stamp.slice(0, 8)}`, segmentId: segment.id, tenureField: `custom.${tenureKey}`,
+   pairs: 2, windowDays: 30, successMetric: 'renewed', intervention: 'additional-check-in', operationKey: `door-${stamp}`}
  return {values: {
   retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
   playbook: {title: 'Review the cited incident with the customer', dueDate},
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},
-  experiment: {name: `Optional check-ins ${stamp.slice(0, 8)}`, segmentId: segment.id, tenureField: `custom.${tenureKey}`,
-   pairs: 2, windowDays: 30, successMetric: 'renewed', intervention: 'additional-check-in', operationKey: `door-${stamp}`},
+  experiment,checkIn:{...experiment,operationKey:'check-in-'+stamp},
  }, clients: {}}
 }

@@ -1,3 +1,4 @@
+import {event,runWrites,taskStepWrites} from './records'
 import {localTime,taskTiming,DEFAULT_TASK_TIMING} from '../settings'
 import {checkedValues,fieldWrites,fieldDiff} from './fields'
 import {segmentFields} from '../segments'
@@ -25,7 +26,6 @@ const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playboo
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
 type DraftSource={accountRevision:string;draftContactRevision:string|null}
 const inputs=(s:Step|undefined,values:Record<string,unknown>)=>Object.fromEntries((s?.rules?.conditions??[]).map(c=>[c.field,values[c.field]??null]))
-const event=(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number)=>stmt(db,'INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(max(event_seq),0)+1 FROM buoy_playbook_events WHERE run_id=?))',id(),r.id,r.cursor,attempt,status,JSON.stringify(values),JSON.stringify(result),at,r.id)
 async function transition(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null,eventStatus=status){
  const revision=id()
  const runFence=eventStatus==='webhook-result' ? guard(db,'EXISTS(SELECT 1 FROM buoy_playbook_runs WHERE id=? AND revision=?)',r.id,r.revision) : enabled(db,r)
@@ -74,9 +74,10 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  insist(!d.entry||matches(d.entry,a.values,a.people),'Account does not meet entry criteria.',409)
  insist(!d.exit||!matches(d.exit,a.values,a.people),'Account already meets exit criteria.',409)
  const cutoff=reentryCutoff(at,d)
- const runId=id(),revision=id()
+ const runId=id()
  const guards=[...(actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
- const statements=[stmt(db,"INSERT INTO buoy_playbook_runs(id,playbook_id,version_id,account_id,entry_key,owner_id,status,revision,account_revision,started_at,updated_at) VALUES(?,?,?,?,?,?,'running',?,?,?,?)",runId,bookId,selected.id,accountId,key,d.ownerId,revision,a.account.revision,at.toISOString(),at.toISOString()),stmt(db,"INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq) VALUES(?,?,-1,1,'enrolled',?,?,?,0)",id(),runId,JSON.stringify({accountRevision:a.account.revision,trigger:recordedTrigger??d.trigger.kind}),JSON.stringify({actor:actor?'person:'+actor.id:'automation',version:selected.id}),at.toISOString()),...accountAudit(db,actor??{kind:'agent',id:'playbook:'+runId},accountId,'playbook.enrolled'),stmt(db,'DELETE FROM buoy_assertions')]
+ const statements=[...runWrites(db,actor,{runId,bookId,version:selected.id,accountId,key,ownerId:d.ownerId,
+  accountRevision:a.account.revision,at:at.toISOString(),trigger:recordedTrigger??d.trigger.kind}),stmt(db,'DELETE FROM buoy_assertions')]
  return {id:runId,replayed:false,versionId:selected.id,guards,statements}
 }
 export async function surveyFollowupPlan(db:D1Database,bookId:string,versionId:string,response:SurveyResponse,at:Date){
@@ -422,11 +423,5 @@ export async function delegatedStep(db:D1Database,image:Awaited<ReturnType<typeo
  // step to the ordinary engine, including its independent approval gates.
  return {ownerId:r.owner_id,payload:{playRun:r.id,playStep:r.cursor,playTimeZone:timeZone},
   guards:[enabled(db,r),guard(db,"COALESCE((SELECT value FROM buoy_settings WHERE key='tasks'),'')=?",timing)],
-  writes:[
-   stmt(db,'INSERT INTO buoy_playbook_proposals(run_id,step_index,proposal_id) VALUES(?,?,?)',r.id,r.cursor,taskId),
-   event(db,r,'running',at,{accountRevision:a.account.revision},{step:step.id,taskCreated:true,taskId,proposalId:taskId},1),
-   ...(finished?[event(db,{...r,cursor:step.next},'completed',at,{},{reason:'All selected steps completed'},1)]:[]),
-   stmt(db,'UPDATE buoy_playbook_runs SET cursor=?,status=?,revision=?,updated_at=?,account_revision=? WHERE id=?',
-    step.next,finished?'completed':'running',id(),at,revision,r.id),
-  ]}
+  writes:taskStepWrites(db,r,step,finished,taskId,at,a.account.revision,revision)}
 }

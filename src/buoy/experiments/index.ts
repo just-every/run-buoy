@@ -2,17 +2,14 @@ import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {auditRecord} from '../audit-records'
-import {authority,date,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
+import {authority,date,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
 import {snapshot,evaluated,definitions,fence} from '../segments/snapshot'
 import {enrollmentPlan,advance} from '../play/engine'
 import {outcomeReport} from '../outcomes/report'
 import {canonicalJson} from '../../modules/import-kit/src/d1/index.ts'
+import {get,subjects,signedRevision,type Baseline,type Assignment} from './records'
+import {checkInBook,enrollmentWrites} from './enrollment'
 
-type Baseline={revision:string;segmentId:string;health:string;healthScore:number|null;arrMinor:number;currency:string;arrReference:string;customerSince:string;tenureDays:number;tenureField:string;asOf:string}
-type Subject={account_id:string;pair_index:number;cohort:'enrolled'|'comparison';baseline:string;run_id:string|null}
-type Experiment={id:string;request:string;document:string;revision:string;status:'proposed'|'approved';proposed_at:string;prepared_by:string;approved_by:string|null;approved_at:string|null;approval_reference:string|null;health_report_id:string|null;renewal_report_id:string|null;playbook_id:string|null}
-const get=async(db:D1Database,key:string)=>{const row=await stmt(db,'SELECT * FROM buoy_experiments WHERE id=?',key).first<Experiment>();insist(row,'Experiment not found.',404);return row}
-const subjects=async(db:D1Database,key:string)=>(await stmt(db,'SELECT * FROM buoy_experiment_accounts WHERE experiment_id=? ORDER BY pair_index,cohort',key).all<Subject>()).results
 const safe=(input:Record<string,unknown>)=>{
  insist(Object.keys(input).every(k=>['name','segmentId','tenureField','pairs','windowDays','successMetric','intervention','operationKey'].includes(k)),'Unsupported experiment field. Pricing changes, service withholding and disadvantage are forbidden.')
  insist(input.intervention==='additional-check-in','Only an optional additional check-in is supported. Withholding contracted service or changing pricing is forbidden.')
@@ -42,7 +39,7 @@ export async function proposeExperiment(db:D1Database,actor:Actor,input:Record<s
   const b:Baseline={revision:a.account.revision,segmentId,health:String(v['health.status']),healthScore:typeof v['health.score']==='number'?v['health.score']:null,arrMinor:amount,currency,arrReference:reference,customerSince:since,tenureDays:(Date.parse(on)-Date.parse(since))/86400000,tenureField,asOf:on}
   const key=canonicalJson([b.segmentId,b.health,b.healthScore,b.arrMinor,b.currency,b.tenureDays]);groups.set(key,[...(groups.get(key)??[]),{accountId:a.account.id,baseline:b}])
  }
- const pairs:{accountId:string;baseline:Baseline;pairIndex:number;cohort:'enrolled'|'comparison'}[]=[]
+ const pairs:Assignment[]=[]
  // Randomize within exact strata before assigning one intervention and one holdout.
  // The persisted assignments, rather than a replayed random draw, are authoritative.
  for(const rows of groups.values()){
@@ -50,7 +47,8 @@ export async function proposeExperiment(db:D1Database,actor:Actor,input:Record<s
   while(shuffled.length>=2&&pairs.length<Number(input.pairs)*2){const pairIndex=pairs.length/2;for(const cohort of ['enrolled','comparison'] as const)pairs.push({...shuffled.shift()!,pairIndex,cohort})}
  }
  insist(pairs.length===Number(input.pairs)*2,'Not enough comparable accounts. Exact segment, baseline health, native ARR currency and customer tenure matches are required.',409)
- const experimentId=id(),revision=id(),at=now(),document={name:text(input.name,'Experiment name',100),segmentId,segmentName:segment.name,tenureField,pairs:Number(input.pairs),windowDays:Number(input.windowDays),successMetric:input.successMetric,intervention:input.intervention,eligibleCount:candidates.length,excludedCount:excluded.length,unmatchedCount:candidates.length-excluded.length-pairs.length}
+ const experimentId=id(),at=now(),document={name:text(input.name,'Experiment name',100),segmentId,segmentName:segment.name,tenureField,pairs:Number(input.pairs),windowDays:Number(input.windowDays),successMetric:input.successMetric,intervention:input.intervention,eligibleCount:candidates.length,excludedCount:excluded.length,unmatchedCount:candidates.length-excluded.length-pairs.length}
+ const revision=actor.door?.consent?await signedRevision(actor,experimentId,document,segment,pairs,image.value):id()
  await db.batch([authority(db,actor,actor.kind==='person',actor.kind==='agent'?'experiment.prepare':undefined),fence(db,image),
  stmt(db,"INSERT INTO buoy_experiments(id,operation_key,request,document,revision,status,proposed_at,prepared_by) VALUES(?,?,?,?,?,'proposed',?,?)",experimentId,operationKey,request,JSON.stringify(document),revision,at,actor.door?`agent:${actor.door.agentId}:${actor.door.label} [person:${actor.id}]`:actor.kind+':'+actor.id),
  ...pairs.map(p=>stmt(db,'INSERT INTO buoy_experiment_accounts(experiment_id,account_id,pair_index,cohort,baseline) VALUES(?,?,?,?,?)',experimentId,p.accountId,p.pairIndex,p.cohort,JSON.stringify(p.baseline))),
@@ -67,21 +65,10 @@ export async function approveExperiment(env:Bindings,actor:Actor,key:string,inpu
  const cohort=await subjects(db,key),d=JSON.parse(row.document),image=await snapshot(db),on=now().slice(0,10)
  insist(cohort.length===d.pairs*2,'A subject was erased. Prepare a new complete experiment.',409)
  for(const s of cohort){const b=JSON.parse(s.baseline) as Baseline,a=evaluated(image.value,on).find(a=>a.account.id===s.account_id);insist(a&&a.account.revision===b.revision&&a.values['health.status']===b.health&&(a.values['health.score']??null)===b.healthScore&&a.values['revenue.arrMinor']===b.arrMinor&&a.values['revenue.currency']===b.currency&&a.values[JSON.parse(row.document).tenureField]===b.customerSince&&image.value.entries.some(e=>e.segmentId===d.segmentId&&e.accountId===s.account_id&&!e.exitedAt),'Baseline evidence or segment membership changed. Prepare a new experiment.',409)}
- const at=new Date(),bookId=id(),version=id(),healthId=id(),renewalId=id()
- // This generated manual playbook only offers additive work. It has no field,
- // price, outbound, service-removal or automatic enrollment step.
- const config={name:d.name,ownerId:actor.id,enabled:true,reentryDays:365,failureThreshold:1,trigger:{kind:'manual'},entry:null,exit:null,steps:[{id:'check-in',kind:'task',title:'Offer an optional additional customer success check-in. Keep all contracted services unchanged.',dueDays:7,next:1}]}
- const book={id:bookId,revision:version,document:JSON.stringify(config),enabled:1,published_at:at.toISOString()}
+ const at=new Date(),book=checkInBook(d.name,actor,at)
  const plans=[]
- for(const s of cohort.filter(s=>s.cohort==='enrolled'))plans.push({subject:s,plan:await enrollmentPlan(db,actor,bookId,{accountId:s.account_id,operationKey:'experiment:'+key},at,undefined,image,book)})
- const statements=[authority(db,actor,true),guard(db,'(SELECT count(*) FROM buoy_playbooks)<50'),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_experiments WHERE id=? AND revision=? AND status='proposed')",key,row.revision),
- stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?)',bookId,version,book.document,1,book.published_at),
- stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,book.document,'person:'+actor.id,book.published_at)]
- for(const kind of ['healthy','renewed'] as const){const reportId=kind==='healthy'?healthId:renewalId;statements.push(stmt(db,'INSERT INTO buoy_outcomes(id,document,started_at,deadline,created_by,operation_key) VALUES(?,?,?,?,?,?)',reportId,JSON.stringify({name:d.name+' '+kind,segmentId:d.segmentId,segmentName:d.segmentName,kind,windowDays:d.windowDays}),at.toISOString(),new Date(at.getTime()+d.windowDays*86400000).toISOString(),actor.id,'experiment:'+key+':'+kind))
- for(const s of cohort)statements.push(stmt(db,'INSERT INTO buoy_outcome_accounts(report_id,account_id,cohort,baseline_revision) VALUES(?,?,?,?)',reportId,s.account_id,s.cohort,(JSON.parse(s.baseline) as Baseline).revision))}
- for(const {subject,plan}of plans)statements.push(...plan.guards,...plan.statements,stmt(db,'UPDATE buoy_experiment_accounts SET run_id=? WHERE experiment_id=? AND account_id=?',plan.id,key,subject.account_id),stmt(db,'UPDATE buoy_outcome_accounts SET run_id=? WHERE report_id IN(?,?) AND account_id=?',plan.id,healthId,renewalId,subject.account_id))
- statements.push(stmt(db,"UPDATE buoy_experiments SET status='approved',approved_by=?,approved_at=?,approval_reference=?,health_report_id=?,renewal_report_id=?,playbook_id=? WHERE id=?",'person:'+actor.id,at.toISOString(),reference,healthId,renewalId,bookId,key),auditRecord(db,actor,'experiment.approved','experiment:'+key),stmt(db,'DELETE FROM buoy_assertions'))
- await db.batch(statements)
+ for(const s of cohort.filter(s=>s.cohort==='enrolled'))plans.push({subject:s,plan:await enrollmentPlan(db,actor,book.id,{accountId:s.account_id,operationKey:'experiment:'+key},at,undefined,image,book)})
+ await db.batch([authority(db,actor,true),fence(db,image),...enrollmentWrites(db,actor,row,cohort,book,plans,reference)])
  for(const {plan}of plans)await advance(env,plan.id)
  return experimentReport(db,key)
 }
