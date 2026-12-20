@@ -40,14 +40,15 @@ their own deadline and recheck authority when the elected person acts.
 
 ## Tools and native actions
 
-Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal-list facts count the visible native
-accounts; the other tools measure one internal operation. Account and commercial evidence in this subset is not
+Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal listing counts visible native
+accounts. Renewal retention counts the selected financial book. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
 classified as regulated identity or bank data. Agent arguments claiming a class
 or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
@@ -509,8 +510,9 @@ preparation, matching, dual attribution, changed-argument replay refusal and
 stale opaque-revision refusal. This is evidence for the declared CORE slice,
 not a completion claim for the full customer-success contract.
 
-Retained door arguments, outcomes, approvals and audit are not yet mapped into
-Buoy’s account/contact custody and erasure boundaries. No agent erasure or
+Owner erasure removes the saved retention projection from executed read
+approvals that include that account. Other retained door arguments, outcomes,
+approvals and audit still need broader account/contact custody mapping. No agent erasure or
 privacy tool is enabled by this adoption; broader custody proof remains owed.
 Installation-bound door policy, grants, saved calls and approvals are excluded
 from portable transfers, while audit evidence remains retained.

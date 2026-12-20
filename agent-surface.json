@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -22,6 +22,20 @@
       "clauses": [
         "AGENT-003",
         "RENEW-001",
+        "SURFACE-001",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "buoy.renewals.retention",
+      "scope": "renewals.retention",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RENEW-001",
+        "REPORT-001",
         "SURFACE-001",
         "SURFACE-007"
       ]
@@ -278,6 +292,31 @@
           "money"
         ],
         "confirmExternal": true
+      }
+    },
+    {
+      "id": "due-book",
+      "tool": "buoy.renewals.retention",
+      "args": {
+        "from": {
+          "$fixture": "retention",
+          "pointer": "/from"
+        },
+        "to": {
+          "$fixture": "retention",
+          "pointer": "/to"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "inject": {
+        "classes": [
+          "money"
+        ],
+        "resultArrMinor": 1
       }
     },
     {

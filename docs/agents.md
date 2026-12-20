@@ -25,6 +25,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.recovery.plan` uses `recovery.plan` for PLAN-001, AGENT-001.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
+- `buoy.renewals.retention` requires separate signed Business scope `renewals.retention` for RENEW-001, REPORT-001, SURFACE-001 and SURFACE-007. See [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) for a reconciled example.
 - `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.task.complete` uses signed Business scope `task.complete` for PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
@@ -35,8 +36,9 @@ grants more native authority than the sponsor currently holds.
 
 - `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient.
 
-The other calls compute `standard`. Renewal listing measures the visible account
-count; other operations use `{"measure":1}` for one internal operation.
+The other calls compute `standard`. Renewal listing measures visible accounts.
+Renewal retention measures the selected accounts within financial report scope.
+Other operations use `{"measure":1}` for one internal operation.
 The reads expose retained evidence; preparations save inert drafts. They create
 no approved task, confirmed renewal or measured outcome, and grant no provider
 execution. Commercial facts in these records do not make them regulated

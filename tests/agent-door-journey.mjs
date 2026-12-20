@@ -111,6 +111,14 @@ export async function afterStep(context) {
   assert.equal(result.renewalId,args.renewalId)
  }
  if (step.tool === 'buoy.renewals.list') assert.deepEqual(result.accounts, state.accounts, 'MCP account read matches the current native owner view')
+ if (step.tool === 'buoy.renewals.retention') {
+  const due=(await call('/renewals')).records.filter(r=>r.renewalDate>=args.from&&r.renewalDate<args.to)
+  assert.ok(due.length)
+  assert.deepEqual(result.rows.map(r=>r.renewalId).sort(),due.map(r=>r.id).sort())
+  assert.equal(result.counts.unresolved.commitments,due.length)
+  assert.equal(result.native[0].dueArrMinor,due.reduce((sum,r)=>sum+r.expectedArrMinor,0))
+  assert.equal(result.native[0].resultArrMinor,null)
+ }
  if (['buoy.playbook.prepare', 'buoy.renewal.prepare'].includes(step.tool)) await proposalEvidence(call, context, state, prior)
  if (step.tool==='buoy.playbook.prepare' && context.phase==='autonomous') {
   const before=await call('/state')

@@ -49,6 +49,7 @@ export default async function prepare(context) {
  for (const id of ids) assert.equal(state.accounts.find(row => row.id === id)?.health.status, 'at-risk', 'Native source evidence creates a matching at-risk cohort')
  assert.ok((await call('/renewals')).records.some(row => row.accountId === account.id), 'The MCP fixture has a native renewal record')
  return {values: {
+  retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
   playbook: {title: 'Review the cited incident with the customer', dueDate},

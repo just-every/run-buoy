@@ -72,6 +72,14 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     sql(`DELETE FROM buoy_health_webhook_subscriptions AS s
       WHERE EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id=?)
       AND NOT EXISTS(SELECT 1 FROM buoy_health_webhook_accounts a WHERE a.subscription_id=s.id AND a.account_id<>?)`, id, id),
+    // An executed read held for company approval can contain the old book.
+    // Drop that entire projection (including sums and links), preserving the
+    // person's decision and receipt. The shared door re-reads on replay.
+    sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result','$.resources')
+      WHERE json_extract(saved,'$.tool')='buoy.renewals.retention' AND result IS NOT NULL
+      AND (EXISTS(SELECT 1 FROM json_each(result,'$.result.rows') WHERE json_extract(value,'$.accountId')=?)
+        OR EXISTS(SELECT 1 FROM json_each(result,'$.result.excluded') WHERE json_extract(value,'$.accountId')=?)
+        OR EXISTS(SELECT 1 FROM json_each(result,'$.result.accountEvidence') WHERE json_extract(value,'$.accountId')=?))`,id,id,id),
     sql('DELETE FROM buoy_accounts WHERE id=?', id),
   ], context(db, operator), checkpoint)
   const [webhookReceivers] = result.nativeResults as [D1Result<{origin: string}>]

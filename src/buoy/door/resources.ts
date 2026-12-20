@@ -11,7 +11,7 @@ import {nativeAuthority} from './native'
 
 const renewalPrefix='buoy://renewals/'
 const observationPrefix='buoy://observations/'
-const renewalUri=(id:string)=>renewalPrefix+encodeURIComponent(id)
+export const renewalUri=(id:string)=>renewalPrefix+encodeURIComponent(id)
 export const observationUri=(id:string|null)=>id===null?null:observationPrefix+encodeURIComponent(id)
 const scope='renewals.list'
 

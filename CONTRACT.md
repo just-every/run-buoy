@@ -1265,7 +1265,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares sixteen tools and
+**Current native subset.** `agent-surface.json` declares seventeen tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `270c0a32603162ce6a0ac1c945230a0d3fe2e419`,
@@ -1277,6 +1277,7 @@ clauses above are preserved in full.
 | Installed tool | Scope | Computed class and facts | Clause metadata |
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | standard, visible account count | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.retention` | `renewals.retention` | standard, accounts in the permitted financial book | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | external, one known recipient | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | standard, measure 1 | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | standard, measure 1 | PLAY-002, AGENT-001, SURFACE-002 |
@@ -1300,6 +1301,14 @@ neither credential minting nor that endpoint supplies an alternate policy.
 The signed Business owner binding uses the native owner claim and setup lifecycle.
 Account preparation preserves opaque string revisions and shared idempotency;
 experiment preparation additionally retains its native operation key.
+
+With separate signed `renewals.retention` consent, a CS manager can inspect
+contracts due in a UTC window within their current team report scope. Owners
+and admins use their full financial book. The read separates term and account
+counts, known native ARR, current person-approved outcomes, unresolved terms
+and later billing observations. It cannot establish collections, causation or
+historical portfolio retention. The [signed renewal journey](docs/renewal-retention.md)
+documents the calculation, exceptions, source access and retained-store rollback.
 
 With separate signed `task.create` consent, an owner or administrator can
 delegate a private follow-up on current at-risk evidence or a published
@@ -1401,12 +1410,12 @@ alone is not a passing conformance or field receipt.
 | `buoy.chat.slack_microsoft_teams_and_nook_alerts_and_actions` | Slack, Microsoft Teams and Nook alerts and actions | CHAT-001 | standard or external (+ live) | not implemented as MCP |
 | `buoy.survey.nps_and_csat_relationship_surveys` | NPS and CSAT relationship surveys | SURVEY-001 | standard or external (+ live) | not implemented as MCP |
 | `buoy.notify.in_app_notifications_and_digests` | In-app notifications and digests | NOTIFY-001 | standard | not implemented as MCP |
-| `buoy.renew.renewal_pipeline` | Renewal pipeline | RENEW-001 | standard or commitment (+ money or external) | buoy.renewals.list; buoy.renewal.prepare: read and inert proposal slice only |
+| `buoy.renew.renewal_pipeline` | Renewal pipeline | RENEW-001 | standard or commitment (+ money or external) | buoy.renewals.list, buoy.renewals.retention and buoy.renewal.prepare cover reads and inert proposals |
 | `buoy.renew.expansion_pipeline_and_cs_qualified_leads` | Expansion pipeline and CS-qualified leads | RENEW-002 | standard or commitment (+ money or external) | not implemented as MCP |
 | `buoy.renew.crm_renewal_opportunity_sync` | CRM renewal opportunity sync | RENEW-003 | standard or commitment (+ money or external) | not implemented as MCP |
 | `buoy.renew.renewal_forecast` | Renewal forecast | RENEW-004 | standard or commitment (+ money or external) | not implemented as MCP |
 | `buoy.renew.renewal_paperwork_and_terms` | Renewal paperwork and terms | RENEW-005 | standard or commitment (+ money or external) | not implemented as MCP |
-| `buoy.report.nrr_grr_and_retention_reporting` | NRR, GRR and retention reporting | REPORT-001 | standard or external (+ sensitive) | not implemented as MCP |
+| `buoy.report.nrr_grr_and_retention_reporting` | NRR, GRR and retention reporting | REPORT-001 | standard or external (+ sensitive) | buoy.renewals.retention covers terms due and known native amounts only |
 | `buoy.report.dashboards_and_report_builder` | Dashboards and report builder | REPORT-002 | standard or external (+ sensitive) | not implemented as MCP |
 | `buoy.role.roles_and_permissions` | Roles and permissions | ROLE-001 | access | not implemented as MCP |
 | `buoy.role.single_sign_on_and_provisioning` | Single sign-on and provisioning | ROLE-002 | security · access (+ gated) | not implemented as MCP |

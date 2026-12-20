@@ -17,21 +17,34 @@ export function normalizedRetentionQuery(query:URLSearchParams){
  return normalized
 }
 /** Report permission never grants archive or complete-data export authority. */
-async function reportContext(db:D1Database,actor:Actor,query:URLSearchParams,provided?:RoleAccess){
- const access=provided??await roleAccess(db,actor)
+function requireFinancialReport(actor:Actor,access:RoleAccess){
  insist(!access.stale&&(access.restricted||(actor.kind==='person'&&['owner','admin'].includes(actor.role))),'A current assigned profile or native owner/admin is required for report export.',403)
  insist(['data-reports','team','own-reports','reports'].includes(access.permissions.export),'Your profile cannot export financial reports.',403)
+}
+async function reportContext(db:D1Database,actor:Actor,query:URLSearchParams,provided?:RoleAccess){
+ const access=provided??await roleAccess(db,actor)
+ requireFinancialReport(actor,access)
  // Validate all existing filters before using their values. No account, staff,
  // segment or plan catalog is returned by this report door.
  const normalized=normalizedRetentionQuery(query);reportingWindow(normalized)
+ const {image,accounts}=await financialBook(db,actor,access)
+ const allowed=accounts.map(account=>account.id),segmentId=normalized.get('segmentId')
+ insist(!segmentId||image.value.segments.some(member=>member.segmentId===segmentId&&allowed.includes(member.accountId)),'Report segment is unavailable in your current scope.',404)
+ return {access,image,allowed,query:normalized}
+}
+export function managerFinancialBook(db:D1Database,actor:Actor,access:RoleAccess){
+ requireFinancialReport(actor,access)
+ insist(!access.restricted||access.roleId==='cs-manager','A manager profile is required.',403)
+ return financialBook(db,actor,access)
+}
+/** Report scope can be narrower than forecast visibility, especially for team managers. */
+async function financialBook(db:D1Database,actor:Actor,access:RoleAccess){
  const image=await scopeImage(db),readable=new Set(readableIds(image.value,actor,access))
  const accounts=image.value.accounts.filter(account=>readable.has(account.id)&&(
   access.permissions.export==='own-reports'?account.ownerId===actor.id:
   access.permissions.export==='team'?image.value.people.some(person=>person.id===account.ownerId&&person.status==='active'&&person.managerId===actor.id):true))
  insist(commercialFor(access,actor,actor.id)==='full'&&accounts.every(account=>commercialFor(access,actor,account.ownerId)==='full'),'This report requires full commercial-field access for every selected account.',403)
- const allowed=accounts.map(account=>account.id),segmentId=normalized.get('segmentId')
- insist(!segmentId||image.value.segments.some(member=>member.segmentId===segmentId&&allowed.includes(member.accountId)),'Report segment is unavailable in your current scope.',404)
- return {access,image,allowed,query:normalized}
+ return {image,accounts}
 }
 interface FilterCatalog {
  owners:{id:string;name:string;status:string;role:string;version:number}[];

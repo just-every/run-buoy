@@ -3,7 +3,7 @@ import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
-export type DoorCommand = AgentCommand | AccountScope
+export type DoorCommand = AgentCommand | AccountScope | 'renewals.retention'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
@@ -18,7 +18,7 @@ export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, comm
  return guard(db, `EXISTS(SELECT 1 FROM oa_operators o,agent_door_state s,buoy_role_settings r,buoy_agent_settings p
  WHERE o.id=? AND o.status='active' AND o.role=? AND o.version=?
  AND o.role IN ('owner','admin','member') AND r.singleton=1 AND r.revision=?
- AND (? IN ('account.inspect','sponsor.read','recovery.plan','recovery.record') OR o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=o.id))
+ AND (? IN ('account.inspect','sponsor.read','recovery.plan','recovery.record','renewals.retention') OR o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=o.id))
  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE operator_id=o.id OR email=o.email)
  AND p.singleton=1 AND p.disabled=0 AND s.id=1 AND s.local_paused=0
  AND s.envelope IS ? AND s.local_document IS ? AND s.local_revision=?
