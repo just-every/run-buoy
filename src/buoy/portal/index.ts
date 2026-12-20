@@ -14,7 +14,7 @@ import {FROM,LIVE} from './authority'
 import {portalReminders} from './onboarding-reminders'
 
 const CUSTOMER_TASKS=`FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id
- WHERE json_extract(p.payload,'$.riskId') IS NULL AND t.account_id=?`
+ WHERE json_extract(p.payload,'$.riskId') IS NULL AND json_type(p.payload,'$.delegatedTask') IS NULL AND t.account_id=?`
 async function grant(db:D1Database,actor:Actor,grantId:string){
  insist(actor.kind==='person'&&actor.role==='member','Customer access is required.',403)
  const sql=`SELECT g.*,p.document AS plan_document FROM ${FROM} WHERE g.id=? AND g.operator_id=? AND ${LIVE}`

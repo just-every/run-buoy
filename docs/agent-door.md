@@ -6,7 +6,7 @@ work under company policy. Existing proposals, experiment reports, cohorts
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`24e5e9d80b010453909014bc019b1d9e863fd5b7` and Business settings to
+`270c0a32603162ce6a0ac1c945230a0d3fe2e419` and Business settings to
 `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
 `@runeditrun/rer` 0.2.223. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
@@ -86,11 +86,18 @@ Its `delegatedTask` marker distinguishes it from reviewed proposals. Both
 source identity fields name the agent for the sponsor. The activity view
 shows task creation without a human approval event. The account revision
 advances, so existing drafts can become stale and remain in history.
+These sources are absent from the preparation witness and approved-task
+outcome cohorts. They cannot be approved or shared in the customer portal.
+Internal task counts and playbook run histories still reflect actual work.
+
+Follow the next link in the Link response header for both approval and
+review lists, including pages with no visible rows. Each decision checks
+the current viewer and authority again.
 
 The [signed task journey](../tests/private-task-journey.mjs) runs against the
 built Worker. To reverse the change, pause writes, withdraw task consent and
 disable affected playbooks. Keep D1, including audit, approvals, denials and
-replay records. No migration is needed. Keep scheduling and delivery stopped
+replay records. Retain migration 0095, which keeps assignment and handover notices silent for delegated tasks. Keep scheduling and delivery stopped
 on the previous Worker, which treats delegated steps as ordinary proposal
 steps and lacks the private reminder exclusion. Resume with a compatible
 Worker on the same store after checking the outstanding work and authority.

@@ -51,7 +51,7 @@ export function readTools(env:Bindings):ToolDefinition[]{return [
    const {access,person}=await nativeActor(env,ctx,'renewals.list')
    const accounts=(await renewalAccounts(env,ctx)).map(row=>({id:row.id,revision:String(row.revision)}))
    const visible=new Set(accounts.map(row=>row.id))
-   const proposals=access.restricted?[]:(await env.DB.prepare('SELECT id,account_id AS accountId,kind,status,prepared_by AS preparedBy FROM buoy_proposals ORDER BY id').all<{id:string;accountId:string;kind:string;status:string;preparedBy:string}>()).results.filter(row=>visible.has(row.accountId))
+   const proposals=access.restricted?[]:(await env.DB.prepare(`SELECT id,account_id AS accountId,kind,status,prepared_by AS preparedBy FROM buoy_proposals WHERE json_type(payload,'$.delegatedTask') IS NULL ORDER BY id`).all<{id:string;accountId:string;kind:string;status:string;preparedBy:string}>()).results.filter(row=>visible.has(row.accountId))
    const experiments=!access.restricted&&['owner','admin'].includes(person.role)?(await env.DB.prepare('SELECT id,revision,status,prepared_by AS preparedBy FROM buoy_experiments ORDER BY id').all()).results:[]
    return {result:{accounts,proposals,experiments}}
   }),

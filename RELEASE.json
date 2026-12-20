@@ -1,11 +1,10 @@
 {
-  "version": "0.1.12",
-  "publicReleaseNotes": "A Business agent with explicit grants can check sponsor coverage, inspect one account, start private onboarding, reschedule or complete internal tasks and record recovery evidence. Use `tools/list` to see granted tools. Company policy can allow, review, hold or block work. Tasks and action evidence send no invitations and establish no customer confirmation, renewal or ARR.\n\nOwners can choose longer local credential lifetimes and higher minute limits. Existing grants and defaults stay in place. The shared MCP limit still applies. Signed Business token retirement is supported.",
+  "version": "0.1.13",
+  "publicReleaseNotes": "A Business agent with separate `task.create` consent can use `buoy.task.create` for a private follow-up on an at-risk account or an explicitly delegated playbook step. Company policy can allow, review, hold or block the action. Preparation grants and held proposals stay unchanged. The task stays internal and silent. It records no renewal decision or customer confirmation.\n\nThe agent dashboard now pages through older approvals and reviews, including past windows with no visible work.",
   "migrations": [
-    "migrations/core/0093_buoy_agent_rate.sql",
-    "migrations/core/0094_agent_access_revocations.sql"
+    "migrations/core/0095_private_task_notices.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Follow the hosted upgrade and recovery steps in 0.1.7. Apply `0093_buoy_agent_rate.sql` and `0094_agent_access_revocations.sql` before switching Workers. To return to signed v0.1.11, hold writes and close Business bearer access. Keep the forward migrations, ledger, plans, receipts, keys and retirement records on the same stores. The old Worker cannot enforce token retirement or safely edit recovery fields. Keep access closed through the last denied token expiry and resume writes only on a compatible build. Reconcile pending work before retrying.",
-  "previousVersion": "0.1.11"
+  "agentUpdateInstructions": "Follow the hosted upgrade and recovery steps in 0.1.7. Apply `0095_private_task_notices.sql` before enabling creation. To return to signed v0.1.12, pause scheduling and delivery, disable affected playbooks, withdraw task consent and hold writes. Keep the same stores, tasks and source rows, grants, retirements, receipts and migration history including 0095. Restrict the old Worker to maintenance. It lacks private reminder and sharing exclusions and can mislabel work. Reconcile pending calls and check ownership and authority on compatible code before restoring access, scheduling or delivery.",
+  "previousVersion": "0.1.12"
 }

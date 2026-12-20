@@ -73,8 +73,6 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
    VALUES(?,?,'playbook',?,?,?,'approved',?,?,?,?)`,taskId,accountId,accountRevision,JSON.stringify(current),JSON.stringify(payload),label,at,label,at),
   stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
    VALUES(?,?,?,?,?,?,'medium',?)`,taskId,accountId,taskId,title,dueDate,ownerId,payload.type),
-  // Suppress the assignment trigger's notice before it can enter delivery.
-  stmt(db,"DELETE FROM buoy_inbox WHERE account_id=? AND type='assignment' AND source=?",accountId,'task:'+taskId+':'+ownerId),
   ...(play?.writes??[]),
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',revision,accountId),
   ...accountAudit(db,actor,accountId,'task.created'),stmt(db,'DELETE FROM buoy_assertions'),
@@ -116,6 +114,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  const proposal = await stmt(db, 'SELECT * FROM buoy_proposals WHERE id=?', proposalId).first<Record<string, string>>()
  insist(proposal, 'Proposal not found.', 404)
  const payload = JSON.parse(proposal.payload)
+ insist(!payload.delegatedTask, 'Private tasks have no proposal to approve.', 409)
  insist(!payload.riskId, 'Approve this task as part of its account risk remedy.', 409)
  const authorization=authorize?await authorize(proposal):undefined
  // Replay does not duplicate the effect or overwrite the original approver.

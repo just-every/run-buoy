@@ -22,7 +22,7 @@ export async function startOutcome(db:D1Database,actor:Actor,input:Record<string
  const selectedIds=trackingRuns?input.runIds:input.taskIds
  insist(Array.isArray(selectedIds)&&selectedIds.length>0&&selectedIds.length<=500,'Choose 1 to 500 approved tasks.')
  const taskIds=selectedIds.map(v=>text(v,'Task id',100));insist(new Set(taskIds).size===taskIds.length,'Task ids must be unique.')
- const tasks=(await db.prepare('SELECT t.id,t.account_id,p.status FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id ORDER BY t.id').all<{id:string;account_id:string;status:string}>()).results
+ const tasks=(await db.prepare(`SELECT t.id,t.account_id,p.status FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE json_type(p.payload,'$.delegatedTask') IS NULL ORDER BY t.id`).all<{id:string;account_id:string;status:string}>()).results
  const runs=(await db.prepare("SELECT id,account_id,version_id FROM buoy_playbook_runs WHERE status<>'exited' ORDER BY id").all<{id:string;account_id:string;version_id:string}>()).results
  const selected=trackingRuns?taskIds.map(rid=>{const run=runs.find(r=>r.id===rid);insist(run,'Choose existing non-exited playbook enrollments.');return {...run,status:'enrolled'}}):taskIds.map(tid=>{const task=tasks.find(t=>t.id===tid&&t.status==='approved');insist(task,'Only existing approved playbook tasks can be tracked.');return task})
  insist(new Set(selected.map(t=>t.account_id)).size===selected.length,'Choose one approved task per enrolled account.')

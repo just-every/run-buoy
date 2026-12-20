@@ -6,7 +6,7 @@ const before = new Map()
 const stepKey = ({origin, phase, step}) => `${origin}:${phase}:${step.id}`
 const accountProjection = state => state.accounts.map(({id, revision}) => ({id, revision}))
 const byId = rows => [...rows].sort((a, b) => a.id.localeCompare(b.id))
-const proposalProjection = state => state.proposals.map(({id, accountId, kind, status, preparedBy}) => ({id, accountId, kind, status, preparedBy}))
+const proposalProjection = state => state.proposals.filter(p => !p.payload.delegatedTask).map(({id, accountId, kind, status, preparedBy}) => ({id, accountId, kind, status, preparedBy}))
 
 function attributedAgent(preparedBy, operator) {
  const attribution = /^agent:([^:]+):(.+) \[person:([^\]]+)\]$/.exec(preparedBy)

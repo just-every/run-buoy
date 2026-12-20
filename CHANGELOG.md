@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.13 (2026-12-20)
+
+A Business agent with separate `task.create` consent can use `buoy.task.create` for a private follow-up on an at-risk account or an explicitly delegated playbook step. Company policy can allow, review, hold or block the action. Preparation grants and held proposals stay unchanged. The task stays internal and silent. It records no renewal decision or customer confirmation.
+
+The agent dashboard now pages through older approvals and reviews, including past windows with no visible work.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. Apply `0095_private_task_notices.sql` before enabling creation. To return to signed v0.1.12, pause scheduling and delivery, disable affected playbooks, withdraw task consent and hold writes. Keep the same stores, tasks and source rows, grants, retirements, receipts and migration history including 0095. Restrict the old Worker to maintenance. It lacks private reminder and sharing exclusions and can mislabel work. Reconcile pending calls and check ownership and authority on compatible code before restoring access, scheduling or delivery.
+
 ## 0.1.12 (2026-12-20)
 
 A Business agent with explicit grants can check sponsor coverage, inspect one account, start private onboarding, reschedule or complete internal tasks and record recovery evidence. Use `tools/list` to see granted tools. Company policy can allow, review, hold or block work. Tasks and action evidence send no invitations and establish no customer confirmation, renewal or ARR.

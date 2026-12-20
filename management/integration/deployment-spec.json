@@ -720,6 +720,12 @@
       "name": "0094_agent_access_revocations.sql",
       "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
       "sql": "CREATE TABLE IF NOT EXISTS agent_door_access_revocations (\n  issuer TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  business TEXT NOT NULL,\n  installation_id TEXT NOT NULL,\n  token_id TEXT NOT NULL,\n  token_exp INTEGER NOT NULL,\n  PRIMARY KEY (issuer, origin, business, installation_id, token_id)\n);\nCREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0095_private_task_notices.sql",
+      "sha256": "a453514e0cb1d860aec5acf8b48fdfcf4543b506391cefc1108d7b6b0b3fa6c6",
+      "sql": "-- Delegated work stays silent on creation and subsequent staff handovers.\nDROP TRIGGER buoy_task_assignment_notice;\nDROP TRIGGER buoy_task_reassignment_notice;\nCREATE TRIGGER buoy_task_assignment_notice AFTER INSERT ON buoy_tasks WHEN NEW.owner_id IS NOT NULL\n AND NOT EXISTS (SELECT 1 FROM buoy_proposals WHERE id=NEW.proposal_id AND json_extract(payload,'$.delegatedTask')=1) BEGIN\n INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)\n VALUES(lower(hex(randomblob(16))),NEW.owner_id,NEW.account_id,'assignment','task:'||NEW.id||':'||NEW.owner_id,NEW.title,'A task was assigned to you.',strftime('%Y-%m-%dT%H:%M:%fZ','now'));\nEND;\nCREATE TRIGGER buoy_task_reassignment_notice AFTER UPDATE OF owner_id ON buoy_tasks WHEN NEW.owner_id IS NOT OLD.owner_id AND NEW.completed_at IS NULL\n AND NOT EXISTS (SELECT 1 FROM buoy_proposals WHERE id=NEW.proposal_id AND json_extract(payload,'$.delegatedTask')=1) BEGIN\n INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)\n VALUES(lower(hex(randomblob(16))),NEW.owner_id,NEW.account_id,'assignment','reassignment:'||NEW.id||':'||lower(hex(randomblob(16))),NEW.title,'An open task was reassigned to you.',strftime('%Y-%m-%dT%H:%M:%fZ','now'));\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

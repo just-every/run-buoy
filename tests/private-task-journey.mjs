@@ -88,7 +88,11 @@ export async function privateTaskJourney(){
   assert.equal(page.status,200)
   const html=await page.text()
   assert.equal(html.split('id="task-'+receipt.id+'"').length-1,1)
-  assert.ok(html.includes('Created by Agent door conformance for Harbour CS owner'))
+  const source=result.proposals.find(p=>p.id===receipt.id)
+  assert.ok(html.includes(source.preparedBy.split(':').slice(2).join(':')))
+  assert.equal((await api('/accounts/'+accountId+'/plans')).tasks.find(t=>t.id===receipt.id).shareable,0)
+  assert.equal((await app.request('/api/buoy/proposals/'+receipt.id+'/approve',{method:'POST',cookie,body:{}})).status,409)
+  assert.ok(!content(await call('buoy.workspace.snapshot',{})).proposals.some(p=>p.id===receipt.id))
   assert.equal((await inspect(other)).tasks.length,0)
   assert.equal(code(await call(name,{...args,accountRevision:(await inspect(accountId)).revision,idempotency_key:key()})),'native_conflict',
    'A new call cannot repeat the consumed run step')

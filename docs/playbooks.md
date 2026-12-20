@@ -35,7 +35,7 @@ Under **Task reminders and cover** on the Renewals page, an owner or admin sets:
 
 Reminders and escalations appear under **Your reminders** for the person they went to, and are sent by email through your [mail provider](/docs/providers). Each one says what the provider reported: accepted, refused or not confirmed, or not sent when no provider is set up. Buoy never reports that an email was delivered or read.
 
-Private delegated tasks appear under **Follow-up tasks** with agent and sponsor attribution. They generate no assignment notice, reminder or escalation.
+Private delegated tasks appear under **Follow-up tasks** with agent and sponsor attribution. They stay internal even if linked to a plan. They generate no assignment or handover notice, reminder or escalation. Approved-task outcome reports exclude them.
 
 Buoy checks for reminders every hour. Each day's reminders and escalations are recorded and emailed by the first check at or after 8:00 am in the installation's time zone. To see who handles each task on a date, read `GET /api/buoy/tasks?on=YYYY-MM-DD`; without a date it uses today there. Saving reminder timing through the API (`PUT /api/buoy/settings/tasks`) sets all three values, and an absent time zone means UTC.
 
@@ -62,7 +62,17 @@ The owner/admin enrollment endpoint is `POST /api/buoy/playbooks/:id/enroll` wit
 Supported steps:
 
 - `task` prepares a proposal by default. An owner/admin reviews and approves the current account evidence through the existing proposal form. `dueDays` is 0–365 installation calendar days from preparation. Repeated approval creates one task. After evidence changes, **Review current inputs** prepares a replacement; the earlier proposal remains in history and cannot be approved.
-- For a private task, publish a step such as `{"id":"check","kind":"task","title":"Review incident notes","dueDays":2,"delegated":true}`. The run waits for a signed `buoy.task.create` call. Buoy checks the pinned title, run revision and due date computed from the current installation calendar day. The run owner owns the task. A successful call records the task and advances the cursor together. The next ordinary advance processes any subsequent step. Explicit approval steps still wait for staff. Keep automatic webhook steps in separate playbooks.
+- For a private task, set `delegated` to `true` on a task step. The run waits for a signed `buoy.task.create` call. Buoy checks the pinned title, run revision and due date computed from the current installation calendar day. The run owner owns the task. A successful call records the task and advances the cursor together. The next ordinary advance processes any subsequent step. Explicit approval steps still wait for staff. Keep automatic webhook steps in separate playbooks.
+
+  ```json
+  {
+    "id": "check",
+    "kind": "task",
+    "title": "Review incident notes",
+    "dueDays": 2,
+    "delegated": true
+  }
+  ```
 - `email-draft`: pauses for an owner/admin or a CSM reviewing an account they own. Set `template` to a plain-text `subject` and `body` with merge fields such as `{{account.name}}`, `{{account.renewalDate}}` and `{{contact.name}}`. The template is pinned to the run’s published version. Buoy selects the sole linked contact when there is exactly one. Otherwise choose a contact under **Playbook email drafts** and select **Prepare draft for review**. Edit and copy the subject and body there, then select **Finish draft review** to advance. Selecting a different recipient or changing the contact or account revision requires fresh review. Edits stay on the open page, and the run history records who finished review and when.
 - `wait`: waits `seconds` of elapsed UTC time (0–31,536,000) and, optionally, a `rules` condition. `timeoutSeconds` makes an unmet condition fail. The first persisted deadline survives later observations. Successful native API mutations and hourly cron advance ready work; source intake and Business-import doors are observed by cron; exact wall-clock wakeup is not promised.
 - `branch`: evaluates `rules`, retaining the compared inputs and selected branch. `next` and `otherwise` are zero-based indices strictly after this step. An index equal to the step count finishes the run. Cycles and unsupported fields/operators are refused.
@@ -98,7 +108,11 @@ Use the delivery ID in **Multi-step playbooks** to check the receiver after a fa
 
 ### Server-only webhook enrollment
 
-Set `trigger` to `{"kind":"webhook"}` and publish it enabled. The owner issues `POST /api/buoy/playbooks/:id/credentials` with `{"accountIds":["an-explicit-account-id"]}`. This returns a secret once; keep it on your authenticated server, never in browser code. `GET` on that credential collection shows only IDs, allowed accounts, version, creation/revocation and last-use instants. The owner revokes one with `DELETE /api/buoy/playbooks/:id/credentials/:credentialId`.
+Set `trigger` to `{"kind":"webhook"}` and publish it enabled. The owner issues `POST /api/buoy/playbooks/:id/credentials` with `{"accountIds":["an-explicit-account-id"]}`. This returns a secret once; keep it on your authenticated server, never in browser code. `GET` on that credential collection shows only IDs, allowed accounts, version, creation/revocation and last-use instants. The owner can revoke one credential by ID.
+
+```http
+DELETE /api/buoy/playbooks/:id/credentials/:credentialId
+```
 
 The server sends `POST /api/buoy/playbooks/intake/:id` with `Authorization: Bearer <the-secret>` and a JSON object containing `accountId` and a stable source `operationKey` (at most 80 characters). Do not send an Origin or browser Fetch Metadata header. There is no payload-to-field mapping and no account read or approval right. Only the listed accounts and the published version for which the credential was issued can enroll. Publishing a new version, disabling the definition, revoking the credential or removing the issuing owner's active owner role stops further intake. The final enrollment transaction rechecks the grant. One credential allows 60 requests per UTC minute, including malformed and replayed requests; exceeding it returns 429 and Retry-After. A successful replay returns the original run; the re-enrollment interval still applies to another source operation key. Runs wait at sensitive-step approval as usual. Account erasure removes that account from every allowlist and revokes an empty grant. Credential material and intake rate reservations are excluded from archives; restoring history never restores this delegation. The owner must review and issue a fresh grant after restore.
 
