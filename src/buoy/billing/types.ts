@@ -21,12 +21,14 @@ export interface BillingInvoice {
  id:string;currency:string;status:string;amountDueMinor:number;amountPaidMinor:number;
  amountRemainingMinor:number;dueAt:string|null;attempted:boolean;attemptCount:number;
  paymentIntentId:string|null;subscriptionId?:string|null;createdAt:string
+ // Earlier immutable reads predate the settlement and attribution fields.
+ subscriptionCycle?:boolean|null;paidAt?:string|null;paidOutOfBand?:boolean
 }
 export interface BillingPayment {
  id:string;currency:string;amountMinor:number;amountReceivedMinor:number;status:string;
- failed:boolean;createdAt:string
+ failed:boolean;createdAt:string;invoiceId?:string|null;latestChargeId?:string|null
 }
-export interface BillingRefund {id:string;chargeId:string;currency:string;amountMinor:number;status:string;createdAt:string}
+export interface BillingRefund {id:string;chargeId:string;paymentIntentId?:string|null;currency:string;amountMinor:number;status:string;createdAt:string}
 export interface BillingCreditNote {id:string;invoiceId:string;currency:string;amountMinor:number;status:string;createdAt:string}
 export interface ExactAmount {numeratorMinor:string;denominator:string;roundedMinor:number}
 export interface BillingRevenue {currency:string;arr:ExactAmount;mrr:ExactAmount;subscriptionIds:string[];priceIds:string[]}

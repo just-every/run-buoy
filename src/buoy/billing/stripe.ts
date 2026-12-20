@@ -141,15 +141,36 @@ export async function readStripeBilling(secret:string,customerId:string,observed
  }
  const rawInvoices=await list(secret,'invoices',{customer:customerId}),rawPayments=await list(secret,'payment_intents',{customer:customerId}),rawCharges=await list(secret,'charges',{customer:customerId}),rawCredits=await list(secret,'credit_notes',{customer:customerId})
  readCount+=rawInvoices.length+rawPayments.length+rawCharges.length+rawCredits.length
- const invoices=rawInvoices.map(value=>{const r=typed(value,'invoice',customerId);return {id:sourceId(r.id),currency:currency(r.currency),status:state(r.status,['draft','open','paid','uncollectible','void']),amountDueMinor:integer(r.amount_due),amountPaidMinor:integer(r.amount_paid),amountRemainingMinor:integer(r.amount_remaining),dueAt:nullableInstant(r.due_date),attempted:bool(r.attempted),attemptCount:integer(r.attempt_count),paymentIntentId:optionalId(r.payment_intent),subscriptionId:optionalId(r.subscription),createdAt:instant(r.created)}})
- const payments=rawPayments.map(value=>{const r=typed(value,'payment_intent',customerId);return {id:sourceId(r.id),currency:currency(r.currency),amountMinor:integer(r.amount),amountReceivedMinor:integer(r.amount_received),status:state(r.status,['requires_payment_method','requires_confirmation','requires_action','processing','requires_capture','canceled','succeeded']),failed:r.status==='requires_payment_method'&&!!r.last_payment_error,createdAt:instant(r.created)}})
+ const invoices=rawInvoices.map(value=>{
+  const r=typed(value,'invoice',customerId),transitions=r.status_transitions
+  return {
+   id:sourceId(r.id),currency:currency(r.currency),status:state(r.status,['draft','open','paid','uncollectible','void']),
+   amountDueMinor:integer(r.amount_due),amountPaidMinor:integer(r.amount_paid),amountRemainingMinor:integer(r.amount_remaining),
+   dueAt:nullableInstant(r.due_date),attempted:bool(r.attempted),attemptCount:integer(r.attempt_count),
+   paymentIntentId:optionalId(r.payment_intent),subscriptionId:optionalId(r.subscription),createdAt:instant(r.created),
+   subscriptionCycle:r.billing_reason==null?null:r.billing_reason==='subscription_cycle',
+   paidAt:transitions==null?null:nullableInstant(record(transitions).paid_at),
+   paidOutOfBand:r.paid_out_of_band==null?undefined:bool(r.paid_out_of_band),
+  }
+ })
+ const payments=rawPayments.map(value=>{
+  const r=typed(value,'payment_intent',customerId)
+  return {
+   id:sourceId(r.id),currency:currency(r.currency),amountMinor:integer(r.amount),amountReceivedMinor:integer(r.amount_received),
+   status:state(r.status,['requires_payment_method','requires_confirmation','requires_action','processing','requires_capture','canceled','succeeded']),
+   failed:r.status==='requires_payment_method'&&!!r.last_payment_error,createdAt:instant(r.created),
+   invoiceId:optionalId(r.invoice),latestChargeId:optionalId(r.latest_charge),
+  }
+ })
  const refunds:BillingDocument['refunds']=[]
  for(const value of rawCharges){
-  const charge=typed(value,'charge',customerId),chargeId=sourceId(charge.id)
+  const charge=typed(value,'charge',customerId),chargeId=sourceId(charge.id),chargePayment=optionalId(charge.payment_intent)
   // Fetch every refund page instead of relying on the truncated embedded list.
   for(const value of await list(secret,'refunds',{charge:chargeId})){
    const r=record(value);insist(r.object==='refund'&&r.livemode!==true,'Invalid Stripe refund record.',502);insist(sourceId(r.charge)===chargeId,'Invalid Stripe refund attribution.',502);readCount++
-   refunds.push({id:sourceId(r.id),chargeId,currency:currency(r.currency),amountMinor:integer(r.amount),status:state(r.status,['pending','requires_action','succeeded','failed','canceled']),createdAt:instant(r.created)})
+   const refundPayment=optionalId(r.payment_intent)
+   insist(!chargePayment||!refundPayment||chargePayment===refundPayment,'Invalid Stripe refund payment attribution.',502)
+   refunds.push({id:sourceId(r.id),chargeId,paymentIntentId:chargePayment??refundPayment,currency:currency(r.currency),amountMinor:integer(r.amount),status:state(r.status,['pending','requires_action','succeeded','failed','canceled']),createdAt:instant(r.created)})
   }
  }
  const creditNotes=rawCredits.map(value=>{const r=typed(value,'credit_note',customerId);return {id:sourceId(r.id),invoiceId:sourceId(r.invoice),currency:currency(r.currency),amountMinor:integer(r.amount),status:state(r.status,['issued','void']),createdAt:instant(r.created)}})

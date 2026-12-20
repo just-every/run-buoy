@@ -1,3 +1,4 @@
+import type {BillingDocument,BillingInvoice,BillingPayment,BillingRefund} from '../billing/types'
 import type {ContractVersion} from './types'
 import type {ProviderVersion} from './provider'
 import {providerVersion} from './provider'
@@ -40,4 +41,58 @@ export function providerRetention(account:{accountId:string;name:string},version
   if(!invoice.subscriptionId||!subscriptions.some(s=>s.id===invoice.subscriptionId))exceptions.push({...account,reason:'Unmatched Stripe invoice '+invoice.id+' ('+invoice.currency+' '+invoice.amountDueMinor+' native minor units): no retained subscription association. It does not supply recurring ARR.'})
  }
  return {rows,exceptions}
+}
+
+// Each reviewed binding has its own provider ID namespace. Keep the latest
+// observed state of each retained ID across repeated snapshots,
+// including a later success for a previously failed or pending attempt.
+export function providerRenewalCash(history:{observedAt:string;document:string}[]){
+ const invoices=new Map<string,BillingInvoice & {observedAt:string}>(),payments=new Map<string,BillingPayment>(),refunds=new Map<string,BillingRefund & {observedAt:string}>()
+ const subscriptions=new Set<string>()
+ for(const row of history){
+  const document=JSON.parse(row.document) as BillingDocument
+  for(const sub of document.subscriptions)for(const line of sub.lines)subscriptions.add(sub.id+':'+line.currency)
+  for(const invoice of document.invoices)invoices.set(invoice.id,{...invoice,observedAt:row.observedAt})
+  for(const payment of document.payments)payments.set(payment.id,payment)
+  for(const refund of document.refunds)refunds.set(refund.id,{...refund,observedAt:row.observedAt})
+ }
+ const linked=new Set<string>(),ambiguous=new Set<string>()
+ for(const {paymentIntentId:id} of invoices.values())if(id){
+  if(linked.has(id))ambiguous.add(id)
+  linked.add(id)
+ }
+ const currencies=new Set<string>(),settled=new Map<string,{payment:BillingPayment;paidAt:string;remaining:number}>()
+ const receipts:{currency:string;at:string;kind:'payment'|'refund';minor:number}[]=[]
+ let unverified=0
+ for(const invoice of invoices.values()){
+  if(invoice.subscriptionCycle===false)continue
+  const {currency,subscriptionId,paymentIntentId,paidAt}=invoice
+  if(!invoice.subscriptionCycle||!subscriptionId||!subscriptions.has(subscriptionId+':'+currency)){unverified++;continue}
+  currencies.add(currency)
+  const payment=paymentIntentId?payments.get(paymentIntentId):undefined
+  if(invoice.status!=='paid'&&payment?.status!=='succeeded'){
+   if(invoice.amountPaidMinor||payment?.amountReceivedMinor)unverified++
+   continue
+  }
+  // Invoice creation, intent creation and the observation clock are not
+  // settlement dates. A paid flag alone can also mean credit or offline cash.
+  if(invoice.status!=='paid'||invoice.paidOutOfBand||!paidAt||paidAt<invoice.createdAt||paidAt>invoice.observedAt||
+     !payment||payment.status!=='succeeded'||payment.createdAt>paidAt||payment.currency!==currency||
+     ambiguous.has(payment.id)||(payment.invoiceId&&payment.invoiceId!==invoice.id)||
+     !payment.amountReceivedMinor||payment.amountReceivedMinor!==invoice.amountPaidMinor){unverified++;continue}
+  settled.set(payment.id,{payment,paidAt,remaining:payment.amountReceivedMinor})
+  receipts.push({currency,at:paidAt,kind:'payment',minor:payment.amountReceivedMinor})
+ }
+ // Match against all verified receipts before selecting a window. A refund
+ // can reverse a payment that settled months earlier.
+ for(const refund of [...refunds.values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt))){
+  if(refund.status!=='succeeded')continue
+  const match=refund.paymentIntentId?settled.get(refund.paymentIntentId):undefined
+  if(!match||refund.currency!==match.payment.currency||refund.createdAt<match.paidAt||refund.createdAt>refund.observedAt||
+     (match.payment.latestChargeId&&match.payment.latestChargeId!==refund.chargeId)||
+     !refund.amountMinor||refund.amountMinor>match.remaining){unverified++;continue}
+  match.remaining-=refund.amountMinor
+  receipts.push({currency:refund.currency,at:refund.createdAt,kind:'refund',minor:refund.amountMinor})
+ }
+ return {currencies,receipts,unverified}
 }
