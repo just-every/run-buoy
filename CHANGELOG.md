@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.11 (2026-12-20)
+
+With `renewals.list` and unrestricted account and billing access, agents can use `renewal_recovery` on `buoy.renewals.list` to find Stripe cycle invoices by the first observed failure in a UTC window. Follow the evidence links to see which remain open, which collected later and how verified refunds changed net cash in each invoice’s currency.
+
+Coverage is partial. The observation time can differ from the attempt time. Missing or conflicting evidence can leave the outcome unknown. Use `renewal_cash` for settlement windows. Recovery neither changes ARR or renewal decisions nor establishes that outreach caused a payment.
+
+Follow the hosted upgrade and recovery steps in 0.1.7, including the launcher and settings checks. No migration is required from v0.1.10. Check the failure and payment links against retained billing observations. To roll back, restore signed v0.1.10 on the same stores. Keep the data, migration ledger, billing observations and outreach history intact. Reconcile uncertain requests without resending.
+
 ## 0.1.10 (2026-12-20)
 
 Agents with `renewals.list` and unrestricted account and billing access can request the `renewal_cash` cohort from `buoy.renewals.list`. It shows observed Stripe subscription renewals by settlement date, less linked successful refunds by refund creation date. Each currency stays separate. ARR and renewal decisions are unchanged.
