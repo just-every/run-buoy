@@ -1,3 +1,7 @@
+import {forecastRestartJourney} from './forecast-restart.mjs'
+import {forecastEvidenceJourney,forecastBillingJourney} from './forecast-evidence.mjs'
+import {forecastPolicyJourney} from './forecast-policy.mjs'
+import {signedForecastJourney,forecastScopeJourney} from './forecast-signed.mjs'
 import {outreachJourney} from './outreach-journey.mjs'
 import {renewalCashJourney} from './renewal-cash.mjs'
 import {pipelineReplayJourney} from './pipeline-replay.mjs'
@@ -683,6 +687,12 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
+test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
+test('RENEW-001 RENEW-004 signed forecast evidence, retained FX and incomplete cohorts',forecastEvidenceJourney)
+test('RENEW-001 RENEW-004 signed forecast billing freshness and observed actuals',forecastBillingJourney)
+test('RENEW-001 RENEW-004 signed forecast retained decision and evidence after restart',forecastRestartJourney)
+test('RENEW-001 RENEW-004 signed forecast follows pipeline and approved actuals',signedForecastJourney)
+test('RENEW-001 RENEW-004 signed forecast limits both books to current manager scope',forecastScopeJourney)
 test('RENEW-001 REPORT-001 signed renewal retention by due term and book',renewalRetentionJourney)
 test('RENEW-001 REPORT-001 verified renewal cash by settlement and refund date',renewalCashJourney)
 test('RENEW-001 signed pipeline update, replay, native history and independent retention',renewalPipelineJourney)

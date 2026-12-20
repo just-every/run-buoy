@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -38,6 +38,18 @@
         "REPORT-001",
         "SURFACE-001",
         "SURFACE-007"
+      ]
+    },
+    {
+      "name": "buoy.renewals.forecast",
+      "scope": "renewals.forecast",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RENEW-004",
+        "SURFACE-001"
       ]
     },
     {
@@ -1120,6 +1132,30 @@
           },
           "outcome": null
         }
+      }
+    },
+    {
+      "id": "forecast",
+      "tool": "buoy.renewals.forecast",
+      "args": {
+        "period": "month",
+        "start": {
+          "$fixture": "forecast",
+          "pointer": "/start"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "inject": {
+        "classes": [
+          "money"
+        ],
+        "measure": 0,
+        "snapshotId": "injected",
+        "ownerId": "injected"
       }
     }
   ],

@@ -92,6 +92,10 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
       AND (EXISTS(SELECT 1 FROM json_each(result,'$.result.rows') WHERE json_extract(value,'$.accountId')=?)
         OR EXISTS(SELECT 1 FROM json_each(result,'$.result.excluded') WHERE json_extract(value,'$.accountId')=?)
         OR EXISTS(SELECT 1 FROM json_each(result,'$.result.accountEvidence') WHERE json_extract(value,'$.accountId')=?))`,id,id,id),
+    // Forecast results deliberately have no account index. Discard all saved
+    // aggregates on erasure, leaving the approval, receipt and audit intact.
+    sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')
+      WHERE json_extract(saved,'$.tool')='buoy.renewals.forecast' AND json_type(result,'$.result')='object'`),
     sql('DELETE FROM buoy_accounts WHERE id=?', id),
   ], context(db, operator), checkpoint)
   const [webhookReceivers] = result.nativeResults as [D1Result<{origin: string}>]

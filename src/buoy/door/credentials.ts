@@ -113,7 +113,7 @@ export async function currentDoorScopes(original: Bindings, principal: Principal
    && commercialFor(access,actor,actor.id)==='full'
   return scopes.filter(scope=>{
    if (scope==='renewals.update') return false
-   if (scope==='renewals.retention') return access.restricted && access.roleId==='cs-manager' && readable && commercialFor(access,actor,actor.id)==='full'
+   if (scope==='renewals.retention'||scope==='renewals.forecast') return access.restricted && access.roleId==='cs-manager' && readable && commercialFor(access,actor,actor.id)==='full'
    if (scope==='task.create'||scope==='task.complete'||scope.startsWith('onboarding.')||scope.startsWith('experiment.')||scope==='outreach.send') return false
    if (scope==='account.inspect'||scope==='sponsor.read') return readable
    if (scope.startsWith('recovery.')) return recovery

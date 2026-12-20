@@ -1,0 +1,50 @@
+import type {JsonSchema} from '../../modules/agent-door/index.ts'
+import {billingGaps,type ForecastRecord,type prepareForecast} from '../renewals/forecast'
+import {objectSchema} from './schema'
+
+const fields=(properties:Record<string,JsonSchema>)=>objectSchema(properties,Object.keys(properties))
+const period={enum:['month','quarter']}
+const day={type:'string',format:'date'}
+const count={type:'integer',minimum:0}
+const money={type:['integer','null'],minimum:0,maximum:Number.MAX_SAFE_INTEGER}
+const issues=['missing_fx','stale_billing','billing_unavailable','missing_actual','deferred'] as const
+const gaps={type:'array',uniqueItems:true,items:{enum:issues}}
+const basis={count,expectedUsdMinor:money,gaps}
+export const forecastInput=fields({period,start:{...day,description:'First UTC day of the month or calendar quarter.'}})
+export const forecastOutput=fields({
+ window:fields({period,start:day,end:day,on:day,closed:{type:'boolean'}}),
+ summary:fields({...basis,worstUsdMinor:money,atRiskUsdMinor:money,actualCount:count,actualUsdMinor:money}),
+ retained:{oneOf:[{type:'null'},fields({on:day,...basis})]},
+ comparison:{enum:['open','empty','no_snapshot','cohort_changed','forecast_unavailable','incomplete_actuals','comparable']},
+ accuracy:{oneOf:[{type:'null'},fields({errorUsdMinor:{type:'integer'},absoluteErrorUsdMinor:count})]},
+})
+
+function flags(rows:ForecastRecord[]){
+ const found=new Set<typeof issues[number]>()
+ for(const row of rows){
+  if(!row.rate)found.add('missing_fx')
+  if(row.gaps.includes(billingGaps.stale))found.add('stale_billing')
+  if([billingGaps.disconnected,billingGaps.changed,billingGaps.failed].some(g=>row.gaps.includes(g)))found.add('billing_unavailable')
+  if(row.outcome==='deferred')found.add('deferred')
+  else if(row.outcome&&row.actualNativeMinor===null)found.add('missing_actual')
+ }
+ return issues.filter(issue=>found.has(issue))
+}
+
+// Allow-list the numbers. A real book with no commitments can have zero
+// downside, but an empty book supplies no ARR evidence at all.
+export function forecastSummary({book,sameCohort}:Awaited<ReturnType<typeof prepareForecast>>){
+ const {window,summary,records,snapshot,previous,baseline,accuracy}=book
+ const {count,actualCount}=summary
+ const retained=window.closed&&snapshot&&previous&&(count||previous.count)?{
+  on:snapshot.evaluationDay,count:previous.count,expectedUsdMinor:previous.count?previous.expectedUsdMinor:null,gaps:flags(baseline),
+ }:null
+ const comparison=!count?'empty':!window.closed?'open':!retained?'no_snapshot':!sameCohort?'cohort_changed':
+  retained.expectedUsdMinor===null?'forecast_unavailable':!accuracy?'incomplete_actuals':'comparable'
+ return {
+  window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
+  summary:{count,expectedUsdMinor:count?summary.expectedUsdMinor:null,worstUsdMinor:count?summary.worstUsdMinor:null,
+   atRiskUsdMinor:count?summary.atRiskUsdMinor:null,actualCount,actualUsdMinor:count?summary.actualUsdMinor:null,gaps:flags(records)},
+  retained,comparison,accuracy:accuracy?{errorUsdMinor:accuracy.errorUsdMinor,absoluteErrorUsdMinor:accuracy.absoluteErrorUsdMinor}:null,
+ }
+}

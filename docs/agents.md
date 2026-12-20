@@ -26,6 +26,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.renewals.update` requires separate signed Business scope `renewals.update` for RENEW-001, AGENT-003 and SURFACE-002. It measures one internal renewal update under `standard`.
+- `buoy.renewals.forecast` requires separate signed Business scope `renewals.forecast` for RENEW-004 and SURFACE-001. See the [forecast lab](https://github.com/just-every/run-buoy/blob/main/docs/renewal-forecast.md) for UTC totals and closed-period error.
 - `buoy.renewals.retention` requires separate signed Business scope `renewals.retention` for RENEW-001, REPORT-001, SURFACE-001 and SURFACE-007. See [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) for a reconciled example.
 - `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.task.complete` uses signed Business scope `task.complete` for PLAY-002, AGENT-001, SURFACE-002.
@@ -41,6 +42,9 @@ grants more native authority than the sponsor currently holds.
 
 The other calls compute `standard`. Renewal listing measures visible accounts.
 Renewal retention measures the selected accounts within financial report scope.
+Renewal forecasting counts distinct visible renewals across the returned book
+and any retained comparison. Only a manager with full commercial access,
+an owner or an admin can sponsor this read.
 Experiment enrollment counts the private tasks it creates.
 Other operations use `{"measure":1}` for one internal operation.
 The reads expose retained evidence; preparations save inert drafts. They create

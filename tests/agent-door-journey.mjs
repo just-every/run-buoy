@@ -127,6 +127,15 @@ export async function afterStep(context) {
   assert.notEqual(renewal.revision,args.renewalRevision)
   assert.deepEqual(result,{renewalId:renewal.id,renewalRevision:renewal.revision,accountRevision})
  }
+ if(step.tool==='buoy.renewals.forecast'){
+  const native=await call('/renewals/forecast?'+new URLSearchParams(args))
+  assert.ok(native.summary.atRiskUsdMinor>=37000)
+  assert.deepEqual(result.window,native.window)
+  for(const field of ['count','expectedUsdMinor','worstUsdMinor','atRiskUsdMinor','actualCount','actualUsdMinor'])
+   assert.equal(result.summary[field],native.summary[field])
+  assert.equal(result.accuracy,null)
+  assert.deepEqual(state.accounts,prior.accounts)
+ }
  if (step.tool === 'buoy.renewals.retention') {
   const due=(await call('/renewals')).records.filter(r=>r.renewalDate>=args.from&&r.renewalDate<args.to)
   assert.ok(due.length)

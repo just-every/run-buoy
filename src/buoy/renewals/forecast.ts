@@ -3,7 +3,7 @@ import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {accountAudit,auditRecord} from '../audit-records'
 import {date,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
-import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
+import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from '../roles/access'
 import {convertMinor,selectedRate,type RateTable} from '../revenue/fx'
 import type {Renewal} from './index'
 import type {Team} from '../team-plan'
@@ -23,16 +23,23 @@ interface Override {from:string;to:string;reason:string;actor:string;at:string}
 export interface ForecastRecord {id:string;revision:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;forecastUsdMinor:number|null;actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
 async function image(db:D1Database){const raw=(await db.prepare(IMAGE+' AS snapshot').first<{snapshot:string}>())!.snapshot;return {raw,value:JSON.parse(raw) as Image}}
 function rates(v:Image):RateTable{return v.rateDocument?{...JSON.parse(v.rateDocument),revision:v.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}}
-function records(value:Image,on:string):ForecastRecord[]{
+// These labels are part of the retained weekly document format.
+export const billingGaps={
+ disconnected:'Stripe source reconnect required',
+ changed:'Stripe source binding no longer matches this retained subscription',
+ failed:'Stripe source failed; expected ARR is retained evidence',
+ stale:'Stripe source stale; expected ARR is retained evidence',
+} as const
+function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
  const table=rates(value),teams=(JSON.parse(value.teams) as {teams:Team[]}).teams
- return value.renewals.map(row=>{
+ return value.renewals.filter(row=>!visible||visible.has(row.document.accountId)).map(row=>{
   const r=row.document,rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
   if(!rate)gaps.push('No '+r.currency+' reporting rate for '+r.renewalDate)
   if(r.sourceKind==='stripe-test'){
-   if(!provider||provider.disconnected||!provider.credential)gaps.push('Stripe source reconnect required')
-   else if(provider.customerId!==r.sourceCustomerId)gaps.push('Stripe source binding no longer matches this retained subscription')
-   else if(provider.error)gaps.push('Stripe source failed; expected ARR is retained evidence')
-   else if(Date.parse(on)-Date.parse(provider.observedAt.slice(0,10))>provider.staleDays*86400000)gaps.push('Stripe source stale; expected ARR is retained evidence')
+   if(!provider||provider.disconnected||!provider.credential)gaps.push(billingGaps.disconnected)
+   else if(provider.customerId!==r.sourceCustomerId)gaps.push(billingGaps.changed)
+   else if(provider.error)gaps.push(billingGaps.failed)
+   else if(Date.parse(on)-Date.parse(provider.observedAt.slice(0,10))>provider.staleDays*86400000)gaps.push(billingGaps.stale)
   }
   const usd=convertMinor(r.expectedArrMinor,r.currency,rate),actualNative=r.outcome&&r.outcome!=='deferred'?(r.sourceKind==='stripe-test'?r.billingActual?.arrMinor??null:r.resultArrMinor??null):null
   if(r.outcome&&r.outcome!=='deferred'&&actualNative===null)gaps.push('Approved outcome has no later provider actual')
@@ -59,11 +66,21 @@ function window(query:URLSearchParams){
 }
 const sum=(values:(number|null)[])=>values.some(v=>v===null)?null:values.reduce<number>((s,v)=>s+v!,0)
 function totals(rows:ForecastRecord[]){return {count:rows.length,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(r=>!r.outcome&&r.category==='at-risk').map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length}}
-async function access(db:D1Database,actor:Actor){const role=await roleAccess(db,actor),scope=await scopeImage(db),visible=readableIds(scope.value,actor,role).filter(accountId=>commercialFor(role,actor,scope.value.accounts.find(a=>a.id===accountId)!.ownerId)==='full');return {role,scope,visible}}
-function mayOverride(actor:Actor,a:Awaited<ReturnType<typeof access>>,record:ForecastRecord){return a.visible.includes(record.accountId)&&(!a.role.restricted?['owner','admin'].includes(actor.role):!a.role.stale&&a.role.permissions.commercialEdit==='team'&&a.role.permissions.renewals==='team'&&a.scope.value.people.some(p=>p.id===a.scope.value.accounts.find(account=>account.id===record.accountId)?.ownerId&&p.status==='active'&&p.managerId===actor.id))}
-export async function forecastState(db:D1Database,actor:Actor,query=new URLSearchParams()){
- const a=await access(db,actor),current=await image(db),w=window(query),all=records(current.value,w.on).filter(r=>a.visible.includes(r.accountId)),teams=(JSON.parse(current.value.teams) as {teams:Team[]}).teams
- const scopedPeople=current.value.people.filter(p=>all.some(r=>r.ownerId===p.id)),scopedTeams=teams.filter(t=>all.some(r=>r.teamIds.includes(t.id))).map(({id,name})=>({id,name})),scopedSegments=[...new Map(current.value.segments.filter(s=>s.accountId&&a.visible.includes(s.accountId)).map(s=>[s.id,{id:s.id,name:s.name}])).values()]
+async function access(db:D1Database,actor:Actor,provided?:RoleAccess){
+ const role=provided??await roleAccess(db,actor),scope=await scopeImage(db)
+ const visible=new Set(readableIds(scope.value,actor,role))
+ for(const account of scope.value.accounts){
+  if(commercialFor(role,actor,account.ownerId)!=='full')visible.delete(account.id)
+ }
+ return {role,scope,visible}
+}
+function mayOverride(actor:Actor,a:Awaited<ReturnType<typeof access>>,record:ForecastRecord){return a.visible.has(record.accountId)&&(!a.role.restricted?['owner','admin'].includes(actor.role):!a.role.stale&&a.role.permissions.commercialEdit==='team'&&a.role.permissions.renewals==='team'&&a.scope.value.people.some(p=>p.id===a.scope.value.accounts.find(account=>account.id===record.accountId)?.ownerId&&p.status==='active'&&p.managerId===actor.id))}
+// Staff details and private aggregates share one scoped book. A signed read
+// can recheck the same evidence after the company policy decision.
+export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchParams,role?:RoleAccess){
+ const w=window(query),a=await access(db,actor,role),current=await image(db)
+ const all=records(current.value,w.on,a.visible),teams=(JSON.parse(current.value.teams) as {teams:Team[]}).teams
+ const scopedPeople=current.value.people.filter(p=>all.some(r=>r.ownerId===p.id)),scopedTeams=teams.filter(t=>all.some(r=>r.teamIds.includes(t.id))).map(({id,name})=>({id,name})),scopedSegments=[...new Map(current.value.segments.filter(s=>s.accountId&&a.visible.has(s.accountId)).map(s=>[s.id,{id:s.id,name:s.name}])).values()]
  const owner=query.get('ownerId'),team=query.get('teamId'),segment=query.get('segmentId')
  for(const [selected,list]of [[owner,scopedPeople],[team,scopedTeams],[segment,scopedSegments]] as const)insist(!selected||list.some(v=>v.id===selected),'A selected filter is unavailable in your current scope.',403)
  const cohort=new Set(all.filter(r=>(!owner||r.ownerId===owner)&&(!team||r.teamIds.includes(team))&&(!segment||r.segmentIds.includes(segment))).map(r=>r.accountId))
@@ -72,14 +89,33 @@ export async function forecastState(db:D1Database,actor:Actor,query=new URLSearc
  const selected=query.get('snapshotId')?snapshots.find(s=>s.id===query.get('snapshotId')):snapshots.find(s=>!w.closed||s.evaluationDay<=w.end)
  insist(!query.get('snapshotId')||selected,'Snapshot unavailable.',404);insist(!selected||!w.closed||selected.evaluationDay<=w.end,'A closed period needs a snapshot captured before it ended.')
  const baseline=selected?(await stmt(db,'SELECT document FROM buoy_forecast_snapshot_items WHERE snapshot_id=? ORDER BY renewal_id',selected.id).all<{document:string}>()).results.map(r=>JSON.parse(r.document) as ForecastRecord).filter(r=>cohort.has(r.accountId)&&r.renewalDate>=w.start&&r.renewalDate<=w.end):[]
- const summary=totals(filtered),previous=selected?totals(baseline):null,movements=filtered.map(r=>{const before=baseline.find(b=>b.id===r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.outcome??null,currentOutcome:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
- const grouping=(key:'ownerId'|'teamIds'|'segmentIds')=>[...new Set(filtered.flatMap(r=>key==='ownerId'?[r.ownerId??'unassigned']:r[key]))].sort().map(keyValue=>({id:keyValue,...totals(filtered.filter(r=>key==='ownerId'?(r.ownerId??'unassigned')===keyValue:r[key].includes(keyValue)))}))
- const gaps=[...new Set(filtered.flatMap(r=>r.gaps.map(g=>r.name+': '+g)))]
- if(!selected)gaps.push('No retained weekly snapshot is available for this period')
- if(w.closed&&summary.actualCount<summary.count)gaps.push('Closed period actual coverage is incomplete: '+summary.actualCount+' of '+summary.count)
- const accuracy=w.closed&&filtered.length>0&&previous&&previous.expectedUsdMinor!==null&&summary.actualUsdMinor!==null&&baseline.length===filtered.length&&filtered.every(r=>baseline.some(b=>b.id===r.id))?{forecastUsdMinor:previous.expectedUsdMinor,actualUsdMinor:summary.actualUsdMinor,errorUsdMinor:summary.actualUsdMinor-previous.expectedUsdMinor,absoluteErrorUsdMinor:Math.abs(summary.actualUsdMinor-previous.expectedUsdMinor)}:null
- await db.batch([roleFence(db,actor,a.role),scopeFence(db,a.scope),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'DELETE FROM buoy_assertions')])
- return {window:w,records:filtered,baseline,summary,previous,snapshot:selected??null,snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},accuracy,gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. No probability weighting. Closed native actuals are human-approved outcomes; Stripe actuals require a later provider observation. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
+ const summary=totals(filtered),previous=selected?totals(baseline):null
+ const retained=new Map(baseline.map(r=>[r.id,r]))
+ const sameCohort=baseline.length===filtered.length&&filtered.every(r=>retained.get(r.id)?.accountId===r.accountId)
+ const accuracy=w.closed&&filtered.length>0&&previous&&previous.expectedUsdMinor!==null&&summary.actualUsdMinor!==null&&sameCohort?{forecastUsdMinor:previous.expectedUsdMinor,actualUsdMinor:summary.actualUsdMinor,errorUsdMinor:summary.actualUsdMinor-previous.expectedUsdMinor,absoluteErrorUsdMinor:Math.abs(summary.actualUsdMinor-previous.expectedUsdMinor)}:null
+ const book={window:w,records:filtered,baseline,summary,previous,snapshot:selected??null,accuracy}
+ const verify=async(...fences:D1PreparedStatement[])=>{
+  if(!query.has('on'))insist(w.on===now().slice(0,10),'The UTC evaluation day changed.',409)
+  // Items are immutable and cascade on erasure (covered by the scope fence).
+  // Also fence automatic selection against a newly captured weekly image.
+  if(w.closed&&!query.get('snapshotId'))fences.push(guard(db,`(SELECT id FROM buoy_forecast_snapshots WHERE evaluation_day<=?
+   ORDER BY evaluation_day DESC,captured_at DESC,id DESC LIMIT 1) IS ?`,w.end,selected?.id??null))
+  await db.batch([...fences,roleFence(db,actor,a.role),scopeFence(db,a.scope),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'DELETE FROM buoy_assertions')])
+ }
+ const staff=()=>{
+  const movements=filtered.map(r=>{const before=retained.get(r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.outcome??null,currentOutcome:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
+  const grouping=(key:'ownerId'|'teamIds'|'segmentIds')=>[...new Set(filtered.flatMap(r=>key==='ownerId'?[r.ownerId??'unassigned']:r[key]))].sort().map(keyValue=>({id:keyValue,...totals(filtered.filter(r=>key==='ownerId'?(r.ownerId??'unassigned')===keyValue:r[key].includes(keyValue)))}))
+  const gaps=[...new Set(filtered.flatMap(r=>r.gaps.map(g=>r.name+': '+g)))]
+  if(!selected)gaps.push('No retained weekly snapshot is available for this period')
+  if(w.closed&&summary.actualCount<summary.count)gaps.push('Closed period actual coverage is incomplete: '+summary.actualCount+' of '+summary.count)
+  return {...book,snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. No probability weighting. Closed native actuals are human-approved outcomes; Stripe actuals require a later provider observation. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
+ }
+ return {book,sameCohort,verify,staff}
+}
+export async function forecastState(db:D1Database,actor:Actor,query=new URLSearchParams()){
+ const prepared=await prepareForecast(db,actor,query)
+ await prepared.verify()
+ return prepared.staff()
 }
 export async function overrideForecast(db:D1Database,actor:Actor,renewalId:string,input:Record<string,unknown>){
  const a=await access(db,actor),current=await image(db),record=records(current.value,now().slice(0,10)).find(r=>r.id===renewalId)

@@ -1,0 +1,143 @@
+# Forecast renewal ARR through a signed manager
+
+Use `buoy.renewals.forecast` with just the signed Business scope
+`renewals.forecast`. A native owner, administrator or assigned CS manager with
+full commercial access can sponsor the call. The same current account scope
+as the staff forecast applies to both sides, including team or segment
+restrictions. Reassigning a renewal alone cannot grant account access.
+Local tokens, listing, retention reporting and pipeline consent grant no
+forecast access.
+
+## Call the tool
+
+In a paired lab, use the installation's exact `/mcp` audience and a short-lived
+signed grant. Send each object separately to `POST /mcp` with the bearer
+in Authorization, `Content-Type: application/json`,
+`MCP-Protocol-Version: 2025-11-25` and `Mcp-Method` equal to the JSON method.
+For calls also send `Mcp-Name: buoy.renewals.forecast`.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buoy.renewals.forecast","arguments":{"period":"month","start":"2026-01-01"}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"buoy.renewals.forecast","arguments":{"period":"quarter","start":"2026-01-01"}}}
+```
+
+Use the first day of a UTC calendar month or quarter. Both endpoints are
+inclusive. The Worker sets `window.on` and the period closes the following
+UTC day. Compare `result.structuredContent` with the same sponsor's
+`GET /api/buoy/renewals/forecast?period=month&start=2026-01-01` or
+`GET /api/buoy/renewals/forecast?period=quarter&start=2026-01-01`.
+The tool accepts no account selector, evaluation date or snapshot ID.
+It returns no customer rows, notes, staff names, source IDs or resource
+links, even with extra grants. The door keeps its normal audit attribution
+and approval receipts.
+
+## Read the totals
+
+Amounts are USD cents, converted per renewal with its renewal-date rate
+and native half-up rounding. Counts are renewals. The report covers
+generated opportunities and makes no inference about cash or collections.
+
+| Field | Interpretation |
+| --- | --- |
+| `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting |
+| `summary.worstUsdMinor` | Downside using commits plus known closed actuals |
+| `summary.atRiskUsdMinor` | Open at-risk ARR, already included in expected ARR |
+| `summary.actualCount`, `summary.actualUsdMinor` | Count with a USD actual and the total only when all have one |
+| `retained` | For a closed window, the latest weekly evaluation on or before its end, with its original forecast, count and gaps |
+| `accuracy` | Signed actual minus retained forecast and absolute error, only for a complete matching closed book |
+
+A person-approved confirmed term supplies its actual. A subscription needs
+a later billing observation. A missing value stays null, including money
+on an empty book. A known churn result or a book with no commits can
+genuinely contribute zero. `gaps` distinguishes `missing_fx`, `stale_billing`,
+`billing_unavailable`, `missing_actual` and `deferred`. A later disconnection
+does not erase an already observed actual. Check the gaps alongside it.
+
+`comparison` distinguishes `empty`, `open`, `no_snapshot`, `cohort_changed`,
+`forecast_unavailable`, `incomplete_actuals` and `comparable`. Equal counts
+alone cannot establish the same set of renewals. Subsequent rate changes
+can affect current USD totals. The comparison describes retained evidence
+and today's visible book. It cannot reconstruct what was known at close or
+establish why results changed.
+
+## Reproduce the local lab
+
+From the checkout with the pinned tools and Cloud reaper, build and run
+the focused journeys with synthetic records. Only the network edges use
+fixtures. The Worker runs on disposable D1.
+
+```sh
+mkdir -p "$HOME/tmp"
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
+export TMPDIR="$HOME/tmp" npm_config_ignore_scripts=false
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+"$HOME/reap" node --test --test-concurrency=1 --test-name-pattern='^RENEW-001 RENEW-004 signed forecast' tests/flows.test.mjs
+```
+
+To see just the manager results, run this after the build. The fixture
+uses local sign-in and keeps the signed credential in memory. The owner
+prepares the weekly evidence and separately approves the outcome.
+
+```sh
+"$HOME/reap" node - <<'JS'
+async function lab() {
+  const {pairedWorker} = await import('./tests/cohort-journey.mjs')
+  const {managerBook, fixture} = await import('./tests/retention-fixture.mjs')
+  const {compare, scope} = await import('./tests/forecast-lab.mjs')
+  let time = Date.parse('2026-01-31T23:59:58Z')
+  const app = await pairedWorker({clock: () => time, mailSink: true})
+  try {
+    const {rep, assign, signed, session} = await managerBook(app)
+    await assign('cs-manager', 'full', {kind: 'team'})
+    const {account, term, close} = fixture(app.api)
+    await account('lab', '2026-01-31', rep)
+    await term('lab', '2026-01-31', 73000)
+    const grant = await signed(scope)
+    const report = period => compare(app, grant, {period, start:'2026-01-01'}, session)
+    console.log(await report('quarter'))
+    await app.api('/renewals/forecast/snapshots', 'POST', {})
+    time += 4000
+    console.log(await report('month'))
+    await close('lab', '2026-01-31', 'renewed-with-contraction', 51000)
+    console.log(await report('month'))
+  } finally {
+    await app.close()
+  }
+}
+lab().catch(() => { process.exitCode = 1 })
+JS
+```
+
+The quarter starts with 73,000 expected. January closes with incomplete
+actuals. Approval gives 51,000 actual, −22,000 signed error and 22,000
+absolute error. The [pipeline journey](../tests/forecast-signed.mjs)
+also uses separate signed listing and update grants on an assigned renewal.
+The move from likely to at risk takes at-risk ARR from zero to 73,000 while
+expected ARR stays 73,000. A separate February renewal contributes 27,000
+to the quarter only.
+
+## Company decisions and undo
+
+The class is `standard`. Usage counts each visible renewal once across the
+current and compared books. A hold spends no usage. Approval binds the window,
+figures and visible revisions through an opaque target. After approval, repeat
+the same arguments and copy the pending response’s `result.requestState`
+into `params.requestState` alongside `params.arguments`. An unchanged retry consumes no second reservation.
+Changed evidence while pending gives `approval_evidence_changed`. A changed
+book or figures on an approved retry gives `native_conflict`. Start a new
+request without `requestState` for a new decision. Pause, revocation and
+Business Stop still apply.
+
+The read creates no snapshot, override, proposal, update, contact or billing
+action. To withdraw it, pause agents and revoke forecast consent. For code
+rollback, reconcile open holds, freeze writes and use the prior Worker at
+`ce3326cd0640827a260f948a26d78e0786c41258` for maintenance on the same stores.
+Keep the schema through 0095, snapshots and rates, outcomes, policy, audit,
+usage, receipts, revocations and erasures. No schema reversal is needed.
+The prior code lacks forecast approval cleanup. Use compatible code for
+erasure and before resuming access. Erasure drops saved forecast projections
+because aggregates carry no account index. It preserves approval decisions
+and receipts. Never rewind the store past erasure or revocation.

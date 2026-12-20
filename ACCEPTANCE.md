@@ -881,8 +881,9 @@ Core · target · **done**
 
 **Acceptance.**
 1. Snapshot a quarter's forecast, move three renewals and close them, and open the forecast; it shows the movement since the snapshot, the override with its reason and forecast versus actual for the closed month.
+2. With separate signed manager consent, compare private month and quarter totals to the same staff forecast after an assigned pipeline edit and a person-approved outcome. Check retained rates, billing gaps, incomplete books, current scope on both sides, held decisions with changed figures at equal count, usage, revocation, Stop, erasure and restart.
 
-**Evidence.** `src/buoy/renewals/forecast.ts`; `src/buoy/ui/forecast.ts`; `migrations/core/0060_buoy_forecast_snapshots.sql`; `docs/renewals.md`; `tests/forecast-journey.mjs`; `tests/record-browser.mjs`; `tests/renewal-journey.mjs`; `tests/record-portability.mjs`; `tests/billing-portability.mjs`; `tests/portable.mjs`
+**Evidence.** `src/buoy/renewals/forecast.ts`; `src/buoy/ui/forecast.ts`; `migrations/core/0060_buoy_forecast_snapshots.sql`; `docs/renewals.md`; `src/buoy/door/forecast.ts`; `docs/renewal-forecast.md`; `tests/forecast-signed.mjs`; `tests/forecast-policy.mjs`; `tests/forecast-evidence.mjs`; `tests/forecast-restart.mjs`; `tests/forecast-journey.mjs`; `tests/record-browser.mjs`; `tests/renewal-journey.mjs`; `tests/record-portability.mjs`; `tests/billing-portability.mjs`; `tests/portable.mjs`
 **Gap.** None.
 
 #### RENEW-005 — Renewal paperwork and terms
@@ -1672,7 +1673,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE
 2. An account task created through its native action and its MCP tool has equal account, owner, evidence and event type on the same fixture.
 
 **Evidence.** Source/declaration: `agent-surface.json`; `src/buoy/door/`; `docs/agent-door.md`
-**Gap.** The current tools include private onboarding and recovery, scoped sponsor evidence, assigned renewal updates and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity.
+**Gap.** The current tools include private onboarding and recovery, scoped sponsor evidence, assigned renewal updates, private renewal forecasts and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity.
 
 #### SURFACE-002 — Internal work and outside exposure
 

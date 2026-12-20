@@ -41,7 +41,9 @@ their own deadline and recheck authority when the elected person acts.
 ## Tools and native actions
 
 Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal listing counts visible native
-accounts. Renewal retention counts the selected financial book. Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
+accounts. Renewal retention counts the selected financial book. Renewal forecasting
+counts distinct visible renewals in the current and compared books together.
+Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
 classified as regulated identity or bank data. Agent arguments claiming a class
 or confirmation cannot change classification.
 
@@ -49,6 +51,7 @@ or confirmation cannot change classification.
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
+| `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
