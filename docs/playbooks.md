@@ -4,6 +4,12 @@ A prepared follow-up for an at-risk account waits for a person to approve it.
 For a private task under company policy, use [delegated task creation](/docs/agents#create-a-private-follow-up).
 Existing proposals stay on their original approval path.
 
+For signed enrollment, see [Signed playbooks](/docs/agents#signed-playbooks).
+Only the installation owner can enable `agentAudience`. The signed run
+requires a fresh decision at every step, including after a wait. Open
+**Multi-step playbooks** and select **Stop this run** to end it even when
+agent access is disabled. Staff enrollment keeps the ordinary behavior below.
+
 ## Prepare the action
 
 1. Open an account with **At risk** health and review the named invoice or support evidence.

@@ -6,7 +6,7 @@ type Task={
  taskId:string;accountId:string;accountRevision:string;revision:string;at:string;current:unknown
  ownerId:string;title:string;dueDate:string;type:'general'|'risk'
 }
-type Source={experimentId:string;playRun:string;playStep:0;playTimeZone:string}|
+type Source={experimentId?:string;playRun:string;playStep:number;playTimeZone:string}|
  {delegation:{agentId:string;sponsorId:string;clientId?:string}}
 
 // Keep the private marker for portal, notification and activity handling.

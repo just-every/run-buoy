@@ -1,0 +1,113 @@
+import type {Bindings} from '../../auth.server'
+import type {ClassAndFacts,JsonSchema,ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
+import {insist,stmt} from '../core'
+import {evidence,ownRun,playAccess,type Access} from '../play/access'
+import {choices,enrollPlay,listPlays} from '../play/audience'
+import {dispatchDraft} from '../play/dispatch'
+import {advanceStep,ended,nextStep,progress,runTarget} from '../play/progress'
+import {stopRun} from '../play/stop'
+import type {PlayScope} from './authority'
+import {nativeActor,nativeCall} from './native'
+import {refusal} from './refusal'
+import {identifier,objectSchema,string} from './schema'
+
+const account={accountId:identifier},run={...account,runId:identifier},version={accountRevision:identifier,versionId:identifier}
+const enrollment={...account,...version,playbookId:identifier,selection:identifier}
+const stop={...run,...version,runRevision:identifier},step={...stop,proof:identifier}
+const receipt={runId:identifier}
+const schema=(fields:Record<string,JsonSchema>)=>objectSchema(fields,Object.keys(fields))
+const nullable=(value:object)=>({anyOf:[value,{type:'null'}]})
+const rows={type:'array',items:{type:'object'}}
+const number=nullable({type:'number'})
+const context=schema({on:string,tier:nullable(string),score:number,urgentTickets:number,supportObservedAt:nullable(string),
+ events:number,weeklyActive:number,priorWeeklyActive:number,weeklyChange:number})
+const signals={context,health:string,stage:nullable(string),daysToRenewal:{type:'number'}}
+const list=schema({...account,...signals,accountRevision:identifier,
+ plays:{type:'array',items:schema({name:string,segment:string,steps:rows,enroll:schema(enrollment)})},runs:rows})
+const journal=schema({...stop,...signals,playbookId:identifier,status:string,position:{type:'integer'},dueAt:nullable(string),reason:string,
+ journal:rows,stop:nullable(schema(stop)),next:nullable(schema({tool:string,args:schema(step),step:nullable(identifier),
+ kind:string,title:nullable(string),matched:nullable({type:'boolean'}),dueDate:nullable(string)})),
+ handoff:nullable(schema({deliveryId:identifier,status:string,requestedAt:string,receiverReportedDeliveryAt:nullable(string),
+  response:nullable(string),respondedAt:nullable(string)})),interpretation:string})
+const standard:ClassAndFacts={class:'standard',facts:{measure:1}}
+const live:ClassAndFacts={class:'live',facts:{measure:1,service:'playbook'}}
+const external:ClassAndFacts={class:'external',facts:{measure:1,counterparty:'known'}}
+const tools=[
+ ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Read enroll and prior run IDs. Use playbook.progress after every change.',account,list,[standard]],
+ ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
+ ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],
+ ['playbook.advance','Advance one internal step','Use the exact next.args from progress. Evaluate a branch or wait, create a delegated private task, reach a human gate or finish. Cannot approve or send.',step,objectSchema({...receipt,taskId:identifier},['runId']),[standard,live]],
+ ['playbook.send','Request one approved playbook message','Use next.args only when progress names this tool. Hand off the current published draft to the one permitted contact. Never retry an uncertain delivery with another key.',step,schema({...receipt,deliveryId:identifier,status:{enum:['accepted','http-error','unconfirmed']}}),[external,live]],
+ ['playbook.stop','Stop one play run','Use the exact stop object from progress. Ends future steps. A claimed handoff cannot be recalled.',stop,schema({...receipt,revision:identifier,status:{const:'exited'}}),[live]],
+] as const
+
+type Args=Record<string,unknown>
+async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:string){
+ const view=await evidence(e),{db,actor,accountId}=e
+ if(args.accountRevision!==view.a.account.revision)throw refusal('revision_conflict')
+ if(scope==='playbook.enroll'){
+  const choice=(await choices(view)).find(c=>c.book.id===args.playbookId&&c.book.revision===args.versionId&&c.selection===args.selection)
+  insist(choice,'Review eligible plays again.',409)
+  return {items:[choice.config.name,'Audience '+choice.segment,'Enroll only'],apply:()=>enrollPlay(view,choice,key)}
+ }
+ const {run:r,current}=await ownRun(e,String(args.runId))
+ insist(!ended(r)&&r.revision===args.runRevision&&r.version_id===args.versionId,'Review this run again.',409)
+ const guards=[...e.guards(runTarget(r.id)),view.source(),current()]
+ if(scope==='playbook.stop')return {items:['Stop run '+r.id],apply:()=>stopRun(db,actor,r,guards)}
+ const next=await nextStep(env,view,r)
+ insist(next?.available&&next.tool==='buoy.'+scope&&next.args.proof===args.proof,'Review the current step and audience.',409)
+ guards.push(next.choice.check())
+ const items=[next.choice.config.name,'Run '+r.id,next.step?.title??'Complete run',...(next.dueDate?['Due '+next.dueDate]:[])]
+ if(next.content){
+  const content=next.content,contact=next.choice.contact!
+  return {items:[...items,'Recipient '+contact.id,content.subject,content.body],
+   apply:()=>dispatchDraft(env,view,r,next.choice,content,guards)}
+ }
+ return {items,apply:()=>advanceStep(env,view,r,next,guards)}
+}
+
+export function playTools(env:Bindings):ToolDefinition[]{
+ return tools.map(([scope,title,description,input,outputSchema,facts])=>{
+  const readOnly=scope==='playbook.list'||scope==='playbook.progress'
+  const admit=async(args:Args,ctx:ToolContext)=>{
+   if(ctx.door!=='mcp'||!ctx.consent||!ctx.clientId||!readOnly&&!ctx.idempotencyKey)throw refusal('insufficient_scope')
+   const {actor}=await nativeActor(env,ctx,scope,!readOnly)
+   return playAccess(env.DB,actor,scope,String(args.accountId))
+  }
+  return {
+   name:'buoy.'+scope,scope,title,description,readOnly,classes:facts.map(f=>f.class),untrusted:true,
+   clauses:['PLAY-001','PLAY-003','AGENT-005',...(scope==='playbook.send'?['EMAIL-002']:[])],
+   inputSchema:schema(input),outputSchema,
+   target:(args,ctx)=>nativeCall(async()=>{
+    const access=await admit(args,ctx)
+    if(scope==='playbook.list')return {kind:'account',id:access.accountId}
+    if(scope==='playbook.enroll')return {kind:'playbook',id:String(args.playbookId)}
+    return runTarget((await ownRun(access,String(args.runId))).run.id)
+   }),
+   classify:(args,ctx,completed)=>nativeCall(async()=>{
+    const access=await admit(args,ctx)
+    if(completed){
+     const {db,actor}=access
+     const claim=await stmt(db,`SELECT json_extract(c.outcome,'$.result.runId') AS runId
+      FROM agent_door_calls c JOIN agent_door_audit a ON a.id=c.decision_id
+      WHERE c.agent=? AND c.key=? AND json_extract(a.row,'$.client_id')=? AND json_extract(a.row,'$.consent')=?
+      AND json_extract(a.row,'$.sponsor.id')=?`,ctx.agent.id,ctx.idempotencyKey,ctx.clientId,ctx.consent,actor.id).first<{runId:string}>()
+     insist(claim?.runId,'Original delegation required.',403)
+     await ownRun(access,claim.runId)
+    }
+    return [...facts]
+   }),
+   summary:(args,ctx)=>nativeCall(async()=>{
+    const plan=await prepare(env,await admit(args,ctx),scope,args,ctx.idempotencyKey!)
+    return {target:{id:String(args.accountId)},items:['Version '+args.versionId,'Account revision '+args.accountRevision,...plan.items]}
+   }),
+   run:(args,ctx)=>nativeCall(async()=>{
+    const access=await admit(args,ctx)
+    if(scope==='playbook.list')return {result:await listPlays(await evidence(access))}
+    if(scope==='playbook.progress')return {result:await progress(env,await evidence(access),await ownRun(access,String(args.runId)))}
+    const plan=await prepare(env,access,scope,args,ctx.idempotencyKey!)
+    return {result:await plan.apply()}
+   }),
+  } satisfies ToolDefinition
+ })
+}

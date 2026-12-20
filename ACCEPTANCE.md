@@ -8,10 +8,10 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 26 | 52 | 27 | 105 |
+| Core | 26 | 54 | 25 | 105 |
 | Agent surface | 0 | 20 | 2 | 22 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 26 | 72 | 29 | 127 |
+| Full target | 26 | 74 | 27 | 127 |
 
 Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524db7` (28 October 2026). IMPORT-001 proof is at `18d87e4bd5433b97d01db3684e7fa0b6342cf18a`; the submitted candidate is Git commit `HEAD`, reported with its exact Verify SHA. SEGMENT-001 completion is judged from the replayed code and assertions at commit `fe205ed93d622ae73722ce23b3b5b9a61144fe55` (28 October 2026); all other current main judgments are retained. Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -598,8 +598,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-
 **Acceptance.**
 1. Build a playbook triggered by health falling below 50 with a task, a wait, a branch on whether usage recovered, an approval-gated email and a Slack post; push three accounts through both branches and a fourth that recovers mid-way; steps run in order, the recovered account exits, no account enrolls twice inside the limit and every step is on the timeline.
 
-**Evidence.** `src/buoy/play/`; `src/buoy/ui/playbooks.ts`; `migrations/core/0052_buoy_playbooks.sql`; `tests/play-journey.mjs`; `tests/private-task-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
-**Gap.** Versioned email draft steps merge account and contact fields for owner/admin or scoped own-account CSM review, editing and copying. Replay retains one pending draft and source or contact changes require fresh review. Owner-approved webhook delivery ships. Automatic email/Slack/Teams/Crank delivery and onboarding/general event triggers remain required. The exact health-below-50, usage-recovery, approval-gated send and Slack-post acceptance is not fully proved. Receipt recording never claims provider verification. Full inherited PLAY-004 acceptance for every automated step remains unproved. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
+**Evidence.** `src/buoy/door/playbooks.ts`, `tests/signed-plays.test.mjs`, `tests/signed-play-evidence.test.mjs`, `src/buoy/play/`; `src/buoy/ui/playbooks.ts`; `migrations/core/0052_buoy_playbooks.sql`; `tests/play-journey.mjs`; `tests/private-task-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
+**Gap.** Signed manual enrollment supports one policy decision per step, native usage branches, private tasks and an explicitly permitted receiver handoff. Versioned email draft steps merge account and contact fields for owner/admin or scoped own-account CSM review, editing and copying. Replay retains one pending draft and source or contact changes require fresh review. Owner-approved webhook delivery ships. Automatic email/Slack/Teams/Crank delivery and onboarding/general event triggers remain required. The exact health-below-50, usage-recovery, approval-gated send and Slack-post acceptance is not fully proved. Receipt recording never claims provider verification. Full inherited PLAY-004 acceptance for every automated step remains unproved. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
 
 #### PLAY-002 — Tasks, reminders and escalation
 
@@ -622,8 +622,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-OPS-00
 **Acceptance.**
 1. Break a webhook step, run a playbook for ten accounts, cross the threshold, fix the step and retry; admins are notified once, the log shows the failures, and retry completes only the failed steps. Manual reports remain labelled unverified; uncertain external results are resolved before retry, completed effects are not duplicated, and history access follows ROLE-001.
 
-**Evidence.** `src/buoy/play/engine.ts`; `src/buoy/play/webhook.ts`; `src/buoy/ui/playbooks.ts`; `tests/play-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
-**Gap.** The Worker exercises ten real HTTP failures, a single inbox alert and email per recipient, and successful retries with stable delivery IDs and one prior task per account. History distinguishes the receiver's HTTP status from unverified human reports. A receiver report can resolve a failed or timed-out delivery without another send. The webhook journey also checks deduplicated segment entry and PLAY-004 outcome tracking from independent account evidence. The archive journey checks that history survives restore and the restored publisher cannot authorize dispatch. Slack threshold delivery, unified journey/connector logs, connector retry/threshold integration and broader delegated access remain unproved.
+**Evidence.** `migrations/core/0096_buoy_delegated_plays.sql`, `src/buoy/play/progress.ts`, `tests/signed-play-policy.test.mjs`, `tests/signed-plays.test.mjs`, `src/buoy/play/engine.ts`; `src/buoy/play/webhook.ts`; `src/buoy/ui/playbooks.ts`; `tests/play-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
+**Gap.** Signed runs report journal entries, receiver acceptance, delivery reports and replies independently. Uncertain requests cannot be sent again. The Worker exercises ten real HTTP failures, a single inbox alert and email per recipient, and successful retries with stable delivery IDs and one prior task per account. History distinguishes the receiver's HTTP status from unverified human reports. A receiver report can resolve a failed or timed-out delivery without another send. The webhook journey also checks deduplicated segment entry and PLAY-004 outcome tracking from independent account evidence. The archive journey checks that history survives restore and the restored publisher cannot authorize dispatch. Slack threshold delivery, unified journey/connector logs, connector retry/threshold integration and broader delegated access remain unproved.
 
 #### PLAY-004 — Outcome tracking for playbooks
 
@@ -710,15 +710,15 @@ Core · target · **missing** · Rules D-3
 
 #### EMAIL-002 — Sending controls and consent
 
-Core · target · **missing** · Rules D-3
+Core · target · **partial** · Rules D-3
 
 **Requirement.** Automated and one-to-many sends respect recipient-time-zone send windows, per-mailbox and per-day limits, a CAN-SPAM unsubscribe and postal address for non-transactional messages, a suppression list fed by unsubscribes and by provider bounces and complaints (EMAIL-003), and stop-on-reply. Playbook and agent email disclosure carries external, and the company’s policy decides whether it runs, enters review, waits for approval or is refused. Model-generated drafts keep their draft label until their policy-authorized publication; a person’s approval is attributed only after that person acts.
 
 **Acceptance.**
 1. Schedule a journey to 200 contacts across four US time zones with a daily cap, unsubscribe one, bounce one and reply from one; sends land inside each window and under the cap, the unsubscribed and bounced contacts receive nothing further, the replier stops and drafts wait for approval where configured.
 
-**Evidence.** None.
-**Gap.** No send windows, caps, unsubscribe or suppression.
+**Evidence.** `src/buoy/outreach/receiver.ts`, `src/buoy/play/audience.ts`, `tests/signed-play-policy.test.mjs`, `tests/signed-plays.test.mjs`
+**Gap.** Single play handoffs require current contact permission, external and live policy, and account Stop checks. Send windows, caps, unsubscribe infrastructure, bounce and complaint handling and full journey acceptance remain unproved.
 
 #### EMAIL-003 — Journey sending provider and domain authentication
 
@@ -1373,15 +1373,15 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BAS
 
 #### AGENT-005 — Scaled-tier digital CSM
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007
 
 **Requirement.** For digital and scaled accounts the agent monitors health, usage and lifecycle events, sends approved-template outreach within EMAIL-002 policy, answers customer replies that match approved knowledge, books meetings through Dial links when a human is needed, and escalates to a named CSM with a cited summary when risk, a commercial question or an unknown arises.
 
 **Acceptance.**
 1. Run the agent over 300 scaled accounts for a simulated month with replies of each kind; in-policy outreach is sent, a pricing question and a cancellation threat escalate with summaries, no reply invents a commitment, and every message is in the ledger.
 
-**Evidence.** None.
-**Gap.** No scaled-tier agent.
+**Evidence.** `src/buoy/play/audience.ts`, `src/buoy/play/dispatch.ts`, `tests/signed-play-discovery.test.mjs`, `tests/signed-play-evidence.test.mjs`, `tests/signed-plays.test.mjs`
+**Gap.** A signed agent can use native health and usage, run an owner-approved intervention for one assigned account and observe a bounded receiver response. Portfolio monitoring, answering replies, meeting booking and the 300-account acceptance remain unproved.
 
 #### AGENT-006 — Onboarding follow-through
 

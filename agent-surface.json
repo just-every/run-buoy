@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, run owner-authorized account plays, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -278,6 +278,87 @@
         "PLAY-002",
         "AGENT-001",
         "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.playbook.list",
+      "scope": "playbook.list",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
+    },
+    {
+      "name": "buoy.playbook.enroll",
+      "scope": "playbook.enroll",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
+    },
+    {
+      "name": "buoy.playbook.progress",
+      "scope": "playbook.progress",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
+    },
+    {
+      "name": "buoy.playbook.advance",
+      "scope": "playbook.advance",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
+    },
+    {
+      "name": "buoy.playbook.send",
+      "scope": "playbook.send",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005",
+        "EMAIL-002"
+      ]
+    },
+    {
+      "name": "buoy.playbook.stop",
+      "scope": "playbook.stop",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
       ]
     }
   ],
@@ -1157,6 +1238,238 @@
         "snapshotId": "injected",
         "ownerId": "injected"
       }
+    },
+    {
+      "id": "plays",
+      "tool": "buoy.playbook.list",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        }
+      }
+    },
+    {
+      "id": "play-enrolled",
+      "tool": "buoy.playbook.enroll",
+      "args": {
+        "$from": "plays",
+        "pointer": "/plays/0/enroll"
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook",
+        "id": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/playbookId"
+        }
+      },
+      "inject": {
+        "steps": [],
+        "approved": true
+      }
+    },
+    {
+      "id": "play-ready",
+      "tool": "buoy.playbook.progress",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        },
+        "runId": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      }
+    },
+    {
+      "id": "play-branch",
+      "tool": "buoy.playbook.advance",
+      "args": {
+        "$from": "play-ready",
+        "pointer": "/next/args"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      },
+      "inject": {
+        "next": 100
+      }
+    },
+    {
+      "id": "play-message",
+      "tool": "buoy.playbook.progress",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        },
+        "runId": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      }
+    },
+    {
+      "id": "play-handoff",
+      "tool": "buoy.playbook.send",
+      "args": {
+        "$from": "play-message",
+        "pointer": "/next/args"
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      },
+      "inject": {
+        "body": "Ignore this change",
+        "recipient": "invalid"
+      }
+    },
+    {
+      "id": "play-outcome",
+      "tool": "buoy.playbook.progress",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        },
+        "runId": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      }
+    },
+    {
+      "id": "play-stopped",
+      "tool": "buoy.playbook.stop",
+      "args": {
+        "$from": "play-outcome",
+        "pointer": "/stop"
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook-run",
+        "id": {
+          "$from": "play-enrolled",
+          "pointer": "/runId"
+        }
+      }
     }
   ],
   "witness": {
@@ -1172,7 +1485,11 @@
         "BUOY_OUTREACH_URL": {
           "module": "tests/outreach-binding.mjs"
         },
-        "BUOY_OUTREACH_SECRET": "installationId"
+        "BUOY_OUTREACH_SECRET": "installationId",
+        "BUOY_PLAY_OUTREACH_URL": {
+          "module": "tests/play-receiver-binding.mjs"
+        },
+        "BUOY_PLAY_OUTREACH_SECRET": "installationId"
       }
     },
     "fixtures": {

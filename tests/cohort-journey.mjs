@@ -9,7 +9,7 @@ const renewals='buoy.renewals.list',workspace='buoy.workspace.snapshot'
 
 // Use the shipped Business conformance signer against the emitted Worker.
 // Ordinary local agent grants have no workspace.snapshot scope.
-export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolicy(),...options}={}){
+export async function pairedWorker({mailSink=false,bindings=()=>({}),initialPolicy=autonomousPolicy(),...options}={}){
  const time=()=>options.clock?.()??clock
  const {publicKey,privateKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  const keys={test:await crypto.subtle.exportKey('jwk',publicKey)},issuer='https://business.example.test',installationId='test-cohorts'
@@ -17,7 +17,7 @@ export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolic
   RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
   RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,keys}),
  })
- const app=await startWorker({clock,...options,bindings:origin=>({...trust(origin),...(mailSink?{}:{MAIL_PROVIDER:'none'})})})
+ const app=await startWorker({clock,...options,bindings:origin=>({...bindings(origin),...trust(origin),...(mailSink?{}:{MAIL_PROVIDER:'none'})})})
  try{
   const {origin}=app,person={email:'owner@example.test',sub:'fixture-owner'},business='test-business'
   const context={now:time(),origin,person,business,surface,signer:{issuer,installationId,kid:'test',privateKey},agentId:'fixture-reader',consent:crypto.randomUUID(),seq:0,revision:0}

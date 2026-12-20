@@ -25,6 +25,7 @@ export async function validateConfiguration(db:D1Database,actor:Actor,kind:Kind,
  if(kind==='scorecard'){const image=await inputImage(db,new Date());return scorecardConfig(raw,image.fields,image.segments)}
  if(kind==='segment'){const image=(await snapshot(db)).value;return segmentInput(raw,new Set(image.accounts.map(a=>a.id)),tierNames(image),segmentFields(image))}
  if(kind==='playbook'){
+  insist(!Object.hasOwn(raw,'agentAudience'),'Delegate only through native owner publication.')
   insist(!Object.hasOwn(raw,'ownerId'),'The reviewing person owns a drafted playbook.')
   return definition({...raw,ownerId:actor.id},FIELDS)
  }

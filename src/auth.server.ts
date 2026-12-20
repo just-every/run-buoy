@@ -20,6 +20,8 @@ export interface Bindings {
  BUOY_PLAYBOOK_WEBHOOK_URL?: string
  BUOY_OUTREACH_URL?: string
  BUOY_OUTREACH_SECRET?: string
+ BUOY_PLAY_OUTREACH_URL?: string
+ BUOY_PLAY_OUTREACH_SECRET?: string
  RER_IMPORT_DOOR?: string
  RER_OWNER_CLAIM_APP_ORIGIN?: string
  RER_DEMO?: string

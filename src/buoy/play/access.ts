@@ -1,0 +1,65 @@
+import {guard,insist,stmt,type Actor} from '../core'
+import {doorAuthority,runningDecision,type PlayScope} from '../door/authority'
+import {localTime} from '../settings'
+import {evaluated,fence,snapshot} from '../segments/snapshot'
+import type {Run} from './engine'
+
+// The current account holder must also be the configured run owner. Neither
+// a team role nor a signed scope can promote a sponsor to native admin.
+const assigned=`FROM buoy_account_owners a JOIN oa_operators o ON a.owner_id=o.id
+ JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
+ JOIN agent_door_state s ON s.id=1 AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')
+ WHERE a.account_id=? AND o.id=? AND o.status='active'
+ AND (o.role='owner' OR (o.role='admin' AND EXISTS(SELECT 1 FROM bs_team t WHERE t.operator_id=o.id
+  AND t.business_role='admin' AND t.business_id IS NOT NULL AND t.state IN ('active','invited'))))
+ AND NOT EXISTS(SELECT 1 FROM buoy_away WHERE person_id=o.id AND ? BETWEEN starts_on AND ends_on)
+ AND (SELECT value FROM buoy_settings WHERE key='tasks') IS ?`
+const transfers='(SELECT count(*) FROM buoy_handovers h WHERE h.account_id=a.account_id)'
+export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accountId:string){
+ const door=actor.door
+ insist(door?.clientId&&door.consent&&door.sponsorId===actor.id&&door.scopes.includes(scope)&&!actor.tokenId&&
+  ['owner','admin'].includes(actor.role),'Signed playbook authority required.',403)
+ const at=new Date(),on=at.toISOString().slice(0,10)
+ const timing=await db.prepare("SELECT value FROM buoy_settings WHERE key='tasks'").first<string>('value')
+ const timeZone=timing?JSON.parse(timing).timeZone:null,day=localTime(timeZone,at).date
+ const params=[accountId,actor.id,day,timing]
+ const row=await stmt(db,`SELECT json_extract(s.envelope,'$.business') AS business,${transfers} AS handovers ${assigned}`,...params)
+  .first<{business:string;handovers:number}>()
+ insist(row?.business,'Assigned account required.',404)
+ const identity=[row.business,door.agentId,door.clientId,door.consent,actor.id,door.sponsorVersion]
+ const guards=(target:{kind:string;id:string})=>[
+  doorAuthority(db,actor,false,scope),runningDecision(db,door,scope,target.kind,target.id),
+  guard(db,`EXISTS(SELECT 1 ${assigned} AND ${transfers}=? AND json_extract(s.envelope,'$.business')=?)`,...params,row.handovers,row.business),
+ ]
+ return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards}
+}
+export type Access=Awaited<ReturnType<typeof playAccess>>
+export async function evidence(access:Access){
+ const {db,accountId,on}=access
+ const image=await snapshot(db,on),a=evaluated(image.value,on).find(row=>row.account.id===accountId)
+ insist(a&&a.values.ownerId===access.actor.id,'Account unavailable.',404)
+ return {...access,image,a,source:()=>fence(db,image)}
+}
+export type Evidence=Awaited<ReturnType<typeof evidence>>
+
+const owned=`FROM buoy_playbook_runs r JOIN buoy_delegated_plays d ON d.run_id=r.id
+ WHERE r.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=? AND d.consent=?
+ AND d.sponsor_id=? AND d.sponsor_version=? AND r.owner_id=d.sponsor_id`
+export async function ownRuns({db,accountId,identity}:Access){
+ return (await stmt(db,`SELECT r.id AS runId,r.playbook_id AS playbookId,r.status,r.started_at AS startedAt
+  ${owned} ORDER BY r.started_at DESC,r.id LIMIT 100`,accountId,...identity).all()).results
+}
+export type SignedRun=Run&{
+ entry_id:string;handovers:number;contact_id:string|null;contact_revision:string|null
+ delivery_id:string|null;requested_at:string|null;delivered_at:string|null;handoff:string|null;response:string|null;responded_at:string|null
+}
+export async function ownRun(access:Access,runId:string){
+ const {db,accountId,identity}=access,params=[accountId,...identity,runId]
+ const run=await stmt(db,`SELECT r.*,d.entry_id,d.handovers,d.contact_id,d.contact_revision,
+  d.delivery_id,d.requested_at,d.delivered_at,d.status AS handoff,d.response,d.responded_at ${owned} AND r.id=?`,...params).first<SignedRun>()
+ insist(run,'Delegated run unavailable.',404)
+ const current=()=>guard(db,`EXISTS(SELECT 1 ${owned} AND r.id=? AND r.revision=?
+  AND d.delivery_id IS ? AND d.status IS ? AND d.delivered_at IS ? AND d.response IS ? AND d.contact_id IS ?)`,
+  ...params,run.revision,run.delivery_id,run.handoff,run.delivered_at,run.response,run.contact_id)
+ return {run,current}
+}

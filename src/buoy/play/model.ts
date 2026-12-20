@@ -2,13 +2,13 @@ import {insist,object,text} from '../core'
 import {FIELDS,segmentInput,type Rules} from '../segments/rules'
 import {emailTemplate,type EmailTemplate} from './email-drafts'
 export interface Step {id:string;kind:'task'|'wait'|'branch'|'approval'|'external'|'fields'|'playbook'|'email-draft'|'webhook';title:string;next:number;otherwise?:number;rules?:Rules;seconds?:number;timeoutSeconds?:number;dueDays?:number;delegated?:boolean;channel?:'email'|'slack'|'webhook';values?:Record<string,unknown>;playbookId?:string;playbookVersion?:string;template?:EmailTemplate;url?:string}
-export interface Definition {name:string;ownerId:string;enabled:boolean;reentryDays:number;failureThreshold:number;trigger:{kind:'manual'|'rule'|'segment'|'stage'|'renewal'|'contract-start'|'webhook';rules?:Rules;segmentId?:string;stage?:string;days?:number};entry:Rules|null;exit:Rules|null;steps:Step[]}
+export interface Definition {agentAudience?:{segmentId:string;segmentRevision:string;sendStepId?:string};name:string;ownerId:string;enabled:boolean;reentryDays:number;failureThreshold:number;trigger:{kind:'manual'|'rule'|'segment'|'stage'|'renewal'|'contract-start'|'webhook';rules?:Rules;segmentId?:string;stage?:string;days?:number};entry:Rules|null;exit:Rules|null;steps:Step[]}
 const keys=(o:Record<string,unknown>,allowed:string[])=>insist(Object.keys(o).every(k=>allowed.includes(k)),'Unsupported playbook configuration field.')
 const integer=(v:unknown,min:number,max:number,label:string)=>{insist(typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max,`${label} must be a whole number from ${min} to ${max}.`);return v}
 export const rules=(value:unknown,fields:Record<string,'text'|'number'>=FIELDS):Rules=>segmentInput({name:'Playbook condition',mode:'dynamic',rules:value,accountIds:[],tier:null,stage:null},new Set(),undefined,fields).rules
 export function definition(input:unknown,fields:Record<string,'text'|'number'>=FIELDS):Definition {
  const parseRules=(value:unknown)=>rules(value,fields)
- const d=object(input);keys(d,['name','ownerId','enabled','reentryDays','failureThreshold','trigger','entry','exit','steps'])
+ const d=object(input);keys(d,['name','ownerId','enabled','reentryDays','failureThreshold','trigger','entry','exit','steps','agentAudience'])
  insist(typeof d.enabled==='boolean','Choose whether enrollment is enabled.')
  const trigger=object(d.trigger);keys(trigger,['kind','rules','segmentId','stage','days'])
  insist(['manual','rule','segment','stage','renewal','contract-start','webhook'].includes(String(trigger.kind)),'Choose a supported enrollment trigger.')
@@ -40,5 +40,16 @@ export function definition(input:unknown,fields:Record<string,'text'|'number'>=F
  })
  // A delegated task must never release an automatic dispatch.
  insist(!steps.some(s=>s.delegated)||!steps.some(s=>s.kind==='webhook'),'Keep automatic webhooks separate from delegated task playbooks.')
- return {name:text(d.name,'Playbook name',100),ownerId:text(d.ownerId,'Run owner',100),enabled:d.enabled as boolean,reentryDays:integer(d.reentryDays,1,365,'Re-enrollment interval'),failureThreshold:integer(d.failureThreshold,1,500,'Failure threshold'),trigger:normalized,entry:d.entry==null?null:parseRules(d.entry),exit:d.exit==null?null:parseRules(d.exit),steps}
+ let agentAudience:Definition['agentAudience']
+ if(d.agentAudience!==undefined){
+  const a=object(d.agentAudience)
+  keys(a,['segmentId','segmentRevision','sendStepId'])
+  const sendStepId=a.sendStepId===undefined?undefined:text(a.sendStepId,'Delegated draft step',80)
+  insist(trigger.kind==='manual'&&steps.every(s=>['branch','wait','approval'].includes(s.kind)||
+   (s.kind==='task'&&s.delegated)||(s.kind==='email-draft'&&s.id===sendStepId)),
+   'Use manual enrollment, waits, branches, person approvals, delegated tasks and at most one named draft.')
+  insist(!sendStepId||steps.some(s=>s.kind==='email-draft'&&s.id===sendStepId),'Choose the exact draft step.')
+  agentAudience={segmentId:text(a.segmentId,'Approved segment',100),segmentRevision:text(a.segmentRevision,'Approved segment revision',100),sendStepId}
+ }
+ return {...(agentAudience?{agentAudience}:{}),name:text(d.name,'Playbook name',100),ownerId:text(d.ownerId,'Run owner',100),enabled:d.enabled as boolean,reentryDays:integer(d.reentryDays,1,365,'Re-enrollment interval'),failureThreshold:integer(d.failureThreshold,1,500,'Failure threshold'),trigger:normalized,entry:d.entry==null?null:parseRules(d.entry),exit:d.exit==null?null:parseRules(d.exit),steps}
 }

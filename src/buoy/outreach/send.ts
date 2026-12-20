@@ -19,7 +19,9 @@ const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision A
    WHERE d.account_id=r.account_id AND d.outcome IN ('renewed','churned')
    AND d.renewal_date=json_extract(r.document,'$.renewalDate') AND json_extract(p.payload,'$.renewalId') IS NULL)
  AND NOT EXISTS(SELECT 1 FROM buoy_outreach o JOIN buoy_renewals past ON past.id=o.renewal_id
-   WHERE past.account_id=r.account_id AND o.response='stop')`
+   WHERE past.account_id=r.account_id AND o.response='stop')
+ AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id
+   WHERE p.account_id=r.account_id AND d.response='stop')`
 
 const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND template=?`
 

@@ -1,3 +1,5 @@
+import {doorAuthority} from '../door/authority'
+import {stopRun} from './stop'
 import {event,runWrites,taskStepWrites} from './records'
 import {localTime,taskTiming,DEFAULT_TASK_TIMING} from '../settings'
 import {checkedValues,fieldWrites,fieldDiff} from './fields'
@@ -16,11 +18,11 @@ import {draftContacts,fillEmailDraft} from './email-drafts'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 import type {Bindings} from '../../auth.server'
 import {deliverWebhook,unconfirmedWebhook,webhookEndpoint,type WebhookBindings,type WebhookResult} from './webhook'
-type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
-type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
+export type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
+export type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
-const enrollmentBlocked=`SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?)`
-const reentryCutoff=(at:Date,d:Definition)=>new Date(at.getTime()-d.reentryDays*86400000).toISOString()
+export const enrollmentBlocked=`SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?)`
+export const reentryCutoff=(at:Date,d:Definition)=>new Date(at.getTime()-d.reentryDays*86400000).toISOString()
 const getRun=async(db:D1Database,runId:string)=>{const r=await stmt(db,'SELECT * FROM buoy_playbook_runs WHERE id=?',runId).first<Run>();insist(r,'Playbook run not found.',404);return r}
 const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks p ON p.id=r.playbook_id WHERE r.id=? AND r.revision=? AND p.enabled=1)`,r.id,r.revision)
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
@@ -40,7 +42,11 @@ export async function publish(db:D1Database,actor:Actor,input:Record<string,unkn
  insist(old?input.revision===old.revision:input.revision==null,'Playbook changed. Reload before publishing.',409)
  const webhooks=d.steps.filter(step=>step.kind==='webhook')
  const disabling=old&&!d.enabled&&webhooks.every(step=>(JSON.parse(old.document) as Definition).steps.some(prior=>prior.kind==='webhook'&&prior.id===step.id&&prior.url===step.url))
- const ownerApproval=(!disabling&&webhooks.length>0)||(old&&d.enabled&&await stmt(db,`SELECT 1 FROM buoy_playbook_versions v, json_each(v.document,'$.steps') s
+ if(d.agentAudience&&d.enabled){
+  const {segmentId,segmentRevision}=d.agentAudience
+  insist(validationImage.value.segments.some(row=>row.id===segmentId&&row.revision===segmentRevision),'Review the current audience segment.',409)
+ }
+ const ownerApproval=!!(d.agentAudience&&d.enabled)||(!disabling&&webhooks.length>0)||(old&&d.enabled&&await stmt(db,`SELECT 1 FROM buoy_playbook_versions v, json_each(v.document,'$.steps') s
   WHERE v.playbook_id=? AND json_extract(s.value,'$.kind')='webhook' LIMIT 1`,bookId).first())
  if(ownerApproval)requirePerson(actor,true)
  const ownerFence=ownerApproval?[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)]:[]
@@ -63,8 +69,9 @@ export async function publish(db:D1Database,actor:Actor,input:Record<string,unkn
  await db.batch([authority(db,actor,true),...ownerFence,fence(db,validationImage),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,old?'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId,...(old?[old.revision]:[])),stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,document=excluded.document,enabled=excluded.enabled,published_at=excluded.published_at',bookId,version,JSON.stringify(d),Number(d.enabled),at),stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,JSON.stringify(d),'person:'+actor.id,at),...(effects?effects(bookId):[]),auditRecord(db,actor,'playbook.published',bookId),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:bookId,revision:version,config:d}
 }
-export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book,recordedTrigger?:'survey-detractor'){
- if(actor)requirePerson(actor)
+export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book,recordedTrigger?:'survey-detractor'|'signed'){
+ if(actor&&!actor.door)requirePerson(actor)
+ if(actor?.door)insist(actor.door.consent&&plannedBook&&reviewImage&&recordedTrigger==='signed','A signed enrollment plan is required.',403)
  const key=text(input.operationKey,'Enrollment operation key',100),accountId=text(input.accountId,'Account',100),book=plannedBook??await stmt(db,'SELECT * FROM buoy_playbooks WHERE id=?',bookId).first<Book>()
  insist(book?.enabled,'Enable the playbook before enrollment.',409)
  const prior=await stmt(db,'SELECT id FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND entry_key=?',bookId,accountId,key).first<{id:string}>();if(prior)return {id:prior.id,replayed:true,versionId:null,guards:[] as D1PreparedStatement[],statements:[] as D1PreparedStatement[]}
@@ -75,7 +82,7 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  insist(!d.exit||!matches(d.exit,a.values,a.people),'Account already meets exit criteria.',409)
  const cutoff=reentryCutoff(at,d)
  const runId=id()
- const guards=[...(actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
+ const guards=[...(actor?.door?[doorAuthority(db,actor,false,'playbook.enroll')]:actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
  const statements=[...runWrites(db,actor,{runId,bookId,version:selected.id,accountId,key,ownerId:d.ownerId,
   accountRevision:a.account.revision,at:at.toISOString(),trigger:recordedTrigger??d.trigger.kind}),stmt(db,'DELETE FROM buoy_assertions')]
  return {id:runId,replayed:false,versionId:selected.id,guards,statements}
@@ -156,35 +163,49 @@ async function advanceWebhook(env:Bindings,r:Run,step:Step,attempt:number,image:
   throw error
  }
 }
-export async function advance(env:Bindings,runId:string,clock=new Date()){
+// A signed call can commit exactly one internal transition. Cron, intake,
+// native enrollment retries and follow-up after a person approval have no
+// delegated authority. They must leave the cursor for a fresh policy call.
+type SignedTick={revision:string;image:Awaited<ReturnType<typeof snapshot>>;guards:D1PreparedStatement[]}
+export async function advance(env:Bindings,runId:string,clock=new Date(),signed?:SignedTick){
  const db=env.DB
  const at=clock.toISOString()
- for(let tick=0;tick<33;tick++){
+ const delegated=await stmt(db,'SELECT 1 FROM buoy_delegated_plays WHERE run_id=?',runId).first()
+ if(delegated&&!signed)return
+ for(let tick=0;tick<(signed?1:33);tick++){
   const r=await getRun(db,runId)
+  if(signed)insist(delegated&&r.revision===signed.revision,'Delegated run changed.',409)
   if(['completed','exited'].includes(r.status))return
-  const book=await stmt(db,'SELECT enabled FROM buoy_playbooks WHERE id=?',r.playbook_id).first<{enabled:number}>();if(!book?.enabled)return
+  const book=await stmt(db,'SELECT enabled FROM buoy_playbooks WHERE id=?',r.playbook_id).first<{enabled:number}>()
+  if(signed)insist(book?.enabled,'The playbook was disabled.',409)
+  if(!book?.enabled)return
   const version=await stmt(db,'SELECT document FROM buoy_playbook_versions WHERE id=?',r.version_id).first<{document:string}>(),d=JSON.parse(version!.document) as Definition
-  const image=await snapshot(db),a=evaluated(image.value,at.slice(0,10)).find(a=>a.account.id===r.account_id);if(!a)return
+  const image=signed?.image??await snapshot(db),a=evaluated(image.value,at.slice(0,10)).find(a=>a.account.id===r.account_id)
+  if(signed)insist(a,'The account has been erased.',404)
+  if(!a)return
   const attempt=(await stmt(db,'SELECT COALESCE(max(attempt),1) AS n FROM buoy_playbook_events WHERE run_id=? AND step_index=?',r.id,r.cursor).first<{n:number}>())!.n
   const s=d.steps[r.cursor]
+  if(signed)insist(d.agentAudience&&(!s||['wait','branch','approval'].includes(s.kind)),'This step requires a separate decision.',409)
+  // Reuse the exact image fenced by the signed step decision.
+  const checks=()=>signed?.guards??[fence(db,image)]
   if(s?.kind==='webhook'&&r.due_at){await advanceWebhook(env,r,s,attempt,image,a.account.revision);return}
-  if(d.exit&&matches(d.exit,a.values,a.people)){await transition(db,r,'exited',at,inputs({rules:d.exit} as Step,a.values),{reason:'Exit criteria satisfied'},attempt,[fence(db,image)]);return}
+  if(d.exit&&matches(d.exit,a.values,a.people)){await transition(db,r,'exited',at,inputs({rules:d.exit} as Step,a.values),{reason:'Exit criteria satisfied'},attempt,checks());return}
   if(r.status==='failed')return
-  if(!s){await transition(db,r,'completed',at,{}, {reason:'All selected steps completed'},attempt,[fence(db,image)]);return}
+  if(!s){await transition(db,r,'completed',at,{}, {reason:'All selected steps completed'},attempt,checks());return}
   if(s.kind==='webhook'){if(await advanceWebhook(env,r,s,attempt,image,a.account.revision))continue;return}
   const values=inputs(s,a.values)
-  const finish=async(result:Record<string,unknown>,next=s.next)=>transition(db,r,'running',at,values,{step:s.id,...result},attempt,[fence(db,image)],next)
+  const finish=async(result:Record<string,unknown>,next=s.next)=>transition(db,r,'running',at,values,{step:s.id,...result},attempt,checks(),next)
   if(s.kind==='branch'){const matched=matches(s.rules!,a.values,a.people),next=branchDestination(matched,s.next,s.otherwise!);await finish({matched,next},next);continue}
   if(s.kind==='wait'){
    if(r.status!=='waiting'){
     const due=waitUntil(clock,s.seconds!)
-    await transition(db,r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?waitUntil(clock,s.timeoutSeconds):null},attempt,[fence(db,image)],r.cursor,due)
+    await transition(db,r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?waitUntil(clock,s.timeoutSeconds):null},attempt,checks(),r.cursor,due)
     continue
    }
    const started=await stmt(db,"SELECT result FROM buoy_playbook_events WHERE run_id=? AND step_index=? AND status='waiting' AND attempt=? ORDER BY event_seq DESC LIMIT 1",r.id,r.cursor,attempt).first<{result:string}>(),timeout=JSON.parse(started!.result).timeoutAt as string|null
    const ready=waitReady(at,r.due_at!)&&(!s.rules||matches(s.rules,a.values,a.people))
    if(ready){await finish({waitSatisfied:true});continue}
-   if(timeout&&at>=timeout)await transition(db,r,'failed',at,values,{step:s.id,error:'Wait condition was not satisfied before its timeout.'},attempt,[fence(db,image)],r.cursor,r.due_at,'Wait condition was not satisfied before its timeout.')
+   if(timeout&&at>=timeout)await transition(db,r,'failed',at,values,{step:s.id,error:'Wait condition was not satisfied before its timeout.'},attempt,checks(),r.cursor,r.due_at,'Wait condition was not satisfied before its timeout.')
    return
   }
   if(s.kind==='task'){
@@ -204,12 +225,12 @@ export async function advance(env:Bindings,runId:string,clock=new Date()){
    if(r.status==='approval')return
    const contacts=draftContacts(image.value,r.account_id)
    // Retain source revisions in the run journal. Render customer text only while the draft is current.
-   await transition(db,r,'approval',at,{}, {step:s.id,draftContactRevision:contacts.length===1?contacts[0].revision:null,accountRevision:a.account.revision},attempt,[fence(db,image)])
+   await transition(db,r,'approval',at,{}, {step:s.id,draftContactRevision:contacts.length===1?contacts[0].revision:null,accountRevision:a.account.revision},attempt,checks())
    return
   }
   if(s.kind==='approval'||s.kind==='external'||s.kind==='fields'||s.kind==='playbook'){
    const status=s.kind==='external'?'receipt':'approval';if(r.status===status)return
-   await transition(db,r,status,at,{}, {step:s.id,title:s.title,channel:s.channel??null,externalWork:s.kind==='external',...(s.kind==='fields'?{changes:fieldDiff(image.value,r.account_id,s.values!)}:{}),...(s.kind==='playbook'?{childPlaybookId:s.playbookId,childVersion:s.playbookVersion}:{}),accountRevision:a.account.revision},attempt,[fence(db,image),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id)]);return
+   await transition(db,r,status,at,{}, {step:s.id,title:s.title,channel:s.channel??null,externalWork:s.kind==='external',...(s.kind==='fields'?{changes:fieldDiff(image.value,r.account_id,s.values!)}:{}),...(s.kind==='playbook'?{childPlaybookId:s.playbookId,childVersion:s.playbookVersion}:{}),accountRevision:a.account.revision},attempt,[...checks(),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id)]);return
   }
  }
 }
@@ -218,6 +239,10 @@ export async function act(env:Bindings,actor:Actor,runId:string,input:Record<str
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['revision','action','reference','outcome','ownerId'].includes(k)),'Unsupported run action field.')
  const r=await getRun(db,runId);insist(input.revision===r.revision,'Run changed. Reload before acting.',409)
+ if(input.action==='stop'){
+  await stopRun(db,actor,r,[authority(db,actor,true)])
+  return getRun(db,runId)
+ }
  const version=await stmt(db,'SELECT document FROM buoy_playbook_versions WHERE id=?',r.version_id).first<{document:string}>(),d=JSON.parse(version!.document) as Definition,s=d.steps[r.cursor],at=now()
  insist(s?.kind!=='email-draft','Use the email draft review for this step.',409)
  const attempt=(await stmt(db,'SELECT COALESCE(max(attempt),1) AS n FROM buoy_playbook_events WHERE run_id=? AND step_index=?',r.id,r.cursor).first<{n:number}>())!.n
@@ -329,10 +354,11 @@ export async function alertFailures(db:D1Database){
   SELECT v.id,min(r.account_id) AS account_id,count(*) AS failures,
    json_extract(v.document,'$.failureThreshold') AS threshold,json_extract(v.document,'$.name') AS name
   FROM buoy_playbook_versions v JOIN buoy_playbook_runs r ON r.version_id=v.id
-  WHERE r.status='failed' OR (r.status='running' AND EXISTS (
+  WHERE NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.run_id=r.id)
+   AND (r.status='failed' OR (r.status='running' AND EXISTS (
    SELECT 1 FROM buoy_playbook_events e WHERE e.run_id=r.id AND e.step_index=r.cursor
    AND e.status IN('failed','webhook-result') AND json_extract(e.result,'$.webhookOutcome') IN('blocked','http-error','unconfirmed')
-  ))
+  )))
   GROUP BY v.id HAVING count(*)>=threshold
  )`
  // Reconcile from the live count in one transaction so competing advances
@@ -369,7 +395,7 @@ export async function runPlaybooks(env:Bindings,clock=new Date()){
    await stmt(db,'INSERT INTO buoy_playbook_triggers(playbook_id,account_id,matching,interval_id) VALUES(?,?,?,?) ON CONFLICT(playbook_id,account_id) DO UPDATE SET matching=excluded.matching,interval_id=excluded.interval_id',book.id,a.account.id,Number(matching),interval).run()
   }
  }
- const runs=(await db.prepare(`SELECT id FROM buoy_playbook_runs WHERE ${active} ORDER BY COALESCE(checked_at,''),updated_at,id LIMIT 100`).all<{id:string}>()).results
+ const runs=(await db.prepare(`SELECT id FROM buoy_playbook_runs WHERE ${active} AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.run_id=buoy_playbook_runs.id) ORDER BY COALESCE(checked_at,''),updated_at,id LIMIT 100`).all<{id:string}>()).results
  for(const run of runs){await advance(env,run.id,clock);await stmt(db,'UPDATE buoy_playbook_runs SET checked_at=? WHERE id=?',clock.toISOString(),run.id).run()}
  await alertFailures(db)
 }
@@ -379,8 +405,11 @@ export async function playState(db:D1Database,actor:Actor,accountId?:string){
  const runs=(await stmt(db,`SELECT id,playbook_id,version_id,account_id,entry_key,owner_id,cursor,status,revision,account_revision,started_at,updated_at,due_at,error,parent_run_id,parent_step FROM buoy_playbook_runs ${accountId?'WHERE account_id=?':''} ORDER BY started_at DESC,id LIMIT 100`,...(accountId?[accountId]:[])).all<Run>()).results
  const events=await Promise.all(runs.map(async r=>({runId:r.id,events:(await stmt(db,'SELECT step_index AS stepIndex,attempt,status,inputs,result,recorded_at AS recordedAt FROM buoy_playbook_events WHERE run_id=? ORDER BY event_seq',r.id).all<{stepIndex:number;attempt:number;status:string;inputs:string;result:string;recordedAt:string}>()).results.map(e=>({...e,inputs:JSON.parse(e.inputs),result:JSON.parse(e.result)}))})))
  const versions=(await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(runs.map(r=>r.version_id))).all<{id:string;document:string}>()).results
+ const delegated=(await stmt(db,`SELECT run_id,delivery_id,status,requested_at,delivered_at,response,responded_at
+  FROM buoy_delegated_plays WHERE run_id IN (SELECT value FROM json_each(?))`,JSON.stringify(runs.map(r=>r.id)))
+  .all<{run_id:string;delivery_id:string|null;status:string|null;requested_at:string|null;delivered_at:string|null;response:string|null;responded_at:string|null}>()).results
  const links=(await db.prepare('SELECT * FROM buoy_playbook_proposals').all<{run_id:string;step_index:number;proposal_id:string}>()).results
- return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
+ return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,delegation:delegated.find(d=>d.run_id===r.id),config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
 }
 
 // A published task supplies the owner, wording and calendar offset. Expose
@@ -393,6 +422,7 @@ async function delegatedSteps(db:D1Database,accountId:string,clock:Date){
   JOIN buoy_playbooks b ON b.id=r.playbook_id AND b.enabled=1
   JOIN buoy_playbook_versions v ON v.id=r.version_id AND v.playbook_id=b.id
   WHERE r.account_id=? AND r.status='running'
+  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.run_id=r.id)
   AND json_extract(v.document,'$.steps['||r.cursor||'].delegated')=1
   AND NOT EXISTS(SELECT 1 FROM buoy_playbook_proposals x WHERE x.run_id=r.id AND x.step_index=r.cursor)
   ORDER BY r.id`,accountId).all<Run&{document:string}>()

@@ -5,7 +5,8 @@ import type {AgentCommand} from '../agent-policy/policy'
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
 export type PipelineScope = 'renewals.update'
-export type DoorCommand = AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention' | 'renewals.forecast'
+export type PlayScope = 'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'
+export type DoorCommand = PlayScope | AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention' | 'renewals.forecast'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
@@ -49,13 +50,14 @@ export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,ac
  ]
 }
 
-export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope,kind:string,targetId:string,measure?:number){
+export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope|PlayScope,kind:string,targetId:string,measure?:number){
  return guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
    AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
    AND json_extract(a.row,'$.resource.kind')=? AND json_extract(a.row,'$.resource.id')=?
    AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=?
+   AND (?=0 OR json_extract(a.row,'$.client_id')=?)
    AND (? IS NULL OR (json_extract(a.row,'$.classes[0].class')='standard'
     AND json_extract(a.row,'$.classes[0].facts.measure')=? AND json_extract(a.row,'$.client_id')=?))
    AND json_extract(a.row,'$.tool')=? AND json_extract(a.row,'$.revision')=json_extract(s.envelope,'$.revision'))`,
-   door.agentId,door.operationId,kind,targetId,door.sponsorId,door.consent,measure??null,measure??null,door.clientId??null,'buoy.'+scope)
+   door.agentId,door.operationId,kind,targetId,door.sponsorId,door.consent,Number(scope.startsWith('playbook.')),door.clientId??null,measure??null,measure??null,door.clientId??null,'buoy.'+scope)
 }

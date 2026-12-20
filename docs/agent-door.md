@@ -2,7 +2,7 @@
 
 Buoy serves customer success tools through `/mcp`. Business agents can
 inspect one account, start and update onboarding, and record private recovery
-work under company policy. Existing proposals, experiment reports, cohorts
+work under company policy. They can also [run a published play](signed-plays.md) with explicit signed delegation. Existing proposals, experiment reports, cohorts
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
@@ -40,7 +40,10 @@ their own deadline and recheck authority when the elected person acts.
 
 ## Tools and native actions
 
-Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal listing counts visible native
+Each outreach request computes `external` for one known recipient.
+Signed play enrollment and Stop compute `live` for service `playbook`.
+Advancing computes `standard` and `live`. Sending a play message computes
+`external` and `live`. Each class measures one. Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
 Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
@@ -57,6 +60,12 @@ or confirmation cannot change classification.
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
+| `buoy.playbook.list` | `playbook.list` | [Find eligible versions and owned runs](signed-plays.md) | PLAY-001, PLAY-003, AGENT-005 |
+| `buoy.playbook.enroll` | `playbook.enroll` | Enroll one account without executing steps | PLAY-001, PLAY-003, AGENT-005 |
+| `buoy.playbook.progress` | `playbook.progress` | Read a run, journal, next action and receiver reports | PLAY-001, PLAY-003, AGENT-005 |
+| `buoy.playbook.advance` | `playbook.advance` | Run one branch, wait, private task, human gate or completion | PLAY-001, PLAY-003, AGENT-005 |
+| `buoy.playbook.send` | `playbook.send` | Request one permitted published draft from the play receiver | PLAY-001, PLAY-003, AGENT-005, EMAIL-002 |
+| `buoy.playbook.stop` | `playbook.stop` | End one signed run | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
 | `buoy.experiment.enroll` | `experiment.enroll` | Enroll the signed draft and create only its private check-in tasks | AGENT-002, PLAY-002, SURFACE-002 |
@@ -530,8 +539,8 @@ owner or administrator. The native leadership route remains available.
 
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
-confirmed renewal, intervention enrollment or measured customer outcome. Only the separately
-scoped outreach tool contacts the configured template receiver. Existing internal notification
+confirmed renewal, intervention enrollment or measured customer outcome. Only `buoy.outreach.send` and `buoy.playbook.send` contact their
+respective configured receivers. Existing internal notification
 mail remains a separate native flow, with its own recipient permissions and
 provider fees.
 
@@ -623,7 +632,10 @@ not a completion claim for the full customer-success contract.
 
 Owner erasure removes the saved retention projection from executed read
 approvals that include that account. It also removes pipeline summaries,
-held pipeline edits and the affected approved renewal resource contents. Other retained door arguments, outcomes,
+held pipeline edits and the affected approved renewal resource contents. For signed plays, contact erasure invalidates the reply authorization and
+removes rendered draft previews, including reviews queued after erasure.
+Account erasure drops the run, expires pending work and removes saved
+play read results. Other retained door arguments, outcomes,
 approvals and audit still need broader account/contact custody mapping. No agent erasure or
 privacy tool is enabled by this adoption; broader custody proof remains owed.
 Installation-bound door policy, grants, saved calls and approvals are excluded

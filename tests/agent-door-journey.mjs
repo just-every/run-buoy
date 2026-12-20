@@ -89,6 +89,25 @@ export async function afterStep(context) {
  const call = personApi(context), state = await call('/state'), prior = before.get(stepKey(context))
  assert.ok(prior, 'Native observation precedes each successful step')
  const {step, args, result} = context
+ if(step.tool.startsWith('buoy.playbook.')&&step.tool!=='buoy.playbook.prepare'){
+  const {runs}=await call('/playbooks?accountId='+args.accountId)
+  if(step.tool==='buoy.playbook.list'){
+   assert.equal(result.plays.length,1)
+   assert.equal(result.plays[0].name,'Adoption recovery')
+  }else{
+   const run=runs.find(r=>r.id===result.runId)
+   assert.equal(run.account_id,args.accountId)
+   assert.ok(run.delegation)
+   if(step.tool==='buoy.playbook.progress')assert.equal(result.runRevision,run.revision)
+   if(step.tool==='buoy.playbook.advance')assert.equal(run.events.at(-1).result.matched,true)
+   if(step.tool==='buoy.playbook.send'){
+    assert.equal(result.status,'accepted')
+    assert.equal(run.delegation.delivery_id,result.deliveryId)
+    assert.equal(run.delegation.response,null)
+   }
+   if(step.tool==='buoy.playbook.stop')assert.equal(run.status,'exited')
+  }
+ }
  if(step.tool==='buoy.sponsor.read')assert.equal(result.status,'unavailable')
  if(step.tool.startsWith('buoy.onboarding.')){
   const projects=(await call('/accounts/'+args.accountId+'/onboarding')).projects

@@ -112,6 +112,7 @@ export async function currentDoorScopes(original: Bindings, principal: Principal
   const recovery=readable && access.restricted && ['own','team','all'].includes(access.permissions.edit)
    && commercialFor(access,actor,actor.id)==='full'
   return scopes.filter(scope=>{
+   if (scope.startsWith('playbook.') && scope!=='playbook.prepare') return false
    if (scope==='renewals.update') return false
    if (scope==='renewals.retention'||scope==='renewals.forecast') return access.restricted && access.roleId==='cs-manager' && readable && commercialFor(access,actor,actor.id)==='full'
    if (scope==='task.create'||scope==='task.complete'||scope.startsWith('onboarding.')||scope.startsWith('experiment.')||scope==='outreach.send') return false

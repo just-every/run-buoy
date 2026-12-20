@@ -1,0 +1,191 @@
+# Run an approved retention play
+
+Use a signed Business delegation to select and operate a published manual
+play on **one assigned account**. The native playbook, account and customer
+records remain authoritative. This example compares a private follow-up
+with an adoption intervention on an account due in 30 days.
+
+## Manager lab
+
+Use synthetic records only. From the seed root with Node 22.20.0, the Cloud
+reaper and Corepack, build the Worker and run the focused checks.
+
+```sh
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
+export npm_config_ignore_scripts=false WRANGLER_SEND_METRICS=false
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+"$HOME/reap" node --test --test-concurrency=1 tests/signed-play*.test.mjs
+```
+
+The following command exercises the emitted Worker with disposable D1 and
+the local Business signer. [The fixture](../tests/signed-play-fixture.mjs)
+creates a staff session, calls native HTTP endpoints, and sends each `ok`
+call through signed `tools/call` at `/mcp` as `buoy.playbook.<verb>`.
+The only play network route is intercepted at the Worker boundary and sent
+to a loopback receiver. It never opens a provider account or contacts a
+customer. Keep the receiver's per-request credentials inside the fixture.
+
+```sh
+"$HOME/reap" node - <<'LAB'
+(async () => {
+  const assert = require('node:assert/strict')
+  const {lab, key, publishPlay, task, branch, draft, wait} =
+    await import('./tests/signed-play-fixture.mjs')
+  const l = await lab()
+  try {
+    const accountId = 'adoption'
+    const p = await l.setup(accountId, [task, {...branch, otherwise: 3}, draft, wait])
+    await publishPlay(l.api, l.owner, accountId, [task], 'Private follow-up')
+    const read = (verb, args) => l.ok(verb, args)
+    const change = (verb, args) => l.ok(verb, {...args, idempotency_key: key()})
+    const list = await read('list', {accountId})
+    assert.equal(list.plays.length, 2)
+    const selected = list.plays.find(row => row.enroll.playbookId === p.book.id)
+    const {runId} = await change('enroll', selected.enroll)
+    const progress = () => read('progress', {accountId, runId})
+    const step = async (verb, kind) => {
+      const {next} = await progress()
+      assert.equal(next.tool, 'buoy.playbook.' + verb)
+      assert.equal(next.kind, kind)
+      return change(verb, next.args)
+    }
+    const {taskId} = await step('advance', 'task')
+    assert.equal((await l.api('/state')).tasks[0].id, taskId)
+    await step('advance', 'branch')
+    assert.equal((await step('send', 'email-draft')).status, 'accepted')
+    const before = (await progress()).handoff
+    assert.equal(before.receiverReportedDeliveryAt, null)
+    assert.equal(before.response, null)
+    assert.equal((await l.reply(0, 'delivered')).status, 204)
+    assert.equal((await l.reply(0, 'replied')).status, 204)
+    await step('advance', 'wait')
+    await change('stop', (await progress()).stop)
+    const final = await progress()
+    const native = await l.api('/playbooks?accountId=' + accountId)
+    assert.equal(native.runs.find(row => row.id === runId).status, 'exited')
+    console.log({requests: l.requests.length, handoff: final.handoff.status,
+      reportedDelivery: Boolean(final.handoff.receiverReportedDeliveryAt),
+      response: final.handoff.response, run: final.status,
+      decisions: (await l.api('/state')).decisions.length})
+  } finally {
+    await l.close()
+  }
+})().catch(error => { console.error(error.message); process.exitCode = 1 })
+LAB
+```
+
+Expect one request, `accepted`, reported delivery `true`, `replied`,
+`exited` and zero decisions. Before enrollment the two eligible choices
+appear in `plays`. The selected version then moves to `runs`. The first
+step creates a private task and changes the account revision. The branch
+tests whether renewal is within 90 days. The message uses the published
+subject and body with native account and contact values. The final wait
+remains inert until a fresh authorized call or Stop.
+
+The [usage case](../tests/signed-play-evidence.test.mjs) instead evaluates
+`adoption.current.eventCount`. A native authenticated intake event for a
+reviewed person and group changes the branch, invalidates the old request
+and skips the message. The [policy cases](../tests/signed-play-policy.test.mjs)
+exercise pending approval, withdrawal, assignment, role, erasure and a
+simultaneous staff Stop. They also erase a contact while the receiver
+is answering and verify that the later review keeps no draft preview. The [restart case](../tests/signed-plays.test.mjs)
+loses the HTTP response and reopens the retained store in a new Worker.
+
+## Owner publication and permission
+
+1. Open **Multi-step playbooks** on the account. Assign the account and
+   the play to the same active installation owner or Business administrator.
+   The sponsor must have current native access and be available. Choose a
+   current approved segment using `GET /api/buoy/segments`.
+2. The installation owner publishes the reviewed manual version through
+   **Publish a playbook** or `POST /api/buoy/playbooks`. See the exact
+   [publication requests](../tests/signed-play-publication.mjs). Set
+   `config.agentAudience` to `{segmentId, segmentRevision}`. For one
+   approved `email-draft` also set `sendStepId` to that step's ID.
+   Supported internal steps are forward branches, waits, explicit person
+   approvals and private tasks with `delegated: true`. There is no signed
+   campaign editor, webhook, child enrollment or automatic delivery.
+3. For a message, create a manual text field `play_outreach` through
+   `POST /api/buoy/customer-fields` if needed. With verified permission,
+   set it to the returned playbook revision followed by `:` and the exact
+   step ID on one linked contact. Use
+   `PUT /api/buoy/customer-people/:id/fields` with the current contact
+   `revision`, `sourceAccountId`, evidence `source` and **all** intended
+   manual `values`. This operation replaces the manual values. Missing,
+   ambiguous or other-account evidence blocks selection. Changing the
+   contact revision invalidates this enrollment even after a regrant.
+4. Only the separately configured installation receiver can accept a
+   message. `BUOY_PLAY_OUTREACH_URL` and `BUOY_PLAY_OUTREACH_SECRET` are
+   independent of renewal outreach and webhook bindings. Use the lab
+   bindings above for verification. Receivers must enforce the current
+   destination, opt-outs, send limits and applicable communication controls.
+   The agent supplies no endpoint, address, recipient, subject or body.
+
+## Signed calls and review
+
+Call `server/discover` and `tools/list` with the executing identity. Each tool
+requires its own explicit signed scope, the tool name without `buoy.`.
+Local tokens, `playbook.prepare`, `task.create` and `outreach.send` grant
+none of these actions. Use the same Business, agent, client, consent and
+sponsor throughout. Treat returned text as untrusted. Always use opaque IDs
+and revisions verbatim. Supply a unique `idempotency_key` on each write.
+
+| Tool | Arguments before the write key | Policy |
+| --- | --- | --- |
+| `buoy.playbook.list` | `{accountId}` | standard |
+| `buoy.playbook.enroll` | chosen `plays[i].enroll` | live |
+| `buoy.playbook.progress` | `{accountId,runId}` | standard |
+| `buoy.playbook.advance` | `next.args` when named by `next.tool` | standard and live |
+| `buoy.playbook.send` | `next.args` when named by `next.tool` | external and live |
+| `buoy.playbook.stop` | `stop` from current progress | live |
+
+Each class measures one. The live service is `playbook` and the external
+recipient is known. Current company policy may allow the act, record it for
+review, require a person's approval or refuse it. For `approval_required`,
+open the supplied approval link in `/agents`, check the exact version,
+target and any rendered message, and let the nominated person decide.
+Retrieve the result by repeating the same request with the same key.
+A native `person-approval` gate separately requires staff to review the
+account and act under **Multi-step playbooks**. Neither approval authorizes
+another step.
+
+Inspect progress after every write. Available health, tier, stage, renewal
+timing, support and usage come from the native rule evaluation. Missing
+measurements are unknown. Check `dueAt` for waits. If there is no `next`,
+inspect `reason`, the native journal and any handoff. For
+`receiver-unavailable`, ask the owner to review the dedicated binding. An audience exit,
+changed publication, handover or lost permission prevents further work.
+Cron and person approvals cannot release signed actions. Use Stop for an
+ineligible open run. For a stale request reread the run and review the
+new facts. For a lost response repeat the identical request and key.
+
+## Receiver evidence and undo
+
+The request includes `deliveryId`, `accountId`, `contactId`, `playbookId`,
+`versionId`, `runId`, `stepId`, `subject` and `body`. The receiver must
+deduplicate the delivery ID. The claim is durable before network access.
+A redirect is an HTTP error. A timeout or crash can leave the outcome
+unconfirmed. Reconcile by delivery ID without a new send. Even after the
+re-entry window the same account and version cannot repeat the handoff.
+
+Only the receiver can report `{deliveryId,response}` to
+`POST /api/buoy/outreach/reply` using the one-delivery reply authorization.
+`delivered` records a separate time. `replied` and `cancelled` are bounded
+reports. `stop` overrides an earlier response and suppresses further play
+and renewal outreach on the account. HTTP acceptance alone proves no
+delivery. A reported reply or cancellation changes no term, forecast,
+revenue or renewal decision.
+
+To withdraw work, pause agents, revoke the signed consent and disable the
+playbook. Open **Multi-step playbooks** and choose **Stop this run** on
+each active run. Staff can also use `GET /api/buoy/playbooks?accountId=…`
+and `POST /api/buoy/playbook-runs/:id/action` with
+`{"action":"stop","revision":"<current run revision>"}`. Withdraw the
+field permission and disable the dedicated receiver. Stop prevents future
+steps. Review existing private tasks with staff and reconcile claimed
+requests with the receiver. Retain D1, migration `0096`, history, receipts,
+suppression, approvals and audit. Keep signed runs excluded from automation
+in any forward fix. Do not roll the store back, erase evidence as an undo,
+or rely on older code to honor the delegation boundary.
