@@ -5696,7 +5696,7 @@
       "executable": false
     },
     "tests/ai-browser.mjs": {
-      "sha256": "527bd368ac57c90f9fc89cd925428164bf1b45e6f02631c32b8141610cbac981",
+      "sha256": "69e6fec167cded8ec78089468e4888250740f05531d68cfea90840c069317dd0",
       "executable": false
     },
     "tests/ai-journey.mjs": {
@@ -5704,7 +5704,7 @@
       "executable": false
     },
     "tests/ai-question-browser.mjs": {
-      "sha256": "7bc2191fa66c7a041dca04b5e35359d4ea1a4efa5ed7b11d1a9e0f0aa33880e2",
+      "sha256": "3965f79cbe8bd5a8e92978b47b4205d2ba4469724fd87af92a230a0623f5783c",
       "executable": false
     },
     "tests/ai-question-edge.mjs": {
