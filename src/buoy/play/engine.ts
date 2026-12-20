@@ -187,6 +187,9 @@ export async function advance(env:Bindings,runId:string,clock=new Date()){
    return
   }
   if(s.kind==='task'){
+   // Only the signed task action can consume a delegated step. Polling,
+   // republishing and reviewing an old proposal never confer that authority.
+   if(s.delegated)return
    const link=await stmt(db,'SELECT p.id,p.status,p.account_revision FROM buoy_playbook_proposals x JOIN buoy_proposals p ON p.id=x.proposal_id WHERE x.run_id=? AND x.step_index=?',r.id,r.cursor).first<{id:string;status:string;account_revision:string}>()
    if(link?.status==='approved'){await finish({proposalId:link.id,taskCreated:true});continue}
    if(r.status==='approval')return
@@ -377,4 +380,53 @@ export async function playState(db:D1Database,actor:Actor,accountId?:string){
  const versions=(await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(runs.map(r=>r.version_id))).all<{id:string;document:string}>()).results
  const links=(await db.prepare('SELECT * FROM buoy_playbook_proposals').all<{run_id:string;step_index:number;proposal_id:string}>()).results
  return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
+}
+
+// A published task supplies the owner, wording and calendar offset. Expose
+// only the current step, never the rest of a playbook or another account.
+async function delegatedSteps(db:D1Database,accountId:string,clock:Date){
+ const timing=await stmt(db,"SELECT value FROM buoy_settings WHERE key='tasks'").first<{value:string}>()
+ const {timeZone}=timing?JSON.parse(timing.value):DEFAULT_TASK_TIMING
+ const on=localTime(timeZone??null,clock).date
+ const rows=await stmt(db,`SELECT r.*,v.document FROM buoy_playbook_runs r
+  JOIN buoy_playbooks b ON b.id=r.playbook_id AND b.enabled=1
+  JOIN buoy_playbook_versions v ON v.id=r.version_id AND v.playbook_id=b.id
+  WHERE r.account_id=? AND r.status='running'
+  AND json_extract(v.document,'$.steps['||r.cursor||'].delegated')=1
+  AND NOT EXISTS(SELECT 1 FROM buoy_playbook_proposals x WHERE x.run_id=r.id AND x.step_index=r.cursor)
+  ORDER BY r.id`,accountId).all<Run&{document:string}>()
+ return rows.results.map(r=>{
+  const config=JSON.parse(r.document) as Definition,step=config.steps[r.cursor]
+  const dueDate=new Date(Date.parse(on)+step.dueDays!*86400000).toISOString().slice(0,10)
+  return {r,config,step,dueDate,timing:timing?.value??'',timeZone:timeZone??'UTC'}
+ })
+}
+
+export async function delegatedTasks(db:D1Database,accountId:string){
+ return (await delegatedSteps(db,accountId,new Date())).map(({r,step,dueDate})=>({
+  run:{id:r.id,revision:r.revision},title:step.title,dueDate,
+ }))
+}
+
+type DelegatedTask={accountId:string;run:Record<string,unknown>;title:string;dueDate:string;taskId:string;at:string;revision:string}
+export async function delegatedStep(db:D1Database,image:Awaited<ReturnType<typeof snapshot>>,task:DelegatedTask){
+ const {accountId,run,title,dueDate,taskId,at,revision}=task
+ const pending=(await delegatedSteps(db,accountId,new Date(at))).find(({r})=>r.id===run.id&&r.revision===run.revision)
+ insist(pending,'The delegated step is no longer available.',409)
+ const {r,config,step,timing,timeZone}=pending
+ insist(step.kind==='task'&&step.delegated&&step.title===title&&dueDate===pending.dueDate,'Review the current delegated task details.',409)
+ const a=evaluated(image.value,at.slice(0,10)).find(a=>a.account.id===accountId)
+ insist(a&&(!config.exit||!matches(config.exit,a.values,a.people)),'The account no longer qualifies for this step.',409)
+ const finished=step.next===config.steps.length
+ // The task, link, run event and cursor commit together. Leave any next
+ // step to the ordinary engine, including its independent approval gates.
+ return {ownerId:r.owner_id,payload:{playRun:r.id,playStep:r.cursor,playTimeZone:timeZone},
+  guards:[enabled(db,r),guard(db,"COALESCE((SELECT value FROM buoy_settings WHERE key='tasks'),'')=?",timing)],
+  writes:[
+   stmt(db,'INSERT INTO buoy_playbook_proposals(run_id,step_index,proposal_id) VALUES(?,?,?)',r.id,r.cursor,taskId),
+   event(db,r,'running',at,{accountRevision:a.account.revision},{step:step.id,taskCreated:true,taskId,proposalId:taskId},1),
+   ...(finished?[event(db,{...r,cursor:step.next},'completed',at,{},{reason:'All selected steps completed'},1)]:[]),
+   stmt(db,'UPDATE buoy_playbook_runs SET cursor=?,status=?,revision=?,updated_at=?,account_revision=? WHERE id=?',
+    step.next,finished?'completed':'running',id(),at,revision,r.id),
+  ]}
 }

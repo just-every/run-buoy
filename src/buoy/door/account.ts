@@ -1,3 +1,4 @@
+import {delegatedTasks} from '../play/engine'
 import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
 import {type ToolContext,type ToolDefinition} from '../../modules/agent-door/index.ts'
@@ -16,20 +17,20 @@ import {nativeActor,nativeCall} from './native'
 import {identifier,objectSchema,string} from './schema'
 
 type Args=Record<string,unknown>
-async function permitted(env:Bindings,ctx:ToolContext,scope:AccountScope,accountId:string){
+export async function permitted(env:Bindings,ctx:ToolContext,scope:AccountScope,accountId:string){
  if(!ctx.consent)throw refusal('insufficient_scope')
  const {person,actor,access}=await nativeActor(env,ctx,scope,scope!=='account.inspect'&&scope!=='sponsor.read')
  const image=await scopeImage(env.DB)
  if(!readableIds(image.value,person,access).includes(accountId))throw refusal('resource_unavailable')
  const account=image.value.accounts.find(row=>row.id===accountId)!
  const manager=['owner','admin'].includes(person.role)
- if(scope.startsWith('onboarding.')&&!manager)throw refusal('native_authority_refused')
+ if((scope==='task.create'||scope.startsWith('onboarding.'))&&!manager)throw refusal('native_authority_refused')
  if(scope.startsWith('recovery.'))await planAccess(env.DB,person,accountId,true)
  return {person,actor,access,image,account,manager}
 }
 type Admission=Awaited<ReturnType<typeof permitted>>
 
-async function inspect(db:D1Database,{person,access,account,manager}:Admission){
+async function inspect(db:D1Database,{person,access,account,manager,actor}:Admission){
  const {id,revision,ownerId}=account
  const raw=await state(db,person)
  const row=raw.accounts.find(a=>a.id===id)
@@ -46,6 +47,7 @@ async function inspect(db:D1Database,{person,access,account,manager}:Admission){
   id,revision,name:row.name,renewalDate:row.renewalDate,health:access.restricted?{status:row.health.status}:row.health,
   ...(access.restricted?{}:{support:row.support,renewalEvidence:row.renewalEvidence}),
   ...(full?{arrMinor:money?.arrMinor??null,currency:money?.currency??null}:{}),
+  ...(manager&&actor.door?.scopes.includes('task.create')?{delegatedTasks:await delegatedTasks(db,id)}:{}),
   ...(manager?{renewals,tasks:raw.tasks.filter(t=>t.accountId===id),decisions:raw.decisions.filter(d=>d.accountId===id)}:{}),
   ...(plans?{
    risks:(await riskChecklist(db,person,id,new Date().toISOString())).risks,

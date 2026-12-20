@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, create private follow-up tasks, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -186,6 +186,20 @@
       "clauses": [
         "PLAN-001",
         "AGENT-001"
+      ]
+    },
+    {
+      "name": "buoy.task.create",
+      "scope": "task.create",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-002",
+        "AGENT-001",
+        "SURFACE-002"
       ]
     }
   ],
@@ -751,6 +765,44 @@
         "kind": "account",
         "id": {
           "$fixture": "work",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "private-task",
+      "tool": "buoy.task.create",
+      "args": {
+        "accountId": {
+          "$fixture": "followup",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$fixture": "followup",
+          "pointer": "/revision"
+        },
+        "title": "Review incident notes privately",
+        "dueDate": {
+          "$fixture": "followup",
+          "pointer": "/dueDate"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "followup",
           "pointer": "/id"
         }
       },

@@ -130,7 +130,25 @@ export async function afterStep(context) {
    assert.deepEqual(experiment, {id, revision, status, preparedBy})
   }
  }
- assert.deepEqual(state.tasks, prior.tasks, `${step.tool} leaves approved work unchanged`)
+ if(step.tool==='buoy.task.create'){
+  const task=state.tasks.find(t=>t.id===result.id)
+  assert.ok(task)
+  assert.deepEqual(state.tasks.filter(t=>t.id!==task.id),prior.tasks,'Only the requested task was added')
+  assert.deepEqual(result,{id:task.id,accountId:args.accountId,title:args.title,dueDate:args.dueDate,ownerId:state.operator.id,status:'open'})
+  for(const field of ['accountId','title','dueDate','ownerId'])assert.equal(task[field],result[field])
+  assert.equal(task.completedAt,null)
+  const source=state.proposals.find(p=>p.id===task.proposalId)
+  assert.deepEqual(state.proposals.filter(p=>p.id!==source.id),prior.proposals,'No held proposal was consumed')
+  assert.equal(source.payload.delegatedTask,true)
+  assert.equal(source.accountRevision,args.accountRevision)
+  assert.equal(source.approvedBy,source.preparedBy)
+  const agent=attributedAgent(source.preparedBy,state.operator)
+  const audit=await call('/audit?action=task.created')
+  assert.ok(audit.entries.some(row=>row.actor===`agent:${agent} for person:${state.operator.id}`))
+  const activity=await call('/accounts/'+args.accountId+'/activity')
+  assert.ok(activity.records.some(row=>row.id==='task:'+task.id&&row.reference.includes(source.preparedBy)))
+  assert.ok(!activity.records.some(row=>row.id==='approval:'+source.id))
+ }else assert.deepEqual(state.tasks, prior.tasks, `${step.tool} leaves approved work unchanged`)
  assert.deepEqual(state.decisions, prior.decisions, `${step.tool} leaves confirmed outcomes unchanged`)
  before.delete(stepKey(context))
 }
@@ -138,11 +156,15 @@ export async function afterStep(context) {
 export default async function nativeJourney(context) {
  const call=personApi(context),state = await call('/state'), fixtureIds = new Set(state.accounts.filter(row => row.id.startsWith('door-')).map(row => row.id))
  assert.ok(fixtureIds.size >= 4, 'Conformance used real native customer records')
- const prepared = state.proposals.filter(row => fixtureIds.has(row.accountId))
+ const sources=state.proposals.filter(row=>fixtureIds.has(row.accountId)&&row.payload.delegatedTask)
+ const prepared = state.proposals.filter(row => fixtureIds.has(row.accountId)&&!row.payload.delegatedTask)
  assert.ok(prepared.some(row => row.kind === 'playbook' && row.preparedBy.startsWith('agent:')))
  assert.ok(prepared.some(row => row.kind === 'renewal' && row.preparedBy.startsWith('agent:')))
  assert.ok(prepared.every(row => row.status === 'prepared' && row.approvedBy === null))
- assert.ok(!state.tasks.some(row => fixtureIds.has(row.accountId)), 'Policy review does not stand in for native approval')
+ assert.ok(sources.length>=2,'Both autonomous and review phases created private work')
+ assert.ok(sources.every(p=>p.status==='approved'&&p.approvedBy===p.preparedBy&&attributedAgent(p.preparedBy,state.operator)))
+ assert.deepEqual(state.tasks.filter(t=>fixtureIds.has(t.accountId)).map(t=>t.proposalId).sort(),sources.map(p=>p.id).sort(),
+  'Only explicit task creation has an effect. Policy review cannot release a prepared proposal')
  assert.ok(!state.decisions.some(row => fixtureIds.has(row.accountId)), 'Agent preparation never becomes a confirmed renewal')
  const local=await call('/agent-tokens','POST',{label:'Native renewal reader',scopes:['renewals.list'],dataClasses:['account']},201)
  try {

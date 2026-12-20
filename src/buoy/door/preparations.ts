@@ -1,12 +1,15 @@
 import type {Bindings} from '../../auth.server'
 import type {ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
-import {prepare} from '../work'
+import {permitted} from './account'
+import {refusal} from './refusal'
+import {prepare,createPrivateTask} from '../work'
 import {flushNotifications} from '../notify-mail'
 import {nativeActor,nativeCall} from './native'
 import {visibleAccount} from './reads'
 import {identifier,objectSchema,proposalOutput,string} from './schema'
 
-export function preparationTools(env:Bindings):ToolDefinition[]{return (['playbook','renewal'] as const).map(kind=>{
+export function preparationTools(env:Bindings):ToolDefinition[]{
+ const proposals=(['playbook','renewal'] as const).map(kind=>{
  const command=`${kind}.prepare` as const
  const current=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   await nativeActor(env,ctx,command,true)
@@ -30,4 +33,27 @@ export function preparationTools(env:Bindings):ToolDefinition[]{return (['playbo
    return {result}
   }),
  } satisfies ToolDefinition
-})}
+})
+ return [...proposals,taskTool(env)]
+}
+
+function taskTool(env:Bindings):ToolDefinition{
+ const admit=(args:Record<string,unknown>,ctx:ToolContext)=>permitted(env,ctx,'task.create',String(args.accountId))
+ const title={...string,maxLength:500},dueDate={type:'string',format:'date'} as const
+ return {
+  name:'buoy.task.create',scope:'task.create',title:'Create a private follow-up task',
+  description:'Create one internal task on an at-risk account or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
+  readOnly:false,classes:['standard'],clauses:['PLAY-001','PLAY-002','AGENT-001','SURFACE-002'],untrusted:true,
+  inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,
+   run:objectSchema({id:identifier,revision:string},['id','revision'])},['accountId','accountRevision','title','dueDate']),
+  outputSchema:objectSchema({id:identifier,accountId:identifier,title,dueDate,ownerId:identifier,status:{const:'open'}},['id','accountId','title','dueDate','ownerId','status']),
+  target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).account.id})),
+  classify:(args,ctx)=>nativeCall(async()=>{await admit(args,ctx);return [{class:'standard',facts:{measure:1}}]}),
+  summary:args=>({target:{id:String(args.accountId)},items:['Private task',String(args.title),String(args.dueDate),String(args.accountRevision),...(args.run?['Run '+JSON.stringify(args.run)]:[])]}),
+  run:(args,ctx)=>nativeCall(async()=>{
+   const {actor,account}=await admit(args,ctx)
+   if(args.accountRevision!==account.revision)throw refusal('revision_conflict')
+   return {result:await createPrivateTask(env.DB,actor,account.id,account.revision,args)}
+  }),
+ }
+}

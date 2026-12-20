@@ -55,6 +55,10 @@ test('AGENT-001 delegated account onboarding and recovery under signed company p
  await accountJourney('autonomous')
  await accountJourney('review')
 })
+test('AGENT-001 private follow-up tasks under signed company policy',async()=>{
+ const {privateTaskJourney}=await import('./private-task-journey.mjs')
+ await privateTaskJourney()
+})
 test('AGENT-001 verified account risk resolution', verifiedRiskJourney)
 
 test('Buoy public JOURNEY-001 lifecycle journeys through the product relay',lifecycleJourney)

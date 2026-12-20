@@ -598,7 +598,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-
 **Acceptance.**
 1. Build a playbook triggered by health falling below 50 with a task, a wait, a branch on whether usage recovered, an approval-gated email and a Slack post; push three accounts through both branches and a fourth that recovers mid-way; steps run in order, the recovered account exits, no account enrolls twice inside the limit and every step is on the timeline.
 
-**Evidence.** `src/buoy/play/`; `src/buoy/ui/playbooks.ts`; `migrations/core/0052_buoy_playbooks.sql`; `tests/play-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
+**Evidence.** `src/buoy/play/`; `src/buoy/ui/playbooks.ts`; `migrations/core/0052_buoy_playbooks.sql`; `tests/play-journey.mjs`; `tests/private-task-journey.mjs`; `tests/play-webhook-journey.mjs`; `tests/flows.test.mjs`; `tests/play-browser.mjs`; `tests/record-browser.mjs`; `tests/portable.mjs`
 **Gap.** Versioned email draft steps merge account and contact fields for owner/admin or scoped own-account CSM review, editing and copying. Replay retains one pending draft and source or contact changes require fresh review. Owner-approved webhook delivery ships. Automatic email/Slack/Teams/Crank delivery and onboarding/general event triggers remain required. The exact health-below-50, usage-recovery, approval-gated send and Slack-post acceptance is not fully proved. Receipt recording never claims provider verification. Full inherited PLAY-004 acceptance for every automated step remains unproved. Supplied ruling is adopted without a status change; delegated/complete acceptance and proof remain required.
 
 #### PLAY-002 — Tasks, reminders and escalation
@@ -610,7 +610,7 @@ Core · target · **done** · Cites BASE-MAIL-001
 **Acceptance.**
 1. Create tasks due tomorrow and yesterday, reassign an account, mark a CSM away with a named cover, and complete one with an outcome; reminders arrive in-app and by email, the overdue task escalates to the manager, the reassigned task moves, the away CSM's due tasks move to the cover for the away period and return after it, and the completed task stores outcome and evidence.
 
-**Evidence.** `src/buoy/tasks.ts`; `src/buoy/reminders.ts`; `src/buoy/work.ts`; `src/buoy/settings.ts`; `src/server.ts`; `migrations/core/0022_buoy_task_owners.sql`; `wrangler.jsonc`; `deploy.json`; `docs/playbooks.md`; `tests/flows.test.mjs`
+**Evidence.** `src/buoy/tasks.ts`; `src/buoy/reminders.ts`; `src/buoy/work.ts`; `src/buoy/settings.ts`; `src/server.ts`; `migrations/core/0022_buoy_task_owners.sql`; `wrangler.jsonc`; `deploy.json`; `docs/playbooks.md`; `tests/flows.test.mjs`; `tests/private-task-journey.mjs`
 **Gap.** None.
 
 #### PLAY-003 — Automation run history and failure alerts

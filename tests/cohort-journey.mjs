@@ -22,11 +22,16 @@ export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolic
   const {origin}=app,person={email:'owner@example.test',sub:'fixture-owner'},business='test-business'
   const context={now:time(),origin,person,business,surface,signer:{issuer,installationId,kid:'test',privateKey},agentId:'fixture-reader',consent:crypto.randomUUID(),seq:0,revision:0}
   const iat=Math.floor(time()/1000)
-  const settings=await signJws(privateKey,'test','rer-business-settings+jwt',{
+  const settingsDocument={
    v:1,iss:issuer,aud:origin,sub:installationId,business,email:person.email,owner_id:person.sub,
    jti:crypto.randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null,
-  })
-  assert.equal((await app.request('/api/rer/business-settings',{method:'POST',body:{settings}})).status,200)
+  }
+  const applySettings=async document=>{
+   const settings=await signJws(privateKey,'test','rer-business-settings+jwt',document)
+   assert.equal((await app.request('/api/rer/business-settings',{method:'POST',body:{settings}})).status,200)
+  }
+  await applySettings(settingsDocument)
+  const stopBusiness=()=>applySettings({...settingsDocument,rev:2,jti:crypto.randomUUID(),detached:true})
   const refresh=async(document=autonomousPolicy(),options={},restarted)=>{
    context.now=time()
    const {policy}=await policyEnvelope(context,document,{seq:++context.seq,revision:++context.revision,...options})
@@ -56,7 +61,7 @@ export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolic
    assert.ok(summary.definition&&summary.source&&summary.reason)
    return summary
   }
-  return {...app,api,call,read,refresh,consent:context.consent,trust:trust(origin),signed:scope=>accessToken({...context,now:time()},{scope})}
+  return {...app,api,call,read,refresh,stopBusiness,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub)=>accessToken({...context,now:time()},{scope,sub})}
  }catch(error){await app.close();throw error}
 }
 

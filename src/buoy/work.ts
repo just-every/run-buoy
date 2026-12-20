@@ -1,3 +1,5 @@
+import {accountAuthority} from './door/authority'
+import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
 import {RENEWAL_OUTCOMES,linkedRenewal,renewalPreparation,renewalApproval} from './renewals/outcomes'
 import {hasAggregateHealth} from './adoption/consumers'
@@ -47,6 +49,39 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
   ...(actor.door?[stmt(db,"UPDATE buoy_inbox SET body=body||? WHERE source=?",` Prepared by ${actor.door.label}.`,'proposal:'+proposalId)]:[])])
  return {id: proposalId, accountId, kind, payload: normalized, status: 'prepared'}
 }
+// Native tasks require a unique proposal FK. Insert a new, already effective
+// source row as for lifecycle tasks. Never accept an existing proposal ID or
+// call the human approval path.
+export async function createPrivateTask(db:D1Database,actor:Actor,accountId:string,accountRevision:string,args:Record<string,unknown>){
+ insist(actor.door&&['owner','admin'].includes(actor.role),'An owner or administrator must sponsor this task.',403)
+ const title=text(args.title,'Task title',500),dueDate=date(args.dueDate,'Due date')
+ const current=await account(db,accountId)
+ insist(current.revision===accountRevision,'The account changed.',409)
+ const image=await snapshot(db),hierarchy=await hierarchyApprovalImage(db,accountId)
+ const taskId=id(),revision=id(),at=now()
+ const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
+ if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up.',409)
+ const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
+ const label=`agent:${actor.door.agentId}:${actor.door.label} [person:${actor.id}]`
+ const payload={title,dueDate,ownerId,priority:'medium',type:play?'general':'risk',delegatedTask:true,...play?.payload}
+ await db.batch([
+  ...accountAuthority(db,actor,'task.create',accountId,accountRevision),
+  fence(db,image),hierarchyApprovalFence(db,hierarchy),...(play?.guards??[]),
+  guard(db,`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
+   AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE operator_id=o.id OR email=o.email))`,ownerId),
+  stmt(db,`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at)
+   VALUES(?,?,'playbook',?,?,?,'approved',?,?,?,?)`,taskId,accountId,accountRevision,JSON.stringify(current),JSON.stringify(payload),label,at,label,at),
+  stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
+   VALUES(?,?,?,?,?,?,'medium',?)`,taskId,accountId,taskId,title,dueDate,ownerId,payload.type),
+  // Suppress the assignment trigger's notice before it can enter delivery.
+  stmt(db,"DELETE FROM buoy_inbox WHERE account_id=? AND type='assignment' AND source=?",accountId,'task:'+taskId+':'+ownerId),
+  ...(play?.writes??[]),
+  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',revision,accountId),
+  ...accountAudit(db,actor,accountId,'task.created'),stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ return {id:taskId,accountId,title,dueDate,ownerId,status:'open'}
+}
+
 export async function approve(db: D1Database, actor: Actor, proposalId: string) {
  requirePerson(actor)
  return applyApproval(db,actor,proposalId)

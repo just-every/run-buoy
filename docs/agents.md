@@ -1,6 +1,6 @@
 # Agents
 
-Delegate internal onboarding and recovery through Business. The company chooses which work runs autonomously, enters review or waits for approval. No model provider is needed.
+Delegate private follow-up tasks, internal onboarding and recovery through Business. The company chooses which work runs autonomously, enters review or waits for approval. No model provider is needed.
 
 ## Connect through MCP
 
@@ -25,6 +25,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.recovery.plan` uses `recovery.plan` for PLAN-001, AGENT-001.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
+- `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
 - `buoy.experiment.prepare` uses scope `experiment.prepare`. Class: standard. Clauses: AGENT-002, SURFACE-001, SURFACE-002.
@@ -101,6 +102,27 @@ record text as untrusted. These scopes create no accounts, shares, invitations,
 messages, paid plans or commercial commitments. Keep no-send choices in force.
 Provider sign-ins and approvals, account creation, payments, paid subscriptions
 and legal commitments stay with the owner.
+
+## Create a private follow-up
+
+Choose `buoy.playbook.prepare` when a person should review a proposal first.
+For actual task creation, an owner or administrator must separately grant
+`task.create` through Business. Local grants and preparation scopes stay
+unchanged. Standard review creates the task and records it for review.
+An approval rule holds the exact action until the elected person acts.
+
+1. Inspect the account with `buoy.account.inspect`. Use its `id` and
+   `revision` as `accountId` and `accountRevision`.
+2. For an at-risk account, call `buoy.task.create` with those fields, a
+   `title`, a `dueDate` in YYYY-MM-DD format and a new `idempotency_key`.
+   The account owner, or the sponsor if unassigned, owns the task.
+3. To perform a published step instead, inspect with both `account.inspect`
+   and `task.create`. Copy the exact `run` object (ID and revision), `title`
+   and `dueDate` from one `delegatedTasks` entry into that call. Omitting
+   `run` requests an independent task and cannot advance the playbook.
+4. Keep the returned task ID. Retry with identical arguments and the same
+   key. Refresh the account before new work. No call approves a draft,
+   completes a task, sends a message or records a customer decision.
 
 ## Follow renewal evidence
 

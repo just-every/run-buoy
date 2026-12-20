@@ -2,7 +2,7 @@ import {guard, insist, type Actor} from '../core'
 import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
-export type AccountScope = 'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
+export type AccountScope = 'task.create'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
 export type DoorCommand = AgentCommand | AccountScope
 
 /** Admission snapshot fenced in the same native transaction as the effect. */

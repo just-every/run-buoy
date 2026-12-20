@@ -1,6 +1,8 @@
 # Playbooks
 
-A playbook records a proposed follow-up action for an at-risk account. A person reviews and approves it before it becomes a task.
+A prepared follow-up for an at-risk account waits for a person to approve it.
+For a private task under company policy, use [delegated task creation](/docs/agents#create-a-private-follow-up).
+Existing proposals stay on their original approval path.
 
 ## Prepare the action
 
@@ -16,7 +18,7 @@ Buoy requires a defined at-risk signal to prepare a playbook. If the account has
 
 An owner or admin opens **Proposals awaiting review and approval history**. Review the action, due date and **Proposal audit**, including its evidence snapshot. Select **Approve and create task** when the proposal is ready.
 
-Approval records who approved and when, then creates one task under **Approved tasks**. Repeating approval for the same approved proposal does not create another task. Separate preparations are separate drafts; review which one you intend to approve.
+Approval records who approved and when, then creates one task under **Follow-up tasks**. Repeating approval for the same approved proposal does not create another task. Separate preparations are separate drafts; review which one you intend to approve.
 
 ## Owners, reminders and cover
 
@@ -32,6 +34,8 @@ Under **Task reminders and cover** on the Renewals page, an owner or admin sets:
 - **Their manager** for each person, and an **away period** with a **named cover**. On every day from **Away from** through **Away through**, the cover handles the away person's open tasks and receives their reminders. The tasks are back with their owner the day after. Away periods for one person cannot overlap.
 
 Reminders and escalations appear under **Your reminders** for the person they went to, and are sent by email through your [mail provider](/docs/providers). Each one says what the provider reported: accepted, refused or not confirmed, or not sent when no provider is set up. Buoy never reports that an email was delivered or read.
+
+Private delegated tasks appear under **Follow-up tasks** with agent and sponsor attribution. They generate no assignment notice, reminder or escalation.
 
 Buoy checks for reminders every hour. Each day's reminders and escalations are recorded and emailed by the first check at or after 8:00 am in the installation's time zone. To see who handles each task on a date, read `GET /api/buoy/tasks?on=YYYY-MM-DD`; without a date it uses today there. Saving reminder timing through the API (`PUT /api/buoy/settings/tasks`) sets all three values, and an absent time zone means UTC.
 
@@ -57,7 +61,8 @@ The owner/admin enrollment endpoint is `POST /api/buoy/playbooks/:id/enroll` wit
 
 Supported steps:
 
-- `task`: creates a proposal, not a task. An owner/admin reviews and approves the current account evidence through the existing proposal form. `dueDays` is 0–365 installation calendar days from preparation. Repeated approval creates one task. After evidence changes, **Review current inputs** prepares a replacement; the earlier proposal remains in history and cannot be approved.
+- `task` prepares a proposal by default. An owner/admin reviews and approves the current account evidence through the existing proposal form. `dueDays` is 0–365 installation calendar days from preparation. Repeated approval creates one task. After evidence changes, **Review current inputs** prepares a replacement; the earlier proposal remains in history and cannot be approved.
+- For a private task, publish a step such as `{"id":"check","kind":"task","title":"Review incident notes","dueDays":2,"delegated":true}`. The run waits for a signed `buoy.task.create` call. Buoy checks the pinned title, run revision and due date computed from the current installation calendar day. The run owner owns the task. A successful call records the task and advances the cursor together. The next ordinary advance processes any subsequent step. Explicit approval steps still wait for staff. Keep automatic webhook steps in separate playbooks.
 - `email-draft`: pauses for an owner/admin or a CSM reviewing an account they own. Set `template` to a plain-text `subject` and `body` with merge fields such as `{{account.name}}`, `{{account.renewalDate}}` and `{{contact.name}}`. The template is pinned to the run’s published version. Buoy selects the sole linked contact when there is exactly one. Otherwise choose a contact under **Playbook email drafts** and select **Prepare draft for review**. Edit and copy the subject and body there, then select **Finish draft review** to advance. Selecting a different recipient or changing the contact or account revision requires fresh review. Edits stay on the open page, and the run history records who finished review and when.
 - `wait`: waits `seconds` of elapsed UTC time (0–31,536,000) and, optionally, a `rules` condition. `timeoutSeconds` makes an unmet condition fail. The first persisted deadline survives later observations. Successful native API mutations and hourly cron advance ready work; source intake and Business-import doors are observed by cron; exact wall-clock wakeup is not promised.
 - `branch`: evaluates `rules`, retaining the compared inputs and selected branch. `next` and `otherwise` are zero-based indices strictly after this step. An index equal to the step count finishes the run. Cycles and unsupported fields/operators are refused.

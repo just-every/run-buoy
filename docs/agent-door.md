@@ -49,6 +49,7 @@ or confirmation cannot change classification.
 | --- | --- | --- | --- |
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
@@ -75,6 +76,24 @@ and sequence. The project and plan tools operate on private revisions. A live
 portal grant prevents delegated project edits, and a live share or authenticated
 goal confirmation prevents replacing that plan revision. Keep customer decisions
 and consent separate from internal work.
+
+### Private task authority
+
+Grant `task.create` separately to a signed Business agent sponsored by an
+owner or admin. See [the call sequence](agents.md#create-a-private-follow-up).
+A task writes a new effective source row for the native task foreign key.
+Its `delegatedTask` marker distinguishes it from reviewed proposals. Both
+source identity fields name the agent for the sponsor. The activity view
+shows task creation without a human approval event. The account revision
+advances, so existing drafts can become stale and remain in history.
+
+The [signed task journey](../tests/private-task-journey.mjs) runs against the
+built Worker. To reverse the change, pause writes, withdraw task consent and
+disable affected playbooks. Keep D1, including audit, approvals, denials and
+replay records. No migration is needed. Keep scheduling and delivery stopped
+on the previous Worker, which treats delegated steps as ordinary proposal
+steps and lacks the private reminder exclusion. Resume with a compatible
+Worker on the same store after checking the outstanding work and authority.
 
 ### Renewal outreach
 
