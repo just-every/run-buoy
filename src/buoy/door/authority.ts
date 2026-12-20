@@ -2,7 +2,7 @@ import {guard, insist, type Actor} from '../core'
 import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
-export type AccountScope = 'task.create'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
+export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
 export type DoorCommand = AgentCommand | AccountScope
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
@@ -35,16 +35,19 @@ export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, comm
 
 // Bind the Business write to its running decision even if policy changed
 // between admission and dispatch. Plan writes also carry planAccess fences.
-export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown){
+export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown,taskId?:string){
  const door=actor.door
  insist(door?.consent && door.sponsorId===actor.id && !actor.tokenId && typeof revision==='string','Signed account authority and revision required.',403)
+ const task=scope==='task.complete'
+ insist(!task||taskId,'Task identity required.',403)
  return [
   doorAuthority(db,actor,false,scope),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
   guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
    AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
-   AND json_extract(a.row,'$.resource.kind')='account' AND json_extract(a.row,'$.resource.id')=?
+   AND json_extract(a.row,'$.resource.kind')=? AND json_extract(a.row,'$.resource.id')=?
+   AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=?
    AND json_extract(a.row,'$.tool')=? AND json_extract(a.row,'$.revision')=json_extract(s.envelope,'$.revision'))`,
-   door.agentId,door.operationId,accountId,'buoy.'+scope),
+   door.agentId,door.operationId,task?'task':'account',task?taskId:accountId,door.sponsorId,door.consent,'buoy.'+scope),
  ]
 }

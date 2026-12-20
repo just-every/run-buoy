@@ -22,7 +22,7 @@ export function buoyDoor(original: Bindings, name = branding.name) {
  return createAgentDoor({
   answers: nativeAnswers,
   seed: 'buoy', name, specialist: 'customer success operator', origin: env.AUTH_ORIGIN, db: env.DB,
-  instructions: 'Inspect renewal risk with buoy.renewals.list. For a signed Business delegation, use buoy.sponsor.read for role status alone or buoy.account.inspect for private onboarding and recovery work. Use buoy.task.create for a delegated private follow-up or buoy.playbook.prepare for a proposal only. Use exact IDs and revisions. Follow company review and approval decisions at /agents. Never infer customer confirmation, renewal, ARR or send permission from an action. See /docs/agents.',
+  instructions: 'Inspect renewal risk with buoy.renewals.list. For a signed Business delegation, use buoy.sponsor.read for role status alone or buoy.account.inspect for private onboarding and recovery work. Use buoy.task.create for a delegated private follow-up or buoy.playbook.prepare for a proposal only. With separate task.complete consent, inspect completableTaskIds and use buoy.task.complete to record internal work on your own follow-up. Use exact IDs and revisions. Follow company review and approval decisions at /agents. Never infer customer confirmation, renewal, ARR or send permission from an action. See /docs/agents.',
   capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources'],
   trust: ownerClaimTrust(env), tools: buoyTools(env), resources: [...buoyResources(env), experimentResource(env)], people: buoyPeople(env),
   notTools: [

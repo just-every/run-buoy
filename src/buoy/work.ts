@@ -11,6 +11,7 @@ import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson
 import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
+import { taskAttribution, taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
 
@@ -62,15 +63,19 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
  if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up.',409)
  const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
- const label=`agent:${actor.door.agentId}:${actor.door.label} [person:${actor.id}]`
- const payload={title,dueDate,ownerId,priority:'medium',type:play?'general':'risk',delegatedTask:true,...play?.payload}
+ const label=taskAttribution(actor)
+ // Never derive authority from the agent's free-text display label.
+ const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}
+ const payload={title,dueDate,ownerId,priority:'medium',type:play?'general':'risk',delegatedTask:true,delegation,...play?.payload}
  await db.batch([
   ...accountAuthority(db,actor,'task.create',accountId,accountRevision),
   fence(db,image),hierarchyApprovalFence(db,hierarchy),...(play?.guards??[]),
   guard(db,`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
    AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE operator_id=o.id OR email=o.email))`,ownerId),
   stmt(db,`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at)
-   VALUES(?,?,'playbook',?,?,?,'approved',?,?,?,?)`,taskId,accountId,accountRevision,JSON.stringify(current),JSON.stringify(payload),label,at,label,at),
+   VALUES(?,?,'playbook',?,?,json_set(?,'$.delegation.handovers',(SELECT count(*) FROM buoy_handovers WHERE account_id=?),
+    '$.delegation.business',(SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1)),'approved',?,?,?,?)`,
+   taskId,accountId,accountRevision,JSON.stringify(current),JSON.stringify(payload),accountId,label,at,label,at),
   stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
    VALUES(?,?,?,?,?,?,'medium',?)`,taskId,accountId,taskId,title,dueDate,ownerId,payload.type),
   ...(play?.writes??[]),
@@ -154,6 +159,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  else await commit(db, actor, current.id, `${proposal.kind}.approved`, statements, true)
  return {id: proposalId, status: 'approved'}
 }
+
 export async function completeTask(db: D1Database, actor: Actor, taskId: string, input: Record<string, unknown>) {
  insist(actor.kind === 'person', 'A staff session is required.', 403)
  const manager = actor.role === 'owner' || actor.role === 'admin'
@@ -169,13 +175,9 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
   auth.push(guard(db, `EXISTS(SELECT 1 FROM buoy_tasks t WHERE t.id=? AND ${HANDLER}=?)`, taskId, on, on, actor.id))
  }
  insist(task, 'Task not found.', 404)
- // PLAY-002: completion records the outcome reason and its evidence.
- const outcome = text(input.outcome, 'Outcome reason', 500), evidence = text(input.evidence, 'Completion evidence')
+ const completion=taskCompletion(db,actor,task.account_id,taskId,input)
  insist(!task.completed_at, 'Task is already complete.', 409)
- await commit(db, actor, task.account_id, 'playbook.completed', [
-  ...auth, guard(db, 'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND completed_at IS NULL)', taskId),
-  stmt(db, 'UPDATE buoy_tasks SET completed_at=?,outcome=?,evidence=? WHERE id=?', now(), outcome, evidence, taskId),
-  stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), task.account_id)], manager)
+ await commit(db,actor,task.account_id,'playbook.completed',[...auth,...completion.writes],manager)
  return {id: taskId, status: 'completed'}
 }
 

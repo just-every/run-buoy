@@ -31,7 +31,10 @@ export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolic
    assert.equal((await app.request('/api/rer/business-settings',{method:'POST',body:{settings}})).status,200)
   }
   await applySettings(settingsDocument)
-  const stopBusiness=()=>applySettings({...settingsDocument,rev:2,jti:crypto.randomUUID(),detached:true})
+  let revision=settingsDocument.rev
+  const settings=fields=>applySettings({...settingsDocument,rev:++revision,jti:crypto.randomUUID(),...fields})
+  const stopBusiness=()=>settings({detached:true})
+  const setTeam=team=>settings({team})
   const refresh=async(document=autonomousPolicy(),options={},restarted)=>{
    context.now=time()
    const {policy}=await policyEnvelope(context,document,{seq:++context.seq,revision:++context.revision,...options})
@@ -61,7 +64,7 @@ export async function pairedWorker({mailSink=false,initialPolicy=autonomousPolic
    assert.ok(summary.definition&&summary.source&&summary.reason)
    return summary
   }
-  return {...app,api,call,read,refresh,stopBusiness,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub)=>accessToken({...context,now:time()},{scope,sub})}
+  return {...app,api,call,read,refresh,stopBusiness,setTeam,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub,claims={})=>accessToken({...context,now:time()},{scope,sub,...claims})}
  }catch(error){await app.close();throw error}
 }
 

@@ -24,6 +24,7 @@ export interface Proposal {
   accountRevision: string; status: 'prepared' | 'approved'; preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null;
 }
 export interface Task {
+  createdBy: string | null; completedBy: string | null;
   id: string; accountId: string; proposalId: string; title: string; dueDate: string; completedAt: string | null; evidence: string | null;
   /** PLAY-002: the owner, and who handles it today (the cover while the owner is away). */
   ownerId: string | null; handlerId: string | null; priority: string; type: string; outcome: string | null;

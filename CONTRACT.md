@@ -1265,7 +1265,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares fifteen tools and
+**Current native subset.** `agent-surface.json` declares sixteen tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `270c0a32603162ce6a0ac1c945230a0d3fe2e419`,
@@ -1279,6 +1279,7 @@ clauses above are preserved in full.
 | `buoy.renewals.list` | `renewals.list` | standard, visible account count | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | external, one known recipient | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | standard, measure 1 | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.complete` | `task.complete` | standard, measure 1 | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | standard, measure 1 | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | standard, measure 1 | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | standard, measure 1 | AGENT-002, SURFACE-001, SURFACE-002 |
@@ -1303,6 +1304,11 @@ experiment preparation additionally retains its native operation key.
 With separate signed `task.create` consent, an owner or administrator can
 delegate a private follow-up on current at-risk evidence or a published
 delegated task step. The agent creates one native task under company policy.
+Separate signed `task.complete` consent lets the creating agent record the
+internal outcome and evidence on that exact open task under its current
+sponsor and account revision. Handover ends the delegation. Staff see
+who created and completed it. Completion leaves customer access, messages,
+renewal decisions and ARR unchanged.
 Preparation and existing playbook approvals keep their separate review paths.
 
 Signed account work uses explicit Business scopes with live sponsor and
@@ -1377,7 +1383,7 @@ alone is not a passing conformance or field receipt.
 | `buoy.signal.risk_and_opportunity_alerts` | Risk and opportunity alerts | SIGNAL-001 | standard (+ live) | not implemented as MCP |
 | `buoy.segment.segments_tiers_and_lifecycle_stages` | Segments, tiers and lifecycle stages | SEGMENT-001 | standard (+ live) | not implemented as MCP |
 | `buoy.play.automated_playbooks` | Automated playbooks | PLAY-001 | standard or external (+ live) | buoy.playbook.prepare for proposals and buoy.task.create for delegated steps |
-| `buoy.play.tasks_reminders_and_escalation` | Tasks, reminders and escalation | PLAY-002 | standard or external (+ live) | buoy.task.create for private tasks only |
+| `buoy.play.tasks_reminders_and_escalation` | Tasks, reminders and escalation | PLAY-002 | standard or external (+ live) | buoy.task.create and buoy.task.complete for private tasks only |
 | `buoy.play.automation_run_history_and_failure_alerts` | Automation run history and failure alerts | PLAY-003 | standard or external (+ live) | not implemented as MCP |
 | `buoy.play.outcome_tracking_for_playbooks` | Outcome tracking for playbooks | PLAY-004 | standard or external (+ live) | not implemented as MCP |
 | `buoy.onboard.onboarding_projects` | Onboarding projects | ONBOARD-001 | standard | not implemented as MCP |

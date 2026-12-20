@@ -26,6 +26,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
+- `buoy.task.complete` uses signed Business scope `task.complete` for PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
 - `buoy.experiment.prepare` uses scope `experiment.prepare`. Class: standard. Clauses: AGENT-002, SURFACE-001, SURFACE-002.
@@ -121,8 +122,17 @@ An approval rule holds the exact action until the elected person acts.
    and `dueDate` from one `delegatedTasks` entry into that call. Omitting
    `run` requests an independent task and cannot advance the playbook.
 4. Keep the returned task ID. Retry with identical arguments and the same
-   key. Refresh the account before new work. No call approves a draft,
-   completes a task, sends a message or records a customer decision.
+   key. Creation grants no completion authority.
+5. With separate `task.complete` consent, inspect again with both
+   `account.inspect` and `task.complete`. Find the task ID in
+   `completableTaskIds`. Review its current owner and evidence. Only the
+   creating agent acting for the same owner or administrator can finish
+   it. A handover ends the delegation. During cover, leave it with staff.
+6. Call `buoy.task.complete` with the exact `accountId`, fresh
+   `accountRevision`, `taskId`, internal `outcome`, `evidence` and a new
+   `idempotency_key`. Retry an interrupted call unchanged. Inspect once
+   more to see who completed it and when. The checkoff grants no approval,
+   sends no message and records no customer decision or renewal revenue.
 
 ## Follow renewal evidence
 

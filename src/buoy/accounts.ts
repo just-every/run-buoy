@@ -9,7 +9,7 @@ import { health, noticeDate, outlook, type Account } from './health'
 import { parseAccounts, notErasedSql } from './imports/index'
 import { latestSentiments, today } from './sentiment'
 import { staleness, taskTiming } from './settings'
-import { TASK_COLUMNS, people, taskToday } from './tasks'
+import { TASKS_SQL, people, taskToday } from './tasks'
 import { notifications } from './reminders'
 import { prepareInitialValues } from './fields'
 import type { Definition } from './fields/model'
@@ -57,7 +57,7 @@ export async function state(db: D1Database, actor: Actor) {
  const [accounts, proposals, tasks, decisions, picklist] = await db.batch<Record<string, unknown>>([
   db.prepare('SELECT a.document,a.revision,o.owner_id AS ownerId FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY json_extract(a.document,\'$.renewalDate\'),a.id'),
   db.prepare('SELECT id,account_id AS accountId,kind,payload,status,account_revision AS accountRevision,snapshot,prepared_by AS preparedBy,prepared_at AS preparedAt,approved_by AS approvedBy,approved_at AS approvedAt FROM buoy_proposals ORDER BY prepared_at DESC,id'),
-  db.prepare(`SELECT ${TASK_COLUMNS} FROM buoy_tasks t ORDER BY t.due_date,t.id`).bind(taskDay, taskDay),
+  db.prepare(TASKS_SQL).bind(taskDay, taskDay),
   db.prepare('SELECT d.id,d.account_id AS accountId,d.proposal_id AS proposalId,COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.renewal_date AS renewalDate,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY d.recorded_at DESC,d.id'),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
  const picklistRow = picklist?.results[0]

@@ -62,12 +62,16 @@ export async function setAway(db: D1Database, actor: Actor, personId: string, in
   auditRecord(db, actor, 'person.away-set', `person:${personId}`, `cover person:${coverId} from ${startsOn} through ${endsOn}`)])
  return {id: awayId, personId, coverId, startsOn, endsOn}
 }
-export const TASK_COLUMNS = `t.id,t.renewal_id AS renewalId,t.account_id AS accountId,t.proposal_id AS proposalId,t.title,t.due_date AS dueDate,t.owner_id AS ownerId,${HANDLER} AS handlerId,t.priority,t.type,t.completed_at AS completedAt,t.outcome,t.evidence`
+export const TASKS_SQL = `SELECT t.id,t.renewal_id AS renewalId,t.account_id AS accountId,t.proposal_id AS proposalId,t.title,t.due_date AS dueDate,t.owner_id AS ownerId,${HANDLER} AS handlerId,t.priority,t.type,t.completed_at AS completedAt,t.outcome,t.evidence,
+ CASE WHEN json_extract(p.payload,'$.delegatedTask')=1 THEN p.prepared_by END AS createdBy,
+ json_extract(p.payload,'$.completedBy') AS completedBy
+ FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id AND p.account_id=t.account_id
+ ORDER BY t.due_date,t.id`
 /** Today in the installation's time zone: the day cover and reminders are judged on. */
 export const taskToday = async (db: D1Database) => localTime((await taskTiming(db)).timeZone).date
 export async function tasksOn(db: D1Database, requested?: string) {
  const on = requested === undefined ? await taskToday(db) : date(requested, 'Tasks date')
- return {on, tasks: (await stmt(db, `SELECT ${TASK_COLUMNS} FROM buoy_tasks t ORDER BY t.due_date,t.id`, on, on).all()).results}
+ return {on, tasks: (await stmt(db, TASKS_SQL, on, on).all()).results}
 }
 /** Active people with their manager and away periods, for choosing owners and cover. */
 export async function people(db: D1Database) {

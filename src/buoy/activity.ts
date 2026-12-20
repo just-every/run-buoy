@@ -40,7 +40,9 @@ export function activityParts(mode:'account'|'search'){
   `SELECT 'issue-release:'||l.id,'issue-released',COALESCE(p.prepared_at,i.recorded_at),NULL,'Product fix shipped',i.url,'#issue-'||i.id,'manual',l.account_id
    FROM buoy_issue_links l JOIN buoy_issues i ON i.id=l.issue_id LEFT JOIN buoy_proposals p ON p.id=l.id
    WHERE i.shipped_on IS NOT NULL ${filter('l.account_id')}`,
-  `SELECT 'completion:'||id,'task-completed',completed_at,NULL,title,evidence,'#tasks','native' AS source,account_id FROM buoy_tasks WHERE completed_at IS NOT NULL ${filter('account_id')}`,
+  `SELECT 'completion:'||t.id,'task-completed',t.completed_at,NULL,t.title,
+   t.evidence||COALESCE(' · Completed by '||json_extract(p.payload,'$.completedBy'),''),'#tasks','native' AS source,t.account_id
+   FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id AND p.account_id=t.account_id WHERE t.completed_at IS NOT NULL ${filter('t.account_id')}`,
   `SELECT 'decision:'||d.id,'renewal-outcome',d.recorded_at,NULL,COALESCE(o.outcome,d.outcome),d.evidence,'#decisions','native' AS source,d.account_id FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id WHERE 1=1 ${filter('d.account_id')}`,
   `SELECT 'sentiment:'||id,'sentiment',recorded_at,NULL,rating,reason,'#record-sentiment','manual' AS source,account_id FROM buoy_sentiments WHERE 1=1 ${filter('account_id')}`,
   `SELECT 'survey:'||id,'survey-response',observed_at,person_id,survey_name||' '||kind||' '||value,reference,'#surveys','received-survey' AS source,account_id FROM buoy_survey_responses WHERE 1=1 ${filter('account_id')}`,

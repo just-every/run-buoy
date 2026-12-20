@@ -59,6 +59,14 @@ test('AGENT-001 private follow-up tasks under signed company policy',async()=>{
  const {privateTaskJourney}=await import('./private-task-journey.mjs')
  await privateTaskJourney()
 })
+test('AGENT-001 private task completion, concurrent writes and retained replay',async()=>{
+ const {taskCompletionJourney}=await import('./task-completion-journey.mjs')
+ await taskCompletionJourney()
+})
+test('AGENT-001 private task assignment, visibility and withdrawal',async()=>{
+ const {taskAssignmentJourney}=await import('./task-assignment-journey.mjs')
+ await taskAssignmentJourney()
+})
 test('AGENT-001 verified account risk resolution', verifiedRiskJourney)
 
 test('Buoy public JOURNEY-001 lifecycle journeys through the product relay',lifecycleJourney)

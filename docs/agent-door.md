@@ -50,6 +50,7 @@ or confirmation cannot change classification.
 | `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
@@ -95,12 +96,108 @@ review lists, including pages with no visible rows. Each decision checks
 the current viewer and authority again.
 
 The [signed task journey](../tests/private-task-journey.mjs) runs against the
-built Worker. To reverse the change, pause writes, withdraw task consent and
+built Worker. To reverse private task creation, pause writes, withdraw both task scopes and
 disable affected playbooks. Keep D1, including audit, approvals, denials and
 replay records. Retain migration 0095, which keeps assignment and handover notices silent for delegated tasks. Keep scheduling and delivery stopped
 on the previous Worker, which treats delegated steps as ordinary proposal
 steps and lacks the private reminder exclusion. Resume with a compatible
 Worker on the same store after checking the outstanding work and authority.
+
+### Complete your own private task
+
+An owner or administrator can separately consent to `task.complete` through
+Business. Grant `account.inspect` for the read and `task.create` for creation
+as needed. A completion grant alone cannot create or list tasks. Creation
+alone cannot finish one. Local tokens and staff sessions have no signed
+completion authority. Native staff permissions remain unchanged.
+
+Use `tools/call` at `/mcp`. In this example, `dock-1` is a synthetic at-risk
+account. Replace each placeholder with the exact value from
+`result.structuredContent`. Use fresh operation keys for new work.
+
+1. Read the account and use its `revision` to create a private follow-up.
+   A delegated playbook step works too, using the exact creation arguments
+   from [the call sequence](agents.md#create-a-private-follow-up).
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"buoy.account.inspect","arguments":{"accountId":"dock-1"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buoy.task.create","arguments":{"accountId":"dock-1","accountRevision":"<revision from 1>","title":"Check incident notes","dueDate":"2027-01-06","idempotency_key":"<create operation>"}}}
+```
+
+2. Keep the returned `id`. Creation advanced the account revision. Read again
+   with both `account.inspect` and `task.complete`. Match the exact ID in
+   `completableTaskIds` to the task in `tasks`. Check its owner, due date and
+   the latest account evidence. A similar title or account name is insufficient.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"buoy.account.inspect","arguments":{"accountId":"dock-1"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"buoy.task.complete","arguments":{"accountId":"dock-1","accountRevision":"<revision from 3>","taskId":"<id from 2>","outcome":"Triaged internally","evidence":"Internal note E-12","idempotency_key":"<completion operation>"}}}
+```
+
+3. Record only work actually observed. Provide a nonblank `outcome` (up to
+   500 characters) and `evidence` (up to 1,000). The response contains
+   `id`, `accountId`, `status: "completed"` and `completedAt`. Inspect again
+   for the new revision. The task keeps its owner and disappears from the
+   eligible list. Staff with access can see the creator and finisher in
+   **Tasks**, the account activity timeline and `GET /api/buoy/tasks` as
+   `createdBy` and `completedBy`. A person can still complete the task through
+   the existing staff action. The signed tool records the acting agent for
+   its sponsor, including when company policy required a person's approval.
+
+The Worker checks the signed Business, client, agent and native sponsor IDs
+stored at creation. Display names never grant authority. The original
+assignee must remain active staff and today's handler. Cover suspends
+eligibility. An account handover ends it, even after a transfer back.
+Earlier tasks that have only a display label require staff completion.
+The transaction checks the open task and its exact account, current revision,
+assignment and running policy decision together. It records one
+`playbook.completed` audit entry and advances the account revision. The
+agent audit targets the native task ID.
+
+After `revision_conflict` or `native_conflict`, inspect again before deciding
+whether any work remains. After an interrupted reply, retry the exact same
+arguments and operation key. If the call is still running, wait and retry.
+A successful replay returns the saved receipt within the replay window, even
+after restart. A changed request under the same key is refused. Current
+authority, policy, Pause, Stop and revocations still apply. Erasing the
+account removes the task and prevents replay of its receipt. Keep sensitive
+prose out of operation keys and observe the door custody limits below.
+
+Completing the task leaves playbook steps and sends alone. It grants no
+proposal approval, customer contact, risk resolution, renewal outcome or
+ARR credit. The task remains private even when linked to a shared plan.
+It receives no reminders or escalation and cannot enter an approved-task
+outcome cohort. Internal workload counts still reflect the completion.
+
+### Local proof and retained-store rollback
+
+From the seed root with Node 22.20.0 and the pinned pnpm, run the following
+commands. In the Cloud lab, prefix each command with `"$HOME/reap"`.
+The journeys use the emitted Worker, synthetic sign-ins, local D1 and a
+mail sink for sign-in fixtures. They need no live provider.
+
+```sh
+corepack pnpm@10.12.4 install --frozen-lockfile
+corepack pnpm@10.12.4 run build:app
+corepack pnpm@10.12.4 run typecheck
+node --test --test-concurrency=1 --test-name-pattern="^AGENT-001 (grant|delegated|private|verified)|^PLAN-001 customer portal|^PLAY-001 task offsets" tests/flows.test.mjs
+```
+
+The [completion journey](../tests/task-completion-journey.mjs) races two
+different submissions, discards a reply, restarts with the same store and
+checks the original timestamp and revision. The [assignment journey](../tests/task-assignment-journey.mjs)
+checks handovers, cover, policy decisions, demotion, Stop, sharing,
+reminders, outcome reporting and the assignee's view.
+
+To roll back completion only, pause agent work, withdraw `task.complete`
+and resolve pending requests before reverting to the creation-only Worker
+at `1ed81641e4dcffa96538eead04d5625e0438efd2`. Keep D1 and migration 0095
+in place. No migration was added. The previous Worker retains the native
+completion, outcome and evidence but cannot display the new finisher label.
+Tasks created on that build require staff completion. Return to this Worker
+on the same store to see retained attribution. Recheck current authority
+before resuming. Never restore withdrawn grants, reopen completed tasks or
+clear audit and replay records to retry work.
 
 ### Renewal outreach
 

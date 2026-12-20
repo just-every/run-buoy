@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, create private follow-up tasks, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
+  "description": "Inspect renewal risk and sponsor coverage, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and experiments, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -197,6 +197,19 @@
       ],
       "clauses": [
         "PLAY-001",
+        "PLAY-002",
+        "AGENT-001",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.task.complete",
+      "scope": "task.complete",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
         "PLAY-002",
         "AGENT-001",
         "SURFACE-002"
@@ -803,6 +816,74 @@
         "kind": "account",
         "id": {
           "$fixture": "followup",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "private-task-read",
+      "tool": "buoy.account.inspect",
+      "args": {
+        "accountId": {
+          "$fixture": "followup",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "followup",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "private-task-completion",
+      "tool": "buoy.task.complete",
+      "args": {
+        "accountId": {
+          "$fixture": "followup",
+          "pointer": "/id"
+        },
+        "accountRevision": {
+          "$from": "private-task-read",
+          "pointer": "/revision"
+        },
+        "taskId": {
+          "$from": "private-task",
+          "pointer": "/id"
+        },
+        "outcome": "Reviewed the incident",
+        "evidence": "Synthetic internal review notes"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "task",
+        "id": {
+          "$from": "private-task",
           "pointer": "/id"
         }
       },
