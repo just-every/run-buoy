@@ -59,20 +59,21 @@ Each definition names an active staff owner, an enrollment trigger, optional ent
 
 The owner/admin enrollment endpoint is `POST /api/buoy/playbooks/:id/enroll` with `accountId` and a unique `operationKey`. Repeating that key for the same playbook/account returns its original run. External webhooks require a separately delegated server-only intake credential; a staff cookie or agent token is not such a grant. A new publish does not rewrite an existing enrollment's definition version, steps, owner or failure threshold. Setting the current definition's `enabled` to false freezes existing runs and refuses even a previously prepared task's approval until enabled again.
 
+For a private task, set `delegated` to `true` on a task step. The run waits for a signed `buoy.task.create` call. Buoy checks the pinned title, run revision and due date computed from the current installation calendar day. The run owner owns the task. A successful call records the task and advances the cursor together. The next ordinary advance processes any subsequent step. Explicit approval steps still wait for staff. Keep automatic webhook steps in separate playbooks.
+
+```json
+{
+  "id": "check",
+  "kind": "task",
+  "title": "Review incident notes",
+  "dueDays": 2,
+  "delegated": true
+}
+```
+
 Supported steps:
 
 - `task` prepares a proposal by default. An owner/admin reviews and approves the current account evidence through the existing proposal form. `dueDays` is 0–365 installation calendar days from preparation. Repeated approval creates one task. After evidence changes, **Review current inputs** prepares a replacement; the earlier proposal remains in history and cannot be approved.
-- For a private task, set `delegated` to `true` on a task step. The run waits for a signed `buoy.task.create` call. Buoy checks the pinned title, run revision and due date computed from the current installation calendar day. The run owner owns the task. A successful call records the task and advances the cursor together. The next ordinary advance processes any subsequent step. Explicit approval steps still wait for staff. Keep automatic webhook steps in separate playbooks.
-
-  ```json
-  {
-    "id": "check",
-    "kind": "task",
-    "title": "Review incident notes",
-    "dueDays": 2,
-    "delegated": true
-  }
-  ```
 - `email-draft`: pauses for an owner/admin or a CSM reviewing an account they own. Set `template` to a plain-text `subject` and `body` with merge fields such as `{{account.name}}`, `{{account.renewalDate}}` and `{{contact.name}}`. The template is pinned to the run’s published version. Buoy selects the sole linked contact when there is exactly one. Otherwise choose a contact under **Playbook email drafts** and select **Prepare draft for review**. Edit and copy the subject and body there, then select **Finish draft review** to advance. Selecting a different recipient or changing the contact or account revision requires fresh review. Edits stay on the open page, and the run history records who finished review and when.
 - `wait`: waits `seconds` of elapsed UTC time (0–31,536,000) and, optionally, a `rules` condition. `timeoutSeconds` makes an unmet condition fail. The first persisted deadline survives later observations. Successful native API mutations and hourly cron advance ready work; source intake and Business-import doors are observed by cron; exact wall-clock wakeup is not promised.
 - `branch`: evaluates `rules`, retaining the compared inputs and selected branch. `next` and `otherwise` are zero-based indices strictly after this step. An index equal to the step count finishes the run. Cycles and unsupported fields/operators are refused.
