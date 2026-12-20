@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.15 (2026-12-20)
+
+With separate signed `renewals.retention` consent, a CS manager, owner or administrator can ask `buoy.renewals.retention` which terms came due in a UTC window and how they turned out. The report uses current assignments, shows later approvals and reconciles ARR by currency. Missing or disputed evidence stays unresolved. Evidence links require separate `renewals.list` access and native permissions. The report does not establish collections or customer churn.
+
+Follow the hosted upgrade and recovery steps in 0.1.7. No new migration is required from v0.1.14. To return to signed v0.1.14, pause agents, scheduling and delivery, hold writes, reconcile pending requests and withdraw retention consent. Keep the same stores, migration history including 0095, assignments, decisions, audit, receipts, grants, retirements and revocations. Use the older Worker for maintenance only. It lacks this report and cannot clear its saved approval results on account erasure. Return to compatible code before erasing accounts or resuming work and recheck current authority.
+
 ## 0.1.14 (2026-12-20)
 
 With separate signed `task.complete` consent, a Business agent can record the outcome and evidence for its own private follow-up. Inspect `completableTaskIds` and use the current account revision with `buoy.task.complete`. Cover suspends completion and handover ends the delegation. Staff can see who created and completed the task. Tasks created in v0.1.13 have only a creator label and require staff completion. Customer access, reminders, renewal decisions and ARR stay unchanged.
