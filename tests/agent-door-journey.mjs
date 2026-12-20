@@ -148,7 +148,31 @@ export async function afterStep(context) {
   const activity=await call('/accounts/'+args.accountId+'/activity')
   assert.ok(activity.records.some(row=>row.id==='task:'+task.id&&row.reference.includes(source.preparedBy)))
   assert.ok(!activity.records.some(row=>row.id==='approval:'+source.id))
- }else if(step.tool==='buoy.task.complete'){
+ }else if(step.tool==='buoy.experiment.enroll'){
+  const native=await call('/experiments/'+result.id)
+  assert.equal(native.revision,args.revision)
+  assert.equal(native.approvedBy,native.preparedBy)
+  attributedAgent(native.approvedBy,state.operator)
+  assert.equal(result.tasks.length,2)
+  const created=new Set(result.tasks.map(t=>t.id))
+  assert.deepEqual(state.tasks.filter(t=>!created.has(t.id)),prior.tasks)
+  assert.deepEqual(state.proposals.filter(p=>!created.has(p.id)),prior.proposals)
+  for(const row of native.assignments){
+   const task=result.tasks.find(t=>t.accountId===row.accountId)
+   if(row.cohort==='comparison'){
+    assert.equal(row.runId,null)
+    assert.equal(task,undefined)
+    assert.deepEqual(state.accounts.find(a=>a.id===row.accountId),prior.accounts.find(a=>a.id===row.accountId))
+   }else{
+    assert.equal(task.runId,row.runId)
+    assert.equal(task.accountRevision,state.accounts.find(a=>a.id===task.accountId).revision)
+    const work=state.tasks.find(t=>t.id===task.id)
+    assert.equal(work.ownerId,state.operator.id)
+    assert.equal(work.createdBy,native.approvedBy)
+    assert.equal(work.completedAt,null)
+   }
+  }
+ }else if(step.tool==='buoy.task.complete'||step.tool==='buoy.experiment.complete'){
   const priorTask=prior.tasks.find(t=>t.id===args.taskId)
   assert.equal(priorTask.completedAt,null)
   assert.equal(priorTask.accountId,args.accountId)

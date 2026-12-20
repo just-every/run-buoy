@@ -11,7 +11,8 @@ import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson
 import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
-import { taskAttribution, taskCompletion } from './task-completion'
+import {privateTaskWrites} from './private-task'
+import { taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
 
@@ -63,24 +64,14 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
  if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up.',409)
  const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
- const label=taskAttribution(actor)
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}
- const payload={title,dueDate,ownerId,priority:'medium',type:play?'general':'risk',delegatedTask:true,delegation,...play?.payload}
  await db.batch([
   ...accountAuthority(db,actor,'task.create',accountId,accountRevision),
   fence(db,image),hierarchyApprovalFence(db,hierarchy),...(play?.guards??[]),
-  guard(db,`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
-   AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients WHERE operator_id=o.id OR email=o.email))`,ownerId),
-  stmt(db,`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at)
-   VALUES(?,?,'playbook',?,?,json_set(?,'$.delegation.handovers',(SELECT count(*) FROM buoy_handovers WHERE account_id=?),
-    '$.delegation.business',(SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1)),'approved',?,?,?,?)`,
-   taskId,accountId,accountRevision,JSON.stringify(current),JSON.stringify(payload),accountId,label,at,label,at),
-  stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type)
-   VALUES(?,?,?,?,?,?,'medium',?)`,taskId,accountId,taskId,title,dueDate,ownerId,payload.type),
-  ...(play?.writes??[]),
-  stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',revision,accountId),
-  ...accountAudit(db,actor,accountId,'task.created'),stmt(db,'DELETE FROM buoy_assertions'),
+  ...privateTaskWrites(db,actor,{taskId,accountId,accountRevision,revision,at,current,ownerId,title,dueDate,type:play?'general':'risk'},
+   {delegation,...play?.payload},play?.writes??[]),
+  stmt(db,'DELETE FROM buoy_assertions'),
  ])
  return {id:taskId,accountId,title,dueDate,ownerId,status:'open'}
 }

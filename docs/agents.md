@@ -30,13 +30,16 @@ grants more native authority than the sponsor currently holds.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
 - `buoy.experiment.prepare` uses scope `experiment.prepare`. Class: standard. Clauses: AGENT-002, SURFACE-001, SURFACE-002.
+- `buoy.experiment.enroll` uses signed Business scope `experiment.enroll` for AGENT-002, PLAY-002, SURFACE-002.
+- `buoy.experiment.complete` uses signed Business scope `experiment.complete` for AGENT-002, PLAY-002, SURFACE-002.
 - `buoy.experiment.report` uses scope `experiment.report`. Class: standard. Clauses: AGENT-002, SURFACE-001.
 - `buoy.workspace.snapshot` uses scope `workspace.snapshot`. Class: standard. Clauses: AUDIT-001, GOVERN-001, SURFACE-001.
 
 - `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient.
 
 The other calls compute `standard`. Renewal listing measures the visible account
-count; other operations use `{"measure":1}` for one internal operation.
+count. Experiment enrollment counts the private tasks it creates. Other
+operations use `{"measure":1}` for one internal operation.
 The reads expose retained evidence; preparations save inert drafts. They create
 no approved task, confirmed renewal or measured outcome, and grant no provider
 execution. Commercial facts in these records do not make them regulated
@@ -60,6 +63,11 @@ the same request. Completed calls retain their replay result for 30 days. Playbo
 and renewal preparations can bind the account's exact opaque string `expected_revision`;
 changed evidence refuses a stale call. Experiment preparation additionally
 requires its native `operationKey`.
+
+For [private check-in experiments](experiments.md#signed-private-check-ins),
+prepare under the sponsor assigned to the whole cohort. Enroll with that
+draft's exact ID and revision. Record each private agenda separately from
+its task receipt. Ordinary `task.complete` cannot close these tasks.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and
 resources. Prompts, events and subscriptions are undeclared and return

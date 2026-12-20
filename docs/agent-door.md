@@ -41,7 +41,7 @@ their own deadline and recheck authority when the elected person acts.
 ## Tools and native actions
 
 Outreach computes `external` for one known recipient. All other tools compute `standard`. Renewal-list facts count the visible native
-accounts; the other tools measure one internal operation. Account and commercial evidence in this subset is not
+accounts. Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
 classified as regulated identity or bank data. Agent arguments claiming a class
 or confirmation cannot change classification.
 
@@ -54,6 +54,8 @@ or confirmation cannot change classification.
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
+| `buoy.experiment.enroll` | `experiment.enroll` | Enroll the signed draft and create only its private check-in tasks | AGENT-002, PLAY-002, SURFACE-002 |
+| `buoy.experiment.complete` | `experiment.complete` | Record evidence for one assigned private agenda | AGENT-002, PLAY-002, SURFACE-002 |
 | `buoy.experiment.report` | `experiment.report` | Read the retained native experiment report | AGENT-002, SURFACE-001 |
 | `buoy.workspace.snapshot` | `workspace.snapshot` | Read preparation state or count linked participation and returns | AUDIT-001, GOVERN-001, SURFACE-001 |
 | `buoy.sponsor.read` | `sponsor.read` | Read only the customer executive sponsor status | AI-001, ACCOUNT-001 |
@@ -415,6 +417,9 @@ the observation links. Stripe-backed renewal records require both classes.
 `buoy://experiments/{id}` reads the native report under `experiment.report`.
 Preparation includes this link when the current credential also grants report
 access. The report shows the draft's actual status immediately after preparation.
+[Signed private check-ins](experiments.md#signed-private-check-ins) require
+separate Business grants under the original agent, client, consent and assigned
+owner or administrator. The native leadership route remains available.
 
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
