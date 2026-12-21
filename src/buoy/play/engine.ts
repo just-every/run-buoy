@@ -22,7 +22,7 @@ import {deliverWebhook,unconfirmedWebhook,webhookEndpoint,type WebhookBindings,t
 export type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 export type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
 const active="status NOT IN('completed','exited')"
-export const enrollmentBlocked=`SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?)`
+export const enrollmentBlocked=`SELECT 1 FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND (${active} OR started_at>?) LIMIT 1`
 export const reentryCutoff=(at:Date,d:Definition)=>new Date(at.getTime()-d.reentryDays*86400000).toISOString()
 const getRun=async(db:D1Database,runId:string)=>{const r=await stmt(db,'SELECT * FROM buoy_playbook_runs WHERE id=?',runId).first<Run>();insist(r,'Playbook run not found.',404);return r}
 const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks p ON p.id=r.playbook_id WHERE r.id=? AND r.revision=? AND p.enabled=1)`,r.id,r.revision)

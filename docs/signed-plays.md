@@ -91,6 +91,75 @@ simultaneous staff Stop. They also erase a contact while the receiver
 is answering and verify that the later review keeps no draft preview. The [restart case](../tests/signed-plays.test.mjs)
 loses the HTTP response and reopens the retained store in a new Worker.
 
+## Recover a waiting run
+
+Use the same signed delegation throughout. The sponsor must still be the
+assigned owner or administrator. Keep `playbook.publish_private` for private
+versions. Each `buoy.playbook.list` returns live eligible `plays` plus up to
+100 `runs`, newest start first and ascending run ID for equal starts. Only
+`runs` page. The last page has `nextRunCursor: null`, even when full.
+
+Here `call` invokes the named MCP tool with the given arguments, returns
+`structuredContent` on success and throws on refusal. Use your account ID
+and the playbook ID from the original enrollment receipt.
+
+```js
+async function findWait(call, accountId, playbookId) {
+  let args = {accountId}
+  let waiting
+  for (;;) {
+    const page = await call('buoy.playbook.list', args)
+    waiting ??= page.runs.find(r =>
+      r.playbookId === playbookId && r.status === 'waiting')
+    if (page.nextRunCursor === null) break
+    if (!page.nextRunCursor) throw Error('Paging unavailable. Check the Worker version.')
+    args = {accountId, runCursor: page.nextRunCursor}
+  }
+  if (waiting) return call('buoy.playbook.progress', {accountId, runId: waiting.runId})
+}
+```
+
+For 100 later completions, expect the wait on page two. If you already
+know the run ID, go directly to progress. Check its version, journal and
+due time. When the wait is ready and company policy allows it, resume
+that single internal step with a fresh key and read progress again.
+
+```js
+const run = await findWait(call, accountId, playbookId)
+if (run?.next?.tool === 'buoy.playbook.advance' && run.next.kind === 'wait') {
+  const request = {...run.next.args, idempotency_key: crypto.randomUUID()}
+  await call('buoy.playbook.advance', request)
+  await call('buoy.playbook.progress', {accountId, runId: run.runId})
+}
+```
+
+Keep the exact write request for reconciliation. A missing next step can
+mean a hold, a wait or lost eligibility. Do not re-enroll to resume.
+An empty history says nothing about staff or other delegations. Their
+active runs and recent starts still block entry. A handoff or an uncertain
+result establishes no delivery. Check original receipts and receiver
+reports before any further action. Never resend with a new key.
+
+Copy the cursor unchanged. On a cursor conflict, discard the traversal
+and start with just `accountId`. Check current access first on denial.
+Pages are live reads. A different scope set, handover, changed list
+context or offers (including a weekly cutoff), or changed visible run
+summary or revision can invalidate the cursor. Never combine pages across
+a restart. This check covers the list evidence. Read progress for current
+journal and receiver details. A change after the last read is still possible.
+
+### Undo paging
+
+Stop using the cursor and retain known account and run IDs. Before reverting
+code, isolate callers, jobs, approvals and callbacks, drain in-flight work,
+freeze writers and back up the stores and configuration. Restore the original
+0.1.21 Worker with the same stores. Keep all runs, tasks, permissions, Stop
+records, approvals, audit and receipts. No migration or data rewrite is
+needed. The old list only returns the first 100 and rejects the extra input.
+Verify known older IDs with progress and reconcile pending work before
+reopening calls. If IDs are missing, restore the paging build and start
+a new traversal. See the [retained-store rehearsal](play-history-checks.md).
+
 ## Delegate private publication
 
 An installation owner or Business administrator must hold the account.
@@ -254,7 +323,7 @@ and revisions verbatim. Supply a unique `idempotency_key` on each write.
 | Tool | Arguments before the write key | Policy |
 | --- | --- | --- |
 | `buoy.playbook.publish_private` | account ID, account revision, private config and optional replace object above | standard and live |
-| `buoy.playbook.list` | `{accountId}` | standard |
+| `buoy.playbook.list` | `{accountId}` with optional `runCursor` | standard |
 | `buoy.playbook.enroll` | chosen `plays[i].enroll` | live |
 | `buoy.playbook.progress` | `{accountId,runId}` | standard |
 | `buoy.playbook.advance` | `next.args` when named by `next.tool` | standard and live |

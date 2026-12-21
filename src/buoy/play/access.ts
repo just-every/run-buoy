@@ -1,3 +1,5 @@
+import {digest} from '../access'
+import {refusal} from '../door/refusal'
 import {guard,insist,stmt,type Actor} from '../core'
 import {doorAuthority,runningDecision,type PlayScope} from '../door/authority'
 import {localTime} from '../settings'
@@ -47,9 +49,32 @@ const owned=`FROM buoy_playbook_runs r JOIN buoy_delegated_plays d ON d.run_id=r
  WHERE r.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=? AND d.consent=?
  AND d.sponsor_id=? AND d.sponsor_version=? AND r.owner_id=d.sponsor_id
  AND (?=1 OR NOT EXISTS(SELECT 1 FROM buoy_private_publications x WHERE x.version_id=r.version_id))`
-export async function ownRuns({db,accountId,identity,canPublishPrivate}:Access){
- return (await stmt(db,`SELECT r.id AS runId,r.playbook_id AS playbookId,r.status,r.started_at AS startedAt
-  ${owned} ORDER BY r.started_at DESC,r.id LIMIT 100`,accountId,...identity,Number(canPublishPrivate)).all()).results
+export const runPageSize=100
+type HistoryRow={runId:string;playbookId:string;status:string;startedAt:string;revision:string;versionId:string}
+export async function ownRuns(e:Evidence,view:object,checks:D1PreparedStatement[],cursor?:string){
+ const {db,accountId,identity,canPublishPrivate,handovers,actor}=e
+ // Read the ordered projection once, in the transaction that validates this
+ // audience. A count or newest ID alone misses edits on either side of a page.
+ const [history]=await db.batch<HistoryRow>([
+  stmt(db,`SELECT r.id AS runId,r.playbook_id AS playbookId,r.status,r.started_at AS startedAt,
+   r.revision,r.version_id AS versionId ${owned} ORDER BY r.started_at DESC,r.id`,
+   accountId,...identity,Number(canPublishPrivate)),
+  ...e.guards({kind:'account',id:accountId}),e.source(),...checks,stmt(db,'DELETE FROM buoy_assertions'),
+ ])
+ const rows=history.results
+ const door=actor.door!
+ // An index is meaningful only inside this exact ordered view. No cursor
+ // provides authority, and the digest exposes no delegation or run fields.
+ const fingerprint=rows.length>runPageSize
+  ?await digest(JSON.stringify([identity,handovers,door.roleRevision,[...door.scopes].sort(),view,rows]))
+  :null
+ const boundary=async(index:number)=>index+'.'+await digest(JSON.stringify(['runs-v1',fingerprint,index]))
+ const start=cursor===undefined?0:Number(cursor.split('.')[0])
+ if(cursor!==undefined&&(!Number.isSafeInteger(start)||start<=0||start>=rows.length||start%runPageSize||cursor!==await boundary(start)))
+  throw refusal('native_conflict',{next:'Restart buoy.playbook.list with accountId only. Discard earlier pages and use the new nextRunCursor.'})
+ const end=start+runPageSize
+ const runs=rows.slice(start,end).map(({runId,playbookId,status,startedAt})=>({runId,playbookId,status,startedAt}))
+ return {runs,nextRunCursor:end<rows.length?await boundary(end):null}
 }
 export type SignedRun=Run&{
  entry_id:string;handovers:number;contact_id:string|null;contact_revision:string|null

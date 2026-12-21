@@ -1,7 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import type {ClassAndFacts,JsonSchema,ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
 import {insist,stmt} from '../core'
-import {evidence,ownRun,playAccess,type Access} from '../play/access'
+import {evidence,ownRun,playAccess,runPageSize,type Access} from '../play/access'
 import {choices,enrollPlay,listPlays} from '../play/audience'
 import {dispatchDraft} from '../play/dispatch'
 import {advanceStep,ended,nextStep,progress,runTarget} from '../play/progress'
@@ -26,7 +26,8 @@ const signals={context,health:string,stage:nullable(string),daysToRenewal:{type:
 const reentryDays={type:'integer',minimum:1,maximum:365} as const
 const play={name:string,segment:string,steps:rows,enroll:schema(enrollment)}
 const list=schema({...account,...signals,accountRevision:identifier,
- plays:{type:'array',items:objectSchema({...play,reentryDays},Object.keys(play))},runs:rows})
+ plays:{type:'array',items:objectSchema({...play,reentryDays},Object.keys(play))},runs:{type:'array',maxItems:runPageSize,
+  items:schema({...receipt,playbookId:identifier,status:string,startedAt:string})},nextRunCursor:nullable(identifier)})
 const journal=schema({...stop,...signals,playbookId:identifier,status:string,position:{type:'integer'},dueAt:nullable(string),reason:string,
  journal:rows,stop:nullable(schema(stop)),next:nullable(schema({tool:string,args:schema(step),step:nullable(identifier),
  kind:string,title:nullable(string),matched:nullable({type:'boolean'}),dueDate:nullable(string)})),
@@ -49,7 +50,7 @@ const published={playbookId:identifier,versionId:identifier,enabled:{type:'boole
 const publicationResult=objectSchema({...published,reentryDays},Object.keys(published))
 const tools=[
  ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Set config.reentryDays to 1–365 days from run start (default 30). Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,publicationResult,[standard,live]],
- ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Read enroll and prior run IDs. Use playbook.progress after every change.',account,list,[standard]],
+ ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Copy nextRunCursor into runCursor until null for older runs. Restart without it on conflict. Use playbook.progress before acting.',{...account,runCursor:identifier},list,[standard]],
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
  ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],
  ['playbook.advance','Advance one internal step','Use the exact next.args from progress. Evaluate a branch or wait, create a delegated private task, reach a human gate or finish. Cannot approve or send.',step,objectSchema({...receipt,taskId:identifier},['runId']),[standard,live]],
@@ -96,7 +97,8 @@ export function playTools(env:Bindings):ToolDefinition[]{
   return {
    name:'buoy.'+scope,scope,title,description,readOnly,classes:facts.map(f=>f.class),untrusted:true,
    clauses:['PLAY-001','PLAY-003','AGENT-005',...(scope==='playbook.send'?['EMAIL-002']:[])],
-   inputSchema:scope==='playbook.publish_private'?objectSchema(input,['accountId','accountRevision','config']):schema(input),outputSchema,
+   inputSchema:scope==='playbook.list'?objectSchema(input,['accountId']):
+    scope==='playbook.publish_private'?objectSchema(input,['accountId','accountRevision','config']):schema(input),outputSchema,
    target:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
     if(scope==='playbook.list'||scope==='playbook.publish_private')return {kind:'account',id:access.accountId}
@@ -123,7 +125,7 @@ export function playTools(env:Bindings):ToolDefinition[]{
    }),
    run:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
-    if(scope==='playbook.list')return {result:await listPlays(await evidence(access))}
+    if(scope==='playbook.list')return {result:await listPlays(await evidence(access),args.runCursor as string|undefined)}
     if(scope==='playbook.progress')return {result:await progress(env,await evidence(access),await ownRun(access,String(args.runId)))}
     const plan=await prepare(env,access,scope,args,ctx.idempotencyKey!)
     return {result:await plan.apply()}

@@ -62,14 +62,18 @@ export async function choices(e:Evidence,run?:SignedRun){
   if(book.entry_id!==null&&(!privateTasksOnly(config)||book.entry_id!==entry.id))continue
   if(run&&entry.id!==run.entry_id||config.trigger.kind!=='manual'||
    config.entry&&!matches(config.entry,a.values,a.people)||config.exit&&matches(config.exit,a.values,a.people))continue
-  if(!run&&await stmt(db,enrollmentBlocked,book.id,accountId,reentryCutoff(at,config)).first())continue
+  // Entry depends on the entire account, including work hidden from this
+  // delegation. Recheck the same predicate when returning a list page.
+  const entryParams=[book.id,accountId,reentryCutoff(at,config)]
+  if(!run&&await stmt(db,enrollmentBlocked,...entryParams).first())continue
   const contact=sendStepId?recipient(e,book.revision,sendStepId):null
   if(sendStepId&&(!contact||run&&(contact.id!==run.contact_id||contact.revision!==run.contact_revision)))continue
   const pending=sendStepId&&!run?.delivery_id
   if(pending&&!await stmt(db,'SELECT 1 WHERE '+unused,accountId,book.revision).first())continue
   const selection=await digest(JSON.stringify([book.id,book.revision,accountId,a.account.revision,entry.id,e.handovers,contact?.id,contact?.revision,a.stage,a.values['health.status'],a.values.daysToRenewal,playContext(e)]))
-  const check=()=>guard(db,`EXISTS(SELECT 1 ${published} AND p.id=? AND p.revision=? AND p.document=? AND d.entry_id IS ?) AND ${unsuppressed}
-   ${pending?'AND '+unused:''}`,...params,book.id,book.revision,book.document,book.entry_id,accountId,accountId,...(pending?[accountId,book.revision]:[]))
+  const check=(listing=false)=>guard(db,`EXISTS(SELECT 1 ${published} AND p.id=? AND p.revision=? AND p.document=? AND d.entry_id IS ?) AND ${unsuppressed}
+   ${pending?'AND '+unused:''} ${listing?'AND NOT EXISTS('+enrollmentBlocked+')':''}`,...params,book.id,book.revision,book.document,book.entry_id,accountId,accountId,...(pending?[accountId,book.revision]:[]),
+   ...(listing?entryParams:[]))
   choices.push({book,config,contact,entryId:entry.id,selection,check,segment:segment.name})
  }
  return choices
@@ -81,16 +85,17 @@ export function playContext({a,on}:Evidence){
    supportObservedAt:v['support.observedAt']??null,events:v['adoption.current.eventCount']??null,weeklyActive:v['adoption.current.wau']??null,
    priorWeeklyActive:v['adoption.previous.wau']??null,weeklyChange:v['adoption.weeklyChange']??null}
 }
-export async function listPlays(e:Evidence){
+export async function listPlays(e:Evidence,cursor?:string){
  const {db,a,accountId}=e
- const available=await choices(e),runs=await ownRuns(e)
- await db.batch([...e.guards({kind:'account',id:accountId}),e.source(),...available.map(c=>c.check()),stmt(db,'DELETE FROM buoy_assertions')])
- return {accountId,accountRevision:a.account.revision,context:playContext(e),health:a.values['health.status'],stage:a.stage,
+ const available=await choices(e)
+ const view={accountId,accountRevision:a.account.revision,context:playContext(e),health:a.values['health.status'],stage:a.stage,
   daysToRenewal:a.values.daysToRenewal,plays:available.map(({book,config,selection,segment})=>({
    name:config.name,segment,...(book.entry_id!==null?{reentryDays:config.reentryDays}:{}),
    steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title})),
    enroll:{accountId,accountRevision:a.account.revision,playbookId:book.id,versionId:book.revision,selection}
-  })),runs}
+  }))}
+ const checks=available.map(c=>c.check(true))
+ return {...view,...await ownRuns(e,view,checks,cursor)}
 }
 
 export async function enrollPlay(e:Evidence,choice:Choice,key:string){

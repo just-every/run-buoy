@@ -88,7 +88,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "16c962d5c200675cc1c68aa38fac4b553c847e8e3bc0129819462d2517a3a552",
+      "sha256": "dd87cc0f3849889c2c0aab7ab3e902d727c09aaf769f0e123db6661ee5a49e3c",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b1efc89e2170aa30da988389a70b1711c9de4094bdbbd5a0b24916a1cfcbfe3c",
+      "sha256": "2f1cb69a27417cdb237efa7862c1d9764c5cab08a5466fa11d18965d7eb44c52",
       "executable": false
     },
     "DEMO.md": {
@@ -144,11 +144,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "8833f11cdbf22ba282f6b00edcac1a1d3fe9ded0c2ee93f618d344b7b30f7d4c",
+      "sha256": "f2c12170bce31b3c2fa03732b5cfb44f40b2929013fecc70c8388da8d7088ecb",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "9ea91484bbe6d8624d3338cc77c7d7e8ee4d7ca2a2ba192a1c24529565f960d6",
+      "sha256": "7379d447f56dc4bd3b2a9036b924763b61598697169f0bab713b459a06c9a788",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -235,6 +235,10 @@
       "sha256": "130665348e3b044c6fdb809da6b341c03f9c2be2ecde401bd7f8d82968e2fec0",
       "executable": false
     },
+    "docs/play-history-checks.md": {
+      "sha256": "8a83510c4cd653c103dc5a1f38b6cddd72f160e63bb62591e25f891ee3f82873",
+      "executable": false
+    },
     "docs/playbooks.md": {
       "sha256": "bfb2a58697efcf179acfe5ae076d36587697587db3eb5d55ef3ee20ce16b031d",
       "executable": false
@@ -288,7 +292,7 @@
       "executable": false
     },
     "docs/signed-plays.md": {
-      "sha256": "680cef7cc7c4af7ac37057e0ff5aa9b9547c730af5038a4e2ccebacd33a49c48",
+      "sha256": "db922fd0f7cf72847dad4d932d4c31f1bba487add834b041075a01b6801cc87a",
       "executable": false
     },
     "docs/stripe-billing.md": {
@@ -2264,7 +2268,7 @@
       "executable": false
     },
     "src/buoy/door/playbooks.ts": {
-      "sha256": "40f7d6fc4c25d948a50a9ee92f28c227e1018800ef49ab3327fb633cdf9ab818",
+      "sha256": "5943272c90fb1750d49acbd7c689f99b775f5b463216a7c4ad02cd5ca0ae36ea",
       "executable": false
     },
     "src/buoy/door/preparations.ts": {
@@ -2588,7 +2592,7 @@
       "executable": false
     },
     "src/buoy/play/access.ts": {
-      "sha256": "71fd2eea7e4af39e5c7312e2b329b0d99a4b827ab2b1126a8b255273b0b21dca",
+      "sha256": "0be835dfe79de64717e2190306237da6a37389b6a10305a23296e7094a7b4761",
       "executable": false
     },
     "src/buoy/play/approval.ts": {
@@ -2596,7 +2600,7 @@
       "executable": false
     },
     "src/buoy/play/audience.ts": {
-      "sha256": "d432994cf29874b952cf7879c2e4451af00e63df4b573a9c907f62d91d4e2f28",
+      "sha256": "736eece8d32099420264231cd00093b27fa8f486539a2e8f307aed6dcafc40aa",
       "executable": false
     },
     "src/buoy/play/dispatch.ts": {
@@ -2608,7 +2612,7 @@
       "executable": false
     },
     "src/buoy/play/engine.ts": {
-      "sha256": "dce18a79d70e226a6c737fca9cbf359f8fb8cac6d3c8224237406a26a67e5e60",
+      "sha256": "fe6f2890debf84e3a7518dde8e26b0235275328f7923c757d2bb6f22753380af",
       "executable": false
     },
     "src/buoy/play/fields.ts": {
@@ -6279,6 +6283,14 @@
       "sha256": "0ce6d4a2510d407e23a18b18f84a3bf4a0e657b7e4cc15504dc06ed874a30bb4",
       "executable": false
     },
+    "tests/play-history-undo.mjs": {
+      "sha256": "cabdba911d03e2a422576614c441425b62080786ce098a95e1d511fdf80e297f",
+      "executable": false
+    },
+    "tests/play-history.mjs": {
+      "sha256": "fef3284ba44a0da8301b0eb453d734c510f4afab2d4db57ab25521cf9e19f9fc",
+      "executable": false
+    },
     "tests/play-journey.mjs": {
       "sha256": "e574e8bef811ee00b3ca83ef75756f294e31a7d13e60f24d20ace495012b23e2",
       "executable": false
@@ -6481,6 +6493,10 @@
     },
     "tests/signed-play-fixture.mjs": {
       "sha256": "bf19b67b395cf44ce092365ee1c24c2a4d5206be94483f85674d3af52f4e200a",
+      "executable": false
+    },
+    "tests/signed-play-history.test.mjs": {
+      "sha256": "56d4ab2fd1f10d1f7a4e469f1184b9883ae181a04830710e971fffa3f1ba4b9e",
       "executable": false
     },
     "tests/signed-play-policy.test.mjs": {
