@@ -47,7 +47,7 @@ export async function privatePublication(e:Evidence,args:Record<string,unknown>,
    'Private task '+s.id+' due in '+s.dueDays+' days: '+s.title)]
  const apply=async()=>{
   const op=await operation(e,key)
-  await db.batch([...e.guards({kind:'account',id:accountId}),e.source(),
+  await e.commit([...e.guards({kind:'account',id:accountId}),e.source(),
    guard(db,unsuppressed,accountId,accountId),...(previous?[guard(db,owned,...params)]:[]),
    ...publicationWrites(db,actor,bookId,previous?String(previous.versionId):undefined,version,config,e.at.toISOString()),
    stmt(db,`INSERT INTO buoy_private_publications(version_id,account_id,business,agent_id,client_id,consent,

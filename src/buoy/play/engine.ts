@@ -18,6 +18,7 @@ import {branchDestination,waitReady,waitUntil} from './flow'
 import {draftContacts,fillEmailDraft} from './email-drafts'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 import type {Bindings} from '../../auth.server'
+import type {Commit} from './access'
 import {deliverWebhook,unconfirmedWebhook,webhookEndpoint,type WebhookBindings,type WebhookResult} from './webhook'
 export type Run={id:string;playbook_id:string;version_id:string;account_id:string;entry_key:string;owner_id:string;cursor:number;status:string;revision:string;account_revision:string;started_at:string;updated_at:string;due_at:string|null;error:string|null}
 export type Book={id:string;revision:string;document:string;enabled:number;published_at:string}
@@ -29,12 +30,14 @@ const enabled=(db:D1Database,r:Run)=>guard(db,`EXISTS(SELECT 1 FROM buoy_playboo
 const automation=(run:Run)=>({kind:'agent' as const,id:'playbook:'+run.id})
 type DraftSource={accountRevision:string;draftContactRevision:string|null}
 const inputs=(s:Step|undefined,values:Record<string,unknown>)=>Object.fromEntries((s?.rules?.conditions??[]).map(c=>[c.field,values[c.field]??null]))
-async function transition(db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null,eventStatus=status){
+async function writeTransition(commit:Commit|undefined,db:D1Database,r:Run,status:string,at:string,values:Record<string,unknown>,result:Record<string,unknown>,attempt:number,extra:D1PreparedStatement[]=[],cursor=r.cursor,due:string|null=null,error:string|null=null,eventStatus=status){
  const revision=id()
  const runFence=eventStatus==='webhook-result' ? guard(db,'EXISTS(SELECT 1 FROM buoy_playbook_runs WHERE id=? AND revision=?)',r.id,r.revision) : enabled(db,r)
- await db.batch([runFence,...extra,event(db,r,eventStatus,at,values,result,attempt),stmt(db,'UPDATE buoy_playbook_runs SET status=?,cursor=?,revision=?,updated_at=?,due_at=?,error=? WHERE id=?',status,cursor,revision,at,due,error,r.id),stmt(db,'DELETE FROM buoy_assertions')])
+ const write=commit??(statements=>db.batch(statements))
+ await write([runFence,...extra,event(db,r,eventStatus,at,values,result,attempt),stmt(db,'UPDATE buoy_playbook_runs SET status=?,cursor=?,revision=?,updated_at=?,due_at=?,error=? WHERE id=?',status,cursor,revision,at,due,error,r.id),stmt(db,'DELETE FROM buoy_assertions')])
  return revision
 }
+const transition=writeTransition.bind(null,undefined)
 export async function publish(db:D1Database,actor:Actor,input:Record<string,unknown>,effects?:(key:string)=>D1PreparedStatement[],webhook?:WebhookBindings){
  requirePerson(actor)
  insist(Object.keys(input).every(k=>['id','revision','config'].includes(k)),'Unsupported publish field.')
@@ -172,9 +175,10 @@ async function advanceWebhook(env:Bindings,r:Run,step:Step,attempt:number,image:
 // A signed call can commit exactly one internal transition. Cron, intake,
 // native enrollment retries and follow-up after a person approval have no
 // delegated authority. They must leave the cursor for a fresh policy call.
-type SignedTick={revision:string;image:Awaited<ReturnType<typeof snapshot>>;guards:D1PreparedStatement[]}
+type SignedTick={revision:string;image:Awaited<ReturnType<typeof snapshot>>;guards:D1PreparedStatement[];commit:Commit}
 export async function advance(env:Bindings,runId:string,clock=new Date(),signed?:SignedTick){
- const db=env.DB
+ // A signed tick commits its single transition through the caller's writer.
+ const db=env.DB,move=writeTransition.bind(null,signed?.commit,db)
  const at=clock.toISOString()
  const delegated=await stmt(db,'SELECT 1 FROM buoy_delegated_plays WHERE run_id=?',runId).first()
  if(delegated&&!signed)return
@@ -195,23 +199,23 @@ export async function advance(env:Bindings,runId:string,clock=new Date(),signed?
   // Reuse the exact image fenced by the signed step decision.
   const checks=()=>signed?.guards??[fence(db,image)]
   if(s?.kind==='webhook'&&r.due_at){await advanceWebhook(env,r,s,attempt,image,a.account.revision);return}
-  if(d.exit&&matches(d.exit,a.values,a.people)){await transition(db,r,'exited',at,inputs({rules:d.exit} as Step,a.values),{reason:'Exit criteria satisfied'},attempt,checks());return}
+  if(d.exit&&matches(d.exit,a.values,a.people)){await move(r,'exited',at,inputs({rules:d.exit} as Step,a.values),{reason:'Exit criteria satisfied'},attempt,checks());return}
   if(r.status==='failed')return
-  if(!s){await transition(db,r,'completed',at,{}, {reason:'All selected steps completed'},attempt,checks());return}
+  if(!s){await move(r,'completed',at,{}, {reason:'All selected steps completed'},attempt,checks());return}
   if(s.kind==='webhook'){if(await advanceWebhook(env,r,s,attempt,image,a.account.revision))continue;return}
   const values=inputs(s,a.values)
-  const finish=async(result:Record<string,unknown>,next=s.next)=>transition(db,r,'running',at,values,{step:s.id,...result},attempt,checks(),next)
+  const finish=async(result:Record<string,unknown>,next=s.next)=>move(r,'running',at,values,{step:s.id,...result},attempt,checks(),next)
   if(s.kind==='branch'){const matched=matches(s.rules!,a.values,a.people),next=branchDestination(matched,s.next,s.otherwise!);await finish({matched,next},next);continue}
   if(s.kind==='wait'){
    if(r.status!=='waiting'){
     const due=waitUntil(clock,s.seconds!)
-    await transition(db,r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?waitUntil(clock,s.timeoutSeconds):null},attempt,checks(),r.cursor,due)
+    await move(r,'waiting',at,values,{step:s.id,dueAt:due,timeoutAt:s.timeoutSeconds?waitUntil(clock,s.timeoutSeconds):null},attempt,checks(),r.cursor,due)
     continue
    }
    const started=await stmt(db,"SELECT result FROM buoy_playbook_events WHERE run_id=? AND step_index=? AND status='waiting' AND attempt=? ORDER BY event_seq DESC LIMIT 1",r.id,r.cursor,attempt).first<{result:string}>(),timeout=JSON.parse(started!.result).timeoutAt as string|null
    const ready=waitReady(at,r.due_at!)&&(!s.rules||matches(s.rules,a.values,a.people))
    if(ready){await finish({waitSatisfied:true});continue}
-   if(timeout&&at>=timeout)await transition(db,r,'failed',at,values,{step:s.id,error:'Wait condition was not satisfied before its timeout.'},attempt,checks(),r.cursor,r.due_at,'Wait condition was not satisfied before its timeout.')
+   if(timeout&&at>=timeout)await move(r,'failed',at,values,{step:s.id,error:'Wait condition was not satisfied before its timeout.'},attempt,checks(),r.cursor,r.due_at,'Wait condition was not satisfied before its timeout.')
    return
   }
   if(s.kind==='task'){
@@ -221,22 +225,22 @@ export async function advance(env:Bindings,runId:string,clock=new Date(),signed?
    const link=await stmt(db,'SELECT p.id,p.status,p.account_revision FROM buoy_playbook_proposals x JOIN buoy_proposals p ON p.id=x.proposal_id WHERE x.run_id=? AND x.step_index=?',r.id,r.cursor).first<{id:string;status:string;account_revision:string}>()
    if(link?.status==='approved'){await finish({proposalId:link.id,taskCreated:true});continue}
    if(r.status==='approval')return
-   if(!await stmt(db,"SELECT id FROM oa_operators WHERE id=? AND status='active'",r.owner_id).first()){await transition(db,r,'failed',at,{}, {step:s.id,error:'Run owner is inactive. Choose an active owner when retrying.'},attempt,[],r.cursor,null,'Run owner is inactive. Choose an active owner when retrying.');return}
+   if(!await stmt(db,"SELECT id FROM oa_operators WHERE id=? AND status='active'",r.owner_id).first()){await move(r,'failed',at,{}, {step:s.id,error:'Run owner is inactive. Choose an active owner when retrying.'},attempt,[],r.cursor,null,'Run owner is inactive. Choose an active owner when retrying.');return}
    const timingRow=await stmt(db,"SELECT value FROM buoy_settings WHERE key='tasks'").first<{value:string}>(),timing=timingRow?JSON.parse(timingRow.value):DEFAULT_TASK_TIMING,on=localTime(timing.timeZone??null,clock).date
    const hierarchy=await hierarchyApprovalImage(db,r.account_id),adoptionProof=await hasAggregateHealth(db)?await aggregateProof(image.value,r.account_id):undefined
    const proposalId=id(),payload={title:s.title,dueDate:new Date(Date.parse(on)+s.dueDays!*86400000).toISOString().slice(0,10),ownerId:r.owner_id,priority:'medium',type:'general',playRun:r.id,playStep:r.cursor,playTimeZone:timing.timeZone??'UTC',...(hierarchy.proof?{hierarchyProof:hierarchy.proof}:{}),...(adoptionProof?{adoptionProof}:{})}
-   await transition(db,r,'approval',at,{}, {step:s.id,proposalId,accountRevision:a.account.revision},attempt,[fence(db,image),guard(db,"COALESCE((SELECT value FROM buoy_settings WHERE key='tasks'),'')=?",timingRow?.value??''),hierarchyApprovalFence(db,hierarchy),stmt(db,"INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at) VALUES(?,?,'playbook',?,?,?,'prepared',?,?)",proposalId,r.account_id,a.account.revision,JSON.stringify(a.account),JSON.stringify(payload),'playbook:'+r.playbook_id,at),stmt(db,'INSERT INTO buoy_playbook_proposals(run_id,step_index,proposal_id) VALUES(?,?,?) ON CONFLICT(run_id,step_index) DO UPDATE SET proposal_id=excluded.proposal_id',r.id,r.cursor,proposalId),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id),...accountAudit(db,automation(r),r.account_id,'playbook.step-prepared')]);return
+   await move(r,'approval',at,{}, {step:s.id,proposalId,accountRevision:a.account.revision},attempt,[fence(db,image),guard(db,"COALESCE((SELECT value FROM buoy_settings WHERE key='tasks'),'')=?",timingRow?.value??''),hierarchyApprovalFence(db,hierarchy),stmt(db,"INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at) VALUES(?,?,'playbook',?,?,?,'prepared',?,?)",proposalId,r.account_id,a.account.revision,JSON.stringify(a.account),JSON.stringify(payload),'playbook:'+r.playbook_id,at),stmt(db,'INSERT INTO buoy_playbook_proposals(run_id,step_index,proposal_id) VALUES(?,?,?) ON CONFLICT(run_id,step_index) DO UPDATE SET proposal_id=excluded.proposal_id',r.id,r.cursor,proposalId),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id),...accountAudit(db,automation(r),r.account_id,'playbook.step-prepared')]);return
   }
   if(s.kind==='email-draft'){
    if(r.status==='approval')return
    const contacts=draftContacts(image.value,r.account_id)
    // Retain source revisions in the run journal. Render customer text only while the draft is current.
-   await transition(db,r,'approval',at,{}, {step:s.id,draftContactRevision:contacts.length===1?contacts[0].revision:null,accountRevision:a.account.revision},attempt,checks())
+   await move(r,'approval',at,{}, {step:s.id,draftContactRevision:contacts.length===1?contacts[0].revision:null,accountRevision:a.account.revision},attempt,checks())
    return
   }
   if(s.kind==='approval'||s.kind==='external'||s.kind==='fields'||s.kind==='playbook'){
    const status=s.kind==='external'?'receipt':'approval';if(r.status===status)return
-   await transition(db,r,status,at,{}, {step:s.id,title:s.title,channel:s.channel??null,externalWork:s.kind==='external',...(s.kind==='fields'?{changes:fieldDiff(image.value,r.account_id,s.values!)}:{}),...(s.kind==='playbook'?{childPlaybookId:s.playbookId,childVersion:s.playbookVersion}:{}),accountRevision:a.account.revision},attempt,[...checks(),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id)]);return
+   await move(r,status,at,{}, {step:s.id,title:s.title,channel:s.channel??null,externalWork:s.kind==='external',...(s.kind==='fields'?{changes:fieldDiff(image.value,r.account_id,s.values!)}:{}),...(s.kind==='playbook'?{childPlaybookId:s.playbookId,childVersion:s.playbookVersion}:{}),accountRevision:a.account.revision},attempt,[...checks(),stmt(db,'UPDATE buoy_playbook_runs SET account_revision=? WHERE id=?',a.account.revision,r.id)]);return
   }
  }
 }

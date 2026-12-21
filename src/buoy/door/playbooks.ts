@@ -74,7 +74,7 @@ async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:strin
  const {run:r,current}=await ownRun(e,String(args.runId))
  insist(!ended(r)&&r.revision===args.runRevision&&r.version_id===args.versionId,'Review this run again.',409)
  const guards=[...e.guards(runTarget(r.id)),view.source(),current()]
- if(scope==='playbook.stop')return {items:['Stop run '+r.id],apply:()=>stopRun(db,actor,r,guards)}
+ if(scope==='playbook.stop')return {items:['Stop run '+r.id],apply:()=>stopRun(db,actor,r,guards,e.commit)}
  const next=await nextStep(env,view,r)
  insist(next?.available&&next.tool==='buoy.'+scope&&next.args.proof===args.proof,'Review the current step and audience.',409)
  guards.push(next.choice.check())
@@ -94,7 +94,7 @@ export function playTools(env:Bindings):ToolDefinition[]{
   const admit=async(args:Args,ctx:ToolContext)=>{
    if(ctx.door!=='mcp'||!ctx.consent||!ctx.clientId||!readOnly&&!ctx.idempotencyKey)throw refusal('insufficient_scope')
    const {actor}=await nativeActor(env,ctx,scope,!readOnly)
-   return playAccess(env.DB,actor,scope,String(args.accountId))
+   return playAccess(env.DB,actor,scope,String(args.accountId),scope==='playbook.send'?undefined:ctx.approvalBatch)
   }
   return {
    name:'buoy.'+scope,scope,title,description,readOnly,classes:facts.map(f=>f.class),untrusted:true,
@@ -121,10 +121,11 @@ export function playTools(env:Bindings):ToolDefinition[]{
     }
     return [...facts]
    }),
-   summary:(args,ctx)=>nativeCall(async()=>{
+   // Reads keep the door's declared-argument summary; only a change is prepared for review.
+   ...(readOnly?{}:{summary:(args:Args,ctx:ToolContext)=>nativeCall(async()=>{
     const plan=await prepare(env,await admit(args,ctx),scope,args,ctx.idempotencyKey!)
     return {target:{id:String(args.accountId)},items:[...(args.versionId?['Version '+args.versionId]:[]),'Account revision '+args.accountRevision,...plan.items]}
-   }),
+   })}),
    run:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
     if(scope==='playbook.list')return {result:await listPlays(await evidence(access),args.runCursor as string|undefined)}

@@ -118,9 +118,13 @@ test('PLAY-003 ties, changed eligibility, delegation, assignment and Stop across
   const latest={accountId,runCursor:(await p.list()).nextRunCursor}
   await app.refresh(autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
   assert.equal(code(await call('list',latest)),'unauthenticated')
-  await app.refresh()
+  // The withdrawal is permanent. Business Stop alone also ends a delegation that was never withdrawn.
+  const fresh={consent:crypto.randomUUID()}
+  assert.equal(code(await call('list',{accountId},grants,fresh)),undefined)
+  await restart(call('list',latest,grants,fresh))
   await app.stopBusiness()
-  assert.equal(code(await call('list',latest)),'unauthenticated')
+  assert.equal(code(await call('list',latest,grants,fresh)),'unauthenticated')
+  assert.equal(code(await call('list',{accountId},grants,fresh)),'unauthenticated')
   assert.deepEqual(app.outbound,initial)
  }finally{await l.close()}
 })

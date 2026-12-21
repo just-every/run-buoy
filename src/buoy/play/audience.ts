@@ -104,7 +104,7 @@ export async function enrollPlay(e:Evidence,choice:Choice,key:string){
  const operationKey='signed:'+await digest(JSON.stringify([...identity,key]))
  const plan=await enrollmentPlan(db,actor,book.id,{accountId,operationKey},at,undefined,image,book,'signed')
  insist(!plan.replayed,'Enrollment already recorded. Read the run.',409)
- await db.batch([...e.guards({kind:'playbook',id:book.id}),choice.check(),...plan.guards,...plan.statements,
+ await e.commit([...e.guards({kind:'playbook',id:book.id}),choice.check(),...plan.guards,...plan.statements,
   stmt(db,`INSERT INTO buoy_delegated_plays(run_id,business,agent_id,client_id,consent,sponsor_id,sponsor_version,
    handovers,entry_id,contact_id,contact_revision) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
    plan.id,...identity,e.handovers,entryId,contact?.id??null,contact?.revision??null)])

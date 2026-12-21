@@ -6,19 +6,19 @@ import {content,fixture,report,rpc,scope} from './retention-fixture.mjs'
 // Existing network-only Stripe fixture. The annual period ends December 31.
 // Three monthly seats at 2,500 give ARR 90,000, independently of its invoices.
 export async function retentionBilling(){
- let time=Date.parse('2025-11-30T23:59:58Z')
- const source=billingSource({now:Date.parse('2024-12-31T01:00:00Z')})
+ let time=Date.parse('2053-11-30T23:59:58Z')
+ const source=billingSource({now:Date.parse('2052-12-31T01:00:00Z')})
  let moved=false
  const app=await pairedWorker({providerFetch:async request=>{
   const response=await source.fetch(request)
   if(!moved||new URL(request.url).pathname!=='/v1/subscriptions')return response
   const page=await response.json()
-  page.data[0].current_period_end=Date.parse('2026-01-15')/1000
+  page.data[0].current_period_end=Date.parse('2054-01-15')/1000
   return Response.json(page)
  },clock:()=>time})
  const {api}=app
  try{
-  const {account,term,close}=fixture(api),id='billed',end='2025-12-31'
+  const {account,term,close}=fixture(api),id='billed',end='2053-12-31'
   await account(id,end)
   const connection=await api('/connections','POST',{name:'Lab subscription',key:billingFixtureKey})
   const base='/billing/'+connection.id

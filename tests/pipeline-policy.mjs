@@ -14,7 +14,11 @@ export async function pipelinePolicyJourney(){
   await refresh(block)
   const denied=await update(app,token,input)
   assert.equal(code(denied),'policy_blocked')
-  assert.equal(denied.result._meta['com.runeditrun/decision'].classes[0].facts.measure,1)
+  // A refused agent call sees only class, rule and disposition. The owner audit keeps the counted measure.
+  const decision=denied.result._meta['com.runeditrun/decision']
+  assert.deepEqual(decision.classes[0].facts,{})
+  const audit=await (await app.request('/agents/api/audit',{cookie:app.cookie})).json()
+  assert.equal(audit.rows.find(r=>r.id===decision.id).classes[0].facts.measure,1)
   await refresh(hold)
   const stale=await approve(await update(app,token,input))
   await refresh()
@@ -37,10 +41,14 @@ export async function pipelinePolicyJourney(){
   await refresh(autonomousPolicy(),{paused:true})
   for(const input of [args,fresh])assert.equal(code(await update(app,token,input)),'agents_paused')
   await refresh(hold)
-  const withdrawn=await approve(await update(app,token,fresh))
+  const request=await update(app,token,fresh),withdrawn=await approve(request)
+  const id=request.result._meta['com.runeditrun/error'].approval.id
   const revoked={agents:[],consents:[app.consent]}
   await refresh(autonomousPolicy(),{revoked})
-  assert.equal(await withdrawn(),'approval_expired')
+  // Base 53aaf018 closes the exact consent's hold in the adoption itself (refused, approval_authority_lost).
+  const closed=(await (await app.request('/agents/api/approvals/'+id,{cookie:app.cookie})).json()).approval
+  assert.deepEqual([closed.state,closed.code],['refused','approval_authority_lost'])
+  assert.equal(await withdrawn(),'refused')
   for(const input of [args,fresh])assert.equal(code(await update(app,token,input)),'unauthenticated')
   await refresh(hold,{revoked})
   const next=change(fresh),stopped=await approve(await update(app,other,next))

@@ -49,7 +49,7 @@ export async function pipelineAssignmentJourney(){
   assert.equal(code(await update(app,manager,input)),'native_conflict','Reassignment also ends receipt access')
   await assign(lead.id)
   const next=fromResource(await read(app,manager,uri))
-  await api('/people/'+lead.id+'/away','POST',{coverId:owner,startsOn:'2026-01-20',endsOn:'2026-01-20'})
+  await api('/people/'+lead.id+'/away','POST',{coverId:owner,startsOn:'2054-01-20',endsOn:'2054-01-20'})
   assert.equal(code(await update(app,manager,next)),'native_conflict')
   await app.setTeam([{...admin,role:'member'}])
   const tools=(await rpc(app,manager,'tools/list',{})).result.tools
@@ -93,8 +93,8 @@ export async function pipelineSourceJourney(){
   assert.equal(code(await update(app,token,change(fresh,{sourceVersionId:prior.sourceVersionId}))),'native_conflict')
   // Another period leaves an open historic opportunity with a perfectly
   // current renewal revision. It is no longer backed by the current term.
-  const other='2026-02-15'
-  await changeWhileHeld(()=>term(accountId,other,85000,{start:'2026-01-26',confirmedOn:'2026-01-20'}))
+  const other='2054-02-15'
+  await changeWhileHeld(()=>term(accountId,other,85000,{start:'2054-01-26',confirmedOn:'2054-01-20'}))
   const old=await read(app,token,uri)
   assert.equal(old.pipelineUpdate,undefined)
   assert.equal(old.outcome,null)
@@ -122,12 +122,12 @@ export async function pipelineSourceJourney(){
 export async function pipelineObservationJourney(){
  const {billingSource,billingFixtureKey}=await import('./billing-journey.mjs')
  const {fixture}=await import('./retention-fixture.mjs')
- const source=billingSource({now:Date.parse('2024-12-31T01:00:00Z')})
- let time=Date.parse('2025-11-30T12:00:00Z')
+ const source=billingSource({now:Date.parse('2052-12-31T01:00:00Z')})
+ let time=Date.parse('2053-11-30T12:00:00Z')
  const app=await pairedWorker({providerFetch:source.fetch,clock:()=>time}),{api}=app
  try{
   const accountId='subscription',owner=(await api('/state')).operator.id
-  await fixture(api).account(accountId,'2025-12-31',owner)
+  await fixture(api).account(accountId,'2053-12-31',owner)
   const connection=await api('/connections','POST',{name:'Lab subscription',key:billingFixtureKey})
   const path='/billing/'+connection.id
   const preview=await api(path+'/bindings/preview','POST',{customerId:'synthetic-buoy-101',accountId})

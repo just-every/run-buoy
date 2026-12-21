@@ -41,7 +41,8 @@ export async function forecastPolicyJourney(){
   assert.equal(approved.summary.expectedUsdMinor,94000)
   assert.deepEqual(content(await live.retry(),'approval'),approved)
   refused(await live.retry(token,{...january,period:'quarter'}),'invalid_arguments')
-  refused(await live.retry(await signed(scope,undefined,{consent:crypto.randomUUID()})),'native_conflict')
+  // Base binds an approved read's retry to its original consent before Buoy's native check runs.
+  refused(await live.retry(await signed(scope,undefined,{consent:crypto.randomUUID()})),'approval_authority_lost')
   assert.deepEqual(await usage(),[one])
   await close(accountId,end,'renewed-with-contraction',61000)
   refused(await live.retry(),'native_conflict')
@@ -84,8 +85,11 @@ export async function forecastPolicyJourney(){
   await refresh(hold)
   const withdrawn=await request()
   await refresh(hold,{revoked:{agents:[],consents:[app.consent]}})
-  assert.equal((await native('approvals/'+withdrawn.id)).approval.state,'expired')
-  assert.equal((await withdrawn.approve()).code,'approval_expired')
+  // Base 53aaf018 closes the exact consent's hold in the adoption itself; a later decision only returns that view.
+  const closed=(await native('approvals/'+withdrawn.id)).approval
+  assert.deepEqual([closed.state,closed.code],['refused','approval_authority_lost'])
+  const decided=(await withdrawn.approve()).approval
+  assert.deepEqual([decided.state,decided.code],['refused','approval_authority_lost'])
   refused(await withdrawn.retry(),'unauthenticated')
   refused(await forecast(app,token),'unauthenticated')
   await refresh(autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})

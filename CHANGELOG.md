@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.24 (2026-12-21)
+
+A sponsor can approve a private play or task only while the original Business bearer is valid. The earlier of its expiry and the policy deadline applies. Retirement closes that bearer's pending requests. A signed withdrawal takes effect when Buoy adopts it for the consent or agent. Check the current policy and exclusions in Buoy. Resume cannot reopen a closed request.
+
+If a private write committed first, it stays committed. With valid access on the same delegation, use the original request and key to recover its receipt. Approved reads still need both the original and polling credentials. If a decision is executing or uncertain, check the native record, audit and receipt with staff. Never repeat the work. No new permissions, automatic steps or sends.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused. Even under Stop, isolate ingress, sponsor decisions, retries, callbacks, jobs and queues outside the Worker. Pause agents, schedules, consumers and delivery. Drain executions. Reconcile approvals and native holds separately against versions, runs, events, tasks, claims and original receipts before retiring access. Confirm denials in Buoy, drain remaining work, freeze writers and back up all stores and configuration.
+
+Apply 0099_agent_review_version.sql then 0100_agent_saved_authority.sql after 0098 with old Workers drained. Unbound pending Business requests close as approval_unbound. Drained unbound executions without a result become uncertain. Preserve committed work and keep unresolved work closed to replay.
+
+For isolated undo under confirmed Stop, switch only the Worker to signed v0.1.23 for health checks on the same frozen stores. It cannot enforce the new approval checks. Keep the ledger through 0100, triggers, policy history, keys, grants, denials, erasures, decisions, audit, evidence, versions, runs, tasks, queues and receipts. Return to compatible code under Stop. Compare retained data and verify current authority, exclusions and outstanding effects before reopening. Never rewind, replay or resend.
+
 ## 0.1.23 (2026-12-21)
 
 A signed agent can publish a manual private play with an elapsed wait between delegated tasks. The Business issuer must support playbook.publish_private_waits and grant it explicitly. Task-only grants and versions keep their existing powers. Enroll separately, advance once for the first task and again to start the wait. Check progress on the original run, finish the wait when due and advance separately for the next task. No automatic follow-up, notification or send.

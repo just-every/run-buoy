@@ -1,12 +1,12 @@
 import {accountAudit} from '../audit-records'
 import {id,insist,stmt} from '../core'
 import {runWrites,taskStepWrites} from '../play/records'
-import {privateTaskWrites} from '../private-task'
+import {commitPrivateTasks,privateTaskWrites,type ApprovalBatch} from '../private-task'
 import {taskCompletion} from '../task-completion'
 import {checkInBook,enrollmentWrites,privateStep} from './enrollment'
 import type {CheckedExperiment} from './evidence'
 
-export async function enrollCheckIns(db:D1Database,checked:CheckedExperiment){
+export async function enrollCheckIns(db:D1Database,checked:CheckedExperiment,approvalBatch:ApprovalBatch){
  const {actor,at,accounts,cohort,enrolled,row,d,day,timeZone,guards}=checked
  const book=checkInBook(d.name,actor,at),ownerId=actor.id,stamp=at.toISOString()
  const dueDate=new Date(Date.parse(day)+privateStep.dueDays*86400000).toISOString().slice(0,10)
@@ -24,7 +24,7 @@ export async function enrollCheckIns(db:D1Database,checked:CheckedExperiment){
  })
  // No background advance or open approval between enrollment and creation.
  const reference='Signed Business policy, operation '+actor.door!.operationId
- await db.batch([...guards(),...enrollmentWrites(db,actor,row,cohort,book,plans,reference)])
+ await commitPrivateTasks(db,approvalBatch,[...guards(),...enrollmentWrites(db,actor,row,cohort,book,plans,reference)])
  return {id:row.id,revision:row.revision,tasks:plans.map(p=>p.receipt)}
 }
 

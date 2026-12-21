@@ -11,7 +11,7 @@ export async function grantJourney(){
   const response=await mint({expiresDays:days,requestsPerMinute:rate,scopes:['renewals.list'],dataClasses:['account']})
   assert.equal(response.status,201)
   const grant=await response.json()
-  assert.equal(grant.expiresAt,Date.parse('2026-01-20T12:00:00Z')+days*86400000)
+  assert.equal(grant.expiresAt,Date.parse('2054-01-20T12:00:00Z')+days*86400000)
   const inventory=(await app.api('/agents')).agents
   assert.equal(inventory.find(a=>a.id===grant.id).requestsPerMinute,rate)
   assert.deepEqual(inventory.find(a=>a.id===old.id).scopes,['renewals.list','playbook.prepare','renewal.prepare'])

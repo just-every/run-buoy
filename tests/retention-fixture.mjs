@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export const window={from:'2025-12-01',to:'2026-01-01'}
+export const window={from:'2053-12-01',to:'2054-01-01'}
 export const name='buoy.renewals.retention',scope='renewals.retention'
 export const code=answer=>answer.error?.data?.code??answer.result?._meta?.['com.runeditrun/error']?.code
 export function content(answer,disposition='autonomous'){
@@ -47,7 +47,7 @@ export function fixture(api){
   await api('/accounts','POST',{id,name:'Lab '+id,renewalDate,noticeDays:7,renewalEvidence:'Private terms',billing,support:null})
   if(ownerId)await api('/accounts/'+id+'/owner','PUT',{ownerId})
  }
- const term=async(id,contractEnd,amountMinor,{currency='USD',start='2025-01-01',confirmedOn=start,frequency='annual'}={})=>{
+ const term=async(id,contractEnd,amountMinor,{currency='USD',start='2053-01-01',confirmedOn=start,frequency='annual'}={})=>{
   const {revision}=(await api('/state')).accounts.find(a=>a.id===id)
   return api('/accounts/'+id+'/contract','POST',{revision,contract:{
    currency,contractStart:start,contractEnd,source:{confirmedOn,reference:'Private order'},
@@ -67,29 +67,29 @@ export function fixture(api){
 
 export async function mixedBook(api,rep){
  const {account,term,close}=fixture(api)
- await account('repeat',window.from,rep)
- await term('repeat',window.from,100,{frequency:'monthly'})
- await close('repeat',window.from,'renewed',1200)
- await term('repeat','2025-12-31',400,{start:'2025-12-02'})
- await close('repeat','2025-12-31','churned',0)
- await account('grow','2025-12-10',rep)
- const prior=await term('grow','2025-12-10',1600)
- const revised=await term('grow','2025-12-10',2000,{confirmedOn:'2025-12-02'})
- const growth=await close('grow','2025-12-10','renewed-with-expansion',2600)
+ await account('repeat-term',window.from,rep)
+ await term('repeat-term',window.from,100,{frequency:'monthly'})
+ await close('repeat-term',window.from,'renewed',1200)
+ await term('repeat-term','2053-12-31',400,{start:'2053-12-02'})
+ await close('repeat-term','2053-12-31','churned',0)
+ await account('grow','2053-12-10',rep)
+ const prior=await term('grow','2053-12-10',1600)
+ const revised=await term('grow','2053-12-10',2000,{confirmedOn:'2053-12-02'})
+ const growth=await close('grow','2053-12-10','renewed-with-expansion',2600)
  for(const [id,day,amount,outcome,after] of [
-  ['less','2025-12-11',1500,'renewed-with-contraction',900],
-  ['open','2025-12-12',500],
-  ['wait','2025-12-13',700,'deferred',700],
-  ['euro','2025-12-16',800,'renewed-with-expansion',900],
+  ['less','2053-12-11',1500,'renewed-with-contraction',900],
+  ['open','2053-12-12',500],
+  ['wait','2053-12-13',700,'deferred',700],
+  ['euro','2053-12-16',800,'renewed-with-expansion',900],
   ['right',window.to,1900,'renewed',1900],
-  ['outside','2025-12-20',887766,'renewed',887766],
+  ['outside','2053-12-20',887766,'renewed',887766],
  ]){
   await account(id,day,id==='outside'?null:rep)
-  await term(id,day,amount,id==='euro'?{currency:'EUR',confirmedOn:'2025-12-14'}:{})
+  await term(id,day,amount,id==='euro'?{currency:'EUR',confirmedOn:'2053-12-14'}:{})
   if(outcome)await close(id,day,outcome,after)
  }
- await account('date-only','2025-12-14',rep,{observedAt:'2025-12-01',currency:'USD',reference:'Private invoice',
-  totalMinor:999999,allocatedMinor:999999,creditsMinor:0,dueDate:'2025-12-05'})
+ await account('date-only','2053-12-14',rep,{observedAt:'2053-12-01',currency:'USD',reference:'Private invoice',
+  totalMinor:999999,allocatedMinor:999999,creditsMinor:0,dueDate:'2053-12-05'})
  const legacy=await api('/proposals','POST',{accountId:'date-only',kind:'renewal',payload:{outcome:'renewed',reason:'confirmed',evidence:'Private note'}})
  await api('/proposals/'+legacy.id+'/approve','POST',{})
  return {prior,revised,growth}

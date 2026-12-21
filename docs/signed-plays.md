@@ -410,6 +410,13 @@ review, require a person's approval or refuse it. For `approval_required`,
 open the supplied approval link in `/agents`, check the exact version,
 target and any rendered message, and let the nominated person decide.
 Retrieve the result by repeating the same request with the same key.
+For [saved Business approvals](agent-door.md#saved-business-approvals),
+Buoy checks original authority in the transaction that publishes or replaces
+a private version, enrolls, advances or stops a run. This includes delegated
+task creation. A later withdrawal preserves committed work. Inspect the
+version, journal and task links before resolving an uncertain decision.
+External handoff through `playbook.send` has its own reconciliation rules.
+
 A native `person-approval` gate separately requires staff to review the
 account and act under **Multi-step playbooks**. Neither approval authorizes
 another step.

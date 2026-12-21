@@ -14,7 +14,7 @@ export async function forecastRestartJourney(){
  let time=Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),0,12)
  const due=new Date(time).toISOString().slice(0,10)
  const args={period:'month',start:due.slice(0,7)+'-01'}
- let app=await pairedWorker({mailSink:true,clock:()=>time,keepPersistence:true})
+ let app=await pairedWorker({mailSink:true,clock:()=>time,keepPersistence:true,initialPolicy:null})
  const {origin,api,directory,trust,signed}=app
  try{
   const {account,term,close}=fixture(api)

@@ -81,7 +81,7 @@ test('PLAY-003 exact audience, staff enrollment race, disabled version, refusal 
   assert.deepEqual(requests,[])
   const failed=await l.setup('receiver',[draft])
   const day=new Date(l.tick(0)+30*86400000).toISOString().slice(0,10)
-  await fixture(api).term('receiver',day,12000)
+  await fixture(api).term('receiver',day,12000,{start:'2025-01-01'})
   const before=(await api('/renewals')).records
   const trial=await failed.enroll(),args=await trial.next()
   l.respond((_body,res)=>res.writeHead(307,{location:'https://unapproved.example.test'}).end())
@@ -107,7 +107,7 @@ test('EMAIL-002 old receiver bindings cannot deliver plays and receiver Stop sup
   const l=await lab({legacyOnly}),{api,app,requests}=l
   try{
    const id='suppression',p=await l.setup(id,[draft])
-   await fixture(api).term(id,new Date(l.tick(0)+30*86400000).toISOString().slice(0,10),12000)
+   await fixture(api).term(id,new Date(l.tick(0)+30*86400000).toISOString().slice(0,10),12000,{start:'2025-01-01'})
    const permission=await permit(api,id)
    const renew=()=>app.call('buoy.outreach.send',{...permission,idempotency_key:key()})
    const r=await p.enroll()

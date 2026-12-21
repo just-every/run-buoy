@@ -5,24 +5,26 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {billingFixtureKey} from './billing-fixture.mjs'
 
 const customer='private_customer',seconds=day=>Date.parse(day)/1000
+// The fixture calendar runs 28 years (10227 days) ahead of the host so signed heads clear D1's wall clock.
+const ahead=10227*86400000
 function stripe(day){
- const august=day>='2026-08-01',october=day>='2026-10-01',november=day>='2026-11-01'
- const base={customer,livemode:false},created=seconds('2026-08-01')
+ const august=day>='2054-08-01',october=day>='2054-10-01',november=day>='2054-11-01'
+ const base={customer,livemode:false},created=seconds('2054-08-01')
  const invoices=[],payment_intents=[],subscriptions=[],charges=[],refunds=[]
  for(const [currency,amount] of [['usd',12000],['eur',4700]]){
   const subscription='private_sub_'+currency,paid=currency==='eur'||october
-  subscriptions.push({...base,id:subscription,object:'subscription',created:seconds('2025-08-01'),status:'active',cancel_at_period_end:false,current_period_start:august?created:seconds('2025-08-01'),current_period_end:august?seconds('2027-08-01'):created})
+  subscriptions.push({...base,id:subscription,object:'subscription',created:seconds('2053-08-01'),status:'active',cancel_at_period_end:false,current_period_start:august?created:seconds('2053-08-01'),current_period_end:august?seconds('2055-08-01'):created})
   if(!august)continue
   const payment_intent='private_intent_'+currency,invoice='private_invoice_'+currency
   invoices.push({...base,id:invoice,object:'invoice',created,currency,subscription,payment_intent,billing_reason:'subscription_cycle',status:paid?'paid':'open',
-   status_transitions:{paid_at:paid?seconds(currency==='eur'?'2026-08-02':'2026-10-01'):null},attempted:true,attempt_count:1,amount_due:amount,amount_paid:paid?amount:0,amount_remaining:paid?0:amount})
+   status_transitions:{paid_at:paid?seconds(currency==='eur'?'2054-08-02':'2054-10-01'):null},attempted:true,attempt_count:1,amount_due:amount,amount_paid:paid?amount:0,amount_remaining:paid?0:amount})
   payment_intents.push({...base,id:payment_intent,object:'payment_intent',invoice,created,currency,amount,amount_received:paid?amount:0,status:paid?'succeeded':'requires_payment_method',last_payment_error:paid?null:{code:'card_declined'},latest_charge:'private_charge_'+currency})
  }
  if(august){
   invoices.push({...invoices[0],id:'unpaid',payment_intent:'retry',status:'open',status_transitions:{},amount_due:6500,amount_paid:0,amount_remaining:6500})
   payment_intents.push({...payment_intents[0],id:'retry',invoice:'unpaid',status:'requires_payment_method',last_payment_error:{code:'card_declined'},amount:6500,amount_received:0,latest_charge:null})
  }
- if(day==='2026-09-30'){
+ if(day==='2054-09-30'){
   for(const id of ['undated','processing','missing']){
    invoices.push({...invoices[0],id,payment_intent:id})
    payment_intents.push({...payment_intents[0],id,invoice:id,latest_charge:null})
@@ -39,7 +41,7 @@ function stripe(day){
   }
   charges.push({...base,id:'private_charge_usd',object:'charge',payment_intent:payment_intents[0].id})
  }
- if(november)for(const status of ['succeeded','pending','failed'])refunds.push({object:'refund',id:'private_refund_'+status,charge:charges[0].id,created:seconds('2026-11-01'),currency:'usd',amount:3000,status})
+ if(november)for(const status of ['succeeded','pending','failed'])refunds.push({object:'refund',id:'private_refund_'+status,charge:charges[0].id,created:seconds('2054-11-01'),currency:'usd',amount:3000,status})
  if(november){
   refunds.push({...refunds[0],id:'wrong_currency',currency:'eur'})
   // An earlier charge on the same intent cannot reverse its successful charge.
@@ -49,8 +51,8 @@ function stripe(day){
  return {subscriptions,invoices,payment_intents,charges,refunds,credit_notes:[]}
 }
 
-const query=(from='2026-08-01',to='2026-12-01')=>({command:'renewals.list',input:{cohort:{metric:'renewal_cash',from,to}}})
-const recovery={name:'buoy.renewals.list',arguments:{cohort:{metric:'renewal_recovery',from:'2026-08-01',to:'2026-09-01'}}}
+const query=(from='2054-08-01',to='2054-12-01')=>({command:'renewals.list',input:{cohort:{metric:'renewal_cash',from,to}}})
+const recovery={name:'buoy.renewals.list',arguments:{cohort:{metric:'renewal_recovery',from:'2054-08-01',to:'2054-09-01'}}}
 function call(...dates){
  const name='buoy.renewals.list'
  return {headers:{'MCP-Protocol-Version':'2025-11-25','Mcp-Method':'tools/call','Mcp-Name':name},
@@ -69,15 +71,15 @@ async function restarted(directory,origin,token,trust,signed,expected){
   const resumed=await mf.dispatchFetch(origin+'/mcp',{method:'POST',headers:{...headers,origin,authorization:'Bearer '+signed,'content-type':'application/json'},body:JSON.stringify({...request,params:recovery})})
   assert.deepEqual((await resumed.json()).result.structuredContent.cohort.failures,expected)
   return body.cohort
- })
+ },Date.now()+ahead)
 }
 
 export async function renewalCashJourney(){
- let day='2026-07-31',reads=0,conflict=false
+ let day='2054-07-31',reads=0,conflict=false
  const providerFetch=async request=>{
   const url=new URL(request.url);reads++
   assert.equal(url.origin,'https://api.stripe.com');assert.equal(request.method,'GET')
-  if(url.pathname==='/v1/customers/'+customer)return Response.json({id:customer,object:'customer',livemode:false,created:seconds('2025-08-01')})
+  if(url.pathname==='/v1/customers/'+customer)return Response.json({id:customer,object:'customer',livemode:false,created:seconds('2053-08-01')})
   const subscription=url.searchParams.get('subscription'),currency=subscription?.slice(-3)
   const data=subscription?[{object:'subscription_item',id:'private_item_'+currency,subscription,quantity:1,price:{id:'private_price_'+currency,object:'price',livemode:false,product:'private_product',currency,billing_scheme:'per_unit',unit_amount:currency==='usd'?12000:4700,recurring:{interval:'year',interval_count:1,usage_type:'licensed'}}}]:stripe(day)[url.pathname.slice(4)]
   assert.ok(data,url.pathname)
@@ -90,7 +92,7 @@ export async function renewalCashJourney(){
  }
  let app,directory
  try{
-  app=await pairedWorker({mailSink:true,keepPersistence:true,clock:()=>day?Date.parse(day+'T12:00:00Z'):Date.now(),providerFetch})
+  app=await pairedWorker({mailSink:true,keepPersistence:true,clock:()=>day?Date.parse(day+"T12:00:00Z"):Date.now()+ahead,providerFetch})
   directory=app.directory
   let cookie=app.cookie
   const api=async(path,method='GET',body)=>{
@@ -117,9 +119,9 @@ export async function renewalCashJourney(){
    assert.equal(response.status,status);assert.equal(reads,before)
    return response.json()
   }
-  const account=id=>api('/accounts','POST',{id,name:'private_'+id,renewalDate:'2026-08-01',noticeDays:7,renewalEvidence:'private_terms',billing:null,support:null})
+  const account=id=>api('/accounts','POST',{id,name:'private_'+id,renewalDate:'2054-08-01',noticeDays:7,renewalEvidence:'private_terms',billing:null,support:null})
   const {id,revision}=await account('contract')
-  await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:'2025-08-01',contractEnd:'2026-08-01',lines:[{product:'Seats',quantity:1,amountMinor:99000,frequency:'annual',entitlements:'One'}],source:{reference:'private_signature',confirmedOn:'2025-08-01'}}})
+  await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:'2053-08-01',contractEnd:'2054-08-01',lines:[{product:'Seats',quantity:1,amountMinor:99000,frequency:'annual',entitlements:'One'}],source:{reference:'private_signature',confirmedOn:'2053-08-01'}}})
   const noSource=(await rpc(await app.signed('renewals.list'),'tools/call',recovery)).result.structuredContent.cohort
   assert.equal(noSource.coverage,'no_source');assert.deepEqual(noSource.failures,[])
   const empty=await cash()
@@ -131,14 +133,14 @@ export async function renewalCashJourney(){
   const sync=async()=>assert.equal((await api(base+'/sync','POST',{})).status,'succeeded')
   await sync()
   const usd=async(from,to)=>(await cash(from,to)).native.find(r=>r.currency==='USD')
-  for(const [end,collected,refunded] of [['2026-08-31',0,0],['2026-09-30',0,0],['2026-10-31',12000,0],['2026-11-30',12000,3000]]){
+  for(const [end,collected,refunded] of [['2054-08-31',0,0],['2054-09-30',0,0],['2054-10-31',12000,0],['2054-11-30',12000,3000]]){
    day=end;await app.refresh();cookie=await app.signIn('owner@example.test')
    await sync();await sync()
    const observed=(await rpc(await app.signed('renewals.list'),'tools/call',recovery)).result.structuredContent.cohort.failures
    assert.equal(observed.length,2)
    const first=observed.find(f=>f.invoiceId==='private_invoice_usd')
    assert.deepEqual([first.status,first.collectedMinor,first.refundedMinor],collected?['collected',collected,refunded]:['open',null,null])
-   if(end==='2026-08-31'){
+   if(end==='2054-08-31'){
     const {document}=(await api('/billing')).observations.find(row=>row.accountId===accountId)
     assert.ok(document.risks.some(r=>r.kind==='failed-payment'&&r.currency==='USD'&&r.amountMinor===12000))
    }
@@ -154,19 +156,19 @@ export async function renewalCashJourney(){
    assert.equal(result.structuredContent.cohort.coverage,'partial')
    return result
   }
-  const signedCash=await rpc(signed,'tools/call',{name:recovery.name,arguments:query('2026-08-01','2026-09-01').input})
+  const signedCash=await rpc(signed,'tools/call',{name:recovery.name,arguments:query('2054-08-01','2054-09-01').input})
   assert.deepEqual(signedCash.result.structuredContent.cohort.native.map(r=>[r.currency,r.netMinor]),[['EUR',4700],['USD',0]])
   const result=await recover()
   const {failures}=result.structuredContent.cohort
   assert.equal(failures.length,2)
   const collected=failures.find(f=>f.invoiceId==='private_invoice_usd'),open=failures.find(f=>f.invoiceId==='unpaid')
   assert.deepEqual([collected.status,collected.failedMinor,collected.currency,collected.collectedMinor,collected.refundedMinor,collected.netMinor],['collected',12000,'USD',12000,3000,9000])
-  assert.equal(collected.firstObservedAt,'2026-08-31T12:00:00.000Z')
-  assert.equal(collected.paidAt,'2026-10-01T00:00:00.000Z')
+  assert.equal(collected.firstObservedAt,'2054-08-31T12:00:00.000Z')
+  assert.equal(collected.paidAt,'2054-10-01T00:00:00.000Z')
   assert.deepEqual([open.status,open.failedMinor,open.paidAt,open.collectedMinor,open.paymentUri],['open',6500,null,null,null])
   assert.equal(collected.refunds.length,1)
   const [refund]=collected.refunds
-  assert.deepEqual([refund.refundId,refund.at,refund.minor],['private_refund_succeeded','2026-11-01T00:00:00.000Z',3000])
+  assert.deepEqual([refund.refundId,refund.at,refund.minor],['private_refund_succeeded','2054-11-01T00:00:00.000Z',3000])
   const links=result.content.filter(c=>c.type==='resource_link').map(c=>c.uri)
   assert.equal(new Set(links).size,links.length)
   assert.deepEqual(new Set(links),new Set([collected.failureUri,collected.latestUri,collected.paymentUri,refund.observationUri]))
@@ -186,7 +188,7 @@ export async function renewalCashJourney(){
   assert.ok((await evidence(collected.paymentUri)).payments.some(p=>p.id===collected.paymentIntentId&&p.amountReceivedMinor===12000))
   assert.ok((await evidence(refund.observationUri)).refunds.some(r=>r.id===refund.refundId&&r.amountMinor===3000))
   assert.ok((await evidence(open.latestUri)).invoices.some(i=>i.id===open.invoiceId&&i.status==='open'))
-  const september=await recover({...recovery,arguments:{cohort:{metric:'renewal_recovery',from:'2026-09-01',to:'2026-10-01'}}})
+  const september=await recover({...recovery,arguments:{cohort:{metric:'renewal_recovery',from:'2054-09-01',to:'2054-10-01'}}})
   const unknown=september.structuredContent.cohort.failures
   assert.deepEqual(unknown.map(f=>f.invoiceId).sort(),['missing','processing','undated'])
   assert.ok(unknown.every(f=>f.status==='unknown'&&f.netMinor===null&&f.paymentUri===null))
@@ -200,9 +202,9 @@ export async function renewalCashJourney(){
    {currency:'EUR',payments:1,refunds:0,collectedMinor:4700,refundedMinor:0,netMinor:4700},
    {currency:'USD',payments:1,refunds:1,collectedMinor:12000,refundedMinor:3000,netMinor:9000},
   ])
-  for(const [from,to,net] of [['2026-08-01','2026-09-01',0],['2026-10-01','2026-11-01',12000],['2026-11-01','2026-12-01',-3000]])assert.equal((await usd(from,to)).netMinor,net)
-  assert.equal((await usd('2026-10-01','2026-10-02')).netMinor,12000)
-  assert.equal((await usd('2026-11-01','2026-11-02')).netMinor,-3000)
+  for(const [from,to,net] of [['2054-08-01','2054-09-01',0],['2054-10-01','2054-11-01',12000],['2054-11-01','2054-12-01',-3000]])assert.equal((await usd(from,to)).netMinor,net)
+  assert.equal((await usd('2054-10-01','2054-10-02')).netMinor,12000)
+  assert.equal((await usd('2054-11-01','2054-11-02')).netMinor,-3000)
   const narrow=await grant(['account'])
   for(const reader of [narrow,await grant(['billing'])]){
    const denied=await rpc(reader,'tools/call',recovery)
@@ -218,7 +220,7 @@ export async function renewalCashJourney(){
   assert.equal(denied.status,403);assert.equal(refusal.code,'native_authority_refused')
   assert.doesNotMatch(JSON.stringify(refusal),/collectedMinor|refundedMinor|netMinor|private_/)
   const pipeline=(await api('/renewals')).records
-  assert.ok(pipeline.some(r=>r.accountId===accountId&&r.renewalDate==='2026-08-01'&&r.currency==='USD'&&r.expectedArrMinor===12000))
+  assert.ok(pipeline.some(r=>r.accountId===accountId&&r.renewalDate==='2054-08-01'&&r.currency==='USD'&&r.expectedArrMinor===12000))
   assert.ok(pipeline.every(row=>!row.outcome))
   conflict=true
   const failed=await api(base+'/sync','POST',{})

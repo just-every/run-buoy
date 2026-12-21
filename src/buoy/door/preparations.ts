@@ -53,7 +53,7 @@ function taskTool(env:Bindings):ToolDefinition{
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor,account}=await admit(args,ctx)
    if(args.accountRevision!==account.revision)throw refusal('revision_conflict')
-   return {result:await createPrivateTask(env.DB,actor,account.id,account.revision,args)}
+   return {result:await createPrivateTask(env.DB,actor,account.id,account.revision,args,ctx.approvalBatch)}
   }),
  }
 }

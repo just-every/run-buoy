@@ -11,7 +11,7 @@ import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson
 import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
-import {privateTaskWrites} from './private-task'
+import {commitPrivateTasks,privateTaskWrites,type ApprovalBatch} from './private-task'
 import { taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
@@ -54,7 +54,7 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
 // Native tasks require a unique proposal FK. Insert a new, already effective
 // source row as for lifecycle tasks. Never accept an existing proposal ID or
 // call the human approval path.
-export async function createPrivateTask(db:D1Database,actor:Actor,accountId:string,accountRevision:string,args:Record<string,unknown>){
+export async function createPrivateTask(db:D1Database,actor:Actor,accountId:string,accountRevision:string,args:Record<string,unknown>,approvalBatch:ApprovalBatch){
  insist(actor.door&&['owner','admin'].includes(actor.role),'An owner or administrator must sponsor this task.',403)
  const title=text(args.title,'Task title',500),dueDate=date(args.dueDate,'Due date')
  const current=await account(db,accountId)
@@ -66,7 +66,7 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}
- await db.batch([
+ await commitPrivateTasks(db,approvalBatch,[
   ...accountAuthority(db,actor,'task.create',accountId,accountRevision),
   fence(db,image),hierarchyApprovalFence(db,hierarchy),...(play?.guards??[]),
   ...privateTaskWrites(db,actor,{taskId,accountId,accountRevision,revision,at,current,ownerId,title,dueDate,type:play?'general':'risk'},

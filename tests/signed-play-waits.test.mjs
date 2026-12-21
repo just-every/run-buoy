@@ -110,9 +110,6 @@ test('PLAY-003 review binds duration, withdrawal blocks a held step, Stop and re
   await p.ok('advance',await r.next())
   l.tick(60000)
   const due=await r.next(),stop=write((await r.progress()).stop)
-  await app.refresh(autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
-  assert.equal(code(await p.call(timed,input)),'unauthenticated')
-  assert.equal(code(await p.call('advance',due)),'unauthenticated')
   await app.refresh(heldPolicy())
   const pending=await l.approval(await p.call('advance',due))
   assert.match(pending.approval.summary.items.join(' '),/Finish wait of 60 seconds/)
@@ -138,6 +135,10 @@ test('PLAY-003 review binds duration, withdrawal blocks a held step, Stop and re
   await api('/accounts/erase','DELETE',{confirmation:'Lab erase'})
   assert.equal(await erase.approve(),'approval_expired')
   assert.equal((await reviews()).find(row=>row.id===review.id).summary.items,undefined)
+  // A signed withdrawal is permanent, so it comes last: the consent can neither publish nor advance.
+  await app.refresh(autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
+  assert.equal(code(await p.call(timed,input)),'unauthenticated')
+  assert.equal(code(await p.call('advance',due)),'unauthenticated')
   assert.deepEqual(app.outbound,[])
  }finally{await l.close()}
 })

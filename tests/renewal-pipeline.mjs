@@ -55,7 +55,7 @@ export async function renewalPipelineJourney(){
  const app=await pairedWorker(),{api,signed}=app
  try{
   const {owner,accountId,account,term,close,row,native}=await pipelineLab(app)
-  const closed='2026-01-18'
+  const closed='2054-01-18'
   await account('approved',closed,owner)
   await term('approved',closed,56000)
   await close('approved',closed,'renewed-with-contraction',51000)
@@ -77,7 +77,7 @@ export async function renewalPipelineJourney(){
   await grantBoundary(app,token,uri,args)
   assert.deepEqual(await api('/renewals'),book)
   const reader=await signed(retention)
-  const retentionRead=async()=>content(await report(app,reader,{from:'2026-01-01',to:'2026-02-01'}))
+  const retentionRead=async()=>content(await report(app,reader,{from:'2054-01-01',to:'2054-02-01'}))
   const initial=await retentionRead()
   assert.equal(initial.counts.unresolved.commitments,1)
   assert.equal(initial.counts.contracted.commitments,1)
@@ -118,7 +118,7 @@ export async function renewalPipelineJourney(){
   for(const field of ['proposals','decisions','tasks','notifications'])assert.deepEqual(current[field],state[field])
   assert.deepEqual((await api('/renewals')).records.find(r=>r.accountId==='approved'),book.records.find(r=>r.accountId==='approved'))
   assert.deepEqual(await retentionRead(),{...initial,rows:initial.rows.map(r=>r.accountId===accountId?{...r,revision:after.revision}:r)})
-  const forecast=await api('/renewals/forecast?period=month&start=2026-01-01')
+  const forecast=await api('/renewals/forecast?period=month&start=2054-01-01')
   assert.equal(forecast.summary.atRiskUsdMinor,73000)
   assert.equal(forecast.records.find(r=>r.id===view.id).nativeArrMinor,73000)
   assert.deepEqual(app.outbound,[])

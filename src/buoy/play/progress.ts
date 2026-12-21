@@ -71,13 +71,13 @@ export async function advanceStep(env:Bindings,e:Evidence,r:SignedRun,next:NonNu
   const taskId=id(),revision=id(),stamp=at.toISOString(),accountRevision=a.account.revision
   const hierarchy=await hierarchyApprovalImage(db,accountId)
   const writes=taskStepWrites(db,r,step,step.next===choice.config.steps.length,taskId,stamp,accountRevision,revision)
-  await db.batch([...guards,hierarchyApprovalFence(db,hierarchy),
+  await e.commit([...guards,hierarchyApprovalFence(db,hierarchy),
    ...privateTaskWrites(db,actor,{taskId,accountId,accountRevision,revision,at:stamp,current:a.account,
     ownerId:r.owner_id,title:step.title,dueDate,type:'general'},
     {playRun:r.id,playStep:r.cursor,playTimeZone:timeZone??'UTC'},writes),
    ...audit,stmt(db,'DELETE FROM buoy_assertions')])
   return {runId:r.id,taskId}
  }
- await advance(env,r.id,at,{revision:r.revision,image:e.image,guards:[...guards,...audit]})
+ await advance(env,r.id,at,{revision:r.revision,image:e.image,guards:[...guards,...audit],commit:e.commit})
  return {runId:r.id}
 }

@@ -14,6 +14,8 @@ export function buoyPeople(original: Bindings): PeopleAdapter {
  }
  return {
   businessStopped: native.businessStopped,
+  // Saved Business holds commit only while this D1 predicate holds (Business Stop store and its trigger).
+  businessRunningSql: native.businessRunningSql,
   person: async id => staff(await native.person(id)),
   sponsor: async claims => staff(await native.sponsor(claims)),
   businessMember: async person => await staff(person) ? native.businessMember!(person) : null,

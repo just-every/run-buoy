@@ -4,7 +4,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws} from '../src/module
 import surface from '../agent-surface.json' with {type:'json'}
 import {BuoyUsage} from '../sdk/usage.mjs'
 
-const asOf='2026-01-20T12:00:00.000Z',clock=Date.parse(asOf)
+const asOf='2054-01-20T12:00:00.000Z',clock=Date.parse(asOf)
 const renewals='buoy.renewals.list',workspace='buoy.workspace.snapshot'
 
 // Use the shipped Business conformance signer against the emitted Worker.
@@ -43,7 +43,8 @@ export async function pairedWorker({mailSink=false,bindings=()=>({}),initialPoli
     :await app.request(path,{method:'POST',body:{policy}})
    assert.equal(response.status,200)
   }
-  await refresh(initialPolicy)
+  // A lab clock before D1's wall clock cannot adopt a signed head; such a journey adopts one after it returns.
+  if(initialPolicy)await refresh(initialPolicy)
   const call=async(name,args,scope=name.slice(5))=>{
    const method='tools/call',token=await accessToken(context,{scope})
    const response=await app.request('/mcp',{method:'POST',token,headers:{'MCP-Protocol-Version':'2025-11-25','Mcp-Method':method,'Mcp-Name':name},body:{jsonrpc:'2.0',id:1,method,params:{name,arguments:args}}})
@@ -73,7 +74,7 @@ function totals(summary,coverage,numerator,denominator){
  assert.equal(summary.coverage,coverage,summary.reason)
  assert.deepEqual([summary.numerator,summary.denominator],[numerator,denominator])
 }
-const window={from:'2026-01-01',to:'2026-01-10'}
+const window={from:'2054-01-01',to:'2054-01-10'}
 export async function termCohortJourney(){
  const app=await pairedWorker(),{api,read,call}=app
  try{
@@ -85,7 +86,7 @@ export async function termCohortJourney(){
    const contract={currency:'USD',contractStart,contractEnd,lines:[{product:'Seats',quantity:1,amountMinor:1000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed term',confirmedOn:contractStart}}
    await api('/accounts/'+id+'/contract','POST',{revision,contract})
   }
-  const add=async(id,end,outcome,start='2025-01-01')=>{
+  const add=async(id,end,outcome,start='2053-01-01')=>{
    await api('/accounts','POST',{id,name:'Fixture '+id,renewalDate:end,noticeDays:7,renewalEvidence:'Confirmed term',billing:null,support:null})
    await saveTerm(id,start,end)
    if(id==='repeat')await saveTerm(id,start,end)
@@ -97,28 +98,28 @@ export async function termCohortJourney(){
    await api('/proposals/'+proposal.id+'/approve','POST',{})
   }
   // Inclusive end on Dec 31 loses the account at the left boundary.
-  await add('lost','2025-12-31','churned')
+  await add('lost','2053-12-31','churned')
   totals(await read(renewals,due),'complete',0,0)
   totals(await read(renewals,churn),'complete',1,1)
-  await add('repeat','2026-01-01','renewed')
-  await add('more','2026-01-02','renewed-with-expansion')
-  await add('less','2026-01-03','renewed-with-contraction')
-  await add('right','2026-01-09','churned')
-  await add('outside','2026-01-10','renewed')
+  await add('repeat','2054-01-01','renewed')
+  await add('more','2054-01-02','renewed-with-expansion')
+  await add('less','2054-01-03','renewed-with-contraction')
+  await add('right','2054-01-09','churned')
+  await add('outside','2054-01-10','renewed')
   totals(await read(renewals,due),'complete',3,4)
   totals(await read(renewals,churn),'complete',1,6)
-  totals(await read(renewals,{...due,from:'2026-01-09'}),'complete',0,1)
-  totals(await read(renewals,{...churn,from:'2026-01-02'}),'complete',0,5)
-  await add('pending','2026-01-04')
-  await add('deferred','2026-01-05','deferred')
-  await add('new','2026-01-06','churned','2026-01-02')
-  await add('scheduled','2026-01-25','churned')
+  totals(await read(renewals,{...due,from:'2054-01-09'}),'complete',0,1)
+  totals(await read(renewals,{...churn,from:'2054-01-02'}),'complete',0,5)
+  await add('pending','2054-01-04')
+  await add('deferred','2054-01-05','deferred')
+  await add('new','2054-01-06','churned','2054-01-02')
+  await add('scheduled','2054-01-25','churned')
   const summary=await read(renewals,due)
   totals(summary,'partial',3,7)
   assert.equal(summary.forecasts,1)
   assert.equal(summary.unknown,1)
   totals(await read(renewals,churn),'partial',1,9)
-  totals(await read(renewals,{...churn,to:'2026-02-01'}),'partial',2,9)
+  totals(await read(renewals,{...churn,to:'2054-02-01'}),'partial',2,9)
   const denied=await call(renewals,{cohort:due},'workspace.snapshot')
   assert.equal(errorCode(denied),'insufficient_scope')
   assert.doesNotMatch(JSON.stringify(denied),/numerator|denominator|forecasts/)
@@ -134,7 +135,7 @@ export async function termCohortJourney(){
   }
   assert.deepEqual(await read(renewals,due),summary)
   // An adjacent positive term prevents a logo loss even with a closed churn decision.
-  await saveTerm('lost','2026-01-01','2026-03-31')
+  await saveTerm('lost','2054-01-01','2054-03-31')
   totals(await read(renewals,churn),'partial',0,9)
   const ordinary=await call(renewals,{})
   assert.equal(ordinary.result.structuredContent.accounts.length,10)
@@ -148,18 +149,18 @@ export async function memberCohortJourney(){
  try{
   const source=await api('/usage/sources','POST',{kind:'native',name:'Synthetic product',reference:'Reviewed event log'})
   const sourceId=source.id,event='Report published',signupEvent='Registration completed'
-  const retained={metric:'retained',...window,sourceId,event,returnFrom:window.to,returnTo:'2026-01-15'}
-  const day7={metric:'day7',from:window.from,to:'2026-01-14',sourceId,event,signupEvent}
+  const retained={metric:'retained',...window,sourceId,event,returnFrom:window.to,returnTo:'2054-01-15'}
+  const day7={metric:'day7',from:window.from,to:'2054-01-14',sourceId,event,signupEvent}
   for(const cohort of [retained,day7]){
    totals(await read(workspace,cohort),'no_source',null,null)
    const denied=await call(workspace,{cohort},'renewals.list')
    assert.equal(errorCode(denied),'insufficient_scope')
    assert.doesNotMatch(JSON.stringify(denied),/numerator|denominator|immature/)
   }
-  for(const cohort of [{...retained,returnFrom:'2026-01-09'},{...retained,returnTo:undefined},{...day7,signupEvent:event},{...day7,to:'2026-02-30'}])
+  for(const cohort of [{...retained,returnFrom:'2054-01-09'},{...retained,returnTo:undefined},{...day7,signupEvent:event},{...day7,to:'2054-02-30'}])
    assert.equal(errorCode(await call(workspace,{cohort})),'invalid_arguments')
   const accountId='cohort-fixture'
-  await api('/accounts','POST',{id:accountId,name:'Fixture',renewalDate:'2026-01-31',noticeDays:7,renewalEvidence:'Signed term',billing:null,support:null})
+  await api('/accounts','POST',{id:accountId,name:'Fixture',renewalDate:'2054-01-31',noticeDays:7,renewalEvidence:'Signed term',billing:null,support:null})
   for(const userId of ['repeat','edge','young','prior','last']){
    const person=await api('/customer-people','POST',{kind:'user',name:'Fixture '+userId,accountIds:[accountId],source:'Reviewed customer directory'})
    const mapping={sourceId,userId,groupId:null,accountId,personId:person.id}
@@ -170,7 +171,7 @@ export async function memberCohortJourney(){
   const sdk=new BuoyUsage({origin:app.origin,sourceId,credential:issued.secret,fetch:(url,options)=>app.dispatch(new Request(url,options))})
   const events=[]
   function record(userId,time,name=event){
-   events.push({type:'event',messageId:'message-'+events.length,userId,event:name,timestamp:'2026-01-'+time+'Z'})
+   events.push({type:'event',messageId:'message-'+events.length,userId,event:name,timestamp:'2054-01-'+time+'Z'})
   }
   record('repeat','01T23:59:59',signupEvent)
   record('repeat','02T00:00:00',signupEvent)
@@ -196,10 +197,10 @@ export async function memberCohortJourney(){
   record('unmapped','12T00:00:00')
   assert.equal((await sdk.batch(events)).duplicates,7)
   assert.equal((await sdk.batch(events)).duplicates,events.length)
-  totals(await read(workspace,{...retained,returnFrom:'2026-01-16',returnTo:'2026-01-18'}),'partial',null,2)
+  totals(await read(workspace,{...retained,returnFrom:'2054-01-16',returnTo:'2054-01-18'}),'partial',null,2)
   totals(await read(workspace,{...day7,sourceId:'unconnected'}),'no_source',null,null)
   // A second notice inside a narrower window cannot move first signup.
-  totals(await read(workspace,{...day7,from:'2026-01-02'}),'partial',1,1)
+  totals(await read(workspace,{...day7,from:'2054-01-02'}),'partial',1,1)
   const retainedResult=await read(workspace,retained)
   totals(retainedResult,'partial',1,2)
   const returned=await read(workspace,day7)

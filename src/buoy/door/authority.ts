@@ -51,8 +51,17 @@ export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,ac
 }
 
 export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope|PlayScope,kind:string,targetId:string,measure?:number){
+ // Base performs an approved reread under the original operation, without
+ // opening a new execution. Only these reads may use that exact completed
+ // execution. The door checks both bearers around the fresh native read.
+ const reread=scope==='playbook.list'||scope==='playbook.progress'
+ const completed=reread?` OR (json_extract(a.row,'$.outcome')='done' AND EXISTS(
+    SELECT 1 FROM agent_door_approvals p WHERE p.id=json_extract(a.row,'$.approval.id')
+     AND p.state='executed' AND json_extract(p.result,'$.execution_id')=a.id
+     AND json_extract(p.saved,'$.decision_id')=json_extract(a.row,'$.decision_id')
+     AND json_extract(p.saved,'$.withdrawn') IS NULL))`:''
  return guard(db,`EXISTS(SELECT 1 FROM agent_door_audit a, agent_door_state s WHERE s.id=1
-   AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND json_extract(a.row,'$.outcome')='running'
+   AND a.agent=? AND json_extract(a.row,'$.operation_id')=? AND (json_extract(a.row,'$.outcome')='running'${completed})
    AND json_extract(a.row,'$.resource.kind')=? AND json_extract(a.row,'$.resource.id')=?
    AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=?
    AND (?=0 OR json_extract(a.row,'$.client_id')=?)

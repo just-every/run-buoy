@@ -25,7 +25,7 @@ export function fromResource(view,pipeline=risk){
 
 export async function pipelineLab(app){
  const {api}=app,{account,term,close}=fixture(api)
- const owner=(await api('/state')).operator.id,accountId='pipeline',end='2026-01-25'
+ const owner=(await api('/state')).operator.id,accountId='pipeline',end='2054-01-25'
  const settings=(await api('/renewals')).settings
  await api('/renewals/settings','PUT',{...settings,stages:[...settings.stages,risk.stage]})
  await account(accountId,end,owner)

@@ -39,7 +39,7 @@ export function checkInTool(env:Bindings,scope:ExperimentScope):ToolDefinition{
   }),
   run:(args,ctx)=>nativeCall(async()=>{
    const checked=await admit(args,ctx)
-   return {result:complete?await completeCheckIn(db,checked,args):await enrollCheckIns(db,checked)}
+   return {result:complete?await completeCheckIn(db,checked,args):await enrollCheckIns(db,checked,ctx.approvalBatch)}
   }),
  }
 }

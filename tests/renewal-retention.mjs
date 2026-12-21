@@ -6,11 +6,11 @@ import {code,content,fixture,managerBook,mixedBook,name,report,rpc,scope,window}
 
 function denied(response,expected){
  assert.equal(code(response),expected)
- assert.doesNotMatch(JSON.stringify(response),/dueArrMinor|commitments|resource_link|887766|repeat/)
+ assert.doesNotMatch(JSON.stringify(response),/dueArrMinor|commitments|resource_link|887766|repeat-term/)
 }
 
 function reconcile(result,{prior,revised,growth}){
- assert.equal(result.asOf,'2026-01-20T12:00:00.000Z')
+ assert.equal(result.asOf,'2054-01-20T12:00:00.000Z')
  assert.equal(result.timezone,'UTC')
  assert.equal(result.coverage,'partial')
  assert.equal(result.unfinished,false)
@@ -32,15 +32,15 @@ function reconcile(result,{prior,revised,growth}){
   contractionArrMinor:600,lostArrMinor:400,resultArrMinor:4700,unresolvedArrMinor:1200,
  })
  assert.deepEqual(result.rows.map(row=>[row.dueOn,row.bucket]),[
-  ['2025-12-01','retained'],['2025-12-10','expanded'],['2025-12-11','contracted'],
-  ['2025-12-12','unresolved'],['2025-12-13','unresolved'],['2025-12-16','expanded'],['2025-12-31','lost'],
+  ['2053-12-01','retained'],['2053-12-10','expanded'],['2053-12-11','contracted'],
+  ['2053-12-12','unresolved'],['2053-12-13','unresolved'],['2053-12-16','expanded'],['2053-12-31','lost'],
  ])
  const [,grown,,open,wait,euro,lost]=result.rows
  assert.deepEqual([grown.opening.id,grown.source.id,grown.renewalId],[prior.versionId,revised.versionId,growth.id])
  assert.deepEqual([grown.opening.arrMinor,grown.source.arrMinor,grown.resultArrMinor],[1600,2000,2600])
  assert.equal(grown.approvedAt,result.asOf)
  assert.equal(grown.timing,'after_end')
- assert.deepEqual([lost.accountId,lost.opening,lost.resultArrMinor],['repeat',null,0])
+ assert.deepEqual([lost.accountId,lost.opening,lost.resultArrMinor],['repeat-term',null,0])
  assert.deepEqual([open.gaps,wait.gaps,euro.gaps],[['open_forecast'],['deferred'],['no_opening_history']])
  assert.equal(wait.resultArrMinor,null)
  assert.deepEqual(result.excluded.map(e=>[e.accountId,e.reason]),[['date-only','account_date_only']])
@@ -56,7 +56,7 @@ async function checkPolicy(app,managerToken){
  }
  const mint=await app.request('/api/buoy/agent-tokens',{method:'POST',cookie:app.cookie,body:{label:'No local grant',scopes:[scope]}})
  assert.equal(mint.status,400)
- for(const args of [{from:'2025-02-29',to:window.to},{...window,to:window.from},{to:window.to},{...window,from:'2026-01-02'}])
+ for(const args of [{from:'2053-02-29',to:window.to},{...window,to:window.from},{to:window.to},{...window,from:'2054-01-02'}])
   denied(await call(name,args),'invalid_arguments')
  await refresh({...autonomousPolicy(),rules:[{id:'no',class:'standard',do:'blocked'}]})
  denied(await report(app,managerToken),'policy_blocked')
@@ -84,7 +84,7 @@ async function checkPolicy(app,managerToken){
  assert.equal(approve.approval.state,'executed')
  const before=content(await retry(),'approval')
  assert.equal(before.rows.find(r=>r.accountId==='open').bucket,'unresolved')
- await fixture(api).close('open','2025-12-12','renewed',500)
+ await fixture(api).close('open','2053-12-12','renewed',500)
  const after=content(await retry(),'approval')
  assert.equal(after.rows.find(r=>r.accountId==='open').bucket,'retained')
  assert.equal(after.counts.renewed.commitments,before.counts.renewed.commitments+1)
@@ -148,16 +148,16 @@ export async function renewalRetentionJourney(){
   const extra=content(full).accountEvidence
   assert.equal(extra.length,1)
   assert.equal(extra[0].accountId,'date-only')
-  assert.deepEqual(extra[0].billed,{currency:'USD',observedAt:'2025-12-01',totalMinor:999999})
-  assert.deepEqual(extra[0].unlinkedDecisions.map(d=>[d.dueOn,d.outcome]),[['2025-12-14','renewed']])
+  assert.deepEqual(extra[0].billed,{currency:'USD',observedAt:'2053-12-01',totalMinor:999999})
+  assert.deepEqual(extra[0].unlinkedDecisions.map(d=>[d.dueOn,d.outcome]),[['2053-12-14','renewed']])
   const resource=JSON.parse((await rpc(app,owner,'resources/read',{uri})).result.contents[0].text)
   assert.equal(resource.confirmedContract.id,evidence.revised.versionId)
   assert.equal(resource.resultArrMinor,2600)
   const {term}=fixture(api)
   // A confirmed free term outside the lead window has no opportunity yet.
   // A known future commitment cannot establish a future opening balance.
-  await term('right','2026-09-30',0,{start:'2026-01-02'})
-  const future=content(await report(app,token,{from:'2026-09-01',to:'2026-10-01'}))
+  await term('right','2054-09-30',0,{start:'2054-01-02'})
+  const future=content(await report(app,token,{from:'2054-09-01',to:'2054-10-01'}))
   assert.equal(future.unfinished,true)
   assert.deepEqual(future.counts.unresolved,{commitments:1,accounts:1})
   assert.deepEqual(future.rows[0].gaps,['no_opportunity','opening_not_yet_observed'])
@@ -166,8 +166,8 @@ export async function renewalRetentionJourney(){
   assert.equal(future.native[0].openingArrMinor,null)
   assert.equal(future.native[0].dueArrMinor,0)
   assert.equal(future.native[0].resultArrMinor,null)
-  await term('grow','2025-12-10',2200,{confirmedOn:'2025-12-09'})
-  await term('wait','2026-01-30',700,{confirmedOn:'2025-12-14'})
+  await term('grow','2053-12-10',2200,{confirmedOn:'2053-12-09'})
+  await term('wait','2054-01-30',700,{confirmedOn:'2053-12-14'})
   const changed=content(await report(app,token))
   const grow=changed.rows.find(row=>row.accountId==='grow')
   assert.deepEqual([grow.bucket,grow.source.arrMinor,grow.conflictingSource.arrMinor,grow.approvedArrMinor,grow.dueArrMinor],

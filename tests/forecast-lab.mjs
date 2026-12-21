@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {code,content,rpc} from './retention-fixture.mjs'
 
 export const scope='renewals.forecast',name='buoy.'+scope
-export const january={period:'month',start:'2026-01-01'}
+export const january={period:'month',start:'2054-01-01'}
 export const forecast=(app,token,args=january,requestState)=>rpc(app,token,'tools/call',{name,arguments:args,requestState})
 export const staff=async(app,args=january,cookie=app.cookie)=>{
  const response=await app.request('/api/buoy/renewals/forecast?'+new URLSearchParams(args),{cookie})

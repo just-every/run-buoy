@@ -6,6 +6,9 @@ import {localTime} from '../settings'
 import {evaluated,fence,snapshot} from '../segments/snapshot'
 import {hasPrivateWait} from './model'
 import type {Run} from './engine'
+import type {ToolContext} from '../../modules/agent-door/index.ts'
+
+export type Commit=(statements:D1PreparedStatement[])=>Promise<unknown>
 
 // The current account holder must also be the configured run owner. Neither
 // a team role nor a signed scope can promote a sponsor to native admin.
@@ -18,7 +21,7 @@ const assigned=`FROM buoy_account_owners a JOIN oa_operators o ON a.owner_id=o.i
  AND NOT EXISTS(SELECT 1 FROM buoy_away WHERE person_id=o.id AND ? BETWEEN starts_on AND ends_on)
  AND (SELECT value FROM buoy_settings WHERE key='tasks') IS ?`
 const transfers='(SELECT count(*) FROM buoy_handovers h WHERE h.account_id=a.account_id)'
-export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accountId:string){
+export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accountId:string,approvalBatch:ToolContext['approvalBatch']){
  const door=actor.door
  insist(door?.clientId&&door.consent&&door.sponsorId===actor.id&&door.scopes.includes(scope)&&!actor.tokenId&&
   ['owner','admin'].includes(actor.role),'Signed playbook authority required.',403)
@@ -30,12 +33,20 @@ export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accou
   .first<{business:string;handovers:number}>()
  insist(row?.business,'Assigned account required.',404)
  const identity=[row.business,door.agentId,door.clientId,door.consent,actor.id,door.sponsorVersion]
+ // The signed play's native assignment is the conditional primary for a held write.
+ // Base aborts the whole transaction on zero rows, including its one-shot marker.
+ // Other calls keep the constraint assertion in their own batch.
+ const current=`EXISTS(SELECT 1 ${assigned} AND ${transfers}=? AND json_extract(s.envelope,'$.business')=?)`
+ const bindings=[...params,row.handovers,row.business]
+ const commit:Commit=approvalBatch
+  ? statements=>approvalBatch(stmt(db,`INSERT INTO buoy_assertions(ok) SELECT 1 WHERE ${current}`,...bindings),statements)
+  : statements=>db.batch(statements)
  const guards=(target:{kind:string;id:string})=>[
   doorAuthority(db,actor,false,scope),runningDecision(db,door,scope,target.kind,target.id),
-  guard(db,`EXISTS(SELECT 1 ${assigned} AND ${transfers}=? AND json_extract(s.envelope,'$.business')=?)`,...params,row.handovers,row.business),
+  ...(approvalBatch?[]:[guard(db,current,...bindings)]),
  ]
  const privateGrants=[door.scopes.includes('playbook.publish_private_waits'),door.scopes.includes('playbook.publish_private')].map(Number)
- return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards,scope,privateGrants}
+ return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards,scope,privateGrants,commit}
 }
 export type Access=Awaited<ReturnType<typeof playAccess>>
 export async function evidence(access:Access){

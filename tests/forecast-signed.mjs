@@ -8,12 +8,12 @@ import {fromResource,grants,hold,pipelineLab,read,update} from './pipeline-lab.m
 import {compare,forecast,holdForecast,january,name,refused,scope,staff} from './forecast-lab.mjs'
 
 export async function signedForecastJourney(){
- let time=Date.parse('2026-01-31T23:59:58Z')
+ let time=Date.parse('2054-01-31T23:59:58Z')
  const app=await pairedWorker({clock:()=>time}),{api,signed,origin,cookie}=app
  try{
   const {owner,row,account,term,close,accountId,end}=await pipelineLab(app)
-  await account('next','2026-02-01',owner)
-  await term('next','2026-02-01',27000)
+  await account('next','2054-02-01',owner)
+  await term('next','2054-02-01',27000)
   const token=await signed(scope),writer=await signed(grants)
   const step=surface.journey.find(step=>step.tool===name)
   const args=resolveArgs(step.args,new Map(),{fixtures:{forecast:{start:january.start}}})
@@ -44,7 +44,7 @@ export async function signedForecastJourney(){
   time+=4000
   const open=await compare(app,token)
   assert.equal(open.comparison,'incomplete_actuals')
-  assert.deepEqual(open.retained,{on:'2026-01-31',count:1,expectedUsdMinor:73000,gaps:[]})
+  assert.deepEqual(open.retained,{on:'2054-01-31',count:1,expectedUsdMinor:73000,gaps:[]})
   assert.equal(open.summary.actualUsdMinor,null)
   await close(accountId,end,'renewed-with-contraction',51000)
   const state=await api('/state'),book=await api('/renewals')
@@ -67,13 +67,13 @@ export async function signedForecastJourney(){
 }
 
 export async function forecastScopeJourney(){
- let time=Date.parse('2025-12-31T23:59:58Z')
+ let time=Date.parse('2053-12-31T23:59:58Z')
  const app=await pairedWorker({mailSink:true,clock:()=>time}),{api}=app
  try{
   const {signed,assign,manager,rep,session}=await managerBook(app)
   const team=()=>assign('cs-manager','full',{kind:'team'})
   await team()
-  const {account,term,close}=fixture(api),due='2025-12-31',args={period:'quarter',start:'2025-10-01'}
+  const {account,term,close}=fixture(api),due='2053-12-31',args={period:'quarter',start:'2053-10-01'}
   const owner=(await api('/state')).operator.id
   for(const [id,who,amount] of [['inside',rep,3000],['outside',owner,887766]]){
    await account(id,due,who)
@@ -97,7 +97,7 @@ export async function forecastScopeJourney(){
   const localRequest=(path,body,token)=>app.request('/api/buoy/'+path,{method:'POST',body,cookie:app.cookie,token})
   assert.equal((await localRequest('agent-tokens',{label:'Refused',scopes:[scope]})).status,400)
   assert.equal((await localRequest('commands',{command:scope,input:args},local.token)).status,400)
-  for(const invalid of [{}, {period:'month'}, {...args,period:'year'}, {...args,start:'2025-11-01'}, {...args,start:'2025-10-02'}, {...args,start:'2025-02-29'}])
+  for(const invalid of [{}, {period:'month'}, {...args,period:'year'}, {...args,start:'2053-11-01'}, {...args,start:'2053-10-02'}, {...args,start:'2053-02-29'}])
    refused(await forecast(app,token,invalid),'invalid_arguments')
   const selected=()=>compare(app,token,args,session)
   assert.equal((await selected()).summary.expectedUsdMinor,3000)

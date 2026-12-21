@@ -6,9 +6,9 @@ work under company policy. They can also [run a published play](signed-plays.md)
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`270c0a32603162ce6a0ac1c945230a0d3fe2e419` and Business settings to
+`2a90311484ce63ec9026537024cac67bc1b9de2e` and Business settings to
 `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
-`@runeditrun/rer` 0.2.223. Buoy migration `0093_buoy_agent_rate.sql`
+`@runeditrun/rer` 0.2.270. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
 
 ## Declared capabilities
@@ -35,8 +35,34 @@ grant settings do not control this limit.
 Migration `0094_agent_access_revocations.sql` retains signed bearer retirements.
 Keep these denials in same-installation backups. Hold writes and close
 Business bearer access on rollback to v0.1.11, which cannot enforce them.
-Keep enforcement through the last denied expiry. Pending approvals have
-their own deadline and recheck authority when the elected person acts.
+Keep enforcement through the last denied expiry.
+
+### Saved Business approvals
+
+A sponsor has until the earlier of the policy deadline and the preparing
+bearer's expiry. Retirement closes that bearer's pending approvals. A
+signed withdrawal closes all pending approvals for the listed consent or
+agent once Buoy adopts it. Check the exact installation and policy head.
+A token retirement alone leaves other bearers and future issuance possible.
+
+Business Stop, local Pause and native Stop also close pending holds.
+Resume and renewal cannot reopen them. For a confirmed refusal with no
+effect, review current authority and inputs before asking again with a new
+key. For an executing or uncertain decision keep the original key, check
+the native record, audit and receipt with staff, and never reissue the work.
+
+For private task creation, the approval check and the native writes share
+one transaction. This covers `task.create`, including a staff playbook's
+delegated step, the check-in playbook and tasks in `experiment.enroll`,
+and a signed run's `playbook.advance`.
+
+During an upgrade close agent admission, decisions and read retries, then
+drain executions. Apply 0099 and 0100 together after 0098. Legacy unbound
+pending Business holds close as `approval_unbound`. A drained execution
+without a result becomes uncertain. Retain committed tasks and receipts.
+Keep the forward schema, denials, triggers and history on rollback. Use
+the prior Worker only in isolation for health checks until compatible
+code and reconciled authority are in place.
 
 ## Tools and native actions
 

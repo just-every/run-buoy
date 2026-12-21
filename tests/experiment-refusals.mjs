@@ -35,7 +35,11 @@ async function admission(app,l){
  await refresh(one)
  const capped=await call(enroll,args)
  assert.equal(code(capped),'policy_blocked')
- assert.equal(capped.result._meta['com.runeditrun/decision'].classes[0].facts.measure,2)
+ // A refused agent call sees only class, rule and disposition. The owner audit keeps the counted measure.
+ const blocked=capped.result._meta['com.runeditrun/decision']
+ assert.deepEqual(blocked.classes[0].facts,{})
+ const audit=await (await app.request('/agents/api/audit',{cookie:app.cookie})).json()
+ assert.equal(audit.rows.find(r=>r.id===blocked.id).classes[0].facts.measure,2)
  await refresh(autonomousPolicy(),{paused:true})
  assert.equal(code(await call(enroll,args)),'agents_paused')
  await refresh(hold)
@@ -137,12 +141,24 @@ async function assignment(app){
   assert.equal(code(await call(complete,{...agenda(owned,moved),accountRevision:view.revision})),'native_conflict')
   assert.equal(code(await call(enroll,start)),'native_conflict')
  }
+ // Withdraw the actual preparer's consent. Scope is checked before withdrawal.
+ const withdrawn=key(),revoked={agents:[],consents:[withdrawn]}
+ const delegated=(name,args)=>asAgent(app,name,args,{consent:withdrawn})
+ const prepared=content(await delegated(prepare,l.input()))
+ const job=content(await delegated(enroll,enrollment(prepared))).tasks[0]
+ const workItem=agenda(prepared,job)
+ await refresh(hold)
+ const offer=await delegated(complete,workItem)
+ assert.equal(code(offer),'approval_required')
+ const confirm=await ownerDecision(app,offer,complete)
+ await refresh(autonomousPolicy(),{revoked})
+ assert.equal(code(await delegated(complete,workItem)),'unauthenticated')
+ assert.equal(await confirm(),'refused')
+ // The same agent's independent consent can still prepare and enroll until Stop.
  const last=await l.draft()
  const tasks=content(await call(enroll,enrollment(last))).tasks
  const pending=await l.draft(),args=agenda(last,tasks[0])
- await refresh(autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
- assert.equal(code(await call(complete,args)),'unauthenticated')
- await refresh(hold)
+ await refresh(hold,{revoked})
  const decide=await held(app,complete,args)
  const launch=enrollment(pending),decideEnrollment=await held(app,enroll,launch)
  await app.stopBusiness()
