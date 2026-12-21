@@ -4,6 +4,7 @@ import {guard,insist,stmt,type Actor} from '../core'
 import {doorAuthority,runningDecision,type PlayScope} from '../door/authority'
 import {localTime} from '../settings'
 import {evaluated,fence,snapshot} from '../segments/snapshot'
+import {hasPrivateWait} from './model'
 import type {Run} from './engine'
 
 // The current account holder must also be the configured run owner. Neither
@@ -33,8 +34,8 @@ export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accou
   doorAuthority(db,actor,false,scope),runningDecision(db,door,scope,target.kind,target.id),
   guard(db,`EXISTS(SELECT 1 ${assigned} AND ${transfers}=? AND json_extract(s.envelope,'$.business')=?)`,...params,row.handovers,row.business),
  ]
- const canPublishPrivate=door.scopes.includes('playbook.publish_private')
- return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards,scope,canPublishPrivate}
+ const privateGrants=[door.scopes.includes('playbook.publish_private_waits'),door.scopes.includes('playbook.publish_private')].map(Number)
+ return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards,scope,privateGrants}
 }
 export type Access=Awaited<ReturnType<typeof playAccess>>
 export async function evidence(access:Access){
@@ -45,20 +46,23 @@ export async function evidence(access:Access){
 }
 export type Evidence=Awaited<ReturnType<typeof evidence>>
 
+// Bind the timed and task-only grants in the same order for offers and run history.
+export const privateGrant=`(CASE WHEN ${hasPrivateWait} THEN ? ELSE ? END)`
 const owned=`FROM buoy_playbook_runs r JOIN buoy_delegated_plays d ON d.run_id=r.id
  WHERE r.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=? AND d.consent=?
  AND d.sponsor_id=? AND d.sponsor_version=? AND r.owner_id=d.sponsor_id
- AND (?=1 OR NOT EXISTS(SELECT 1 FROM buoy_private_publications x WHERE x.version_id=r.version_id))`
+ AND NOT EXISTS(SELECT 1 FROM buoy_private_publications x JOIN buoy_playbook_versions v ON v.id=x.version_id
+  WHERE x.version_id=r.version_id AND ${privateGrant}=0)`
 export const runPageSize=100
 type HistoryRow={runId:string;playbookId:string;status:string;startedAt:string;revision:string;versionId:string}
 export async function ownRuns(e:Evidence,view:object,checks:D1PreparedStatement[],cursor?:string){
- const {db,accountId,identity,canPublishPrivate,handovers,actor}=e
+ const {db,accountId,identity,privateGrants,handovers,actor}=e
  // Read the ordered projection once, in the transaction that validates this
  // audience. A count or newest ID alone misses edits on either side of a page.
  const [history]=await db.batch<HistoryRow>([
   stmt(db,`SELECT r.id AS runId,r.playbook_id AS playbookId,r.status,r.started_at AS startedAt,
    r.revision,r.version_id AS versionId ${owned} ORDER BY r.started_at DESC,r.id`,
-   accountId,...identity,Number(canPublishPrivate)),
+   accountId,...identity,...privateGrants),
   ...e.guards({kind:'account',id:accountId}),e.source(),...checks,stmt(db,'DELETE FROM buoy_assertions'),
  ])
  const rows=history.results
@@ -83,8 +87,8 @@ export type SignedRun=Run&{
 export async function ownRun(access:Access,runId:string){
  // A narrower credential cannot read or replay private work. Stop remains
  // available to the original delegation with its independent stop scope.
- const {db,accountId,identity,scope,canPublishPrivate}=access
- const params=[accountId,...identity,Number(canPublishPrivate||scope==='playbook.stop'),runId]
+ const {db,accountId,identity,scope,privateGrants}=access
+ const params=[accountId,...identity,...(scope==='playbook.stop'?[1,1]:privateGrants),runId]
  const run=await stmt(db,`SELECT r.*,d.entry_id,d.handovers,d.contact_id,d.contact_revision,
   d.delivery_id,d.requested_at,d.delivered_at,d.status AS handoff,d.response,d.responded_at ${owned} AND r.id=?`,...params).first<SignedRun>()
  insist(run,'Delegated run unavailable.',404)

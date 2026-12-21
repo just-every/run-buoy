@@ -2,14 +2,16 @@ import {digest} from '../access'
 import {guard,id,insist,object,stmt} from '../core'
 import type {Access,Evidence} from './access'
 import {audienceEntry,unsuppressed} from './audience'
-import {definition,privateTasksOnly} from './model'
+import {definition,hasPrivateWait,privateSteps} from './model'
 import {publicationWrites} from './publication'
 
 const operation=(e:Access,key:string)=>digest(JSON.stringify([...e.identity,key]))
 
 export async function replayPublication(e:Access,key:string){
- const receipt=await stmt(e.db,`SELECT 1 FROM buoy_private_publications
-  WHERE operation=? AND account_id=? AND handovers=?`,await operation(e,key),e.accountId,e.handovers).first()
+ const receipt=await stmt(e.db,`SELECT 1 FROM buoy_private_publications d
+  JOIN buoy_playbook_versions v ON v.id=d.version_id
+  WHERE d.operation=? AND d.account_id=? AND d.handovers=? AND (${hasPrivateWait})=?`,
+  await operation(e,key),e.accountId,e.handovers,Number(e.scope==='playbook.publish_private_waits')).first()
  insist(receipt,'Original publication delegation required.',403)
 }
 
@@ -20,7 +22,8 @@ export async function privatePublication(e:Evidence,args:Record<string,unknown>,
  const {db,actor,accountId,handovers,identity}=e
  const input=object(args.config)
  const config=definition({reentryDays:30,...input,ownerId:actor.id,trigger:{kind:'manual'},failureThreshold:1})
- insist(privateTasksOnly(config),'Choose only delegated private tasks.')
+ const waits=e.scope==='playbook.publish_private_waits'
+ insist(privateSteps(config,waits),'Use delegated tasks and place each permitted duration directly between two tasks.')
  const {segmentId,segmentRevision}=config.agentAudience!
  const audience=audienceEntry(e,segmentId,segmentRevision)
  insist(audience&&e.a.stage!=='churned'&&await stmt(db,'SELECT 1 WHERE '+unsuppressed,accountId,accountId).first(),
@@ -31,15 +34,17 @@ export async function privatePublication(e:Evidence,args:Record<string,unknown>,
  // A person publication (including staff disable) ends agent editing.
  // Never adopt a normal book, revive its old runs or cross delegations.
  const owned=`EXISTS(SELECT 1 FROM buoy_playbooks p JOIN buoy_private_publications d ON d.version_id=p.revision
+  JOIN buoy_playbook_versions v ON v.id=p.revision AND (${hasPrivateWait})=?
   WHERE p.id=? AND p.revision=? AND d.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=?
   AND d.consent=? AND d.sponsor_id=? AND d.sponsor_version=? AND d.handovers=? AND d.entry_id=?)`
- const params=[bookId,previous?.versionId,accountId,...identity,handovers,entry.id]
+ const params=[Number(waits),bookId,previous?.versionId,accountId,...identity,handovers,entry.id]
  if(previous)insist(await stmt(db,'SELECT 1 WHERE '+owned,...params).first(),'Review your current private version.',409)
  const items=[previous?'Replace '+bookId+' version '+previous.versionId:'New private playbook',
   config.name,config.enabled?'Enabled':'Disabled',reentrySummary(config.reentryDays),
   'Sponsor '+actor.id+' revision '+actor.door!.sponsorVersion,'Handovers '+handovers,
   'Segment '+segment.name+' '+segmentId+' revision '+segmentRevision+' entry '+entry.id,
-  ...config.steps.map(s=>'Private task '+s.id+' due in '+s.dueDays+' days: '+s.title)]
+  ...config.steps.map(s=>s.kind==='wait'?'Elapsed wait '+s.id+' for '+s.seconds+' seconds: '+s.title:
+   'Private task '+s.id+' due in '+s.dueDays+' days: '+s.title)]
  const apply=async()=>{
   const op=await operation(e,key)
   await db.batch([...e.guards({kind:'account',id:accountId}),e.source(),

@@ -56,7 +56,14 @@ export function definition(input:unknown,fields:Record<string,'text'|'number'>=F
 
 // Check the entire pinned version on publication and again on selection.
 // The signed private path never interprets a task prefix as a safe version.
-export function privateTasksOnly(d:Definition){
- return d.trigger.kind==='manual'&&!!d.agentAudience&&d.agentAudience.sendStepId===undefined&&
-  d.steps.length>0&&d.steps.every(s=>s.kind==='task'&&s.delegated===true)
+export function privateSteps(d:Definition,waits?:boolean){
+ return d.trigger.kind==='manual'&&!!d.agentAudience&&d.agentAudience.sendStepId===undefined&&!d.entry&&!d.exit&&
+  d.steps.length>0&&(waits===undefined||d.steps.some(s=>s.kind==='wait')===waits)&&d.steps.every((s,i,steps)=>
+   s.next===i+1&&(s.kind==='task'?s.delegated===true:
+    s.kind==='wait'&&steps[i-1]?.kind==='task'&&steps[i+1]?.kind==='task'&&
+    !s.rules&&s.timeoutSeconds===undefined&&Number.isInteger(s.seconds)&&s.seconds!>0&&s.seconds!<=31536000))
 }
+
+// Classify the immutable version, even after staff replace or disable a book.
+export const hasPrivateWait=`EXISTS(SELECT 1 FROM json_each(v.document,'$.steps') step
+ WHERE json_extract(step.value,'$.kind')='wait')`

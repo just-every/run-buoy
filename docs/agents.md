@@ -127,6 +127,7 @@ The send step also covers a slice of EMAIL-002. Each action measures one.
 receiver adds `external` for a known recipient.
 
 - `buoy.playbook.publish_private` uses scope `playbook.publish_private` (standard and live).
+- `buoy.playbook.publish_private_waits` uses scope `playbook.publish_private_waits` (standard and live).
 - `buoy.playbook.list` uses scope `playbook.list` (standard).
 - `buoy.playbook.enroll` uses scope `playbook.enroll` (live).
 - `buoy.playbook.progress` uses scope `playbook.progress` (standard).
@@ -147,6 +148,14 @@ private read and execution. An agent with the original delegation and Stop
 scope can still end a run using its exact stop object. Other steps, contact
 permission and explicit person approvals stay with staff. Earlier grants
 give no publication authority.
+
+For [timed sales follow-up](https://github.com/just-every/run-buoy/blob/main/docs/signed-plays.md#private-sales-follow-up-with-elapsed-waits),
+use separate signed `playbook.publish_private_waits` consent alongside
+the individual run scopes. Publish delegated tasks with at least one
+elapsed wait directly between tasks. Advance manually to start each wait,
+again when due and once more for the next task. Keep this grant for timed
+private reads, enrollment and advance. Neither publisher can edit the
+other kind of private version.
 
 For a weekly check, set `config.reentryDays` to 7 on publication and every
 replacement. Choose 1–365 whole days. Omission resets the interval to 30.

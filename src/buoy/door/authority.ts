@@ -5,7 +5,7 @@ import type {AgentCommand} from '../agent-policy/policy'
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
 export type PipelineScope = 'renewals.update'
-export type PlayScope = 'playbook.publish_private'|'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'
+export type PlayScope = 'playbook.publish_private_waits'|'playbook.publish_private'|'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'
 export type DoorCommand = PlayScope | AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention' | 'renewals.forecast'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */

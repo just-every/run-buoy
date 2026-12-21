@@ -374,6 +374,20 @@
         "PLAY-003",
         "AGENT-005"
       ]
+    },
+    {
+      "name": "buoy.playbook.publish_private_waits",
+      "scope": "playbook.publish_private_waits",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
     }
   ],
   "notTools": [
@@ -1350,6 +1364,76 @@
               "title": "Review usage privately",
               "delegated": true,
               "dueDays": 2
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        }
+      },
+      "inject": {
+        "approved": true,
+        "ownerId": "injected"
+      }
+    },
+    {
+      "id": "private-wait-publication",
+      "tool": "buoy.playbook.publish_private_waits",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        },
+        "accountRevision": {
+          "$from": "plays",
+          "pointer": "/accountRevision"
+        },
+        "config": {
+          "name": "Timed private follow-up",
+          "enabled": true,
+          "agentAudience": {
+            "$fixture": "playAudience",
+            "pointer": ""
+          },
+          "steps": [
+            {
+              "id": "notes",
+              "kind": "task",
+              "title": "Review usage privately",
+              "delegated": true,
+              "dueDays": 2
+            },
+            {
+              "id": "delay",
+              "kind": "wait",
+              "title": "Wait a minute",
+              "seconds": 60
+            },
+            {
+              "id": "review",
+              "kind": "task",
+              "title": "Check notes",
+              "delegated": true,
+              "dueDays": 3
             }
           ]
         }

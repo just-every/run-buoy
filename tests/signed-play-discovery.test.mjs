@@ -11,7 +11,7 @@ import {lab,grants as runGrants,key} from './signed-play-fixture.mjs'
 import {code,content,rpc} from './retention-fixture.mjs'
 
 test('AGENT-005 discover the declared play journey and follow the exact held steps',async()=>{
- const grants=runGrants+' playbook.publish_private'
+ const grants=runGrants+' playbook.publish_private playbook.publish_private_waits'
  const contract=await readFile('CONTRACT.md','utf8')
  const validation=validateAgentSurface(surface,{contract})
  assert.deepEqual(validation.points.filter(p=>!p.ok),[])

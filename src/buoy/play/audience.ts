@@ -4,15 +4,15 @@ import {definitions,evaluated} from '../segments/snapshot'
 import {includes,matches} from '../segments/rules'
 import {draftContacts} from './email-drafts'
 import {enrollmentBlocked,enrollmentPlan,reentryCutoff,type Book} from './engine'
-import {privateTasksOnly,type Definition} from './model'
-import {ownRuns,type Evidence,type SignedRun} from './access'
+import {privateSteps,type Definition} from './model'
+import {ownRuns,privateGrant,type Evidence,type SignedRun} from './access'
 
 const published=`FROM buoy_playbooks p JOIN buoy_playbook_versions v ON v.id=p.revision AND v.playbook_id=p.id
  LEFT JOIN oa_operators o ON v.published_by='person:'||o.id AND o.role='owner' AND o.status='active'
  LEFT JOIN buoy_private_publications d ON d.version_id=v.id
  WHERE p.enabled=1 AND v.document=p.document AND json_extract(p.document,'$.ownerId')=?
  AND json_type(p.document,'$.agentAudience')='object'
- AND (o.id IS NOT NULL OR (?=1 AND d.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=?
+ AND (o.id IS NOT NULL OR (${privateGrant}=1 AND d.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=?
   AND d.consent=? AND d.sponsor_id=? AND d.sponsor_version=? AND d.handovers=?
   AND v.published_by='agent:'||d.agent_id||' for person:'||d.sponsor_id))`
 // The same owner-reviewed version cannot repeat an ambiguous request,
@@ -48,7 +48,7 @@ export async function choices(e:Evidence,run?:SignedRun){
  const {db,actor,accountId,a,at}=e
  if(a.stage==='churned'||run&&run.handovers!==e.handovers)return []
  if(!await stmt(db,'SELECT 1 WHERE '+unsuppressed,accountId,accountId).first())return []
- const params=[actor.id,Number(e.canPublishPrivate),accountId,...e.identity,e.handovers]
+ const params=[actor.id,...e.privateGrants,accountId,...e.identity,e.handovers]
  const books=await stmt(db,'SELECT p.*,d.entry_id '+published+' ORDER BY p.id',...params).all<Book&{entry_id:string|null}>()
  const segments=definitions(e.image.value)
  const choices=[]
@@ -59,7 +59,7 @@ export async function choices(e:Evidence,run?:SignedRun){
   const audience=audienceEntry(e,segmentId,segmentRevision,segments)
   if(!audience)continue
   const {segment,entry}=audience
-  if(book.entry_id!==null&&(!privateTasksOnly(config)||book.entry_id!==entry.id))continue
+  if(book.entry_id!==null&&(!privateSteps(config)||book.entry_id!==entry.id))continue
   if(run&&entry.id!==run.entry_id||config.trigger.kind!=='manual'||
    config.entry&&!matches(config.entry,a.values,a.people)||config.exit&&matches(config.exit,a.values,a.people))continue
   // Entry depends on the entire account, including work hidden from this
@@ -91,7 +91,7 @@ export async function listPlays(e:Evidence,cursor?:string){
  const view={accountId,accountRevision:a.account.revision,context:playContext(e),health:a.values['health.status'],stage:a.stage,
   daysToRenewal:a.values.daysToRenewal,plays:available.map(({book,config,selection,segment})=>({
    name:config.name,segment,...(book.entry_id!==null?{reentryDays:config.reentryDays}:{}),
-   steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title})),
+   steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title,...(book.entry_id!==null&&s.kind==='wait'?{seconds:s.seconds}:{})})),
    enroll:{accountId,accountRevision:a.account.revision,playbookId:book.id,versionId:book.revision,selection}
   }))}
  const checks=available.map(c=>c.check(true))

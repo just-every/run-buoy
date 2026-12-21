@@ -61,6 +61,7 @@ or confirmation cannot change classification.
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
+| `buoy.playbook.publish_private_waits` | `playbook.publish_private_waits` | [Publish private tasks with elapsed waits](signed-plays.md#private-sales-follow-up-with-elapsed-waits) | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.list` | `playbook.list` | [Find eligible versions and page through owned runs](signed-plays.md#recover-a-waiting-run) | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.enroll` | `playbook.enroll` | Enroll one account without executing steps | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.progress` | `playbook.progress` | Read a run, journal, next action and receiver reports | PLAY-001, PLAY-003, AGENT-005 |

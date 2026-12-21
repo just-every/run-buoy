@@ -94,8 +94,8 @@ loses the HTTP response and reopens the retained store in a new Worker.
 ## Recover a waiting run
 
 Use the same signed delegation throughout. The sponsor must still be the
-assigned owner or administrator. Keep `playbook.publish_private` for private
-versions. Each `buoy.playbook.list` returns live eligible `plays` plus up to
+assigned owner or administrator. Keep `playbook.publish_private` for private task-only versions
+and `playbook.publish_private_waits` for timed private versions. Each `buoy.playbook.list` returns live eligible `plays` plus up to
 100 `runs`, newest start first and ascending run ID for equal starts. Only
 the run summaries are paginated. The last page has `nextRunCursor: null`, even when full.
 
@@ -242,6 +242,65 @@ Stop action. For a lost response, check the original decision, stored
 receipt and current definition before doing anything else. Never replay
 a call during upgrade or recovery.
 
+### Private sales follow-up with elapsed waits
+
+For an internal sales review, have the company grant
+`playbook.publish_private_waits` in signed Business consent. Confirm the
+issuing service supports that exact scope and check for
+`buoy.playbook.publish_private_waits` in `tools/list`. If it is absent,
+the operator must arrange issuer support and fresh consent. Buoy cannot
+issue it locally. An assigned installation owner or active Business
+administrator must sponsor the work. A manager title alone gives no access.
+Staff still set the assignment and supply the existing segment ID and
+revision from `GET /api/buoy/segments`. Choose standard and live policy
+in the company settings. Check the order and seconds in any elected review
+or approval at `/agents`.
+
+Keep that scope alongside each separately authorized operation below.
+Use the same Business, agent, client, consent and sponsor. The task-only
+grant and the timed grant each read and revise only their own private
+version type. Start a new definition to change types.
+
+1. Read `buoy.playbook.list` with `accountId`. Use the publication example
+   above with the returned account revision, your segment, a generic name
+   and the following replacement for `config.steps`. Call
+   `buoy.playbook.publish_private_waits` with a fresh write key.
+
+   ```json
+   [
+     {"id":"check","kind":"task","title":"Review sales notes","delegated":true,"dueDays":0},
+     {"id":"pause","kind":"wait","title":"Allow time for review","seconds":60},
+     {"id":"review","kind":"task","title":"Check internal next steps","delegated":true,"dueDays":1}
+   ]
+   ```
+
+2. Save the publication receipt. List again and verify the version and
+   seconds. Submit its exact `enroll` object to `buoy.playbook.enroll`
+   with a fresh key. Save the run ID. Enrollment creates no task.
+3. Read `buoy.playbook.progress` with the account and run IDs before
+   each action. Use the returned `next.args` and a fresh write key only
+   when it names `buoy.playbook.advance`. Advance once for the first task
+   and again to start the wait. Elapsed time starts on that second write,
+   independent of task completion. Check `dueAt` in UTC. Before then
+   `next` is null. At or after that time, check progress again. Advance
+   once to finish the wait and separately to create the second task.
+   Someone must return and make those signed calls. No automatic wake-up,
+   enrollment, reminder or customer contact occurs.
+4. After interruption, [recover the original run](#recover-a-waiting-run).
+   Check its exact version, position and journal. A missing next step
+   after the deadline can mean lost eligibility. Check assignment,
+   segment entry and policy. Use the independent `playbook.stop` scope
+   with the current stop object or have staff Stop the run.
+
+Use 3–32 total steps and at least one wait. Each wait requires a unique
+ID, title and 1–31,536,000 whole seconds directly between two delegated
+tasks. No adjacent, first, last, conditional or approval waits, branches,
+jumps, ordinary tasks, external steps or other actions qualify. The same
+task offsets, manual entry, 1–365 day re-entry interval, 50 enabled
+playbook limit and exact replacement rules above apply. A replacement
+never moves an open run. See the [isolated .22 backout](private-waits-checks.md#isolated-return-to-022)
+for this change.
+
 ### Run a weekly check
 
 For the example above, a run starting Monday at 09:00 UTC can run again
@@ -337,6 +396,7 @@ and revisions verbatim. Supply a unique `idempotency_key` on each write.
 | Tool | Arguments before the write key | Policy |
 | --- | --- | --- |
 | `buoy.playbook.publish_private` | account ID, account revision, private config and optional replace object above | standard and live |
+| `buoy.playbook.publish_private_waits` | same publication envelope with timed private steps | standard and live |
 | `buoy.playbook.list` | `{accountId}` with optional `runCursor` | standard |
 | `buoy.playbook.enroll` | chosen `plays[i].enroll` | live |
 | `buoy.playbook.progress` | `{accountId,runId}` | standard |
@@ -383,7 +443,9 @@ revenue or renewal decision.
 
 ## Upgrade and isolated return
 
-Follow the [release instructions](../CHANGELOG.md) for 0.1.22. Pause imports,
+For timed private versions, use the [isolated .22 backout](private-waits-checks.md#isolated-return-to-022).
+
+For the earlier paging change, follow the [release instructions](../CHANGELOG.md) for 0.1.22. Pause imports,
 agents and delivery. Block calls, jobs, decisions, callbacks, retries and
 queues outside the Worker even under Stop. Allow only controlled staff
 reconciliation on compatible code. Check each original approval and
