@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.22 (2026-12-21)
+
+Signed agents can follow nextRunCursor through their own playbook runs on an assigned account. Recover a wait behind 100 newer completions, inspect progress and continue without enrolling again. Restart from the first page on conflict. Each page returns up to 100 runs but checks the full visible history. No new permissions, automatic actions or sending rights.
+
+Follow the hosted recovery steps in 0.1.7. No migration from v0.1.21. Keep imports paused. Isolate calls, approval decisions, retries, callbacks, queues and jobs outside the Worker even under Stop. Pause agents, schedules and delivery. Save run IDs, disable plays and stop active runs. Reconcile effects, tasks, claims and original receipts. Resolve native holds separately from Business approvals before retiring access. Withdraw links and grants and verify denial. Drain in-flight work, freeze writers and back up stores and configuration. Preserve the ledger through 0097, history, versions, keys, grants, revocations, erasures, audit, evidence, queues and receipts. Switch only the Worker to signed v0.1.21 for isolated health checks. Its first 100 runs cannot establish absence. Restore compatible code paused, discard cursors and recheck authority, decisions and outstanding work before resuming. Never rewind, replay or resend.
+
 ## 0.1.21 (2026-12-21)
 
 With separate playbook.publish_private consent, a signed agent can set config.reentryDays to 1–365 whole days for manual private tasks. Omission selects 30 days, including on replacement. The current version counts from the previous run’s start on that account. Only completed or exited runs can repeat. A shorter interval can allow immediate re-entry. Each run still needs fresh manual enrollment. No scope, trigger or delivery permission changes.

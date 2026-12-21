@@ -106,7 +106,7 @@ to use the second play's own segment entry and varying only the private
 grant. The retained-store script passed. Contract prose had no warnings
 or errors. The published Verify budget stayed at 168/200.
 
-For the manager example, `"$HOME/reap" node "$HOME/play-guide.mjs"`
+For the original wait-only manager example, `"$HOME/reap" node "$HOME/play-guide.mjs"`
 exited 0. This temporary local harness ran both JavaScript blocks from
 [Recover a waiting run](signed-plays.md#recover-a-waiting-run) inside the
 signed lab with `history(l, accountId)`, `add(100)` and `l.tick(61000)`.
@@ -114,3 +114,38 @@ It checked the original run ID, a task as the next step and no outbound
 calls. After the documentation edits the same build command and
 `"$HOME/reap" node --test tests/signed-play-discovery.test.mjs` also
 exited 0.
+
+## Local history cost
+
+On the 0.1.22 build the extended guide also checked the playbook and
+version, advanced the wait, and requested the private task. A local
+sponsor approved it in Chromium at 1440 and 390 pixels in separate
+fixtures. Both ended with one task matching the completed journal,
+101 total runs and no outbound calls. The recovery grant included
+neither enrollment nor sending.
+
+In a separate local fixture, a signed caller traversed one waiting run
+and tied synthetic completions on a second play. Each traversal reached
+null with the expected distinct IDs in order. For each size, a separate
+read of the same ordered history SELECT and bindings in local D1 measured
+rows read and JSON projection size. This excludes the other queries for
+authority, account evidence, eligibility and audit.
+
+| Visible runs | Pages | Projection bytes per page | D1 rows read per projection | Traversal time | Sampled peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 101 | 2 | 21,861 | 303 | 0.17 s | 226 MiB |
+| 1,001 | 11 | 216,261 | 3,003 | 1.27 s | 250 MiB |
+| 5,001 | 51 | 1,080,261 | 15,003 | 8.77 s | 367 MiB |
+
+The largest structured page was 14,219 bytes. Every page still reads
+the full projection and hashes it for multi-page histories. At 5,001
+runs that means 255,051 projected summaries across 51 requests. The
+100-run response cap does not bound memory or query work. Prefer direct
+progress when the run ID is known. Discard partial results on failure.
+
+These are single local observations on a shared Mac with short synthetic
+IDs. RSS samples every 60 ms cover the whole workerd process including
+local D1, other runtime allocations and earlier fixture sizes. They can
+miss peaks and cannot measure a hosted isolate's heap. Time includes
+signed calls and sampling. No hosted limit, larger dataset, concurrency
+or production throughput is established.

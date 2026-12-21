@@ -97,7 +97,7 @@ Use the same signed delegation throughout. The sponsor must still be the
 assigned owner or administrator. Keep `playbook.publish_private` for private
 versions. Each `buoy.playbook.list` returns live eligible `plays` plus up to
 100 `runs`, newest start first and ascending run ID for equal starts. Only
-`runs` page. The last page has `nextRunCursor: null`, even when full.
+the run summaries are paginated. The last page has `nextRunCursor: null`, even when full.
 
 Here `call` invokes the named MCP tool with the given arguments, returns
 `structuredContent` on success and throws on refusal. Use your account ID
@@ -120,16 +120,32 @@ async function findWait(call, accountId, playbookId) {
 ```
 
 For 100 later completions, expect the wait on page two. If you already
-know the run ID, go directly to progress. Check its version, journal and
-due time. When the wait is ready and company policy allows it, resume
-that single internal step with a fresh key and read progress again.
+know the run ID, go directly to progress. Check the account, playbook,
+version, journal and due time against the original plan. In this example
+the approved version has a wait named `delay` followed by a delegated
+private task named `prepare`. Supply its original `versionId`. Inspect
+each returned step and keep each request and decision before proceeding.
+A held action needs its own approval.
 
 ```js
 const run = await findWait(call, accountId, playbookId)
-if (run?.next?.tool === 'buoy.playbook.advance' && run.next.kind === 'wait') {
-  const request = {...run.next.args, idempotency_key: crypto.randomUUID()}
-  await call('buoy.playbook.advance', request)
-  await call('buoy.playbook.progress', {accountId, runId: run.runId})
+if (run?.accountId === accountId && run.playbookId === playbookId &&
+    run.versionId === versionId && run.status === 'waiting' &&
+    run.next?.tool === 'buoy.playbook.advance' &&
+    run.next.kind === 'wait' && run.next.step === 'delay') {
+  const target = {accountId, runId: run.runId}
+  await call('buoy.playbook.advance', {...run.next.args, idempotency_key: crypto.randomUUID()})
+  const ready = await call('buoy.playbook.progress', target)
+  if (ready.versionId === versionId && ready.next?.tool === 'buoy.playbook.advance' &&
+      ready.next.kind === 'task' && ready.next.step === 'prepare') {
+    const receipt = await call('buoy.playbook.advance',
+      {...ready.next.args, idempotency_key: crypto.randomUUID()})
+    const final = await call('buoy.playbook.progress', target)
+    if (!receipt.taskId || final.status !== 'completed' ||
+        !final.journal.some(event => event.taskId === receipt.taskId)) {
+      throw Error('Reconcile the original decision and task with staff.')
+    }
+  }
 }
 ```
 
@@ -150,15 +166,13 @@ journal and receiver details. A change after the last read is still possible.
 
 ### Undo paging
 
-Stop using the cursor and retain known account and run IDs. Before reverting
-code, isolate callers, jobs, approvals and callbacks, drain in-flight work,
-freeze writers and back up the stores and configuration. Restore the original
-0.1.21 Worker with the same stores. Keep all runs, tasks, permissions, Stop
-records, approvals, audit and receipts. No migration or data rewrite is
-needed. The old list only returns the first 100 and rejects the extra input.
-Verify known older IDs with progress and reconcile pending work before
-reopening calls. If IDs are missing, restore the paging build and start
-a new traversal. See the [retained-store rehearsal](play-history-checks.md).
+Follow [Upgrade and isolated return](#upgrade-and-isolated-return).
+Retain known account and run IDs. The staff run list and signed 0.1.21
+list show at most 100 runs. A missing ID never proves absence. The old
+signed tool rejects cursor input. Use the previous Worker only for
+isolated health checks. On compatible code, discard old cursors, start
+a new traversal and reconcile known IDs with progress under current
+authority. See the [local measurements](play-history-checks.md#local-history-cost).
 
 ## Delegate private publication
 
@@ -369,13 +383,16 @@ revenue or renewal decision.
 
 ## Upgrade and isolated return
 
-Follow the [release instructions](../CHANGELOG.md) for 0.1.21. Pause imports,
+Follow the [release instructions](../CHANGELOG.md) for 0.1.22. Pause imports,
 agents and delivery. Block calls, jobs, decisions, callbacks, retries and
 queues outside the Worker even under Stop. Allow only controlled staff
 reconciliation on compatible code. Check each original approval and
 receipt. Resolve native person holds separately before retiring access.
 Review private tasks with their owners and claims by delivery ID.
-Disable affected plays and stop every open run in **Multi-step playbooks**.
+Disable affected plays and stop every open run. Check the run IDs and
+revisions saved from signed progress alongside **Multi-step playbooks**.
+That staff view also stops at 100 runs. Keep writers isolated if older
+work cannot be reconciled.
 Staff can use `GET /api/buoy/playbooks?accountId=…` and
 `POST /api/buoy/playbook-runs/:id/action` with
 `{"action":"stop","revision":"<current run revision>"}`.
@@ -384,10 +401,10 @@ Stop leaves completed work and private tasks intact.
 Withdraw links, field permission and grants. Disable the receiver, retire
 affected access and verify denial. Drain in-flight work, freeze all writers
 and verify backups of the stores and configuration. No migration from
-0.1.20 is required. Keep the ledger through 0097, versions, keys, grants,
+0.1.21 is required. Keep the ledger through 0097, versions, keys, grants,
 revocations, erasures, approvals, suppression, usage, audit, claims, queue
-records and receipts. For maintenance, follow the [isolated return to
-signed 0.1.20](#undo-a-recurrence-change). Restore compatible code paused
+records and receipts. Switch only the Worker to [signed 0.1.21](#undo-paging)
+for isolated health checks. Keep the same stores. Restore compatible code paused
 and check permissions, Stop records and open work before resuming.
 Never rewind stores or replay work.
 

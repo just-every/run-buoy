@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "aed29c020e4c4bf456c76c18164a14e8e0eea4c55883ff9b45028fcb00ff7485",
+      "sha256": "550c48255135bd6c6fa29e3177a82c0db1e6394ad9247b7569fd2dcebcef7d12",
       "executable": false
     },
     "COMMANDS.md": {
@@ -148,7 +148,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "7379d447f56dc4bd3b2a9036b924763b61598697169f0bab713b459a06c9a788",
+      "sha256": "5941ebedfa7ec95da4a23b73b5a8c76bac6117ecb372c988d286764b4bb623a1",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -236,7 +236,7 @@
       "executable": false
     },
     "docs/play-history-checks.md": {
-      "sha256": "8a83510c4cd653c103dc5a1f38b6cddd72f160e63bb62591e25f891ee3f82873",
+      "sha256": "18268c9982913ee604c3b6839734851ca54154f74aab232a2b39e682016be069",
       "executable": false
     },
     "docs/playbooks.md": {
@@ -292,7 +292,7 @@
       "executable": false
     },
     "docs/signed-plays.md": {
-      "sha256": "db922fd0f7cf72847dad4d932d4c31f1bba487add834b041075a01b6801cc87a",
+      "sha256": "2ec05181e9d397b8dfb01de9ff0a7b53181cd2dc1d71d7804ca2ba3fa61306cf",
       "executable": false
     },
     "docs/stripe-billing.md": {
@@ -912,7 +912,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "10194f90482c611d982ea4f2a53fd52b2b85a34b3e4b890298515535ed77c412",
+      "sha256": "37b80ae1d6cfa5bec796cb0ad6ba1dabcdadf477f4c34d3559497b1441182570",
       "executable": false
     },
     "packaging.json": {
@@ -1052,7 +1052,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7aa3c780e4867cfda69de921cb783eabdcf066a3a3935d110db3310268ef2892",
+      "sha256": "6af7c4cfd1eb12f5cf94b7269b0b693cd5c0d040ca12b74d48ff0047751cfdaf",
       "executable": false
     },
     "rer-project.json": {
@@ -1832,7 +1832,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "8422cb5c6bee90a2d86513f580932acbfc23bdf11ffcd1f3972f6cb7568925d9",
+      "sha256": "d8d95af9ac3a1fd9b4b245d32f352493fcd25a5307d0ee5c8f0e38b00b2cf8b6",
       "executable": false
     },
     "SOURCES.md": {
