@@ -1,8 +1,10 @@
 {
-  "version": "0.1.18",
-  "publicReleaseNotes": "With separate signed Business consent for `renewals.forecast`, an owner, administrator or CS manager with full commercial access can read private monthly or quarterly renewal ARR totals. Current account permissions apply to both the live and retained figures. Closed periods show actual minus forecast only for the same complete set of renewals. Missing rates and incomplete outcomes can leave amounts unknown. The read creates no snapshot and leaves staff edits and final approvals to people.",
-  "migrations": [],
+  "version": "0.1.19",
+  "publicReleaseNotes": "An assigned owner or Business administrator can sponsor a signed agent to select and enroll an account in an owner-enabled manual play. Six separate scopes cover selection, enrollment, progress, one internal step, one approved outreach request and Stop. Each step checks current authority and company policy. Private tasks stay silent. Receiver acceptance, delivery and reply are separate records. None establishes a renewal or revenue. Existing grants and forecasts keep their scope.",
+  "migrations": [
+    "migrations/core/0096_buoy_delegated_plays.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Follow the hosted upgrade and recovery steps in 0.1.7. No migration is required from v0.1.17. Pause schedules, delivery and agents. Reconcile holds and staff edits, withdraw access and freeze writes. Run signed v0.1.17 for maintenance only on the same stores through 0095. Keep snapshots, rates, outcomes, approvals, audit, usage, receipts, grants, revocations and erasures. It cannot clear saved forecast results on erasure. Restore compatible code before erasing accounts or resuming work and recheck current permissions and pending requests. Never replay calls.",
-  "previousVersion": "0.1.17"
+  "agentUpdateInstructions": "Follow the hosted recovery steps in 0.1.7. Pause agents, schedules and delivery. Reconcile original holds and receipts, retire affected grants, freeze writes and back up the stores and configuration. Apply `0096_buoy_delegated_plays.sql` before serving the new Worker. Outreach needs separate optional `BUOY_PLAY_OUTREACH_URL` and `BUOY_PLAY_OUTREACH_SECRET` bindings. Before undo, disable delegated plays, stop open runs, reconcile private tasks and check every claim by delivery ID. Never replay or resend. Keep all stores through 0096, including history, queues, keys, audit, receipts, erasures and revocations. Use signed v0.1.18 for maintenance only with all writers paused. It cannot distinguish delegated runs or enforce their suppression. Restore compatible code and check permissions and pending work before resuming.",
+  "previousVersion": "0.1.18"
 }

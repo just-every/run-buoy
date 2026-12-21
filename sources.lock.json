@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "27385b7883378941c5d0121b79807a26a9297f64c644cf14818cf7e95294f33e",
+      "sha256": "435f02432cba4552a49e2032f032ad3e96198d383a7f2a9e18cdc52a4a1fd2b1",
       "executable": false
     },
     "COMMANDS.md": {
@@ -132,7 +132,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "bae0c39f68c5c53a4123a51324cb57f754870bcd25f1b241088c8738b4ee703e",
+      "sha256": "e945ba6f2e9e79822dde9f38370c3ac9cb686251b26b07af374e15ff0de8a996",
       "executable": false
     },
     "docs/accounts.md": {
@@ -148,7 +148,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "632f7bf32e4c37bb0628bea6d9fbe5efd863ff2b418dadd092065d0b455d44bd",
+      "sha256": "508b550fa056502d6d072fb50df560e8a3a75ef286e7899040b0864f56d72f76",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/signed-plays.md": {
-      "sha256": "5b8482236ab76b5aff4ca0503727d10482a7e665af3b470de842c895c5c7833e",
+      "sha256": "657f5380cb756f7e56e2ae76a02c2b0ec13b9fd569a4cfaa0339c75c3b00b7ee",
       "executable": false
     },
     "docs/stripe-billing.md": {
@@ -400,7 +400,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bae8d9accb5715e32156d529ddf33631bc41cd3f08c7063a434fc479072e1b9b",
+      "sha256": "931713f5a013e00f1c9f22d1735f4156673173f717a1fe80cb4a379eab4dfe5a",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -900,11 +900,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2a16c44366e14f18ea0441cdb1b385790b0f0af59e52778087d4ae76b9e0fd0a",
+      "sha256": "e9cecb8c41eb3bef66fd3ffc272cac5645374f6d09b9e2511c2f3201e4b4fb65",
       "executable": false
     },
     "packaging.json": {
-      "sha256": "cb0ed2fa13498b1af34d671b1f43d05bfaedcc3ed15f042673fb598ec0a74d37",
+      "sha256": "7677f5cefd0cae023ed28cee686fab7728a8d0fcb5c4520b4d2478f314490d0f",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -1040,7 +1040,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "bf5d90f77ed0272f83b51975c0de3d81ec1d226077f3b91f2aff20cc208684ea",
+      "sha256": "93cd9676c9bdce75b43a984f568a70a2eb518d2cc5671731b8c87e8c11ae0c4d",
       "executable": false
     },
     "rer-project.json": {
@@ -1820,7 +1820,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "ef525d46d80bf23394788c58c372a563c902739cb856bed1a7cec7835c2412ad",
+      "sha256": "efb951d627275636b78e9ab9a849a1be16b59f139e2e6a69f7efc2f3409d6d44",
       "executable": false
     },
     "SOURCES.md": {
@@ -6460,7 +6460,7 @@
       "executable": false
     },
     "tests/signed-plays.test.mjs": {
-      "sha256": "4a5cbc6d470a1b75cc1d49b693a5f182d7a65f59ab654df5c738d80e6ee813a0",
+      "sha256": "44233f862737e6ae644b00eae30fe3b26b5c583473b49d0a556cac86be0a659e",
       "executable": false
     },
     "tests/site.mjs": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.19 (2026-12-21)
+
+An assigned owner or Business administrator can sponsor a signed agent to select and enroll an account in an owner-enabled manual play. Six separate scopes cover selection, enrollment, progress, one internal step, one approved outreach request and Stop. Each step checks current authority and company policy. Private tasks stay silent. Receiver acceptance, delivery and reply are separate records. None establishes a renewal or revenue. Existing grants and forecasts keep their scope.
+
+Follow the hosted recovery steps in 0.1.7. Pause agents, schedules and delivery. Reconcile original holds and receipts, retire affected grants, freeze writes and back up the stores and configuration. Apply `0096_buoy_delegated_plays.sql` before serving the new Worker. Outreach needs separate optional `BUOY_PLAY_OUTREACH_URL` and `BUOY_PLAY_OUTREACH_SECRET` bindings. Before undo, disable delegated plays, stop open runs, reconcile private tasks and check every claim by delivery ID. Never replay or resend. Keep all stores through 0096, including history, queues, keys, audit, receipts, erasures and revocations. Use signed v0.1.18 for maintenance only with all writers paused. It cannot distinguish delegated runs or enforce their suppression. Restore compatible code and check permissions and pending work before resuming.
+
 ## 0.1.18 (2026-12-20)
 
 With separate signed Business consent for `renewals.forecast`, an owner, administrator or CS manager with full commercial access can read private monthly or quarterly renewal ARR totals. Current account permissions apply to both the live and retained figures. Closed periods show actual minus forecast only for the same complete set of renewals. Missing rates and incomplete outcomes can leave amounts unknown. The read creates no snapshot and leaves staff edits and final approvals to people.

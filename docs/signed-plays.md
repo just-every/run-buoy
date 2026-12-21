@@ -7,16 +7,14 @@ with an adoption intervention on an account due in 30 days.
 
 ## Manager lab
 
-Use synthetic records only. From the seed root with Node 22.20.0, the Cloud
-reaper and Corepack, build the Worker and run the focused checks.
+Use synthetic records only. From the seed root with Node 22.20.0, Corepack and the pinned dependencies, build the Worker and run the focused checks.
 
 ```sh
-export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
 export npm_config_ignore_scripts=false WRANGLER_SEND_METRICS=false
-"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
-"$HOME/reap" corepack pnpm@10.12.4 run build:app
-"$HOME/reap" corepack pnpm@10.12.4 run typecheck
-"$HOME/reap" node --test --test-concurrency=1 tests/signed-play*.test.mjs
+corepack pnpm@10.12.4 install --frozen-lockfile
+corepack pnpm@10.12.4 run build:app
+corepack pnpm@10.12.4 run typecheck
+node --test --test-concurrency=1 tests/signed-play*.test.mjs
 ```
 
 The following command exercises the emitted Worker with disposable D1 and
@@ -28,7 +26,7 @@ to a loopback receiver. It never opens a provider account or contacts a
 customer. Keep the receiver's per-request credentials inside the fixture.
 
 ```sh
-"$HOME/reap" node - <<'LAB'
+node - <<'LAB'
 (async () => {
   const assert = require('node:assert/strict')
   const {lab, key, publishPlay, task, branch, draft, wait} =
@@ -159,7 +157,7 @@ inspect `reason`, the native journal and any handoff. For
 changed publication, handover or lost permission prevents further work.
 Cron and person approvals cannot release signed actions. Use Stop for an
 ineligible open run. For a stale request reread the run and review the
-new facts. For a lost response repeat the identical request and key.
+new facts. For a lost response, inspect the original decision, run journal and delivery ID. Never submit a replacement send.
 
 ## Receiver evidence and undo
 
@@ -189,3 +187,10 @@ requests with the receiver. Retain D1, migration `0096`, history, receipts,
 suppression, approvals and audit. Keep signed runs excluded from automation
 in any forward fix. Do not roll the store back, erase evidence as an undo,
 or rely on older code to honor the delegation boundary.
+
+
+For the upgrade from v0.1.18 and for maintenance rollback, follow the
+[release instructions](../CHANGELOG.md). Keep every writer paused on
+v0.1.18. Its scheduler cannot recognize delegated runs and its renewal
+outreach cannot see play opt-outs. Leave callbacks disabled and retain
+the original receiver evidence for reconciliation on compatible code.

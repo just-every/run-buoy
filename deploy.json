@@ -73,6 +73,16 @@
       "binding": "BUOY_OUTREACH_SECRET",
       "environment": "BUOY_OUTREACH_SECRET",
       "optional": true
+    },
+    {
+      "binding": "BUOY_PLAY_OUTREACH_URL",
+      "environment": "BUOY_PLAY_OUTREACH_URL",
+      "optional": true
+    },
+    {
+      "binding": "BUOY_PLAY_OUTREACH_SECRET",
+      "environment": "BUOY_PLAY_OUTREACH_SECRET",
+      "optional": true
     }
   ],
   "crons": [
