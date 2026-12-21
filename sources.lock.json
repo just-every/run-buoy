@@ -100,11 +100,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "620c180c0d43c62f406f38455bff1a08f7d2d444615811b53075c5f102c70624",
+      "sha256": "6a0991f34fe52cbf2e3e2c935641f0b221723199a068818cfdaebee91452ea23",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d1f75fd7ccf1b856b190df6473a2d2c417e36e2e476aa492e923da7507c4a387",
+      "sha256": "906f523fa2fa67c3e0bafef6b10e9aeaf8a27d1c875df1b08f085bd8e59c04af",
       "executable": false
     },
     "COMMANDS.md": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8aa48a9b6bc3412023b6e50d1c550744188ff5c672c9b4330d4a52ab1a8445b1",
+      "sha256": "55d32bdb7ebd62f968ae3e01f9cd9b6c15348990aabc9e579b6299bcdafbee05",
       "executable": false
     },
     "DEMO.md": {
@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "45f67b90bc6098ecbca3b92264e3ade7c73837ce86127e79dc98de250c25bdff",
+      "sha256": "69ea97cd5fc4ef255c0258e3ef754c4faf77d612329fcf00a057443a16752ec8",
       "executable": false
     },
     "docs/agents.md": {
@@ -928,7 +928,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "315d7ff9ca5c103a2724d6e428929fb09268a91978eaa69a0554ab79626b2d11",
+      "sha256": "6825c07d9c2510a54bd5c186c0bee5c0b176c94ff5abb431473f9985adc7fc60",
       "executable": false
     },
     "packaging.json": {
@@ -1068,7 +1068,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "57e9ac9c6a8e83d15800156b2ec77e5bcd330717ed5ce70b56ba170dbc14b73f",
+      "sha256": "3c7f53a2627fbfdba97fc50304921a0fdd3a3f8000b2e5a28a587d92f3a47d05",
       "executable": false
     },
     "rer-project.json": {
@@ -1848,7 +1848,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "007fa79a0a9680a5770f9ad97a23567441537e0cc121f5f277d5ec06fabf7eb3",
+      "sha256": "920069716ec0135804ddd9ed310fdeabfeed270e822f60c942feb931b7990d29",
       "executable": false
     },
     "SOURCES.md": {
@@ -3720,7 +3720,7 @@
       "executable": false
     },
     "src/modules/agent-door/page-words.ts": {
-      "sha256": "04887a6cfc21e44918bbf2081cb77e0ca012717d25a09ba3130e57dd7caccac6",
+      "sha256": "2dcfb7c62dde4e77b15d36ab7b1776890a02411c6341cbbb825dc967631c7452",
       "executable": false
     },
     "src/modules/agent-door/pages.ts": {

@@ -3369,7 +3369,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "2a90311484ce63ec9026537024cac67bc1b9de2e",
+      "revision": "2631f7bb212c2b41b225d718e099cce7d99924f9",
       "files": {
         "src/modules/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
         "src/modules/agent-door/ADOPTING.md": "e8c3971d696138578dd933b5e48a2760776ea263a619f806d47048f4148a79b5",
@@ -3441,7 +3441,7 @@
         "src/modules/agent-door/operation.ts": "c19184a76360149cce1c307cf0cd538f203371630055e5dfa52c060a78aa4cab",
         "src/modules/agent-door/operator-people.ts": "e1a8cded0b53771e92782514ef911dce02478b6cc48e308c633608bd384d3b58",
         "src/modules/agent-door/page-style.ts": "c2243008bf1a3d64f8dd453f2b671cad1a3e8a6e337d9f2765a0963c6231d893",
-        "src/modules/agent-door/page-words.ts": "04887a6cfc21e44918bbf2081cb77e0ca012717d25a09ba3130e57dd7caccac6",
+        "src/modules/agent-door/page-words.ts": "2dcfb7c62dde4e77b15d36ab7b1776890a02411c6341cbbb825dc967631c7452",
         "src/modules/agent-door/pages.ts": "2ab92875e85ac6bdb7bd37709aba775d4dddd360da8a92e19784ced06e21a44e",
         "src/modules/agent-door/pairing.ts": "c5ae68f3e19c1d3bd668dfdc0d81b602533f030802b9855f9198acff26710b1d",
         "src/modules/agent-door/people.ts": "c4da1bec970f06ddf754c98522bb7bddfa38e58976e76c684c2bcc1e0f196bd2",

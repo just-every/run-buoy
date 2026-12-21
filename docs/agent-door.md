@@ -6,7 +6,7 @@ work under company policy. They can also [run a published play](signed-plays.md)
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`2a90311484ce63ec9026537024cac67bc1b9de2e` and Business settings to
+`2631f7bb212c2b41b225d718e099cce7d99924f9` and Business settings to
 `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
 `@runeditrun/rer` 0.2.270. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.25 (2026-12-21)
+
+When an approved action loses its result, Decision and Recent activity now warn that the action may have taken effect even without a receipt. Do not repeat it. Keep the original key and arguments. Ask staff to check the app’s records and audit log. For a private task, match the decision and usage to the play version, run, cursor, event, proposal and task.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations. Preserve the ledger through 0099 and 0100, triggers, policy history, authority, keys, grants, exclusions, erasures, original decisions, audit, evidence, versions, runs, tasks, queues and receipts. For isolated health checks only, switch Worker code to signed v0.1.24 on the same frozen stores. Its retry wording is misleading. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the copy, record, pin documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.24 (2026-12-21)
 
 A sponsor can approve a private play or task only while the original Business bearer is valid. The earlier of its expiry and the policy deadline applies. Retirement closes that bearer's pending requests. A signed withdrawal takes effect when Buoy adopts it for the consent or agent. Check the current policy and exclusions in Buoy. Resume cannot reopen a closed request.
