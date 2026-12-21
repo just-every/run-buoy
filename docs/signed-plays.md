@@ -113,6 +113,7 @@ the current IDs and a new write key.
   "accountRevision": "<current account revision>",
   "config": {
     "name": "Private onboarding check",
+    "reentryDays": 7,
     "enabled": true,
     "agentAudience": {
       "segmentId": "<existing segment>",
@@ -127,15 +128,19 @@ the current IDs and a new write key.
 ```
 
 Keep names and titles generic. They remain in playbook history. The server
-sets the sponsor as run owner, manual entry and a 30-day re-entry interval.
+sets the sponsor as run owner and requires manual entry. Choose a whole
+number of days from 1 through 365 in `config.reentryDays`. Omitting it
+selects 30 days on both publication and replacement. Repeat the value
+when editing a weekly play to keep it weekly.
 Use 1–32 delegated tasks in order, each with a unique step ID and a due
 offset of 0–365 installation calendar days. The whole version must qualify.
 No message, wait, branch, approval step, webhook, child, field change or
 automatic trigger can accompany these tasks. Private tasks generate no
 notices or reminders.
 
-Publication returns `playbookId`, `versionId` and `enabled`. It creates no
-segment, enrollment or task. To replace your version, include
+Publication returns `playbookId`, `versionId`, `enabled` and the effective
+`reentryDays`. It creates no segment, enrollment or task. To replace
+your version, include
 `"replace": {"playbookId": "...", "versionId": "..."}` at the top level
 with the last receipt's exact IDs. Send the full config again. Set
 `enabled` to false to free a slot. Up to 50 playbooks may be enabled
@@ -152,6 +157,54 @@ A transfer back does not revive an earlier assignment. After withdrawal
 or a replaced version, stop any open run. Staff can always use the native
 Stop action. To retry a lost response use the same key and arguments.
 A replay returns the original receipt without restoring the version.
+
+### Run a weekly check
+
+For the example above, a run starting Monday at 09:00 UTC can run again
+the next Monday at 09:00 UTC if it has completed or exited. Each day is
+24 elapsed hours. A late finish or Stop after the cutoff permits immediate
+reconsideration. Task due dates and whether somebody finished the task
+are separate from run status. Stop leaves tasks in place.
+
+1. Compare the interval in the publication review with the receipt and
+   the staff definition under **Multi-step playbooks**. A replay of a
+   pre-update receipt may lack the interval. Read the saved definition.
+2. Call `buoy.playbook.list` with the account ID. Check `plays[i].reentryDays`
+   on the eligible private version. During the interval or while a run
+   remains active, expect no offer for that play. Check `runs` and use
+   `buoy.playbook.progress` with the account and run IDs.
+3. At or after the cutoff, list again. Submit the exact `plays[i].enroll`
+   with a fresh write key to `buoy.playbook.enroll`. Check the interval
+   and version in any enrollment review. Use progress and then
+   `buoy.playbook.advance` with the returned next arguments and its own
+   write key. One advance creates the example task and completes the run.
+   No timer enrolls the account. A competing request may win, so inspect
+   the run before doing more work.
+
+The current version's interval applies to previous starts for this playbook
+and account. Shortening can make an ended play eligible today. Lengthening
+can defer it. Replacing the version never clears a running play, even
+after 30 days. Inspect and stop obsolete runs with their own Stop arguments.
+A different account in the same segment cannot use this publication.
+The interval adds no authority. A changed version or review summary can
+invalidate a pending approval. Review fresh inputs before proceeding.
+
+### Undo a recurrence change
+
+To restore the old setting, use the current account revision and exact
+`replace` IDs, publish the full config with `reentryDays: 30` (or the
+previous reviewed value), and verify a fresh list and the staff definition.
+Use `enabled: false` to hold enrollment. Reconcile open tasks and stop
+open runs separately. Keep all versions, tasks, runs, grants, withdrawal
+records, approvals, audit and receipts.
+
+For an isolated code return to v0.1.20, pause writers and jobs, reconcile
+pending decisions, disable affected versions, stop open runs and verify
+backups first. Switch only the Worker against the retained stores. No
+migration accompanies this change. v0.1.20 reads the native interval but
+cannot accept it in signed private publication. Returning code alone
+does not restore 30 days. Keep writes closed and verify history and access
+before returning to compatible code. See the [local rehearsal](private-reentry-checks.md).
 
 ## Owner publication and permission
 

@@ -13,10 +13,13 @@ export async function replayPublication(e:Access,key:string){
  insist(receipt,'Original publication delegation required.',403)
 }
 
+export const reentrySummary=(days:number)=>
+ `Manual only, re-entry after ${days} ${days===1?'day':'days'} from run start, once completed or exited`
+
 export async function privatePublication(e:Evidence,args:Record<string,unknown>,key:string){
  const {db,actor,accountId,handovers,identity}=e
  const input=object(args.config)
- const config=definition({...input,ownerId:actor.id,trigger:{kind:'manual'},reentryDays:30,failureThreshold:1})
+ const config=definition({reentryDays:30,...input,ownerId:actor.id,trigger:{kind:'manual'},failureThreshold:1})
  insist(privateTasksOnly(config),'Choose only delegated private tasks.')
  const {segmentId,segmentRevision}=config.agentAudience!
  const audience=audienceEntry(e,segmentId,segmentRevision)
@@ -33,7 +36,7 @@ export async function privatePublication(e:Evidence,args:Record<string,unknown>,
  const params=[bookId,previous?.versionId,accountId,...identity,handovers,entry.id]
  if(previous)insist(await stmt(db,'SELECT 1 WHERE '+owned,...params).first(),'Review your current private version.',409)
  const items=[previous?'Replace '+bookId+' version '+previous.versionId:'New private playbook',
-  config.name,config.enabled?'Enabled':'Disabled','Manual only, re-entry after 30 days',
+  config.name,config.enabled?'Enabled':'Disabled',reentrySummary(config.reentryDays),
   'Sponsor '+actor.id+' revision '+actor.door!.sponsorVersion,'Handovers '+handovers,
   'Segment '+segment.name+' '+segmentId+' revision '+segmentRevision+' entry '+entry.id,
   ...config.steps.map(s=>'Private task '+s.id+' due in '+s.dueDays+' days: '+s.title)]
@@ -45,7 +48,7 @@ export async function privatePublication(e:Evidence,args:Record<string,unknown>,
    stmt(db,`INSERT INTO buoy_private_publications(version_id,account_id,business,agent_id,client_id,consent,
     sponsor_id,sponsor_version,handovers,entry_id,operation) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
     version,accountId,...identity,handovers,entry.id,op),stmt(db,'DELETE FROM buoy_assertions')])
-  return {playbookId:bookId,versionId:version,enabled:config.enabled}
+  return {playbookId:bookId,versionId:version,enabled:config.enabled,reentryDays:config.reentryDays}
  }
  return {items,apply}
 }

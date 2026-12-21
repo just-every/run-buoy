@@ -87,7 +87,8 @@ export async function listPlays(e:Evidence){
  await db.batch([...e.guards({kind:'account',id:accountId}),e.source(),...available.map(c=>c.check()),stmt(db,'DELETE FROM buoy_assertions')])
  return {accountId,accountRevision:a.account.revision,context:playContext(e),health:a.values['health.status'],stage:a.stage,
   daysToRenewal:a.values.daysToRenewal,plays:available.map(({book,config,selection,segment})=>({
-   name:config.name,segment,steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title})),
+   name:config.name,segment,...(book.entry_id!==null?{reentryDays:config.reentryDays}:{}),
+   steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title})),
    enroll:{accountId,accountRevision:a.account.revision,playbookId:book.id,versionId:book.revision,selection}
   })),runs}
 }

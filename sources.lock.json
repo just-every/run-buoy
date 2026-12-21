@@ -239,6 +239,10 @@
       "sha256": "bfb2a58697efcf179acfe5ae076d36587697587db3eb5d55ef3ee20ce16b031d",
       "executable": false
     },
+    "docs/private-reentry-checks.md": {
+      "sha256": "2f7d53a6be3e78229ee9b7abea0645ad8fbd7148d14d97c1906afcfd24fe37f6",
+      "executable": false
+    },
     "docs/providers.md": {
       "sha256": "adff7c8c41255bc34d55d81658c2594dedf03825dbfb6171ec83bc94e0ad5a6e",
       "executable": false
@@ -284,7 +288,7 @@
       "executable": false
     },
     "docs/signed-plays.md": {
-      "sha256": "53dd3f0921492bbbbd789e60f36410e666c42178c0f903d1713224741300c7ef",
+      "sha256": "35cac05472a6e1171597911ec190607b44b46efc45ad4a394e965a8fc17daa59",
       "executable": false
     },
     "docs/stripe-billing.md": {
@@ -2260,7 +2264,7 @@
       "executable": false
     },
     "src/buoy/door/playbooks.ts": {
-      "sha256": "99de2618dd2af9e9cdf30aa347f6f34797f80bc88d5226bc53536c050e7791c6",
+      "sha256": "a554511e952b728234a297cadabd27c33bae92af7f0fd643011fef36a6687fae",
       "executable": false
     },
     "src/buoy/door/preparations.ts": {
@@ -2592,7 +2596,7 @@
       "executable": false
     },
     "src/buoy/play/audience.ts": {
-      "sha256": "74bb9aea93aece9c85212aa590c5f2b54985282c66f1e9b1ed27b3b8b25207f0",
+      "sha256": "d432994cf29874b952cf7879c2e4451af00e63df4b573a9c907f62d91d4e2f28",
       "executable": false
     },
     "src/buoy/play/dispatch.ts": {
@@ -2628,7 +2632,7 @@
       "executable": false
     },
     "src/buoy/play/private-publication.ts": {
-      "sha256": "df091225b4d8e7084f0dd9b009b0e0a1d77774fa68409779220717ba0f3ce26b",
+      "sha256": "53cfd4d1f857ae731f442751182f8618902c171db53ce46c415b98fc648aa961",
       "executable": false
     },
     "src/buoy/play/progress.ts": {
@@ -6311,6 +6315,10 @@
       "sha256": "061d507851b2527cb0fb4439b4300a2e52a79bb49d84bd75418f063aadec1e31",
       "executable": false
     },
+    "tests/private-reentry-undo.mjs": {
+      "sha256": "9f282b3c2ba32905b85d99ee76a2837b3d09141530283bbe9fff72035f332ef3",
+      "executable": false
+    },
     "tests/private-task-journey.mjs": {
       "sha256": "86212b59b37cfd09901786f531cd8f70389f857a362222b696012f61dc3a3644",
       "executable": false
@@ -6485,6 +6493,10 @@
     },
     "tests/signed-play-publication.mjs": {
       "sha256": "cc01ec8f377b2a4129e5809619f402ba386f7bbce45702fd1f9e436f98027ecb",
+      "executable": false
+    },
+    "tests/signed-play-recurrence.test.mjs": {
+      "sha256": "a5e1683c294fb2aa5f101f19e22c5df19b1938e612fa37b80ac91d64218ad21d",
       "executable": false
     },
     "tests/signed-plays.test.mjs": {

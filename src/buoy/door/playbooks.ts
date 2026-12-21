@@ -5,7 +5,7 @@ import {evidence,ownRun,playAccess,type Access} from '../play/access'
 import {choices,enrollPlay,listPlays} from '../play/audience'
 import {dispatchDraft} from '../play/dispatch'
 import {advanceStep,ended,nextStep,progress,runTarget} from '../play/progress'
-import {privatePublication,replayPublication} from '../play/private-publication'
+import {privatePublication,reentrySummary,replayPublication} from '../play/private-publication'
 import {stopRun} from '../play/stop'
 import type {PlayScope} from './authority'
 import {nativeActor,nativeCall} from './native'
@@ -23,8 +23,10 @@ const number=nullable({type:'number'})
 const context=schema({on:string,tier:nullable(string),score:number,urgentTickets:number,supportObservedAt:nullable(string),
  events:number,weeklyActive:number,priorWeeklyActive:number,weeklyChange:number})
 const signals={context,health:string,stage:nullable(string),daysToRenewal:{type:'number'}}
+const reentryDays={type:'integer',minimum:1,maximum:365} as const
+const play={name:string,segment:string,steps:rows,enroll:schema(enrollment)}
 const list=schema({...account,...signals,accountRevision:identifier,
- plays:{type:'array',items:schema({name:string,segment:string,steps:rows,enroll:schema(enrollment)})},runs:rows})
+ plays:{type:'array',items:objectSchema({...play,reentryDays},Object.keys(play))},runs:rows})
 const journal=schema({...stop,...signals,playbookId:identifier,status:string,position:{type:'integer'},dueAt:nullable(string),reason:string,
  journal:rows,stop:nullable(schema(stop)),next:nullable(schema({tool:string,args:schema(step),step:nullable(identifier),
  kind:string,title:nullable(string),matched:nullable({type:'boolean'}),dueDate:nullable(string)})),
@@ -33,16 +35,17 @@ const journal=schema({...stop,...signals,playbookId:identifier,status:string,pos
 const standard:ClassAndFacts={class:'standard',facts:{measure:1}}
 const live:ClassAndFacts={class:'live',facts:{measure:1,service:'playbook'}}
 const external:ClassAndFacts={class:'external',facts:{measure:1,counterparty:'known'}}
-const privateConfig=schema({
+const privateConfig=objectSchema({
+ reentryDays,
  name:identifier,enabled:{type:'boolean'},agentAudience:schema({segmentId:identifier,segmentRevision:identifier}),
  steps:{type:'array',minItems:1,maxItems:32,items:schema({
   id:{...identifier,maxLength:80},kind:{const:'task'},title:{...string,maxLength:500},
   delegated:{const:true},dueDays:{type:'integer',minimum:0,maximum:365},
  })},
-})
+},['name','enabled','agentAudience','steps'])
 const publication={...account,accountRevision:identifier,config:privateConfig,replace:schema({playbookId:identifier,versionId:identifier})}
 const tools=[
- ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,schema({playbookId:identifier,versionId:identifier,enabled:{type:'boolean'}}),[standard,live]],
+ ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Set config.reentryDays to 1–365 days from run start (default 30). Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,schema({playbookId:identifier,versionId:identifier,enabled:{type:'boolean'},reentryDays}),[standard,live]],
  ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Read enroll and prior run IDs. Use playbook.progress after every change.',account,list,[standard]],
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
  ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],
@@ -59,7 +62,9 @@ async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:strin
  if(scope==='playbook.enroll'){
   const choice=(await choices(view)).find(c=>c.book.id===args.playbookId&&c.book.revision===args.versionId&&c.selection===args.selection)
   insist(choice,'Review eligible plays again.',409)
-  return {items:[choice.config.name,'Audience '+choice.segment,'Enroll only'],apply:()=>enrollPlay(view,choice,key)}
+  const items=[choice.config.name,'Audience '+choice.segment]
+  if(choice.book.entry_id!==null)items.push(reentrySummary(choice.config.reentryDays))
+  return {items:[...items,'Enroll only'],apply:()=>enrollPlay(view,choice,key)}
  }
  const {run:r,current}=await ownRun(e,String(args.runId))
  insist(!ended(r)&&r.revision===args.runRevision&&r.version_id===args.versionId,'Review this run again.',409)
