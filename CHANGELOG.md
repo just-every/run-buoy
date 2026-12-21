@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.20 (2026-12-21)
+
+A signed agent with explicit playbook.publish_private consent can publish and revise manual private tasks for one assigned account. Buoy checks the sponsor, segment membership and company policy. Enrollment, execution and Stop retain separate permissions. Existing grants gain no authority. These versions cannot send messages or change commercial terms. Only enabled playbooks count toward the 50-playbook limit, including when staff or agents reactivate a version.
+
+Follow the hosted recovery steps in 0.1.7. Keep imports paused. Isolate calls, jobs, decisions, callbacks, retries and queues outside the Worker even under Stop. Pause agents and delivery. Resolve native holds separately from Business approvals before retirement. Reconcile original receipts, claims and tasks with staff. Disable affected plays and stop active runs. Withdraw links and grants, retire access and verify denial. Freeze writers and back up stores and configuration. Apply 0097_buoy_private_publications.sql before serving the new Worker. For undo, keep migrations through 0097, history, keys, permissions, revocations, erasures, audit, queue state and receipts. Switch only the Worker to signed v0.1.19 for isolated health checks. It cannot enforce private enrollment or the new capacity rule. Restore compatible code paused and recheck stored versions, decisions and permissions before resuming. Never rewind, replay or resend.
+
 ## 0.1.19 (2026-12-21)
 
 An assigned owner or Business administrator can sponsor a signed agent to select and enroll an account in an owner-enabled manual play. Six separate scopes cover selection, enrollment, progress, one internal step, one approved outreach request and Stop. Each step checks current authority and company policy. Private tasks stay silent. Receiver acceptance, delivery and reply are separate records. None establishes a renewal or revenue. Existing grants and forecasts keep their scope.

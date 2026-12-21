@@ -16,13 +16,16 @@ test('PLAY-001 explicit private publication, revision, enrollment and private ta
   const token=(await api('/agent-tokens','POST',{label:'Local preparation'})).token
   assert.equal(code(await rpc(app,token,'tools/call',{name:'buoy.playbook.'+publish,arguments:input})),'insufficient_scope')
   const before=await api('/state'),renewals=await api('/renewals')
-  const first=await p.ok(publish,input)
+  const only='playbook.publish_private'
+  const first=content(await l.call(publish,input,only))
+  assert.equal(code(await l.call('list',{accountId},only)),'insufficient_scope')
   assert.deepEqual(await p.ok(publish,input),first)
   assert.equal(code(await p.call(publish,{...input,config:{...p.config,enabled:false}})),'idempotency_conflict')
   assert.equal(code(await l.call(publish,input,scopes,{consent:key()})),'native_authority_refused')
   assert.deepEqual((await l.ok('list',{accountId})).plays,[])
   const stale=(await p.list()).plays[0].enroll
   assert.equal(code(await l.call('enroll',write(stale))),'native_conflict')
+  assert.equal(code(await l.call('enroll',write(stale),only)),'insufficient_scope')
   const second=await p.ok(publish,await p.input({name:'Second version'},first))
   assert.equal(second.playbookId,first.playbookId)
   assert.notEqual(second.versionId,first.versionId)
@@ -32,7 +35,8 @@ test('PLAY-001 explicit private publication, revision, enrollment and private ta
   const page=await app.request('/app/accounts/'+accountId,{cookie:app.cookie})
   assert.equal(page.status,200)
   const html=await page.text()
-  assert.match(html,/Signed private tasks only/)
+  assert.ok(html.includes('playbook-definition-'+first.playbookId))
+  assert.ok(html.includes('playbook-edit-'+first.playbookId))
   assert.ok(!html.includes('playbook-enroll-'+first.playbookId))
   await app.scheduled()
   assert.deepEqual((await api('/playbooks')).runs,[])
@@ -118,6 +122,13 @@ test('PLAY-003 publication honors review, approval, withdrawal and erasure',asyn
   const held=await l.approval(await p.call(publish,input))
   assert.deepEqual((await api('/playbooks')).definitions,[])
   for(const step of p.config.steps)assert.ok(held.approval.summary.items.some(s=>s.includes(step.title)))
+  const {id:approvalId,revision:heldRevision,summary_sha256}=held.approval
+  for(const stale of [{revision:heldRevision+1,summary_sha256},{revision:heldRevision,summary_sha256:'0'.repeat(64)}]){
+   const response=await app.request('/agents/api/approvals/'+approvalId+'/approve',{cookie:app.cookie,method:'POST',body:stale})
+   assert.equal(response.status,409)
+   assert.equal((await response.json()).code,stale.revision===heldRevision?'approval_summary_mismatch':'revision_conflict')
+   assert.deepEqual((await api('/playbooks')).definitions,[])
+  }
   assert.equal(await held.approve(),'executed')
   const book=content(await p.call(publish,input),'approval')
   await app.refresh()

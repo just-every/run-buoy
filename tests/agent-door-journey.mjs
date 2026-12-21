@@ -93,6 +93,8 @@ export async function afterStep(context) {
   const {runs,definitions}=await call('/playbooks?accountId='+args.accountId)
   if(step.tool==='buoy.playbook.publish_private'){
    const book=definitions.find(d=>d.id===result.playbookId)
+   assert.equal(book.privatePublication,true)
+   assert.equal(book.config.enabled,true)
    assert.equal(book.revision,result.versionId)
    assert.equal(book.config.ownerId,state.operator.id)
    assert.deepEqual(book.config.trigger,{kind:'manual'})
@@ -106,6 +108,11 @@ export async function afterStep(context) {
    const run=runs.find(r=>r.id===result.runId)
    assert.equal(run.account_id,args.accountId)
    assert.ok(run.delegation)
+   if(step.tool==='buoy.playbook.enroll'){
+    assert.equal(run.version_id,args.versionId)
+    assert.equal(run.playbook_id,args.playbookId)
+    assert.equal(run.config.steps[0].kind,'branch')
+   }
    if(step.tool==='buoy.playbook.progress')assert.equal(result.runRevision,run.revision)
    if(step.tool==='buoy.playbook.advance')assert.equal(run.events.at(-1).result.matched,true)
    if(step.tool==='buoy.playbook.send'){

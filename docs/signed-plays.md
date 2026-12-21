@@ -239,97 +239,33 @@ and renewal outreach on the account. HTTP acceptance alone proves no
 delivery. A reported reply or cancellation changes no term, forecast,
 revenue or renewal decision.
 
-To withdraw work, pause agents, revoke the signed consent and disable the
-playbook. Open **Multi-step playbooks** and choose **Stop this run** on
-each active run. Staff can also use `GET /api/buoy/playbooks?accountId=…`
-and `POST /api/buoy/playbook-runs/:id/action` with
-`{"action":"stop","revision":"<current run revision>"}`. Withdraw the
-field permission and disable the dedicated receiver. Stop prevents future
-steps. Review existing private tasks with staff and reconcile claimed
-requests with the receiver. Retain D1, migration `0096`, history, receipts,
-suppression, approvals and audit. Keep signed runs excluded from automation
-in any forward fix. Do not roll the store back, erase evidence as an undo,
-or rely on older code to honor the delegation boundary.
+## Upgrade and isolated return
 
+Follow the [release instructions](../CHANGELOG.md) for 0.1.20. Pause imports,
+agents and delivery. Block calls, jobs, decisions, callbacks, retries and
+queues outside the Worker even under Stop. Allow only controlled staff
+reconciliation on compatible code. Check each original approval and
+receipt. Resolve native person holds separately before retiring access.
+Review private tasks with their owners and claims by delivery ID.
+Disable affected plays and stop every open run in **Multi-step playbooks**.
+Staff can use `GET /api/buoy/playbooks?accountId=…` and
+`POST /api/buoy/playbook-runs/:id/action` with
+`{"action":"stop","revision":"<current run revision>"}`.
+Stop leaves completed work and private tasks intact.
 
-For the upgrade from v0.1.18 and for maintenance rollback, follow the
-[release instructions](../CHANGELOG.md). Keep every writer paused on
-v0.1.18. Its scheduler cannot recognize delegated runs and its renewal
-outreach cannot see play opt-outs. Leave callbacks disabled and retain
-the original receiver evidence for reconciliation on compatible code.
+Withdraw links, field permission and grants. Disable the receiver, retire
+affected access and verify denial. Freeze all writers and verify backups of
+the stores and configuration. Apply migration 0097 before enabling the new
+Worker. Keep all migrations, versions, keys, grants, revocations, erasures,
+approvals, suppression, usage, audit, claims, queue records and receipts.
+For maintenance, switch only the Worker to signed v0.1.19. It cannot
+distinguish these private versions during native enrollment and it counts
+disabled history against capacity. Keep every writer closed and use health
+checks only. Return to compatible code paused and check permissions, Stop
+records and open work before resuming. Never rewind stores or replay work.
 
-## Private publication verification and return
-
-Checked on Mon Dec 21 04:41:36 UTC 2026 (`date -u`) against Buoy v0.1.19
-at `18eaca7dfae00f14d9f6370f745fe8b4455a2ff1`. These are local Worker
-checks using disposable accounts, the development Business signer and
-network interception. They cover the private publication change only.
-They establish no provider delivery, live trust, hosted capacity or
-complete PLAY-001, PLAY-003 or AGENT-005 acceptance.
-
-The following commands ran from the seed with the Linux child reaper at
-`$HOME/reap`. The unchanged base was built first, before editing the seed.
-The return test uses its emitted modules, migration directory and the
-same pinned dependencies.
-
-```sh
-export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
-export npm_config_ignore_scripts=false WRANGLER_SEND_METRICS=false TMPDIR="$HOME/tmp"
-mkdir -p "$HOME/tmp" "$HOME/buoy-base"
-"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
-"$HOME/reap" corepack pnpm@10.12.4 run build:app
-cp -R dist "$HOME/buoy-base/"
-ln -s "$PWD/node_modules" "$HOME/buoy-base/node_modules"
-git archive 18eaca7dfae00f14d9f6370f745fe8b4455a2ff1 migrations/core | tar -xf - -C "$HOME/buoy-base"
-```
-
-On the changed tree, with new files staged before locking, each command
-below exited zero. Node was 22.20.0. The signed test selection passed 17
-cases, then the private file passed all six after adding the two-account
-case. The filtered flow run passed 11 cases. No test was skipped.
-
-```sh
-"$HOME/reap" corepack pnpm@10.12.4 run build:app
-"$HOME/reap" corepack pnpm@10.12.4 run typecheck
-"$HOME/reap" node --test --test-concurrency=1 tests/signed-play*.test.mjs
-"$HOME/reap" node --test --test-concurrency=1 tests/signed-play-private.test.mjs
-"$HOME/reap" node --test --test-concurrency=1 --test-name-pattern='^(PLAY-00[13]|AGENT-001 private follow-up|AGENT-002 signed private check-ins|AGENT-002 approved matched)' tests/flows.test.mjs
-"$HOME/reap" node tests/private-play-return.mjs "$HOME/buoy-base"
-"$HOME/reap" corepack pnpm@10.12.4 run delivery:spec
-"$HOME/reap" corepack pnpm@10.12.4 run check:deployment-spec
-node scripts/verify-test-budget.mjs
-node src/base/contract-docs.mjs write
-node src/base/contract-docs.mjs check
-node scripts/edition-authoring/cli.mjs changes
-node scripts/edition-authoring/cli.mjs lock
-node scripts/edition-authoring/cli.mjs check
-git diff --check
-git diff --cached --check
-```
-
-- The declared signed journey checks the actual tool, scopes, policy
-  classes, owner, exact manual version and absence of automatic runs.
-  Private requests verify blocked, reviewed, approved and autonomous
-  publication. Mixed steps, owner overrides and other grants fail.
-  Handover, demotion, segment withdrawal, erasure, Pause and Business
-  Stop prevent further effects. Retrying task creation preserves one
-  private task and produces no notification or commercial change.
-- The capacity test retains 55 disabled staff definitions and a disabled
-  signed definition, races three writes at 49 enabled, then races signed
-  and staff reactivation. It checks one winner, 50 enabled, 111 versions,
-  111 publish audits and the old run's pinned task.
-- The return test starts with a completed v0.1.19 run. It applies
-  migration `0097`, publishes, enrolls, advances once and restarts.
-  It replays the receipts, stops the run, disables the book and pauses
-  agents before opening the same D1 store on v0.1.19. Coming forward
-  again preserves both tasks, both private versions, the stopped revision
-  and audit. Even after resuming, the outstanding step is refused.
-
-For maintenance, stop writers, revoke the delegation, stop private runs
-and publish disabled versions before returning to v0.1.19. Retain D1
-including `0097`, receipts, decisions and task history. Keep writers and
-agents paused on that build. It cannot enforce the new private publication
-rules or count active capacity correctly. Resume on compatible code only
-after checking the stored versions, Stop records and current grants.
-Review already created tasks with staff. Stop does not reverse completed
-work. Archive import was outside this retained-store exercise.
+The [private journeys](../tests/signed-play-private.test.mjs) use synthetic
+accounts to exercise review, handover, erasure and withdrawal. The
+[capacity journey](../tests/signed-play-capacity.test.mjs) races staff
+and signed reactivation while preserving disabled history. These local
+checks establish no hosted capacity or provider delivery.

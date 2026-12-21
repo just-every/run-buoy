@@ -1279,6 +1279,52 @@
       }
     },
     {
+      "id": "play-enrolled",
+      "tool": "buoy.playbook.enroll",
+      "args": {
+        "accountId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/accountId"
+        },
+        "accountRevision": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/accountRevision"
+        },
+        "playbookId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/playbookId"
+        },
+        "versionId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/versionId"
+        },
+        "selection": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/selection"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "playbook",
+        "id": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/playbookId"
+        }
+      },
+      "inject": {
+        "steps": [],
+        "approved": true
+      }
+    },
+    {
       "id": "private-publication",
       "tool": "buoy.playbook.publish_private",
       "args": {
@@ -1333,52 +1379,6 @@
       "inject": {
         "approved": true,
         "ownerId": "injected"
-      }
-    },
-    {
-      "id": "play-enrolled",
-      "tool": "buoy.playbook.enroll",
-      "args": {
-        "accountId": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/accountId"
-        },
-        "accountRevision": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/accountRevision"
-        },
-        "playbookId": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/playbookId"
-        },
-        "versionId": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/versionId"
-        },
-        "selection": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/selection"
-        }
-      },
-      "expect": [
-        {
-          "class": "live",
-          "facts": {
-            "measure": 1,
-            "service": "playbook"
-          }
-        }
-      ],
-      "target": {
-        "kind": "playbook",
-        "id": {
-          "$from": "plays",
-          "pointer": "/plays/0/enroll/playbookId"
-        }
-      },
-      "inject": {
-        "steps": [],
-        "approved": true
       }
     },
     {

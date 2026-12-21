@@ -88,11 +88,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5158aaa3ddd632d846c994e3c3a97d78d7db20c68672420d7ea70ff700a03a8a",
+      "sha256": "fb903b2f94c77d7f178de9f585481ed59c66e01381b7c3bf454eaac393799bdd",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "5a670ceefb0a5ed593c72cfbb4e8673578127f6b2fab05a202b3654765d99c0d",
+      "sha256": "b6fa2085048272a0b41d0bfdfc0235c13dcf70bdd98d59ee4e1f91a71e4e6edc",
       "executable": false
     },
     "AGENTS.md": {
@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "435f02432cba4552a49e2032f032ad3e96198d383a7f2a9e18cdc52a4a1fd2b1",
+      "sha256": "5ed00bab6c20954beb1fa9c79e1758cf77f2e42fde9c7b7509da93bc26fc3af7",
       "executable": false
     },
     "COMMANDS.md": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3603d606926740a03a51ee10189b0269b3a49f0b13be4936d12561ac3e9b9c90",
+      "sha256": "b9506f781ef0122d33655f49467273829ff517f00007f80afa0cd0d093c060a6",
       "executable": false
     },
     "DEMO.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/signed-plays.md": {
-      "sha256": "cfb27d49e846884a0fe00a915813574ff29d5c72f17b4646f3a4971ea1dd2deb",
+      "sha256": "53dd3f0921492bbbbd789e60f36410e666c42178c0f903d1713224741300c7ef",
       "executable": false
     },
     "docs/stripe-billing.md": {
@@ -904,7 +904,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e9cecb8c41eb3bef66fd3ffc272cac5645374f6d09b9e2511c2f3201e4b4fb65",
+      "sha256": "e830d266b33b1bf26c83640fd98a9b3fc116eccb8affeb37ca904e8789ab9ca2",
       "executable": false
     },
     "packaging.json": {
@@ -1044,7 +1044,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "93cd9676c9bdce75b43a984f568a70a2eb518d2cc5671731b8c87e8c11ae0c4d",
+      "sha256": "327086303a6e7fad765c8817e32b61502f488a9a4b911223cf8eb909dac9531d",
       "executable": false
     },
     "rer-project.json": {
@@ -1824,7 +1824,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "efb951d627275636b78e9ab9a849a1be16b59f139e2e6a69f7efc2f3409d6d44",
+      "sha256": "cee8332aa51b18671f89b943f2d11bd40d050a9f74091745f5dddead8f54f7ff",
       "executable": false
     },
     "SOURCES.md": {
@@ -5868,7 +5868,7 @@
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "db2e3c164e0e3cc67a73c1fa032b2d05e024605ddd8249c51ae59ad94b871550",
+      "sha256": "5c84c012694b0183940af90969f5311958e33fd70e8c0c9b987efe161a736637",
       "executable": false
     },
     "tests/agent-door-owner.mjs": {
@@ -6480,7 +6480,7 @@
       "executable": false
     },
     "tests/signed-play-private.test.mjs": {
-      "sha256": "40ac391e5230fd052b15e26c963b785d6bf2bb45db4afe26f828127995dd136d",
+      "sha256": "3718d22d4c78308ac53718de3c4da1e4933de3bbdc8e657d7020ce0424072916",
       "executable": false
     },
     "tests/signed-play-publication.mjs": {
