@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.23 (2026-12-21)
+
+A signed agent can publish a manual private play with an elapsed wait between delegated tasks. The Business issuer must support playbook.publish_private_waits and grant it explicitly. Task-only grants and versions keep their existing powers. Enroll separately, advance once for the first task and again to start the wait. Check progress on the original run, finish the wait when due and advance separately for the next task. No automatic follow-up, notification or send.
+
+Follow hosted recovery in 0.1.7. Keep imports paused. Block calls, decisions, retries, callbacks, queues and jobs outside the Worker even under Stop. Pause agents, schedules and delivery. Save run IDs, disable affected plays and stop active runs on compatible code. Reconcile effects, tasks, claims and original receipts. Resolve native holds separately from Business approvals before retiring access. Withdraw links and grants and verify denial. Drain in-flight work, freeze writers and back up all stores and configuration. Apply 0098_buoy_private_wait_erasure.sql before serving this version. For undo, retain the ledger and migrations through 0098, erasure triggers, versions, history, keys, grants, revocations, erasures, decisions, evidence, audit, queues and receipts. Switch only the Worker to signed v0.1.22 on the same frozen stores for isolated health checks. Keep it paused and inaccessible because task-only consent may expose timed history there. Return to compatible code paused and recheck authority, erasures, decisions and outstanding work before resuming. Never rewind, replay or resend.
+
 ## 0.1.22 (2026-12-21)
 
 Signed agents can follow nextRunCursor through their own playbook runs on an assigned account. Recover a wait behind 100 newer completions, inspect progress and continue without enrolling again. Restart from the first page on conflict. Each page returns up to 100 runs but checks the full visible history. No new permissions, automatic actions or sending rights.

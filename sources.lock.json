@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "550c48255135bd6c6fa29e3177a82c0db1e6394ad9247b7569fd2dcebcef7d12",
+      "sha256": "3e55c9b3161ec66798faacf29d54acd97be4c0cc4c444f7644fb60641d01494b",
       "executable": false
     },
     "COMMANDS.md": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/private-waits-checks.md": {
-      "sha256": "93e9964c2915864f51ef1e7885c52b0f5a292f6b36b2de94dc177b7897ceaf08",
+      "sha256": "4c79cbb2659fb3dc2bfe87ecbbe9d0da70caf982f326d02c2e4c420567f47102",
       "executable": false
     },
     "docs/providers.md": {
@@ -920,7 +920,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "37b80ae1d6cfa5bec796cb0ad6ba1dabcdadf477f4c34d3559497b1441182570",
+      "sha256": "6ecebd3bcc46ecccdcbd9fc56c847e781caced1310ba31f3e1eb4323f82f6e34",
       "executable": false
     },
     "packaging.json": {
@@ -1060,7 +1060,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6af7c4cfd1eb12f5cf94b7269b0b693cd5c0d040ca12b74d48ff0047751cfdaf",
+      "sha256": "84297868fb40d27a8b7846747fc62495a2221beeda65243e5d48e303528296c6",
       "executable": false
     },
     "rer-project.json": {
@@ -1840,7 +1840,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "d8d95af9ac3a1fd9b4b245d32f352493fcd25a5307d0ee5c8f0e38b00b2cf8b6",
+      "sha256": "a8142865081ad9eb362ebe05314b5ebfe9dfad357fdab1601c6b22709009f963",
       "executable": false
     },
     "SOURCES.md": {

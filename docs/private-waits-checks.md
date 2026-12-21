@@ -41,13 +41,15 @@ See [manager instructions](signed-plays.md#private-sales-follow-up-with-elapsed-
 
 1. Follow [hosted recovery](backups.md#hosted-upgrades-and-recovery).
    Pause agents and imports. Isolate calls, approval decisions, jobs,
-   callbacks, queues, retries and delivery outside the Worker. Allow only
+   callbacks, queues, retries and delivery outside the Worker even under Stop. Allow only
    controlled reconciliation on compatible code. Resolve pending decisions,
    check receipts and task IDs, stop open runs and disable timed definitions.
    Keep the original run IDs and versions. Stop leaves existing tasks intact.
-2. Withdraw affected grants and verify denial. Drain in-flight work,
+2. Reconcile effects and claims by delivery ID. Resolve native person holds
+   separately from Business approvals before retiring access. Withdraw
+   links and affected grants and verify denial. Drain in-flight work,
    freeze writers and verify backups of configuration and all stores.
-   Keep the migration ledger through 0098, erasure triggers, delegations,
+   Keep the migration ledger through 0098, erasure triggers, keys, grants, erasures, queues, evidence, delegations,
    revocations, approvals, audit, versions, events, tasks and receipts.
 3. Switch only the Worker to the exact .22 base above for isolated health
    checks. Keep it paused and inaccessible to callers. That build lacks
