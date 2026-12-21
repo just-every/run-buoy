@@ -1,3 +1,4 @@
+import {activeCapacity} from '../play/publication'
 import {auditRecord} from '../audit-records'
 import {guard,id,stmt,type Actor} from '../core'
 import {taskAttribution} from '../task-completion'
@@ -24,7 +25,7 @@ export function enrollmentWrites(db:D1Database,actor:Actor,row:Experiment,cohort
  const healthId=id(),renewalId=id(),deadline=new Date(Date.parse(at)+d.windowDays*86400000).toISOString()
  const by=actor.door?taskAttribution(actor):'person:'+actor.id
  const writes=[
-  guard(db,'(SELECT count(*) FROM buoy_playbooks)<50'),
+  activeCapacity(db,bookId),
   guard(db,"EXISTS(SELECT 1 FROM buoy_experiments WHERE id=? AND revision=? AND status='proposed' AND document=?)",key,revision,row.document),
   stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?)',bookId,version,book.document,1,at),
   stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,book.document,by,at),

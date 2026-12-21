@@ -42,7 +42,7 @@ their own deadline and recheck authority when the elected person acts.
 
 Each outreach request computes `external` for one known recipient.
 Signed play enrollment and Stop compute `live` for service `playbook`.
-Advancing computes `standard` and `live`. Sending a play message computes
+Private publication and advance each compute `standard` and `live`. Sending a play message computes
 `external` and `live`. Each class measures one. Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
@@ -60,6 +60,7 @@ or confirmation cannot change classification.
 | `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
+| `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.list` | `playbook.list` | [Find eligible versions and owned runs](signed-plays.md) | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.enroll` | `playbook.enroll` | Enroll one account without executing steps | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.progress` | `playbook.progress` | Read a run, journal, next action and receiver reports | PLAY-001, PLAY-003, AGENT-005 |

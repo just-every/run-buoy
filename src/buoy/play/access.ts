@@ -31,7 +31,8 @@ export async function playAccess(db:D1Database,actor:Actor,scope:PlayScope,accou
   doorAuthority(db,actor,false,scope),runningDecision(db,door,scope,target.kind,target.id),
   guard(db,`EXISTS(SELECT 1 ${assigned} AND ${transfers}=? AND json_extract(s.envelope,'$.business')=?)`,...params,row.handovers,row.business),
  ]
- return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards}
+ const canPublishPrivate=door.scopes.includes('playbook.publish_private')
+ return {db,actor,accountId,at,on,day,timeZone,identity,handovers:row.handovers,guards,scope,canPublishPrivate}
 }
 export type Access=Awaited<ReturnType<typeof playAccess>>
 export async function evidence(access:Access){
@@ -44,17 +45,21 @@ export type Evidence=Awaited<ReturnType<typeof evidence>>
 
 const owned=`FROM buoy_playbook_runs r JOIN buoy_delegated_plays d ON d.run_id=r.id
  WHERE r.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=? AND d.consent=?
- AND d.sponsor_id=? AND d.sponsor_version=? AND r.owner_id=d.sponsor_id`
-export async function ownRuns({db,accountId,identity}:Access){
+ AND d.sponsor_id=? AND d.sponsor_version=? AND r.owner_id=d.sponsor_id
+ AND (?=1 OR NOT EXISTS(SELECT 1 FROM buoy_private_publications x WHERE x.version_id=r.version_id))`
+export async function ownRuns({db,accountId,identity,canPublishPrivate}:Access){
  return (await stmt(db,`SELECT r.id AS runId,r.playbook_id AS playbookId,r.status,r.started_at AS startedAt
-  ${owned} ORDER BY r.started_at DESC,r.id LIMIT 100`,accountId,...identity).all()).results
+  ${owned} ORDER BY r.started_at DESC,r.id LIMIT 100`,accountId,...identity,Number(canPublishPrivate)).all()).results
 }
 export type SignedRun=Run&{
  entry_id:string;handovers:number;contact_id:string|null;contact_revision:string|null
  delivery_id:string|null;requested_at:string|null;delivered_at:string|null;handoff:string|null;response:string|null;responded_at:string|null
 }
 export async function ownRun(access:Access,runId:string){
- const {db,accountId,identity}=access,params=[accountId,...identity,runId]
+ // A narrower credential cannot read or replay private work. Stop remains
+ // available to the original delegation with its independent stop scope.
+ const {db,accountId,identity,scope,canPublishPrivate}=access
+ const params=[accountId,...identity,Number(canPublishPrivate||scope==='playbook.stop'),runId]
  const run=await stmt(db,`SELECT r.*,d.entry_id,d.handovers,d.contact_id,d.contact_revision,
   d.delivery_id,d.requested_at,d.delivered_at,d.status AS handoff,d.response,d.responded_at ${owned} AND r.id=?`,...params).first<SignedRun>()
  insist(run,'Delegated run unavailable.',404)

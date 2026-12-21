@@ -90,8 +90,16 @@ export async function afterStep(context) {
  assert.ok(prior, 'Native observation precedes each successful step')
  const {step, args, result} = context
  if(step.tool.startsWith('buoy.playbook.')&&step.tool!=='buoy.playbook.prepare'){
-  const {runs}=await call('/playbooks?accountId='+args.accountId)
-  if(step.tool==='buoy.playbook.list'){
+  const {runs,definitions}=await call('/playbooks?accountId='+args.accountId)
+  if(step.tool==='buoy.playbook.publish_private'){
+   const book=definitions.find(d=>d.id===result.playbookId)
+   assert.equal(book.revision,result.versionId)
+   assert.equal(book.config.ownerId,state.operator.id)
+   assert.deepEqual(book.config.trigger,{kind:'manual'})
+   assert.deepEqual(book.config.agentAudience,args.config.agentAudience)
+   assert.deepEqual(book.config.steps,[{...args.config.steps[0],next:1}])
+   assert.ok(!runs.some(r=>r.playbook_id===book.id))
+  }else if(step.tool==='buoy.playbook.list'){
    assert.equal(result.plays.length,1)
    assert.equal(result.plays[0].name,'Adoption recovery')
   }else{

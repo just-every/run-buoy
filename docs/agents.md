@@ -121,11 +121,12 @@ and legal commitments stay with the owner.
 
 ## Signed playbooks
 
-Use these six signed Business scopes for PLAY-001, PLAY-003 and AGENT-005.
+Use separate signed Business scopes for PLAY-001, PLAY-003 and AGENT-005.
 The send step also covers a slice of EMAIL-002. Each action measures one.
 `live` applies to changes in service `playbook`. Only a request to the
 receiver adds `external` for a known recipient.
 
+- `buoy.playbook.publish_private` uses scope `playbook.publish_private` (standard and live).
 - `buoy.playbook.list` uses scope `playbook.list` (standard).
 - `buoy.playbook.enroll` uses scope `playbook.enroll` (live).
 - `buoy.playbook.progress` uses scope `playbook.progress` (standard).
@@ -133,11 +134,19 @@ receiver adds `external` for a known recipient.
 - `buoy.playbook.send` uses scope `playbook.send` (external and live).
 - `buoy.playbook.stop` uses scope `playbook.stop` (live).
 
-The installation owner enables a manual play with `agentAudience` bound to
-an approved segment ID and revision. The assigned account owner must be
-the configured run owner and a current owner or Business administrator.
-Publishing, contact permission and explicit person approvals stay with staff.
-Existing task, proposal and outreach grants give no access to this path.
+The assigned account owner must be the configured run owner and a current
+installation owner or Business administrator. The installation owner publishes
+manual plays with `agentAudience` bound to an approved segment ID and revision.
+
+For private tasks alone, the company can grant `playbook.publish_private`
+once alongside list, enroll, progress, advance and stop. Supply an existing
+segment ID and revision and use the current account revision from list.
+The agent may publish and revise its own manual task versions for that
+account under current company policy. Keep the publication scope for each
+private read and execution. An agent with the original delegation and Stop
+scope can still end a run using its exact stop object. Other steps, contact
+permission and explicit person approvals stay with staff. Earlier grants
+give no publication authority. See the [private publication example](https://github.com/just-every/run-buoy/blob/main/docs/signed-plays.md#delegate-private-publication).
 
 1. Call `buoy.playbook.list` with `accountId`. Compare the approved plays,
    steps and audiences with health, lifecycle stage, renewal timing, support

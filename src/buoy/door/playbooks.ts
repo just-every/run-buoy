@@ -5,6 +5,7 @@ import {evidence,ownRun,playAccess,type Access} from '../play/access'
 import {choices,enrollPlay,listPlays} from '../play/audience'
 import {dispatchDraft} from '../play/dispatch'
 import {advanceStep,ended,nextStep,progress,runTarget} from '../play/progress'
+import {privatePublication,replayPublication} from '../play/private-publication'
 import {stopRun} from '../play/stop'
 import type {PlayScope} from './authority'
 import {nativeActor,nativeCall} from './native'
@@ -32,7 +33,16 @@ const journal=schema({...stop,...signals,playbookId:identifier,status:string,pos
 const standard:ClassAndFacts={class:'standard',facts:{measure:1}}
 const live:ClassAndFacts={class:'live',facts:{measure:1,service:'playbook'}}
 const external:ClassAndFacts={class:'external',facts:{measure:1,counterparty:'known'}}
+const privateConfig=schema({
+ name:identifier,enabled:{type:'boolean'},agentAudience:schema({segmentId:identifier,segmentRevision:identifier}),
+ steps:{type:'array',minItems:1,maxItems:32,items:schema({
+  id:{...identifier,maxLength:80},kind:{const:'task'},title:{...string,maxLength:500},
+  delegated:{const:true},dueDays:{type:'integer',minimum:0,maximum:365},
+ })},
+})
+const publication={...account,accountRevision:identifier,config:privateConfig,replace:schema({playbookId:identifier,versionId:identifier})}
 const tools=[
+ ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,schema({playbookId:identifier,versionId:identifier,enabled:{type:'boolean'}}),[standard,live]],
  ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Read enroll and prior run IDs. Use playbook.progress after every change.',account,list,[standard]],
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
  ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],
@@ -45,6 +55,7 @@ type Args=Record<string,unknown>
 async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:string){
  const view=await evidence(e),{db,actor,accountId}=e
  if(args.accountRevision!==view.a.account.revision)throw refusal('revision_conflict')
+ if(scope==='playbook.publish_private')return privatePublication(view,args,key)
  if(scope==='playbook.enroll'){
   const choice=(await choices(view)).find(c=>c.book.id===args.playbookId&&c.book.revision===args.versionId&&c.selection===args.selection)
   insist(choice,'Review eligible plays again.',409)
@@ -77,16 +88,17 @@ export function playTools(env:Bindings):ToolDefinition[]{
   return {
    name:'buoy.'+scope,scope,title,description,readOnly,classes:facts.map(f=>f.class),untrusted:true,
    clauses:['PLAY-001','PLAY-003','AGENT-005',...(scope==='playbook.send'?['EMAIL-002']:[])],
-   inputSchema:schema(input),outputSchema,
+   inputSchema:scope==='playbook.publish_private'?objectSchema(input,['accountId','accountRevision','config']):schema(input),outputSchema,
    target:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
-    if(scope==='playbook.list')return {kind:'account',id:access.accountId}
+    if(scope==='playbook.list'||scope==='playbook.publish_private')return {kind:'account',id:access.accountId}
     if(scope==='playbook.enroll')return {kind:'playbook',id:String(args.playbookId)}
     return runTarget((await ownRun(access,String(args.runId))).run.id)
    }),
    classify:(args,ctx,completed)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
-    if(completed){
+    if(completed&&scope==='playbook.publish_private')await replayPublication(access,ctx.idempotencyKey!)
+    else if(completed){
      const {db,actor}=access
      const claim=await stmt(db,`SELECT json_extract(c.outcome,'$.result.runId') AS runId
       FROM agent_door_calls c JOIN agent_door_audit a ON a.id=c.decision_id
@@ -99,7 +111,7 @@ export function playTools(env:Bindings):ToolDefinition[]{
    }),
    summary:(args,ctx)=>nativeCall(async()=>{
     const plan=await prepare(env,await admit(args,ctx),scope,args,ctx.idempotencyKey!)
-    return {target:{id:String(args.accountId)},items:['Version '+args.versionId,'Account revision '+args.accountRevision,...plan.items]}
+    return {target:{id:String(args.accountId)},items:[...(args.versionId?['Version '+args.versionId]:[]),'Account revision '+args.accountRevision,...plan.items]}
    }),
    run:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)

@@ -21,7 +21,8 @@ export default async function prepare(context) {
  await call('/accounts','POST',{id:playAccount,name:'Play lab',renewalDate:dueDate,noticeDays:3,
   renewalEvidence:'Lab observation',billing:null,support:null},201)
  await call('/accounts/'+playAccount+'/owner','PUT',{ownerId:owner})
- await publishPlay(call,owner,playAccount)
+ const {book:play}=await publishPlay(call,owner,playAccount)
+ const {segmentId,segmentRevision}=play.config.agentAudience
  const ids = []
  for (let i = 0; i < 4; i++) {
   const id = `door-${stamp}-${i}`
@@ -60,7 +61,7 @@ export default async function prepare(context) {
  const experiment={name: `Optional check-ins ${stamp.slice(0, 8)}`, segmentId: segment.id, tenureField: `custom.${tenureKey}`,
    pairs: 2, windowDays: 30, successMetric: 'renewed', intervention: 'additional-check-in', operationKey: `door-${stamp}`}
  return {values: {
-  playAccount,pipeline,forecast:{start:dueDate.slice(0,7)+'-01'},
+  playAccount,playAudience:{segmentId,segmentRevision},pipeline,forecast:{start:dueDate.slice(0,7)+'-01'},
   retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},

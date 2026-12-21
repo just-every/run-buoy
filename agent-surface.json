@@ -360,6 +360,20 @@
         "PLAY-003",
         "AGENT-005"
       ]
+    },
+    {
+      "name": "buoy.playbook.publish_private",
+      "scope": "playbook.publish_private",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "live"
+      ],
+      "clauses": [
+        "PLAY-001",
+        "PLAY-003",
+        "AGENT-005"
+      ]
     }
   ],
   "notTools": [
@@ -1262,6 +1276,63 @@
           "$fixture": "playAccount",
           "pointer": ""
         }
+      }
+    },
+    {
+      "id": "private-publication",
+      "tool": "buoy.playbook.publish_private",
+      "args": {
+        "accountId": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        },
+        "accountRevision": {
+          "$from": "plays",
+          "pointer": "/accountRevision"
+        },
+        "config": {
+          "name": "Private follow-up",
+          "enabled": true,
+          "agentAudience": {
+            "$fixture": "playAudience",
+            "pointer": ""
+          },
+          "steps": [
+            {
+              "id": "notes",
+              "kind": "task",
+              "title": "Review usage privately",
+              "delegated": true,
+              "dueDays": 2
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "playbook"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "playAccount",
+          "pointer": ""
+        }
+      },
+      "inject": {
+        "approved": true,
+        "ownerId": "injected"
       }
     },
     {

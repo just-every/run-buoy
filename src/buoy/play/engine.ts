@@ -1,5 +1,6 @@
 import {doorAuthority} from '../door/authority'
 import {stopRun} from './stop'
+import {publicationWrites} from './publication'
 import {event,runWrites,taskStepWrites} from './records'
 import {localTime,taskTiming,DEFAULT_TASK_TIMING} from '../settings'
 import {checkedValues,fieldWrites,fieldDiff} from './fields'
@@ -8,7 +9,7 @@ import {hierarchyApprovalImage,hierarchyApprovalFence} from '../hierarchy-approv
 import {hasAggregateHealth} from '../adoption/consumers'
 import {aggregateProof} from '../adoption/proof'
 import {authority,guard,id,insist,now,Problem,stmt,requirePerson,text,type Actor} from '../core'
-import {auditRecord,accountAudit} from '../audit-records'
+import {accountAudit} from '../audit-records'
 import {snapshot,evaluated,fence} from '../segments/snapshot'
 import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
@@ -64,9 +65,10 @@ export async function publish(db:D1Database,actor:Actor,input:Record<string,unkn
    insist(await stmt(db,'SELECT id FROM buoy_playbook_versions WHERE id=? AND playbook_id=?',step.playbookVersion,step.playbookId).first(),'Choose a version belonging to the child playbook.')
   }
  }
- insist((await stmt(db,'SELECT count(*) AS n FROM buoy_playbooks').first<{n:number}>())!.n<50||old,'At most 50 playbooks fit this installation.',409)
  if(d.trigger.kind==='segment')insist(await stmt(db,'SELECT id FROM buoy_segments WHERE id=?',d.trigger.segmentId).first(),'Entry segment not found.')
- await db.batch([authority(db,actor,true),...ownerFence,fence(db,validationImage),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,old?'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId,...(old?[old.revision]:[])),stmt(db,'INSERT INTO buoy_playbooks(id,revision,document,enabled,published_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,document=excluded.document,enabled=excluded.enabled,published_at=excluded.published_at',bookId,version,JSON.stringify(d),Number(d.enabled),at),stmt(db,'INSERT INTO buoy_playbook_versions(id,playbook_id,document,published_by,published_at) VALUES(?,?,?,?,?)',version,bookId,JSON.stringify(d),'person:'+actor.id,at),...(effects?effects(bookId):[]),auditRecord(db,actor,'playbook.published',bookId),stmt(db,'DELETE FROM buoy_assertions')])
+ await db.batch([authority(db,actor,true),...ownerFence,fence(db,validationImage),
+  ...publicationWrites(db,actor,bookId,old?.revision,version,d,at),
+  ...(effects?effects(bookId):[]),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:bookId,revision:version,config:d}
 }
 export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:string,input:Record<string,unknown>,at=new Date(),versionId?:string,reviewImage?:Awaited<ReturnType<typeof snapshot>>,plannedBook?:Book,recordedTrigger?:'survey-detractor'|'signed'){
@@ -76,6 +78,10 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  insist(book?.enabled,'Enable the playbook before enrollment.',409)
  const prior=await stmt(db,'SELECT id FROM buoy_playbook_runs WHERE playbook_id=? AND account_id=? AND entry_key=?',bookId,accountId,key).first<{id:string}>();if(prior)return {id:prior.id,replayed:true,versionId:null,guards:[] as D1PreparedStatement[],statements:[] as D1PreparedStatement[]}
  const selected=versionId?await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id=? AND playbook_id=?',versionId,bookId).first<{id:string;document:string}>():{id:book.revision,document:book.document};insist(selected,'Playbook version not found.',409)
+ // A private publication cannot be enrolled by a staff retry, a child,
+ // an automatic trigger or the ordinary delegated-task path.
+ if(recordedTrigger!=='signed')insist(!await stmt(db,'SELECT 1 FROM buoy_private_publications WHERE version_id=?',selected.id).first(),
+  'Private versions require signed enrollment.',409)
  const d=JSON.parse(selected.document) as Definition,image=reviewImage??await snapshot(db),a=evaluated(image.value,at.toISOString().slice(0,10)).find(a=>a.account.id===accountId)
  insist(a,'Account not found.',404)
  insist(!d.entry||matches(d.entry,a.values,a.people),'Account does not meet entry criteria.',409)
@@ -401,7 +407,8 @@ export async function runPlaybooks(env:Bindings,clock=new Date()){
 }
 export async function playState(db:D1Database,actor:Actor,accountId?:string){
  requirePerson(actor)
- const books=(await db.prepare('SELECT * FROM buoy_playbooks ORDER BY published_at,id').all<Book>()).results
+ const books=(await db.prepare(`SELECT p.*,d.version_id AS private_version FROM buoy_playbooks p
+  LEFT JOIN buoy_private_publications d ON d.version_id=p.revision ORDER BY p.published_at,p.id`).all<Book&{private_version:string|null}>()).results
  const runs=(await stmt(db,`SELECT id,playbook_id,version_id,account_id,entry_key,owner_id,cursor,status,revision,account_revision,started_at,updated_at,due_at,error,parent_run_id,parent_step FROM buoy_playbook_runs ${accountId?'WHERE account_id=?':''} ORDER BY started_at DESC,id LIMIT 100`,...(accountId?[accountId]:[])).all<Run>()).results
  const events=await Promise.all(runs.map(async r=>({runId:r.id,events:(await stmt(db,'SELECT step_index AS stepIndex,attempt,status,inputs,result,recorded_at AS recordedAt FROM buoy_playbook_events WHERE run_id=? ORDER BY event_seq',r.id).all<{stepIndex:number;attempt:number;status:string;inputs:string;result:string;recordedAt:string}>()).results.map(e=>({...e,inputs:JSON.parse(e.inputs),result:JSON.parse(e.result)}))})))
  const versions=(await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(runs.map(r=>r.version_id))).all<{id:string;document:string}>()).results
@@ -409,7 +416,7 @@ export async function playState(db:D1Database,actor:Actor,accountId?:string){
   FROM buoy_delegated_plays WHERE run_id IN (SELECT value FROM json_each(?))`,JSON.stringify(runs.map(r=>r.id)))
   .all<{run_id:string;delivery_id:string|null;status:string|null;requested_at:string|null;delivered_at:string|null;response:string|null;responded_at:string|null}>()).results
  const links=(await db.prepare('SELECT * FROM buoy_playbook_proposals').all<{run_id:string;step_index:number;proposal_id:string}>()).results
- return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,delegation:delegated.find(d=>d.run_id===r.id),config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
+ return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,...(b.private_version?{privatePublication:true}:{}),config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,delegation:delegated.find(d=>d.run_id===r.id),config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
 }
 
 // A published task supplies the owner, wording and calendar offset. Expose
@@ -423,6 +430,7 @@ async function delegatedSteps(db:D1Database,accountId:string,clock:Date){
   JOIN buoy_playbook_versions v ON v.id=r.version_id AND v.playbook_id=b.id
   WHERE r.account_id=? AND r.status='running'
   AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.run_id=r.id)
+  AND NOT EXISTS(SELECT 1 FROM buoy_private_publications x WHERE x.version_id=v.id)
   AND json_extract(v.document,'$.steps['||r.cursor||'].delegated')=1
   AND NOT EXISTS(SELECT 1 FROM buoy_playbook_proposals x WHERE x.run_id=r.id AND x.step_index=r.cursor)
   ORDER BY r.id`,accountId).all<Run&{document:string}>()

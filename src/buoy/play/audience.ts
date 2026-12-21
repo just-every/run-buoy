@@ -4,18 +4,22 @@ import {definitions,evaluated} from '../segments/snapshot'
 import {includes,matches} from '../segments/rules'
 import {draftContacts} from './email-drafts'
 import {enrollmentBlocked,enrollmentPlan,reentryCutoff,type Book} from './engine'
-import type {Definition} from './model'
+import {privateTasksOnly,type Definition} from './model'
 import {ownRuns,type Evidence,type SignedRun} from './access'
 
 const published=`FROM buoy_playbooks p JOIN buoy_playbook_versions v ON v.id=p.revision AND v.playbook_id=p.id
- JOIN oa_operators o ON v.published_by='person:'||o.id AND o.role='owner' AND o.status='active'
+ LEFT JOIN oa_operators o ON v.published_by='person:'||o.id AND o.role='owner' AND o.status='active'
+ LEFT JOIN buoy_private_publications d ON d.version_id=v.id
  WHERE p.enabled=1 AND v.document=p.document AND json_extract(p.document,'$.ownerId')=?
- AND json_type(p.document,'$.agentAudience')='object'`
+ AND json_type(p.document,'$.agentAudience')='object'
+ AND (o.id IS NOT NULL OR (?=1 AND d.account_id=? AND d.business=? AND d.agent_id=? AND d.client_id=?
+  AND d.consent=? AND d.sponsor_id=? AND d.sponsor_version=? AND d.handovers=?
+  AND v.published_by='agent:'||d.agent_id||' for person:'||d.sponsor_id))`
 // The same owner-reviewed version cannot repeat an ambiguous request,
 // even after the ordinary playbook re-entry interval has elapsed.
 const unused=`NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
  WHERE r.account_id=? AND r.version_id=? AND d.delivery_id IS NOT NULL)`
-const unsuppressed=`NOT EXISTS(SELECT 1 FROM buoy_outreach x JOIN buoy_renewals n ON n.id=x.renewal_id
+export const unsuppressed=`NOT EXISTS(SELECT 1 FROM buoy_outreach x JOIN buoy_renewals n ON n.id=x.renewal_id
  WHERE n.account_id=? AND x.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
  WHERE r.account_id=? AND d.response='stop')`
@@ -30,24 +34,33 @@ function recipient({image,accountId}:Evidence,version:string,stepId:string){
  return contacts.length===1?contacts[0]:null
 }
 
+export function audienceEntry({a,image,accountId,on}:Evidence,segmentId:string,segmentRevision:string,segments=definitions(image.value)){
+ const segment=segments.find(s=>s.id===segmentId&&s.revision===segmentRevision)
+ const entry=image.value.entries.find(row=>row.segmentId===segmentId&&row.accountId===accountId&&!row.exitedAt)
+ if(!segment||!entry)return null
+ // Health-input segments use the same first layer as native reconciliation.
+ const first=image.value.consumers.some(r=>r.enabled&&r.health&&r.scope==='segment'&&r.segmentId===segmentId)
+ const base=first?evaluated(image.value,on,false).find(row=>row.account.id===accountId)!:a
+ return includes(segment,accountId,base.values,base.people)?{segment,entry}:null
+}
+
 export async function choices(e:Evidence,run?:SignedRun){
- const {db,actor,accountId,image,a,at,on}=e
+ const {db,actor,accountId,a,at}=e
  if(a.stage==='churned'||run&&run.handovers!==e.handovers)return []
  if(!await stmt(db,'SELECT 1 WHERE '+unsuppressed,accountId,accountId).first())return []
- const books=await stmt(db,'SELECT p.* '+published+' ORDER BY p.id',actor.id).all<Book>()
- const segments=definitions(image.value)
+ const params=[actor.id,Number(e.canPublishPrivate),accountId,...e.identity,e.handovers]
+ const books=await stmt(db,'SELECT p.*,d.entry_id '+published+' ORDER BY p.id',...params).all<Book&{entry_id:string|null}>()
+ const segments=definitions(e.image.value)
  const choices=[]
  for(const book of books.results){
   if(run&&(book.id!==run.playbook_id||book.revision!==run.version_id))continue
   const config=JSON.parse(book.document) as Definition
   const {segmentId,segmentRevision,sendStepId}=config.agentAudience!
-  const segment=segments.find(s=>s.id===segmentId&&s.revision===segmentRevision)
-  const entry=image.value.entries.find(row=>row.segmentId===segmentId&&row.accountId===accountId&&!row.exitedAt)
-  if(!segment||!entry||run&&entry.id!==run.entry_id)continue
-  // Health-input segments use the same first layer as native reconciliation.
-  const first=image.value.consumers.some(r=>r.enabled&&r.health&&r.scope==='segment'&&r.segmentId===segmentId)
-  const base=first?evaluated(image.value,on,false).find(row=>row.account.id===accountId)!:a
-  if(!includes(segment,accountId,base.values,base.people)||config.trigger.kind!=='manual'||
+  const audience=audienceEntry(e,segmentId,segmentRevision,segments)
+  if(!audience)continue
+  const {segment,entry}=audience
+  if(book.entry_id!==null&&(!privateTasksOnly(config)||book.entry_id!==entry.id))continue
+  if(run&&entry.id!==run.entry_id||config.trigger.kind!=='manual'||
    config.entry&&!matches(config.entry,a.values,a.people)||config.exit&&matches(config.exit,a.values,a.people))continue
   if(!run&&await stmt(db,enrollmentBlocked,book.id,accountId,reentryCutoff(at,config)).first())continue
   const contact=sendStepId?recipient(e,book.revision,sendStepId):null
@@ -55,8 +68,8 @@ export async function choices(e:Evidence,run?:SignedRun){
   const pending=sendStepId&&!run?.delivery_id
   if(pending&&!await stmt(db,'SELECT 1 WHERE '+unused,accountId,book.revision).first())continue
   const selection=await digest(JSON.stringify([book.id,book.revision,accountId,a.account.revision,entry.id,e.handovers,contact?.id,contact?.revision,a.stage,a.values['health.status'],a.values.daysToRenewal,playContext(e)]))
-  const check=()=>guard(db,`EXISTS(SELECT 1 ${published} AND p.id=? AND p.revision=? AND p.document=?) AND ${unsuppressed}
-   ${pending?'AND '+unused:''}`,actor.id,book.id,book.revision,book.document,accountId,accountId,...(pending?[accountId,book.revision]:[]))
+  const check=()=>guard(db,`EXISTS(SELECT 1 ${published} AND p.id=? AND p.revision=? AND p.document=? AND d.entry_id IS ?) AND ${unsuppressed}
+   ${pending?'AND '+unused:''}`,...params,book.id,book.revision,book.document,book.entry_id,accountId,accountId,...(pending?[accountId,book.revision]:[]))
   choices.push({book,config,contact,entryId:entry.id,selection,check,segment:segment.name})
  }
  return choices

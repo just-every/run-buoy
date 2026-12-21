@@ -7,10 +7,11 @@ import {resolveArgs} from '../src/modules/agent-door/conformance/protocol.mjs'
 import {heldPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import prepare from './agent-door-fixtures.mjs'
 import {beforeStep,afterStep} from './agent-door-journey.mjs'
-import {lab,grants,key} from './signed-play-fixture.mjs'
+import {lab,grants as runGrants,key} from './signed-play-fixture.mjs'
 import {code,content,rpc} from './retention-fixture.mjs'
 
 test('AGENT-005 discover the declared play journey and follow the exact held steps',async()=>{
+ const grants=runGrants+' playbook.publish_private'
  const contract=await readFile('CONTRACT.md','utf8')
  const validation=validateAgentSurface(surface,{contract})
  assert.deepEqual(validation.points.filter(p=>!p.ok),[])
@@ -50,7 +51,7 @@ test('AGENT-005 discover the declared play journey and follow the exact held ste
    assert.equal(tool.annotations.openWorldHint,declared.classes.includes('external'))
    const context={...worker,step,phase:'held'}
    const args=argsFor(step,outputs)
-   const invoke=input=>l.call(declared.scope.slice('playbook.'.length),input)
+   const invoke=input=>l.call(declared.scope.slice('playbook.'.length),input,grants)
    await beforeStep(context)
    const held=step.expect.some(item=>item.class!=='standard')
    const prior=held?await runs():null

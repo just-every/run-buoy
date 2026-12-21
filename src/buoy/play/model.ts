@@ -53,3 +53,10 @@ export function definition(input:unknown,fields:Record<string,'text'|'number'>=F
  }
  return {...(agentAudience?{agentAudience}:{}),name:text(d.name,'Playbook name',100),ownerId:text(d.ownerId,'Run owner',100),enabled:d.enabled as boolean,reentryDays:integer(d.reentryDays,1,365,'Re-enrollment interval'),failureThreshold:integer(d.failureThreshold,1,500,'Failure threshold'),trigger:normalized,entry:d.entry==null?null:parseRules(d.entry),exit:d.exit==null?null:parseRules(d.exit),steps}
 }
+
+// Check the entire pinned version on publication and again on selection.
+// The signed private path never interprets a task prefix as a safe version.
+export function privateTasksOnly(d:Definition){
+ return d.trigger.kind==='manual'&&!!d.agentAudience&&d.agentAudience.sendStepId===undefined&&
+  d.steps.length>0&&d.steps.every(s=>s.kind==='task'&&s.delegated===true)
+}
