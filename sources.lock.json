@@ -92,7 +92,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "ebcc0eb534a6b7ed53c4c37d69a31ca165b8b2dd9e6317f7a8558563227904e4",
+      "sha256": "7b802f58e701d6b9fbb5199f3295a6224e07174ef01ffcc143b489e15886518c",
       "executable": false
     },
     "AGENTS.md": {
@@ -6440,7 +6440,7 @@
       "executable": false
     },
     "tests/signed-play-discovery.test.mjs": {
-      "sha256": "722cabe338946d527928ca6b34b413d75afc98f625202587789b8ebedab65741",
+      "sha256": "b2f67cc7ece356d235854efeef44a8eebc3fcd7fbb350a107cc86488de98ee08",
       "executable": false
     },
     "tests/signed-play-evidence.test.mjs": {

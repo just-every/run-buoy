@@ -1268,8 +1268,26 @@
       "id": "play-enrolled",
       "tool": "buoy.playbook.enroll",
       "args": {
-        "$from": "plays",
-        "pointer": "/plays/0/enroll"
+        "accountId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/accountId"
+        },
+        "accountRevision": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/accountRevision"
+        },
+        "playbookId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/playbookId"
+        },
+        "versionId": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/versionId"
+        },
+        "selection": {
+          "$from": "plays",
+          "pointer": "/plays/0/enroll/selection"
+        }
       },
       "expect": [
         {
@@ -1325,8 +1343,30 @@
       "id": "play-branch",
       "tool": "buoy.playbook.advance",
       "args": {
-        "$from": "play-ready",
-        "pointer": "/next/args"
+        "accountId": {
+          "$from": "play-ready",
+          "pointer": "/next/args/accountId"
+        },
+        "accountRevision": {
+          "$from": "play-ready",
+          "pointer": "/next/args/accountRevision"
+        },
+        "runId": {
+          "$from": "play-ready",
+          "pointer": "/next/args/runId"
+        },
+        "runRevision": {
+          "$from": "play-ready",
+          "pointer": "/next/args/runRevision"
+        },
+        "versionId": {
+          "$from": "play-ready",
+          "pointer": "/next/args/versionId"
+        },
+        "proof": {
+          "$from": "play-ready",
+          "pointer": "/next/args/proof"
+        }
       },
       "expect": [
         {
@@ -1387,8 +1427,30 @@
       "id": "play-handoff",
       "tool": "buoy.playbook.send",
       "args": {
-        "$from": "play-message",
-        "pointer": "/next/args"
+        "accountId": {
+          "$from": "play-message",
+          "pointer": "/next/args/accountId"
+        },
+        "accountRevision": {
+          "$from": "play-message",
+          "pointer": "/next/args/accountRevision"
+        },
+        "runId": {
+          "$from": "play-message",
+          "pointer": "/next/args/runId"
+        },
+        "runRevision": {
+          "$from": "play-message",
+          "pointer": "/next/args/runRevision"
+        },
+        "versionId": {
+          "$from": "play-message",
+          "pointer": "/next/args/versionId"
+        },
+        "proof": {
+          "$from": "play-message",
+          "pointer": "/next/args/proof"
+        }
       },
       "expect": [
         {
@@ -1451,8 +1513,26 @@
       "id": "play-stopped",
       "tool": "buoy.playbook.stop",
       "args": {
-        "$from": "play-outcome",
-        "pointer": "/stop"
+        "accountId": {
+          "$from": "play-outcome",
+          "pointer": "/stop/accountId"
+        },
+        "accountRevision": {
+          "$from": "play-outcome",
+          "pointer": "/stop/accountRevision"
+        },
+        "runId": {
+          "$from": "play-outcome",
+          "pointer": "/stop/runId"
+        },
+        "runRevision": {
+          "$from": "play-outcome",
+          "pointer": "/stop/runRevision"
+        },
+        "versionId": {
+          "$from": "play-outcome",
+          "pointer": "/stop/versionId"
+        }
       },
       "expect": [
         {
