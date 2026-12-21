@@ -44,8 +44,11 @@ const privateConfig=objectSchema({
  })},
 },['name','enabled','agentAudience','steps'])
 const publication={...account,accountRevision:identifier,config:privateConfig,replace:schema({playbookId:identifier,versionId:identifier})}
+// Receipts saved before configurable re-entry have only these three fields.
+const published={playbookId:identifier,versionId:identifier,enabled:{type:'boolean'}}
+const publicationResult=objectSchema({...published,reentryDays},Object.keys(published))
 const tools=[
- ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Set config.reentryDays to 1–365 days from run start (default 30). Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,schema({playbookId:identifier,versionId:identifier,enabled:{type:'boolean'},reentryDays}),[standard,live]],
+ ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Set config.reentryDays to 1–365 days from run start (default 30). Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication,publicationResult,[standard,live]],
  ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Read enroll and prior run IDs. Use playbook.progress after every change.',account,list,[standard]],
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
  ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],

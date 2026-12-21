@@ -146,7 +146,15 @@ account under current company policy. Keep the publication scope for each
 private read and execution. An agent with the original delegation and Stop
 scope can still end a run using its exact stop object. Other steps, contact
 permission and explicit person approvals stay with staff. Earlier grants
-give no publication authority. See the [private publication example](https://github.com/just-every/run-buoy/blob/main/docs/signed-plays.md#delegate-private-publication).
+give no publication authority.
+
+For a weekly check, set `config.reentryDays` to 7 on publication and every
+replacement. Choose 1–365 whole days. Omission resets the interval to 30.
+The current version counts from the last run’s start on this account.
+After seven full days, list again. If the run completed or exited and the
+play is still eligible, enroll it manually. A running version blocks a new
+run even after replacement. Stop leaves existing tasks with staff.
+See the [private publication example](https://github.com/just-every/run-buoy/blob/main/docs/signed-plays.md#delegate-private-publication).
 
 1. Call `buoy.playbook.list` with `accountId`. Compare the approved plays,
    steps and audiences with health, lifecycle stage, renewal timing, support

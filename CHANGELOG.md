@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.21 (2026-12-21)
+
+With separate playbook.publish_private consent, a signed agent can set config.reentryDays to 1–365 whole days for manual private tasks. Omission selects 30 days, including on replacement. The current version counts from the previous run’s start on that account. Only completed or exited runs can repeat. A shorter interval can allow immediate re-entry. Each run still needs fresh manual enrollment. No scope, trigger or delivery permission changes.
+
+Follow the hosted recovery steps in 0.1.7. No migration from v0.1.20. Keep imports paused. Isolate calls, decisions, retries, jobs, callbacks and queues outside the Worker even under Stop. Pause agents and delivery. Disable affected plays and stop runs. Reconcile effects, tasks, claims and original receipts. Resolve native holds separately from Business approvals before retiring access. Withdraw links and grants and verify denial. Drain in-flight work, freeze writers and back up stores and configuration. Preserve the ledger through 0097, versions, keys, grants, revocations, erasures, audit, evidence, queues and receipts. Switch only the Worker to signed v0.1.20 for isolated maintenance. It still applies stored intervals but cannot accept the new field or describe new receipts. Changed summaries invalidate pending private publication and enrollment approvals in either direction. Restore compatible code paused and recheck permissions, versions and decisions before resuming. Never rewind, replay or resend.
+
 ## 0.1.20 (2026-12-21)
 
 A signed agent with explicit playbook.publish_private consent can publish and revise manual private tasks for one assigned account. Buoy checks the sponsor, segment membership and company policy. Enrollment, execution and Stop retain separate permissions. Existing grants gain no authority. These versions cannot send messages or change commercial terms. Only enabled playbooks count toward the 50-playbook limit, including when staff or agents reactivate a version.

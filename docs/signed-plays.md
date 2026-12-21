@@ -155,8 +155,9 @@ and retries. Buoy checks the Business, agent, client, consent, sponsor
 version, account handovers, active segment entry and current version.
 A transfer back does not revive an earlier assignment. After withdrawal
 or a replaced version, stop any open run. Staff can always use the native
-Stop action. To retry a lost response use the same key and arguments.
-A replay returns the original receipt without restoring the version.
+Stop action. For a lost response, check the original decision, stored
+receipt and current definition before doing anything else. Never replay
+a call during upgrade or recovery.
 
 ### Run a weekly check
 
@@ -167,8 +168,8 @@ reconsideration. Task due dates and whether somebody finished the task
 are separate from run status. Stop leaves tasks in place.
 
 1. Compare the interval in the publication review with the receipt and
-   the staff definition under **Multi-step playbooks**. A replay of a
-   pre-update receipt may lack the interval. Read the saved definition.
+   the staff definition under **Multi-step playbooks**. A pre-update
+   receipt may lack the interval. Read the saved definition.
 2. Call `buoy.playbook.list` with the account ID. Check `plays[i].reentryDays`
    on the eligible private version. During the interval or while a run
    remains active, expect no offer for that play. Check `runs` and use
@@ -198,12 +199,17 @@ Use `enabled: false` to hold enrollment. Reconcile open tasks and stop
 open runs separately. Keep all versions, tasks, runs, grants, withdrawal
 records, approvals, audit and receipts.
 
-For an isolated code return to v0.1.20, pause writers and jobs, reconcile
-pending decisions, disable affected versions, stop open runs and verify
-backups first. Switch only the Worker against the retained stores. No
-migration accompanies this change. v0.1.20 reads the native interval but
+Before changing code, keep imports paused and isolate calls, decisions,
+jobs, retries, callbacks and queues outside the Worker even under Stop.
+Disable affected versions, stop runs and reconcile tasks and original
+receipts. Resolve native holds and Business approvals separately before
+retiring grants. Withdraw links and access, verify denial, drain in-flight
+work, freeze writers and back up stores and configuration. Switch only the Worker against the retained stores.
+No migration accompanies this change. v0.1.20 reads the native interval but
 cannot accept it in signed private publication. Returning code alone
-does not restore 30 days. Keep writes closed and verify history and access
+does not restore 30 days. Its output schema excludes the new receipt field.
+In both directions, changed summaries invalidate pending private publication
+and enrollment approvals. Keep writes closed and verify history and access
 before returning to compatible code. See the [local rehearsal](private-reentry-checks.md).
 
 ## Owner publication and permission
@@ -294,7 +300,7 @@ revenue or renewal decision.
 
 ## Upgrade and isolated return
 
-Follow the [release instructions](../CHANGELOG.md) for 0.1.20. Pause imports,
+Follow the [release instructions](../CHANGELOG.md) for 0.1.21. Pause imports,
 agents and delivery. Block calls, jobs, decisions, callbacks, retries and
 queues outside the Worker even under Stop. Allow only controlled staff
 reconciliation on compatible code. Check each original approval and
@@ -307,15 +313,14 @@ Staff can use `GET /api/buoy/playbooks?accountId=…` and
 Stop leaves completed work and private tasks intact.
 
 Withdraw links, field permission and grants. Disable the receiver, retire
-affected access and verify denial. Freeze all writers and verify backups of
-the stores and configuration. Apply migration 0097 before enabling the new
-Worker. Keep all migrations, versions, keys, grants, revocations, erasures,
-approvals, suppression, usage, audit, claims, queue records and receipts.
-For maintenance, switch only the Worker to signed v0.1.19. It cannot
-distinguish these private versions during native enrollment and it counts
-disabled history against capacity. Keep every writer closed and use health
-checks only. Return to compatible code paused and check permissions, Stop
-records and open work before resuming. Never rewind stores or replay work.
+affected access and verify denial. Drain in-flight work, freeze all writers
+and verify backups of the stores and configuration. No migration from
+0.1.20 is required. Keep the ledger through 0097, versions, keys, grants,
+revocations, erasures, approvals, suppression, usage, audit, claims, queue
+records and receipts. For maintenance, follow the [isolated return to
+signed 0.1.20](#undo-a-recurrence-change). Restore compatible code paused
+and check permissions, Stop records and open work before resuming.
+Never rewind stores or replay work.
 
 The [private journeys](../tests/signed-play-private.test.mjs) use synthetic
 accounts to exercise review, handover, erasure and withdrawal. The
