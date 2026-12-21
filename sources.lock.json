@@ -1780,7 +1780,7 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "e057444f55fe1716ad081285b9106231b976cc79532fe6a4d64a0e14afe535fd",
+      "sha256": "01dda81fe463d794f817976fcc050b221288321e1774e52de4ac2f18bc69f63f",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
