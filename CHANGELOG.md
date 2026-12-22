@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.29 (2026-12-22)
+
+A request that needs your yes now waits for your answer. It waits 30 days, or as long as your company’s policy sets for that action, and a shorter wait your company chose still applies. Before, the request ended with the agent’s key, after about five minutes. A wait already written into your policy stays as it is. Change it on the agent policy page if you want longer.
+
+Your yes is checked again when you give it, under the policy and access in force at that moment. Buoy then runs the action once, or not at all: a policy that now forbids it stops it. No, Stop, and revoking the agent’s key, the agent or its consent end a waiting request at once. After unpairing, the first use of the agent door or its approval pages ends it, and pairing again does not bring it back. An agent that asks again with the same idempotency key, under a newer key, gets the same request and then its one receipt, also after a policy change.
+
+Buoy now tells Business that it accepts agent keys that last up to 24 hours. A key that lasts longer than 15 minutes stops working as soon as a newer policy arrives, Pause included.
+
+Requests already waiting when you update keep their short deadline. One you answer in time runs. An expired one stays expired: the agent asks again, and that request waits the full time.
+
+If you return to v0.1.28, a request made on this release is still listed as waiting. Do not answer it there. A yes given after the asking key has ended closes the request, nothing runs, and it stays closed when you update again. A request you leave unanswered can be answered after you update again.
+
+There is no new migration.
+
+Known money faults: none. Buoy records amounts and moves no money, and its changelog and documents name no fault in either.
+
+This was tested with invented customers, a stand-in mail service and a moved clock, not with a real Business installation. Imports of real accounts stay paused and managed use stays on hold.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations, settings or bindings. Preserve the ledger through 0102, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues, receipts and import journals. After the update, /.well-known/oauth-protected-resource/mcp shows bearer_max_lifetime_seconds 86400, and a newly held call shows an approval expires_at as far ahead as the policy wait. Business reads that metadata again before it issues longer keys.
+
+Before an undo, have the owner answer or reject what is waiting. The owner turns both customer mail switches off. For isolated health checks only, switch Worker code to signed v0.1.28 on the same frozen stores. It refuses keys that last longer than 15 minutes until Business reads its metadata again. It lists requests made on this release as waiting, but a yes after the asking key has ended closes them without running, so do not answer them there. Send nothing to customers from it. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.28 (2026-12-22)
 
 An agent the owner sponsors can now prepare a whole move from another product. buoy.import.plan turns an export into a plan and answers what arrives, what is rejected and why, and what stays behind. Nothing changes until the owner approves that exact plan on the Imports screen. buoy.import.read then compares what arrived with the export. ChurnZero, Totango, Vitally, Velaris and a mapped CSV go through these tools. The owner still uploads Gainsight and Planhat files. The agent cannot apply, undo or erase an import.

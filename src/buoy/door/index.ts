@@ -8,6 +8,7 @@ import { currentDoorScopes, doorLocalCredentials, finishLocalDoorRequest, finali
 import { experimentResource } from './experiments'
 import { buoyResources } from './resources'
 import { buoyTools } from './tools'
+import { withdrawUnpairedHolds } from './unpaired'
 
 export function ownerClaimTrust(original: Bindings): Trust | null {
  const env = runtimeBindings(original)
@@ -42,6 +43,7 @@ export async function agentDoorResponse(request: Request, original: Bindings): P
  if (!['/mcp', '/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/api/rer/agent-access/revoke'].includes(path) && !path.startsWith('/agents/')) return null
  const url=new URL(request.url)
  if(url.origin!==env.AUTH_ORIGIN || request.headers.has('host')&&request.headers.get('host')!==url.host)return Response.json({code:'origin_refused'},{status:403})
+ if(!ownerClaimTrust(env))await withdrawUnpairedHolds(env.DB)
  const name = await businessSettings(env).resolve('display_name', branding.name)
  try {
   const response = await buoyDoor(env, String(name)).handle(request)

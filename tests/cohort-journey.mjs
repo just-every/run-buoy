@@ -32,7 +32,10 @@ export async function pairedWorker({mailSink=false,bindings=()=>({}),initialPoli
   }
   await applySettings(settingsDocument)
   let revision=settingsDocument.rev
-  const settings=fields=>applySettings({...settingsDocument,rev:++revision,jti:crypto.randomUUID(),...fields})
+  const settings=fields=>{
+   const iat=Math.floor(time()/1000)
+   return applySettings({...settingsDocument,rev:++revision,jti:crypto.randomUUID(),iat,exp:iat+300,...fields})
+  }
   const stopBusiness=()=>settings({detached:true})
   const setTeam=team=>settings({team})
   const refresh=async(document=autonomousPolicy(),options={},restarted)=>{
@@ -65,7 +68,14 @@ export async function pairedWorker({mailSink=false,bindings=()=>({}),initialPoli
    assert.ok(summary.definition&&summary.source&&summary.reason)
    return summary
   }
-  return {...app,api,call,read,refresh,stopBusiness,setTeam,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub,claims={})=>accessToken({...context,now:time()},{scope,sub,...claims})}
+  // Business ends one key early by signing its identifier.
+  const revokeKey=async token=>{
+   const {business:company,jti,exp}=JSON.parse(Buffer.from(token.split('.')[1],'base64url')),now=Math.floor(time()/1000)
+   const revocation=await signJws(privateKey,'test','rer-agent-access-revocation+jwt',
+    {iss:issuer,aud:origin,installation_id:installationId,business:company,token_id:jti,token_exp:exp,iat:now,exp:now+200})
+   assert.equal((await app.request('/api/rer/agent-access/revoke',{method:'POST',body:{revocation}})).status,200)
+  }
+  return {...app,api,call,read,refresh,stopBusiness,setTeam,revokeKey,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub,claims={})=>accessToken({...context,now:time()},{scope,sub,...claims})}
  }catch(error){await app.close();throw error}
 }
 

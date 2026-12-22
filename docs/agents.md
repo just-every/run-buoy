@@ -7,7 +7,9 @@ Delegate private follow-up tasks, internal onboarding and recovery through Busin
 Call `tools/list` with the same credential used for execution. A listed tool
 still checks the target account, current role, consent, policy and revisions.
 After bearer expiry, obtain a fresh credential. A pending request keeps its
-own deadline and the elected person acts with their current authority.
+own deadline, 30 days or the company's shorter wait, and the elected person
+acts with their current authority. Repeat the call with the same idempotency
+key to find that request, then its receipt.
 Revoking consent prevents execution. A signed token retirement at
 `POST /api/rer/agent-access/revoke` affects that bearer only.
 

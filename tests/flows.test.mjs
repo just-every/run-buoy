@@ -5,6 +5,7 @@ import {forecastPolicyJourney} from './forecast-policy.mjs'
 import {signedForecastJourney,forecastScopeJourney} from './forecast-signed.mjs'
 import {outreachJourney} from './outreach-journey.mjs'
 import {outreachMailJourney} from './outreach-mail-journey.mjs'
+import {heldWaitJourney} from './held-wait-journey.mjs'
 import {outreachRefusalsJourney} from './outreach-refusals-journey.mjs'
 import {renewalCashJourney} from './renewal-cash.mjs'
 import {pipelineReplayJourney} from './pipeline-replay.mjs'
@@ -717,7 +718,7 @@ test('RENEW-001 signed pipeline update, replay, native history and independent r
 test('RENEW-001 signed pipeline concurrent edits and company review',pipelineReviewJourney)
 test('RENEW-001 signed pipeline live sponsor and both assignments',pipelineAssignmentJourney)
 test('RENEW-001 signed pipeline stale settings, staff edits, sources and closed outcomes',pipelineSourceJourney)
-test('RENEW-001 signed pipeline approval, Pause, withdrawal and Stop',pipelinePolicyJourney)
+test('RENEW-001 signed pipeline approval, Pause, withdrawal and Stop',async()=>{await pipelinePolicyJourney();await heldWaitJourney()})
 test('RENEW-001 signed pipeline erasure and replay custody',pipelineErasureJourney)
 test('RENEW-001 signed pipeline declared example, staff reversal and retained replay',pipelineReplayJourney)
 test('RENEW-001 signed pipeline current billing observation with no provider action',pipelineObservationJourney)

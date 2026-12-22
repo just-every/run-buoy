@@ -5,7 +5,7 @@ import {rpc,code} from './retention-fixture.mjs'
 
 // One installation with only its own mail service. The fake is the Business
 // relay at the network edge: it refuses attachments, as the real one does.
-export async function outreachMail({show=()=>{},root}={}){
+export async function outreachMail({show=()=>{},root,bindings={},...options}={}){
  const url='https://relay.example.test/mail',key=randomUUID()+randomUUID(),mails=[],notices=[]
  const relay={answer:()=>Response.json({messageId:'<m@relay.example.test>'},{status:202})},time={now:Date.now()}
  const mailRelay={url,async fetch(request){
@@ -15,8 +15,8 @@ export async function outreachMail({show=()=>{},root}={}){
   ;(body.to==='owner@example.test'?notices:mails).push(body)
   return relay.answer()
  }}
- const app=await pairedWorker({root,mailRelay,mailSink:true,clock:()=>time.now,
-  bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:url,MAIL_API_KEY:key})})
+ const app=await pairedWorker({...options,root,mailRelay,mailSink:true,clock:()=>time.now,
+  bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:url,MAIL_API_KEY:key,...bindings})})
  try{
   const {api}=app,owner=(await api('/state')).operator.id,day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
   const ask=async(method,params,scope)=>rpc(app,await app.signed(scope),method,params)
@@ -34,10 +34,10 @@ export async function outreachMail({show=()=>{},root}={}){
   await api('/customer-fields','POST',{key:'email',label:'Email address',type:'text'})
   await api('/customer-fields','POST',{key:'renewal_outreach',label:'Permitted renewal and template',type:'text'})
   // Staff record the customer, the term, its risk, the contact and permission.
-  const customer=async(id,email=id+'@customer.example.test')=>{
-   await api('/accounts','POST',{id,name:'Lab '+id,renewalDate:day(30),noticeDays:7,renewalEvidence:'Signed order',billing:null,support:null})
+  const customer=async(id,email=id+'@customer.example.test',ends=30)=>{
+   await api('/accounts','POST',{id,name:'Lab '+id,renewalDate:day(ends),noticeDays:7,renewalEvidence:'Signed order',billing:null,support:null})
    const {revision}=(await api('/state')).accounts.find(a=>a.id===id)
-   await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:day(-335),contractEnd:day(30),
+   await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:day(ends-365),contractEnd:day(ends),
     lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed order',confirmedOn:day(-335)}}})
    const row=(await api('/renewals')).records.find(r=>r.accountId===id)
    await api('/renewals/'+row.id,'PUT',{revision:row.revision,stage:row.stage,ownerId:null,forecast:'at-risk',riskReasons:['Quiet since May']})

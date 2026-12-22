@@ -43,8 +43,9 @@ async function admission(app,l){
  await refresh(autonomousPolicy(),{paused:true})
  assert.equal(code(await call(enroll,args)),'agents_paused')
  await refresh(hold)
+ // The yes is decided under the policy in force when it is given: this one now forbids the enrollment.
  const changed=await held(app,enroll,enrollment(first))
- await refresh()
+ await refresh(one)
  assert.equal(await changed(),'refused')
  await unchanged()
  const comparison=first.assignments.find(a=>a.cohort==='comparison')

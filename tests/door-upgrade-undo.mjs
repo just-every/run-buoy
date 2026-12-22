@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readdir,readFile,rm} from 'node:fs/promises'
-import {createRequire} from 'node:module'
 import {join,resolve} from 'node:path'
 import {unstable_splitSqlQuery as splitSql} from 'wrangler'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
 import {movedCompany} from './move-in-upgrade.mjs'
 import {permit} from './outreach-fixture.mjs'
+import {reopenWorker} from './reopen-worker.mjs'
 import {code,rpc} from './retention-fixture.mjs'
 
 assert.ok(process.argv[2],'Pass the built previous release root')
@@ -38,24 +38,11 @@ const app=await pairedWorker({root:previous,keepPersistence:true,mailSink:true,c
 const {origin,directory,trust,cookie,signed}=app
 
 async function open(root,run){
- const {Miniflare,convertV4MiniflareOptions}=createRequire(createRequire(join(root,'package.json')).resolve('wrangler/package.json'))('miniflare')
- const server=join(root,'dist/server'),config=JSON.parse(await readFile(join(server,'wrangler.json'),'utf8')),db=config.d1_databases.find(d=>d.binding==='DB')
- const files=[config.main,...(await readdir(join(server,'assets'))).filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)]
- const mf=new Miniflare({...convertV4MiniflareOptions({
-  host:'127.0.0.1',port:Number(new URL(origin).port),https:true,modulesRoot:server,
-  modules:files.map(file=>({type:'ESModule',path:join(server,file)})),
-  compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
-  d1Databases:{DB:db.preview_database_id??db.database_id??db.binding},
-  bindings:{AUTH_LOCAL:'false',OWNER_EMAIL:'owner@example.test',SETUP_TOKEN:randomUUID(),...settings,...trust,AUTH_ORIGIN:origin},
-  outboundService:request=>{
-   if(request.url===url)return receiver.fetch(request)
-   stray.push(request.url)
-   return new Response(null,{status:500})
-  },
- }),resourcePersistencePath:join(directory,'state')})
- const request=(path,{method='GET',body,token,cookie:session,headers}={})=>mf.dispatchFetch(origin+path,{method,redirect:'manual',
-  headers:{origin,...headers,...(body?{'content-type':'application/json'}:{}),...(token?{authorization:'Bearer '+token}:{}),...(session?{cookie:session}:{})},
-  ...(body?{body:JSON.stringify(body)}:{})})
+ const {mf,request}=await reopenWorker({root,origin,directory,bindings:{...settings,...trust},outboundService:request=>{
+  if(request.url===url)return receiver.fetch(request)
+  stray.push(request.url)
+  return new Response(null,{status:500})
+ }})
  try{await run(lab(request,document=>app.refresh(document,{},mf)),await mf.getD1Database('DB'),request)}finally{await mf.dispose()}
 }
 

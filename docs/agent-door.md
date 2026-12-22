@@ -6,8 +6,9 @@ work under company policy. They can also [run a published play](signed-plays.md)
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`508550b6edc836ce44d21d4ce1394526fff5fb35` and Business settings to
-`125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
+`508550b6edc836ce44d21d4ce1394526fff5fb35`, with the held-request files from
+`rer-v0.2.275` (`f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`), and Business
+settings to `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
 `@runeditrun/rer` 0.2.270. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
 
@@ -29,8 +30,10 @@ The shared door intersects credential scopes with current native grants for
 tool still checks its target account and revisions. Grant each action
 separately. Policy rules select classes, so separate consent scopes
 distinguish these standard operations. A signed Business access token lasts
-at most 900 seconds. Renew it through Business under current consent. Local
-grant settings do not control this limit.
+at most 24 hours, which the resource metadata advertises as
+`bearer_max_lifetime_seconds`. A token of more than 15 minutes also ends when
+Buoy adopts a newer policy, a Pause included. Renew it through Business under
+current consent. Local grant settings do not control this limit.
 
 Migration `0094_agent_access_revocations.sql` retains signed bearer retirements.
 Keep these denials in same-installation backups. Hold writes and close
@@ -39,16 +42,21 @@ Keep enforcement through the last denied expiry.
 
 ### Saved Business approvals
 
-A sponsor has until the earlier of the policy deadline and the preparing
-bearer's expiry. Retirement closes that bearer's pending approvals. A
+A sponsor has until the policy deadline: 30 days, or the shorter wait the
+company chose. The preparing bearer's expiry does not end the request. A yes
+is decided again under the policy and access in force at that moment. The
+same idempotency key under a newer bearer returns the same request, then its
+receipt. Retiring the preparing bearer closes its pending approvals. A
 signed withdrawal closes all pending approvals for the listed consent or
 agent once Buoy adopts it. Check the exact installation and policy head.
 A token retirement alone leaves other bearers and future issuance possible.
 
-Business Stop, local Pause and native Stop also close pending holds.
-Resume and renewal cannot reopen them. For a confirmed refusal with no
-effect, review current authority and inputs before asking again with a new
-key. For an executing or uncertain decision keep the original key, check
+A rejection, unpairing, Business Stop, local Pause and native Stop also close
+pending holds. Unpairing writes nothing by itself: the first door request
+without the Business trust closes them, so pairing again cannot revive one.
+Resume and renewal cannot reopen them. For a confirmed refusal
+with no effect, review current authority and inputs before asking again with a
+new key. For an executing or uncertain decision keep the original key, check
 the native record, audit and receipt with staff, and never reissue the work.
 
 For private task creation, the approval check and the native writes share

@@ -41,8 +41,10 @@ export async function forecastPolicyJourney(){
   assert.equal(approved.summary.expectedUsdMinor,94000)
   assert.deepEqual(content(await live.retry(),'approval'),approved)
   refused(await live.retry(token,{...january,period:'quarter'}),'invalid_arguments')
-  // Base binds an approved read's retry to its original consent before Buoy's native check runs.
-  refused(await live.retry(await signed(scope,undefined,{consent:crypto.randomUUID()})),'approval_authority_lost')
+  // The asking bearer is gone by the time a person answers. The next one, under its own consent, collects the same read;
+  // another agent gets none of it.
+  assert.deepEqual(content(await live.retry(await signed(scope,undefined,{consent:crypto.randomUUID()})),'approval'),approved)
+  refused(await live.retry(await signed(scope,undefined,{act:{sub:'other-reader',name:'Other reader'},consent:crypto.randomUUID()})),'invalid_arguments')
   assert.deepEqual(await usage(),[one])
   await close(accountId,end,'renewed-with-contraction',61000)
   refused(await live.retry(),'native_conflict')
