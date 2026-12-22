@@ -78,7 +78,7 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     sql(`UPDATE agent_door_reviews SET saved=json_remove(saved,'$.summary.items')
       WHERE json_extract(saved,'$.tool')='buoy.renewals.update'
       AND json_extract(saved,'$.summary.nativeTarget.id') IN (SELECT id FROM buoy_renewals WHERE account_id=?)`,id),
-    sql(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.accountId','$.args.pipeline','$.summary.items'),
+    sql(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.accountId','$.args.pipeline','$.args.offerSent','$.summary.items'),
       state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
       WHERE json_extract(saved,'$.tool')='buoy.renewals.update'
       AND json_extract(saved,'$.summary.nativeTarget.id') IN (SELECT id FROM buoy_renewals WHERE account_id=?)`,id),
