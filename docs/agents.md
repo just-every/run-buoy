@@ -198,7 +198,7 @@ Someone who asked the old product for no mail stays stopped here on every
 account, whatever permission is recorded later. `buoy.outreach.send` and a
 play's message are both refused. When the owner applies the plan, Buoy keeps each
 request as the same one-way hash of the address as [an opt-out given
-here](agent-door.md#renewal-outreach). It covers people whose account stayed
+here](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach). It covers people whose account stayed
 behind, and it outlives an undo of the import and the erasure of the customer. A
 person without an address is stopped by name on their own account. If someone
 asks for mail again, only the owner can lift the request, under **Renewals,
