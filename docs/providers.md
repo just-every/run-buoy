@@ -19,17 +19,19 @@ Local sign-in on your computer talks to none of the sign-in providers. Sign-in l
 
 ## Sign-in mail
 
-A deployed installation sends sign-in links, task reminders and escalations, and notification mail and optional digests to your own team, through the one mail provider you choose with `MAIL_PROVIDER`. Buoy sends no customer messages.
+A deployed installation sends sign-in links, task reminders and escalations, and notification mail and optional digests to your own team, through the one mail provider you choose with `MAIL_PROVIDER`. It sends nothing to customers unless the owner turns that on, as described below.
 
 For native unassigned staff, notification mail contains the title, account name, note or risk reason and a signed-in account link. Digests include queued notices and counts of recorded changes in the recipient’s current book; reminders name the task, account and due date. Assigned ROLE-001 profiles instead receive only an account name they can currently read, a generic account update and its signed-in account link. Original task titles, notes, risk explanations, source text and exact commercial values are omitted from their subjects and bodies. Outside-scope or invalidated assignments receive no account notice or reminder email. Aggregate digests are excluded for assigned profiles until their permissions are ported. Sign-in messages still carry the ordinary one-time sign-in link.
 
 Each person's saved mail preferences apply to the notice types that are available to them. Erasing an account in Buoy does not delete mail the provider or recipient already holds.
 
+When the owner turns it on under **Renewals, Customer messages**, the same provider also receives approved renewal and playbook messages to permitted customer contacts: the contact's email address, your sender address, the message text and a private link to answer or opt out. This is off until the owner turns it on, including after an upgrade. An opt-out keeps a one-way hash of the address, even after the contact or account is erased, so that a later copy of the contact is not written to. See [renewal outreach](agent-door.md#renewal-outreach).
+
 ### rer
 
 - **When:** `MAIL_PROVIDER=rer` in a Managed installation, with the platform-provided `MAIL_RELAY_URL` and private `MAIL_API_KEY`.
 - **Sends:** an authenticated HTTPS request to the configured Run Edit Run relay containing one recipient address, the subject and plain-text message, and optional HTML. Sign-in messages contain a one-time link; team notices, reminders and eligible digests follow the recipient-specific content rules above. The relay owns the sender and installation identity. Buoy does not submit attachments or additional recipients through this provider.
-- **Receives:** relay acceptance with a message ID, or a rejected, rate-limited or uncertain result. Acceptance does not prove delivery to the recipient. The relay and recipient can retain external copies; erasure in Buoy does not delete them.
+- **Receives:** relay acceptance with a message ID, or a rejected, rate-limited or uncertain result. When the relay refuses a customer’s address it names the reason, and Buoy keeps only that name. Acceptance does not prove delivery to the recipient. The relay and recipient can retain external copies; erasure in Buoy does not delete them.
 - **Terms:** the [Run Edit Run service terms](https://runeditrun.com/terms) govern Managed relay use. Review the terms and data-processing arrangements for your deployment; this guide makes no provider certification or legal-acceptance claim.
 
 ### Resend

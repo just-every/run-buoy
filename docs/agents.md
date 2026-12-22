@@ -41,7 +41,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.experiment.report` uses scope `experiment.report`. Class: standard. Clauses: AGENT-002, SURFACE-001.
 - `buoy.workspace.snapshot` uses scope `workspace.snapshot`. Class: standard. Clauses: AUDIT-001, GOVERN-001, SURFACE-001.
 
-- `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient.
+- `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient. The renewal resource says whether this installation's mail service or the company's receiver carries it, shows the exact text and says what holds it. Every status but `accepted` comes with `next`.
 
 `buoy.renewal.record` computes `commitment`. `buoy.account.save` and
 `buoy.account.contract` do so when they change recorded terms. All three are
@@ -112,7 +112,7 @@ cannot use the three new writes.
 4. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts
    [carried in](#carry-billing-evidence) by the integration API stay unless you replace
-   the invoice or clear them.
+   or clear the invoice or its failed payment. A new call that sends `subscription`, `null` included, is refused and saves nothing.
 5. Once the customer answers, inspect the account. Call `buoy.renewal.prepare`
    with `renewalId`, `resultArrMinor`, the outcome, the reason and the evidence
    of that answer. Pass the returned proposal ID to `buoy.renewal.record`.
@@ -181,8 +181,8 @@ and legal commitments stay with the owner.
 
 Use this when another tool holds the company's subscriptions and invoices. Buoy
 needs no connection to it: you read there and write here. `buoy.account.save` can
-record an invoice and its failed payment. The subscription goes through the
-integration API. The owner issues one
+record an invoice and its failed payment. Only the integration API can record,
+change or clear the subscription. The owner issues one
 [integration token](https://github.com/just-every/run-buoy/blob/main/docs/integration-api.md)
 with `accounts.read` and `accounts.write`. Keep it apart from your `/mcp` credential.
 
@@ -216,8 +216,8 @@ Content-Type: application/json
 - A cancellation: send `subscription.endsOn`.
 - A renewed term: send the new `termStart` and `termEnd`, without `change` or `endsOn`.
 
-Send `billing: null` when there is no invoice. `arrMinor` is the amount for a
-whole year in minor units. Omitted `failedPayment` and `subscription` values stay
+Send `billing: null` when there is no invoice and `subscription: null` to clear the
+subscription. `arrMinor` is the amount for a whole year in minor units. Omitted `failedPayment` and `subscription` values stay
 as recorded; inside a `subscription` you send, omitted parts are gone.
 
 Each signal then appears with its money in the [working list](#work-a-week-of-renewals).

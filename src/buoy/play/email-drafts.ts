@@ -26,7 +26,7 @@ export function draftContacts(image:Image,accountId:string):PersonRow[] {
  return image.people.records.filter(person=>person.kind==='contact'&&person.accountIds.includes(accountId))
 }
 
-export function fillEmailDraft(template:EmailTemplate,account:{name:string;renewalDate:string},contact:PersonRow):EmailTemplate {
+export function fillEmailDraft(template:EmailTemplate,account:{name:string;renewalDate:string},contact:{name:string}):EmailTemplate {
  const values:Record<string,string>={'account.name':account.name,'account.renewalDate':account.renewalDate,'contact.name':contact.name}
  const fill=(value:string)=>value.replace(placeholder,(_,field)=>values[field])
  return {subject:fill(template.subject).replace(/[\r\n]+/g,' '),body:fill(template.body)}

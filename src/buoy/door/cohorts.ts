@@ -40,7 +40,8 @@ const required=['metric','from','to','asOf','timezone','source','definition','co
 const cohortOutput=objectSchema({cohort:objectSchema({
  ...metadata,metric:{enum:['renewals','churn','retained','day7','outreach']},returnFrom:day,returnTo:day,
  sourceId:identifier,event,signupEvent:event,numerator:value,denominator:value,forecasts:count,missingAccounts:count,unknown:count,immature:count,
- template:{enum:[...templates]},requested:count,churned:count,responses:count,cancellations:count,stops:count,unconfirmed:count,httpErrors:count,
+ template:{enum:[...templates]},requested:count,churned:count,responses:count,cancellations:count,stops:count,unconfirmed:count,httpErrors:count,refused:count,
+ refusals:{type:'array',items:objectSchema({reason:{type:'string'},count},['reason','count'])},
 },[...required,'numerator','denominator'])},['cohort'])
 const currency={type:'string',pattern:'^[A-Z]{3}$'}
 const money=objectSchema({

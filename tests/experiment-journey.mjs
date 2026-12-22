@@ -28,7 +28,9 @@ async function run(app,l,review){
   assert.equal(a.baseline.tenureDays,300)
  }
  // Extra caller claims cannot select a different recipient, step or measure.
- const args={...enrollment(draft),ownerId:'another',accountId:comparison[0].accountId,playbookId:key(),measure:1,approvedBy:'person'}
+ const args=enrollment(draft)
+ assert.equal(code(await call(enroll,{...args,ownerId:'another',accountId:comparison[0].accountId,playbookId:key(),measure:1,approvedBy:'person'})),'undeclared_arguments')
+ assert.deepEqual((await state()).tasks,before.tasks)
  const request=()=>call(enroll,args)
  const response=await request(),receipt=content(response,policy)
  units(response,2)
@@ -70,7 +72,9 @@ async function run(app,l,review){
   assert.deepEqual(view.delegatedTasks,[])
   const plans=await api('/accounts/'+native.accountId+'/plans')
   assert.equal(plans.tasks.find(t=>t.id===native.id).shareable,0)
-  const work={...agenda(draft,task),confirmExternal:true,resultArrMinor:1}
+  const work=agenda(draft,task)
+  assert.equal(code(await call(complete,{...work,confirmExternal:true,resultArrMinor:1})),'undeclared_arguments')
+  assert.equal((await state()).tasks.find(t=>t.id===task.id).completedAt,null)
   assert.equal(code(await call('buoy.task.complete',work)),'native_conflict')
   assert.equal(code(await call(complete,work,'experiment.enroll task.complete')),'insufficient_scope')
   const done=await call(complete,work),record=content(done,policy)

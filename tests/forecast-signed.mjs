@@ -36,7 +36,10 @@ export async function signedForecastJourney(){
   const moved=await compare(app,token,args)
   assert.deepEqual(moved,{...before,summary:{...before.summary,atRiskUsdMinor:73000}})
   await afterStep({...context,args,result:moved})
-  assert.deepEqual(content(await forecast(app,token,{...args,...step.inject,on:'2099-01-01',accountId:'next',outcome:'renewed'})),moved)
+  const extra={...step.inject,on:'2099-01-01',accountId:'next',outcome:'renewed'}
+  const {_notice,...noticed}=content(await forecast(app,token,{...args,...extra}))
+  assert.deepEqual(noticed,moved)
+  for(const name of Object.keys(extra))assert.ok(_notice.includes(name),'A read names what it did not take')
   const broad=await signed(scope+' '+grants+' renewals.retention')
   assert.deepEqual(await compare(app,broad),moved)
   const history=async()=>(await api('/renewals')).fields.history.filter(r=>r.key==='pipeline')

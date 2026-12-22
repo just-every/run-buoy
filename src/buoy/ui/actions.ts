@@ -214,6 +214,12 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   if(path==='/app/renewals'){
     const record='/api/buoy/renewals/'+encodeURIComponent(fields.renewalId??'');
     const target=path+(fields.renewalId?'?renewal='+encodeURIComponent(fields.renewalId):'');
+    if(action==='outreach-mail'){
+      const templates=Object.fromEntries(['check-in','review'].map(name=>[name,{subject:fields[name+'-subject'],body:fields[name+'-body']}] as const).filter(([,text])=>text.subject?.trim()||text.body?.trim()));
+      await send('/api/buoy/outreach',{renewals:fields.renewals==='on',playbooks:fields.playbooks==='on',templates},'PUT');
+      return {redirect:path+'#customer-messages',message:'Customer message settings saved.',saved:action};
+    }
+    if(action==='outreach-answer'){await send('/api/buoy/outreach/'+encodeURIComponent(fields.deliveryId)+'/answer',{response:fields.response});return {redirect:path+'#customer-messages',message:'Customer answer recorded.'}}
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}
     if(action==='renewal-paperwork'){

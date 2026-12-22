@@ -69,7 +69,11 @@ test('AGENT-005 discover the declared play journey and follow the exact held ste
    const actual=response.result._meta['com.runeditrun/decision'].classes.map(({class:kind,facts})=>({class:kind,facts}))
    assert.deepEqual(actual,step.expect)
    await afterStep({...context,args,result})
-   if(step.inject)assert.deepEqual(content(await invoke({...args,...step.inject}),'approval'),result)
+   if(step.inject){
+    const {_notice,...replayed}=content(await invoke({...args,...step.inject}),'approval')
+    assert.deepEqual(replayed,result)
+    for(const name of Object.keys(step.inject))assert.ok(_notice.includes(name),'A replay names what it did not take')
+   }
    outputs.set(step.id,result)
   }
   assert.equal(l.requests.length,1)

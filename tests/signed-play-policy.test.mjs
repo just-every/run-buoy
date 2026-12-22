@@ -32,7 +32,8 @@ test('PLAY-001 separate effect gates, held execution, human approval and exact d
   const gate=await r.progress()
   assert.equal(gate.reason,'person-approval')
   assert.equal(gate.next,null)
-  assert.equal(code(await call('advance',{...tick,runRevision:gate.runRevision,idempotency_key:key(),approve:true})),'native_conflict')
+  assert.equal(code(await call('advance',{...tick,runRevision:gate.runRevision,idempotency_key:key()})),'native_conflict')
+  assert.equal(code(await call('advance',{...tick,runRevision:gate.runRevision,idempotency_key:key(),approve:true})),'undeclared_arguments')
   await api('/playbook-runs/'+r.runId+'/action','POST',{action:'approve',revision:gate.runRevision,reference:'Staff reviewed'})
   const args=await r.next()
   for(const cls of ['external','live']){

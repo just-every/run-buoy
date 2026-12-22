@@ -1,5 +1,7 @@
+import type {Bindings} from '../../auth.server'
 import {digest} from '../access'
 import {guard,insist,stmt} from '../core'
+import {playDelivery} from '../outreach/mail'
 import {definitions,evaluated} from '../segments/snapshot'
 import {includes,matches} from '../segments/rules'
 import {draftContacts} from './email-drafts'
@@ -16,9 +18,11 @@ const published=`FROM buoy_playbooks p JOIN buoy_playbook_versions v ON v.id=p.r
   AND d.consent=? AND d.sponsor_id=? AND d.sponsor_version=? AND d.handovers=?
   AND v.published_by='agent:'||d.agent_id||' for person:'||d.sponsor_id))`
 // The same owner-reviewed version cannot repeat an ambiguous request,
-// even after the ordinary playbook re-entry interval has elapsed.
+// even after the ordinary playbook re-entry interval has elapsed. A refusal
+// by the mail service sent nothing, so it does not use the version up.
 const unused=`NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
- WHERE r.account_id=? AND r.version_id=? AND d.delivery_id IS NOT NULL)`
+ WHERE r.account_id=? AND r.version_id=? AND d.delivery_id IS NOT NULL
+ AND NOT (d.route='mail' AND d.status='http-error' AND d.response IS NULL))`
 export const unsuppressed=`NOT EXISTS(SELECT 1 FROM buoy_outreach x JOIN buoy_renewals n ON n.id=x.renewal_id
  WHERE n.account_id=? AND x.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
@@ -85,15 +89,16 @@ export function playContext({a,on}:Evidence){
    supportObservedAt:v['support.observedAt']??null,events:v['adoption.current.eventCount']??null,weeklyActive:v['adoption.current.wau']??null,
    priorWeeklyActive:v['adoption.previous.wau']??null,weeklyChange:v['adoption.weeklyChange']??null}
 }
-export async function listPlays(e:Evidence,cursor?:string){
+export async function listPlays(env:Bindings,e:Evidence,cursor?:string){
  const {db,a,accountId}=e
  const available=await choices(e)
  const view={accountId,accountRevision:a.account.revision,context:playContext(e),health:a.values['health.status'],stage:a.stage,
-  daysToRenewal:a.values.daysToRenewal,plays:available.map(({book,config,selection,segment})=>({
+  daysToRenewal:a.values.daysToRenewal,plays:await Promise.all(available.map(async({book,config,contact,selection,segment})=>({
    name:config.name,segment,...(book.entry_id!==null?{reentryDays:config.reentryDays}:{}),
    steps:config.steps.map(s=>({id:s.id,kind:s.kind,title:s.title,...(book.entry_id!==null&&s.kind==='wait'?{seconds:s.seconds}:{})})),
-   enroll:{accountId,accountRevision:a.account.revision,playbookId:book.id,versionId:book.revision,selection}
-  }))}
+   enroll:{accountId,accountRevision:a.account.revision,playbookId:book.id,versionId:book.revision,selection},
+   ...(contact?{delivery:(await playDelivery(env,accountId,contact.id,book.revision,config.agentAudience!.sendStepId!)).delivery}:{}),
+  })))}
  const checks=available.map(c=>c.check(true))
  return {...view,...await ownRuns(e,view,checks,cursor)}
 }

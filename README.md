@@ -63,7 +63,7 @@ The owner and admins manage accounts, approvals and completion. Members read and
 
 [Signed Business tools](docs/agent-door.md#delegated-account-work) inspect customer sponsor coverage, manage private onboarding and record recovery evidence under company policy. A completed action leaves renewal decisions and ARR to their own evidence.
 
-[COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. The default grant covers those three commands. [Renewal outreach](docs/agent-door.md#renewal-outreach) requires its own explicit grant and a configured receiver. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
+[COMMANDS.md](COMMANDS.md) documents the HTTP commands `renewals.list`, `playbook.prepare` and `renewal.prepare`. The default grant covers those three commands. [Renewal outreach](docs/agent-door.md#renewal-outreach) requires its own explicit grant and either the installation's own mail service, which the owner turns on under **Renewals, Customer messages**, or a configured receiver. People review and approve in the account screen. Every proposal retains its source snapshot, preparer and approval record. No model provider is necessary.
 
 ## Adapt Buoy for your business
 

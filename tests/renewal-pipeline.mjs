@@ -82,7 +82,9 @@ export async function renewalPipelineJourney(){
   assert.equal(initial.counts.unresolved.commitments,1)
   assert.equal(initial.counts.contracted.commitments,1)
   assert.equal(initial.native[0].resultArrMinor,51000)
-  const request=()=>update(app,token,{...args,ownerId:null,classes:['money'],measure:500,outcome:'renewed',resultArrMinor:1})
+  assert.equal(code(await update(app,token,{...args,ownerId:null,classes:['money'],measure:500,outcome:'renewed',resultArrMinor:1})),'undeclared_arguments')
+  assert.deepEqual(await api('/renewals'),book)
+  const request=()=>update(app,token,args)
   const answer=await request(),receipt=content(answer)
   const decision=answer.result._meta['com.runeditrun/decision']
   assert.deepEqual(decision.classes.map(({class:c,facts})=>[c,facts]),[['standard',{measure:1}]])

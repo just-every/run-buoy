@@ -6,7 +6,7 @@ work under company policy. They can also [run a published play](signed-plays.md)
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`2631f7bb212c2b41b225d718e099cce7d99924f9` and Business settings to
+`508550b6edc836ce44d21d4ce1394526fff5fb35` and Business settings to
 `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
 `@runeditrun/rer` 0.2.270. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
@@ -94,7 +94,7 @@ or confirmation cannot change classification.
 | `buoy.playbook.enroll` | `playbook.enroll` | Enroll one account without executing steps | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.progress` | `playbook.progress` | Read a run, journal, next action and receiver reports | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.advance` | `playbook.advance` | Run one branch, wait, private task, human gate or completion | PLAY-001, PLAY-003, AGENT-005 |
-| `buoy.playbook.send` | `playbook.send` | Request one permitted published draft from the play receiver | PLAY-001, PLAY-003, AGENT-005, EMAIL-002 |
+| `buoy.playbook.send` | `playbook.send` | Request one permitted published draft by the installation’s mail service or the play receiver | PLAY-001, PLAY-003, AGENT-005, EMAIL-002 |
 | `buoy.playbook.stop` | `playbook.stop` | End one signed run | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.renewal.prepare` | `renewal.prepare` | Prepare an inert renewal-outcome proposal | RENEW-001, AGENT-003, SURFACE-003 |
 | `buoy.experiment.prepare` | `experiment.prepare` | Prepare exact matched cohorts for an optional additional check-in | AGENT-002, SURFACE-001, SURFACE-002 |
@@ -353,6 +353,61 @@ and retirement records across both version changes.
 
 ### Renewal outreach
 
+One of two routes carries a permitted message. `outreach.route` in the renewal
+resource names it as `mail`, `receiver` or `none`, with `ready` and the
+`reason` when it is not ready. A signed-in owner or administrator sees the
+same under **Renewals, Customer messages** and at `GET /api/buoy/outreach`.
+
+**Through this installation's own mail service.** This is off until the owner
+turns it on, including after an upgrade and in a copy restored at another
+address. It uses the mail service that already sends sign-in links
+([mail providers](providers.md#sign-in-mail)). There is nothing else to build.
+
+1. The owner opens **Renewals, Customer messages**, writes the check-in or
+   review text and saves it. Saving approves that exact wording. The text can
+   use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
+   Sign with the company name and postal address, and say how to answer.
+   Renewal and playbook messages have separate switches.
+2. Staff record the address, with nothing else, in a manual text customer field keyed `email`, and
+   permission as described in step 2 of the receiver route. Both cite the
+   account as their source.
+3. The agent copies `templateRevision` with the other values from
+   `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
+   are the exact words the contact would read. An approval request shows them
+   with the contact's ID. Changed wording, name or date ends it.
+
+Each mail has one recipient, no attachment, a link to ask for contact or opt
+out, and the one-click unsubscribe headers that mail programs use. Opening the
+link changes nothing. An opt-out stops later messages to that contact and
+address on every account and by either route. It holds after the address changes
+or the contact or account is erased, by a one-way hash of the address. A reply holds later mail to that account until staff
+clear the permission and record it again. The account owner gets a notice of
+each answer. An answer by phone or mailbox is recorded under **Customer
+messages**.
+
+`accepted` means the mail service took the message. It does not show that it
+arrived. `unconfirmed` means the answer was lost, so the message may have been
+sent. Staff check the mail service. Buoy never repeats it, even under a new key.
+`refused` means nothing was sent. `reason` is the mail service's own name for
+the cause and `next` says what to do:
+
+| `reason` | Meaning | Next step |
+| --- | --- | --- |
+| `business_mail_recipient_forbidden:outside_mail_off` | The owner has not turned on mail to customers in the mail service. | Keep the message as a draft. Send it with a new key once they have. |
+| `business_mail_recipient_opted_out` | This person asked for no more messages. | Never write to them again. |
+| `business_mail_recipient_did_not_ask` | This person answered “I did not ask for this” to an earlier mail. | Do not write to them again. |
+| any other name | The cause as the mail service gave it. | Fix that cause, then send with a new key. |
+
+The second and third hold that person and address on every account. A playbook
+message refused with the first stays a draft on its step. Any other refusal ends
+the run.
+
+A local or demo
+installation never sends customer mail. Provider fees, bounces, complaints,
+send windows and daily caps are not tracked here.
+
+**Through the company's receiver.** This route is used when the mail route is off.
+
 1. Configure `BUOY_OUTREACH_URL` with the company's exact HTTPS receiver URL
    and `BUOY_OUTREACH_SECRET` with a dedicated random bearer secret of at least
    32 characters. URLs cannot contain credentials, a query or a fragment.
@@ -396,11 +451,11 @@ with the outcome, reason and evidence. The existing person approval records
 the decision.
 
 Use the following `buoy.renewals.list` arguments to count outcomes. The cohort
-contains handoffs requested in the UTC window, including later responses and
+contains handoffs requested in the UTC window by either route, including later responses and
 approved decisions on those exact opportunities. The denominator counts
-receiver acceptance or a confirmed response. The numerator counts approved
-renewals. Unresolved outcomes, churn, response categories, HTTP errors and
-uncertain requests remain separate. This measures association only.
+acceptance or a confirmed response. The numerator counts approved
+renewals. Unresolved outcomes, churn, response categories, HTTP errors, mail
+refusals with their reasons in `refusals`, and uncertain requests remain separate. This measures association only.
 
 ```json
 {"cohort":{"metric":"outreach","template":"check-in","from":"2026-12-01","to":"2027-01-01"}}
@@ -587,8 +642,9 @@ owner or administrator. The native leadership route remains available.
 
 Clause metadata identifies the native slice a tool uses. It does not establish
 completion of an umbrella clause. Preparation creates no approved task,
-confirmed renewal, intervention enrollment or measured customer outcome. Only `buoy.outreach.send` and `buoy.playbook.send` contact their
-respective configured receivers. Existing internal notification
+confirmed renewal, intervention enrollment or measured customer outcome. Only `buoy.outreach.send` and `buoy.playbook.send` contact customers,
+through the installation's mail service once the owner turns that on, or
+through their respective configured receivers. Existing internal notification
 mail remains a separate native flow, with its own recipient permissions and
 provider fees.
 

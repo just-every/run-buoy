@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.27 (2026-12-22)
+
+The owner can let Buoy send approved renewal and playbook messages through the installation’s own mail service. This mail is off until the owner turns it on under Renewals, Customer messages, and it is off again in a copy restored at another address. A Managed installation also needs the owner to turn on mail to customers in the mail service. Staff record the address and the permission of each contact. An approval shows the exact words and the contact, and ends if either changes.
+
+accepted means the mail service took the message, not that it arrived. Bounces and complaints are not tracked. A refused message sent nothing and names its reason and next step. If the owner has mail to customers off, keep the message as a draft. If the person opted out or said they did not ask for this, do not write again. An opt-out holds for that address on every account. Buoy keeps it as a one-way hash, even after the contact is erased.
+
+Never repeat a call that answered approval_uncertain, even with HTTP 200, or a message that is unconfirmed. Either may have taken effect. This still holds after Resume. Ask staff to check the app’s records and the mail service.
+
+A refused agent call now names the argument that is wrong. A new write with an argument the tool does not take is refused before anything is stored or sent for approval. Reads and saved receipts still answer, with a notice. buoy.account.save used to answer updated and keep the old value when sent subscription null. It now refuses and says how to clear it through the integration API. Clients should list the tools again.
+
+Imports of real accounts stay paused and managed use stays on hold.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+With old Workers drained, apply 0101_buoy_outreach_mail.sql then 0102_buoy_mail_optouts.sql after 0100. They add columns, one table and triggers, and change no recorded message. The agent door refresh brings no migration. Leave customer mail off until the owner decides. Refresh each client’s tool list.
+
+Preserve the ledger through 0102, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues and receipts. Before an undo, the owner turns both customer mail switches off. For isolated health checks only, switch Worker code to signed v0.1.26 on the same frozen stores. It cannot send this mail, but the answer and opt-out links in mail already sent do not work there, and it checks an opt-out only on its own account, not by address. Disable the outreach receivers and send nothing to customers from it. Its buoy.account.save ignores subscription without warning. Return paused to compatible code, record any opt-out that arrived another way, and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.26 (2026-12-22)
 
 A signed agent can take a new installation to a decided renewal. buoy.account.save adds or updates one customer, with an invoice and its failed payment. buoy.account.contract records the terms. buoy.renewal.record needs its own consent and records a prepared outcome under company policy, naming the agent and its sponsor. A recorded renewal outcome cannot be undone.

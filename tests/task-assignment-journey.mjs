@@ -52,7 +52,11 @@ async function privacy(app,assignee){
  const mailCount=app.mails.length
  const args=finish(current,task.id)
  await refresh(heldPolicy())
- const receipt=content(await call(complete,{...args,confirmExternal:true,resultArrMinor:120000,approved:true}),'review')
+ // Extra claims are refused before the task or its review changes. The same key then completes it.
+ const unread=await api('/state')
+ assert.equal(code(await call(complete,{...args,confirmExternal:true,resultArrMinor:120000,approved:true})),'undeclared_arguments')
+ assert.deepEqual((await api('/state')).tasks,unread.tasks)
+ const receipt=content(await call(complete,args),'review')
  assert.equal(receipt.id,task.id)
  const reviews=await (await request('/agents/api/reviews',{cookie})).json()
  assert.equal(reviews.reviews.filter(r=>r.tool===complete&&r.state==='open').length,1)

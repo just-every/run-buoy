@@ -718,8 +718,8 @@ Core · target · **partial** · Rules D-3
 **Acceptance.**
 1. Schedule a journey to 200 contacts across four US time zones with a daily cap, unsubscribe one, bounce one and reply from one; sends land inside each window and under the cap, the unsubscribed and bounced contacts receive nothing further, the replier stops and drafts wait for approval where configured.
 
-**Evidence.** `src/buoy/outreach/receiver.ts`, `src/buoy/play/audience.ts`, `tests/signed-play-policy.test.mjs`, `tests/signed-plays.test.mjs`
-**Gap.** Single play handoffs require current contact permission, external and live policy, and account Stop checks. Send windows, caps, unsubscribe infrastructure, bounce and complaint handling and full journey acceptance remain unproved.
+**Evidence.** `src/buoy/outreach/receiver.ts`, `src/buoy/outreach/mail.ts`, `src/buoy/outreach/page.ts`, `src/buoy/outreach/refusals.ts`, `src/buoy/play/audience.ts`, `tests/outreach-mail-journey.mjs`, `tests/outreach-refusals-journey.mjs`, `tests/signed-play-policy.test.mjs`, `tests/signed-plays.test.mjs`
+**Gap.** Single renewal and play messages require current contact permission and policy. The mail route adds an opt-out link, suppression of the contact and address on every account, the mail service’s own refusal reasons and stop-on-reply. A postal address is the owner’s to include. Send windows, caps, bounce and complaint handling and full journey acceptance remain unproved.
 
 #### EMAIL-003 — Journey sending provider and domain authentication
 

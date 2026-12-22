@@ -41,10 +41,23 @@ export async function joinedRenewalJourney(check=assert.deepEqual){
   content(await save('card',{support:{...support,openTickets:1}}))
   let card=await inspect('card')
   check([card.billing.failedPayment,card.subscription],[failedPayment,old],'a support refresh keeps carried billing')
+  // Only the integration API changes the subscription. A save that names one stores nothing and says where to go.
+  for(const subscription of [null,{...old,arrMinor:1}]){
+   const refused=await save('card',{noticeDays:9,subscription}),{message,next}=JSON.parse(refused.result.content[0].text)
+   check([code(refused),/does not take subscription\b.*Nothing was saved/.test(message),/PUT \/api\/buoy\/v1\/accounts\/\{accountId\}.*null to clear/.test(next)],['undeclared_arguments',true,true],'a save cannot change the subscription')
+   check(await inspect('card'),card,'a refused save leaves the account as it was')
+  }
+  // A receipt saved when the argument was ignored still answers, and says it was left out.
+  const receipt={accountId:'card',accountRevision:card.revision,noticeDays:7,idempotency_key:key()},first=content(await call('account.save',receipt))
+  const {_notice,...again}=content(await call('account.save',{...receipt,subscription:null}))
+  check([again,/does not take subscription/.test(_notice)],[first,true],'an earlier receipt still answers')
   const {billing}=card
   check(code(await save('card',{billing:{...billing,creditsMinor:1000}})),undefined,'the agent can send back the billing it read')
   await carry('card',{noticeDays:8})
   card=await inspect('card')
+  await carry('card',{subscription:null})
+  check((await inspect('card')).subscription,null,'the integration API clears the subscription')
+  await carry('card',{subscription:old})
   check([card.support.openTickets,card.billing.creditsMinor,card.billing.failedPayment],[1,1000,failedPayment],'a carried write keeps what the agent saved')
 
   // The three warnings reach the working list with their money, even without recorded terms.
