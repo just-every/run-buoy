@@ -25,7 +25,7 @@ For native unassigned staff, notification mail contains the title, account name,
 
 Each person's saved mail preferences apply to the notice types that are available to them. Erasing an account in Buoy does not delete mail the provider or recipient already holds.
 
-When the owner turns it on under **Renewals, Customer messages**, the same provider also receives approved renewal and playbook messages to permitted customer contacts: the contact's email address, your sender address, the message text and a private link to answer or opt out. This is off until the owner turns it on, including after an upgrade. An opt-out keeps a one-way hash of the address, even after the contact or account is erased, so that a later copy of the contact is not written to. See [renewal outreach](agent-door.md#renewal-outreach).
+When the owner turns it on under **Renewals, Customer messages**, the same provider also receives approved renewal and playbook messages to permitted customer contacts: the contact's email address, your sender address, the message text and a private link to answer or opt out. This is off until the owner turns it on, including after an upgrade. An opt-out keeps a one-way hash of the address, even after the contact or account is erased, so that a later copy of the contact is not written to. See [renewal outreach](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach).
 
 ### rer
 
