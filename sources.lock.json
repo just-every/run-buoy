@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2ea3f2e7614d1ce7a3122a0965716e12ef846e76963c99dc4416155b351d9937",
+      "sha256": "ebd0d42aac702deb6e1c9ac1a5bdb95e3b16a64cb739121200b74754993dbead",
       "executable": false
     },
     "COMMANDS.md": {
@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "cde5a5f1e401cdb4adf5fe25e9f218cfbe0e2c0e3d32a253c51b330ae951c627",
+      "sha256": "95ecf2f74534bdfbf5ca405cc6c99dcd1cbd11cb559044f460136911452670fb",
       "executable": false
     },
     "docs/reports.md": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "70fe9e16ce4618f02e0d3f703c6aa73a1cd785f16e347612590c9ab8bcdafc24",
+      "sha256": "1d35a23e875dd6f62401f76b3d315ac76b10c291de1c624bf2045ec1ab339bc8",
       "executable": false
     },
     "rer-project.json": {
@@ -2796,7 +2796,7 @@
       "executable": false
     },
     "src/buoy/renewals/index.ts": {
-      "sha256": "cdcb7e76d52af257b7fffe3bfa6d249ee0060d65b2b643f4ed9ad286b195c311",
+      "sha256": "55402182cb820f2ece06f2d92a7ddc695c02a067ff8ebf637bd59ce16622cea8",
       "executable": false
     },
     "src/buoy/renewals/judged.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/buoy/renewals/paperwork.ts": {
-      "sha256": "08074273ac42c7b27c63f2cf17c346969fae1db66441ae8119bfb541f907687e",
+      "sha256": "94e4e02d4ea2185cb5648ef573b4303150a316c955842508670640fddaa41ea8",
       "executable": false
     },
     "src/buoy/renewals/pipeline-access.ts": {
@@ -2892,7 +2892,7 @@
       "executable": false
     },
     "src/buoy/revenue/retention.ts": {
-      "sha256": "ab7aaab5dd27a02d94d20c2cd682146634261c2f2b691fd1d5b26bd5244c50bc",
+      "sha256": "66a89cdd1b36ee25eebc73322cb1687952f909b7430149db37140ee19726d541",
       "executable": false
     },
     "src/buoy/revenue/snapshot.ts": {
@@ -3028,7 +3028,7 @@
       "executable": false
     },
     "src/buoy/scorecards/inputs.ts": {
-      "sha256": "211a11a3f8ed5ea28149886a017a5aae679ec3f42632a26c8696138a455f28eb",
+      "sha256": "dbc9b5faea19bbc32bfa2e9795f344b5ca24eee48d987f5efb77a962f09ad047",
       "executable": false
     },
     "src/buoy/scorecards/related.ts": {
@@ -6236,7 +6236,7 @@
       "executable": false
     },
     "tests/first-renewal-journey.mjs": {
-      "sha256": "1b206d8df500786913c8787579465c217a8476226561744b3f0010ab26b4026e",
+      "sha256": "de5767b04ed2fcc0024d0c869880b0e4743a7f1b446ac76d9f536b3b5356cbd5",
       "executable": false
     },
     "tests/fixtures/communication-month.json": {
@@ -6560,7 +6560,7 @@
       "executable": false
     },
     "tests/provider-reporting.mjs": {
-      "sha256": "f843643f60bb1d46f0a9a03050bef9d17a45281329224bc110f6467cc654e1b4",
+      "sha256": "530f646fd710d23d64afd15868843a220d753fc90a72954ad5f48f02a3994013",
       "executable": false
     },
     "tests/record-browser.mjs": {

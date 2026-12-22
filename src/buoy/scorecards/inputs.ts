@@ -33,7 +33,7 @@ export async function inputImage(db:D1Database,at:Date){
  const surveys=parseSurveyImage(JSON.stringify(image.surveys),on)
  const revenues=parseRevenueImage(JSON.stringify(image.revenue),on)
  const fields:ScorecardField[]=[{key:'communications.score',name:'Cited communication sentiment',kind:'communications',unit:'0–100 model interpretation'},...STRIPE_FIELDS,
-  ...['arrMinor','mrrMinor','seats'].map(key=>({key:`revenue.${key}`,name:`Confirmed recurring ${key}`,kind:'billing' as const,unit:key==='seats'?'purchased units':'native currency minor units'})),
+  ...['arrMinor','mrrMinor','seats'].map(key=>({key:`revenue.${key}`,name:`Recorded recurring ${key}`,kind:'billing' as const,unit:key==='seats'?'purchased units':'native currency minor units'})),
   ...['totalMinor','creditsMinor','allocatedMinor','balanceMinor'].map(key=>({key:`billing.${key}`,name:`Recorded billing ${key} (minor currency units)`,kind:'billing' as const,unit:'minor currency units'})),
   ...['openTickets','urgentTickets'].map(key=>({key:`support.${key}`,name:`Recorded support ${key}`,kind:'support' as const,unit:'tickets'})),
   ...customFields(image.custom.definitions),...related.fields,...migrationScoreFields(image.accounts.map(row=>JSON.parse(row.document).migrationHealth)),

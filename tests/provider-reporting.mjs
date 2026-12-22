@@ -97,7 +97,7 @@ export async function providerMonthlyJourney(source,billingFixtureKey,{browser=f
   await api('/accounts/'+accountId+'/contract','POST',{revision:account.revision,contract:{currency:'USD',contractStart:'2025-07-01',contractEnd:'2027-07-01',lines:[{product:'Reviewed contract',quantity:3,amountMinor:6000000,frequency:'annual',entitlements:'Three contracted seats'}],source:{reference:'Person-confirmed recurring terms differ from Stripe',confirmedOn:'2026-06-30'}}})
   data=await api('/revenue?on=2026-06-30');const pending=data.reconciliation.find(r=>r.accountId===accountId)
   assert.equal(pending.status,'pending');assert.equal(pending.contract.arrMinor,6000000);assert.equal(pending.stripe.amounts[0].arr.roundedMinor,7200000)
-  const variance=async()=>assert.ok((await api('/revenue/retention?period=quarter&end=2026-06-30')).exceptions.some(e=>e.accountId===accountId&&e.reason.includes('Confirmed contract and Stripe ARR differ')))
+  const variance=async()=>assert.ok((await api('/revenue/retention?period=quarter&end=2026-06-30')).exceptions.some(e=>e.accountId===accountId&&e.reason.includes('Recorded contract and Stripe ARR differ')))
   await variance()
   const body={revision:pending.revision,contractVersionId:pending.contractVersionId,contractRevision:pending.contractRevision,billingSnapshotId:pending.billingSnapshotId,reason:'Reviewed signed order and billing schedule; retain their documented difference.'},path='/accounts/'+accountId+'/revenue-reconciliation'
   const memberInvite=await app.request('/auth/invite',{cookie,method:'POST',body:{email:'synthetic-buoy-1951@example.test',displayName:'Revenue reader',role:'member'}});assert.equal(memberInvite.status,202)

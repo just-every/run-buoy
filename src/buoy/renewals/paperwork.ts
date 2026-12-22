@@ -24,7 +24,7 @@ export function noticeRisks(prior:string[]|undefined,deadline:string|null,accoun
  return deadline===null?[account.noticeDays===null?NOTICE_UNCONFIRMED:mismatch]:[]
 }
 
-const UNANSWERED=`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
+export const UNANSWERED=`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
  WHERE d.account_id=? AND d.renewal_date=? AND d.outcome<>'deferred' AND json_extract(p.payload,'$.renewalId') IS NULL)`
 
 export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){

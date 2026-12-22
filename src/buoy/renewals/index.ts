@@ -11,7 +11,7 @@ import {JUDGED_SQL,NOT_JUDGED,readRenewal,type Forecast} from './judged'
 import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
-import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
+import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,UNANSWERED} from './paperwork'
 
 export {saveRenewal}
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:Forecast;riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
@@ -39,15 +39,18 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   const account=JSON.parse(row.document) as Account,contract=JSON.parse(row.contract) as ConfirmedContract,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
   const periodKey=JSON.stringify([contract.contractStart,contract.contractEnd]),period=(key:string)=>existing.find(r=>r.accountId===row.id&&r.periodKey===key)
   // An end recorded as the day after the last covered day is corrected on the same open renewal, not beside it.
-  const late=period(JSON.stringify([contract.contractStart,new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10)]))
-  const prior=period(periodKey)??(late&&!(JSON.parse(late.document) as Renewal).outcome?late:undefined),previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
+  const lateEnd=new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10),exact=period(periodKey)
+  const prior=exact??period(JSON.stringify([contract.contractStart,lateEnd])),moved=!!prior&&!exact,previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
   if(!prior&&on<opensOn)continue
   const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
-  if(previous?.outcome)continue
-  const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??NOT_JUDGED,riskReasons:noticeRisks(previous?.riskReasons,sourceData.noticeDeadline,account,contractNoticeRisk),outcome:previous?.outcome??null}
+  // An answered renewal keeps its dates and gets no second renewal beside it. An answer recorded
+  // from the account page is matched to its renewal by date.
+  if(previous?.outcome||(moved&&!(await stmt(db,`SELECT ${UNANSWERED} AS open`,row.id,lateEnd).first<{open:number}>())!.open))continue
+  const risks=noticeRisks(previous?.riskReasons,sourceData.noticeDeadline,account,contractNoticeRisk)
+  const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??NOT_JUDGED,riskReasons:moved&&previous?.noticeDeadline&&!sourceData.noticeDeadline?[...new Set([...risks,contractNoticeRisk])]:risks,outcome:previous?.outcome??null}
   if(previous&&JSON.stringify(next)===JSON.stringify(previous))continue
   const recordId=prior?.id??id(),stamp=now()
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??periodKey,prior?.revision??null),...(prior&&prior.periodKey!==periodKey?[stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',periodKey,prior.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,periodKey,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',JSON.stringify(previous),JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??periodKey,prior?.revision??null),...(moved?[guard(db,UNANSWERED,row.id,lateEnd),stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',periodKey,prior!.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,periodKey,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',JSON.stringify(previous),JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
  }
  if(statements.length)await db.batch([guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),guard(db,`(${GENERATION_SQL})=?`,source.snapshot),...statements,stmt(db,'DELETE FROM buoy_assertions')])
  await generateBillingRenewals(db,on,settings)
