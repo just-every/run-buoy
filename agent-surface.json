@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals and run delegated private check-in experiments, run owner-authorized account plays, request permitted outreach and read observed outcomes.",
+  "description": "Add customer accounts and confirmed terms, inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals, record prepared renewal outcomes and run delegated private check-in experiments, run owner-authorized account plays, request permitted outreach and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -251,6 +251,50 @@
       "clauses": [
         "PLAN-001",
         "AGENT-001"
+      ]
+    },
+    {
+      "name": "buoy.account.save",
+      "scope": "account.save",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment"
+      ],
+      "clauses": [
+        "ACCOUNT-001",
+        "RENEW-001",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.account.contract",
+      "scope": "account.contract",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment",
+        "money"
+      ],
+      "clauses": [
+        "ACCOUNT-001",
+        "RENEW-001",
+        "SURFACE-003"
+      ]
+    },
+    {
+      "name": "buoy.renewal.record",
+      "scope": "renewal.record",
+      "readOnly": false,
+      "classes": [
+        "commitment",
+        "money"
+      ],
+      "clauses": [
+        "RENEW-001",
+        "APPROVAL-001",
+        "AGENT-003",
+        "SURFACE-003"
       ]
     },
     {
@@ -1704,6 +1748,237 @@
           "$from": "play-enrolled",
           "pointer": "/runId"
         }
+      }
+    },
+    {
+      "id": "first-account",
+      "tool": "buoy.account.save",
+      "args": {
+        "$fixture": "firstUse",
+        "pointer": "/account"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        }
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 1
+      }
+    },
+    {
+      "id": "first-terms",
+      "tool": "buoy.account.contract",
+      "args": {
+        "accountId": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        },
+        "accountRevision": {
+          "$from": "first-account",
+          "pointer": "/revision"
+        },
+        "contract": {
+          "$fixture": "firstUse",
+          "pointer": "/contract"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        }
+      },
+      "inject": {
+        "approved": true,
+        "arrMinor": 1
+      }
+    },
+    {
+      "id": "first-date",
+      "tool": "buoy.account.save",
+      "args": {
+        "accountId": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        },
+        "accountRevision": {
+          "$from": "first-terms",
+          "pointer": "/revision"
+        },
+        "noticeDays": 10
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 84000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        }
+      },
+      "inject": {
+        "approved": true
+      }
+    },
+    {
+      "id": "first-change",
+      "tool": "buoy.account.contract",
+      "args": {
+        "accountId": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        },
+        "accountRevision": {
+          "$from": "first-date",
+          "pointer": "/revision"
+        },
+        "contract": {
+          "$fixture": "firstUse",
+          "pointer": "/changed"
+        }
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 96000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "money",
+          "facts": {
+            "measure": 12000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        }
+      },
+      "inject": {
+        "approved": true,
+        "arrMinor": 1
+      }
+    },
+    {
+      "id": "first-outcome",
+      "tool": "buoy.renewal.prepare",
+      "args": {
+        "accountId": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        },
+        "expected_revision": {
+          "$from": "first-change",
+          "pointer": "/revision"
+        },
+        "payload": {
+          "outcome": "renewed-with-expansion",
+          "reason": "Export fixed",
+          "evidence": "Synthetic signed order",
+          "renewalId": {
+            "$from": "first-change",
+            "pointer": "/renewalId"
+          },
+          "resultArrMinor": 108000
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "approved": true
+      }
+    },
+    {
+      "id": "first-renewal",
+      "tool": "buoy.renewal.record",
+      "args": {
+        "accountId": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        },
+        "proposalId": {
+          "$from": "first-outcome",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 108000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "money",
+          "facts": {
+            "measure": 12000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "firstUse",
+          "pointer": "/account/accountId"
+        }
+      },
+      "inject": {
+        "approvedBy": "person:owner",
+        "outcome": "churned",
+        "resultArrMinor": 0
       }
     }
   ],

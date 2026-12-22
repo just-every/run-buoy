@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.26 (2026-12-22)
+
+A signed agent can take a new installation to a decided renewal. buoy.account.save adds or updates one customer, with an invoice and its failed payment. buoy.account.contract records the terms. buoy.renewal.record needs its own consent and records a prepared outcome under company policy, naming the agent and its sponsor. A recorded renewal outcome cannot be undone.
+
+buoy.renewals.list adds two cohorts. worklist puts renewals in working order with their signals and money, including failed payments, seat cuts and cancellations. decisions totals each currency for a period. Outcomes a person approved and outcomes an agent recorded count alike.
+
+The integration API can carry a subscription, an invoice and a failed payment from another billing tool. While a reported subscription does not show the new term, the worklist, decisions, retention and forecast all hold that renewal as awaiting or contradicted. Accounts without a reported subscription keep counting the decision. Carried billing evidence is not provider verification.
+
+Erasing a customer now also clears every saved agent answer that names the account.
+
+An approval_uncertain answer, even with HTTP 200, may hide work that took effect, such as one task. Do not repeat it. Keep the original key and arguments. Ask staff to check the app’s records and audit log.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations. Preserve the ledger through 0099 and 0100, triggers, policy history, authority, keys, grants, exclusions, erasures, original decisions, audit, evidence, versions, runs, tasks, queues and receipts. Before an undo, resave each account that carries the new subscription or failedPayment fields with those fields null. v0.1.25 cannot save an account that still holds them. Keep a copy of the values in the billing tool. For isolated health checks only, switch Worker code to signed v0.1.25 on the same frozen stores. It lacks the new tools and cohorts. Its reports do not check reported billing and leave out outcomes an agent recorded. Its erasure leaves some saved agent answers. Do not erase a customer there. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.25 (2026-12-21)
 
 When an approved action loses its result, Decision and Recent activity now warn that the action may have taken effect even without a receipt. Do not repeat it. Keep the original key and arguments. Ask staff to check the app’s records and audit log. For a private task, match the decision and usage to the play version, run, cursor, event, proposal and task.

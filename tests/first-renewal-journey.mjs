@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import {autonomousPolicy,heldPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
+import {pairedWorker} from './cohort-journey.mjs'
+import {code,rpc} from './retention-fixture.mjs'
+
+const key=()=>crypto.randomUUID()
+const scopes='renewals.list account.inspect account.save account.contract renewal.prepare renewal.record renewals.retention'
+const blocked={...autonomousPolicy(),rules:[{id:'deny',class:'*',do:'blocked'}]}
+
+// A new installation, one signed agent and no staff data entry: the agent
+// brings in the customers, finds the risk and records one renewal and one loss.
+export async function firstRenewalJourney(policy){
+ const held=policy==='held',app=await pairedWorker({clock:Date.now,initialPolicy:held?heldPolicy():autonomousPolicy()}),{api,refresh}=app
+ const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10)
+ try{
+  const token=await app.signed(scopes)
+  const call=(name,args,bearer=token)=>rpc(app,bearer,'tools/call',{name:'buoy.'+name,arguments:args})
+  const done=(answer,disposition=held?'review':'autonomous')=>{
+   assert.equal(code(answer),undefined,JSON.stringify(answer.result?.content))
+   assert.equal(answer.result._meta['com.runeditrun/decision'].disposition,disposition)
+   return answer.result.structuredContent
+  }
+  const write=async(name,args)=>done(await call(name,{...args,idempotency_key:key()}))
+  const said=answer=>JSON.parse(answer.result.content[0].text)
+  const native=async(path,options={})=>(await app.request('/agents/api/'+path,{cookie:app.cookie,...options})).json()
+  // Company policy decides binding work: it runs, or the elected person approves the exact call.
+  const binding=async(name,input,shown)=>{
+   const args={...input,idempotency_key:key()},answer=await call(name,args)
+   if(!held)return [done(answer),args]
+   assert.equal(code(answer),'approval_required')
+   const {approval}=await native('approvals/'+answer.result._meta['com.runeditrun/error'].approval.id)
+   assert.ok(!name.endsWith('save')||approval.summary.items.length===1+shown.length,'Only changed fields are shown')
+   for(const text of shown)assert.ok(approval.summary.items.some(item=>item.includes(text)),text)
+   const {revision,summary_sha256}=approval
+   assert.equal((await native('approvals/'+approval.id+'/approve',{method:'POST',body:{revision,summary_sha256}})).approval.state,'executed')
+   return [done(await call(name,args),'approval'),args]
+  }
+  const inspect=async accountId=>done(await call('account.inspect',{accountId}))
+
+  assert.deepEqual(done(await call('renewals.list',{})),{accounts:[]})
+  const add=async(accountId,end,urgentTickets)=>{
+   const {revision}=await write('account.save',{accountId,name:'Customer '+accountId,renewalDate:end,noticeDays:14,renewalEvidence:'Signed order '+accountId,
+    support:{observedAt:day(0),reference:'Export fails for '+accountId,openTickets:urgentTickets,urgentTickets}})
+   return write('account.contract',{accountId,accountRevision:revision,contract:{currency:'USD',contractStart:day(-300),contractEnd:end,
+    source:{reference:'Signed order '+accountId,confirmedOn:day(-300)},lines:[{product:'Workspace',quantity:10,amountMinor:10000,frequency:'monthly',entitlements:'Ten seats'}]}})
+  }
+  const kept=await add('northwind',day(40),1),lost=await add('globex',day(50),2),calm=await add('acme',day(60),0)
+  assert.equal(kept.arrMinor,120000)
+  const {accounts}=done(await call('renewals.list',{}))
+  assert.deepEqual(accounts.filter(a=>a.health.status==='at-risk').map(a=>a.id).sort(),['globex','northwind'])
+  assert.match(JSON.stringify(accounts.find(a=>a.id==='northwind').health.reasons),/Export fails/)
+
+  // Refusals leave the record alone and say what to correct.
+  const bad=await call('account.save',{accountId:'northwind',accountRevision:kept.revision,support:{observedAt:day(0),reference:'x',openTickets:0,urgentTickets:1},idempotency_key:key()})
+  assert.equal(code(bad),'invalid_arguments')
+  assert.match(said(bad).message,/urgentTickets cannot exceed openTickets/)
+  const again=await call('account.save',{accountId:'northwind',name:'Other',renewalDate:day(9),noticeDays:1,renewalEvidence:'x',idempotency_key:key()})
+  assert.equal(code(again),'native_conflict')
+  assert.match(said(again).next,/account\.inspect/)
+  const [local]=[await api('/agent-tokens','POST',{label:'Local reader',scopes:['renewals.list','renewal.prepare']})]
+  assert.equal(code(await call('account.save',{accountId:'local',idempotency_key:key()},local.token)),'insufficient_scope')
+  assert.equal((await inspect('northwind')).revision,kept.revision)
+
+  const fixed=await write('account.save',{accountId:'northwind',accountRevision:kept.revision,support:{observedAt:day(0),reference:'Export fixed, customer confirmed',openTickets:0,urgentTickets:0}})
+  const current=await inspect('northwind')
+  assert.equal(current.revision,fixed.revision)
+  assert.notEqual(current.health.status,'at-risk')
+  assert.equal(current.renewalEvidence,'Signed order northwind')
+
+  const prepare=(accountId,payload)=>write('renewal.prepare',{accountId,payload})
+  const unlinked=await prepare('acme',{outcome:'renewed',reason:'Asked',evidence:'Call note'})
+  assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:unlinked.id,idempotency_key:key()})),'native_conflict')
+  const stale=await prepare('acme',{outcome:'deferred',reason:'Budget review',evidence:'Email',renewalId:calm.renewalId,resultArrMinor:120000})
+  const moved={accountId:'acme',accountRevision:calm.revision,renewalDate:day(61)}
+  await binding('account.save',moved,['renewalDate = "'+day(61)])
+  assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:stale.id,idempotency_key:key()})),'revision_conflict')
+
+  const won=await prepare('northwind',{outcome:'renewed',reason:'Export fixed',evidence:'Signed order R-9',renewalId:kept.renewalId,resultArrMinor:120000})
+  const [recorded,original]=await binding('renewal.record',{accountId:'northwind',proposalId:won.id},['renewed','120000 USD','Export fixed','Signed order R-9'])
+  assert.deepEqual([recorded.outcome,recorded.renewalId],['renewed',kept.renewalId])
+  assert.deepEqual(done(await call('renewal.record',original),held?'approval':'autonomous'),recorded)
+  assert.equal(code(await call('renewal.record',{...original,idempotency_key:key()})),'native_conflict')
+  const loss=await prepare('globex',{outcome:'churned',reason:'Reports too slow',evidence:'Customer notice 14',renewalId:lost.renewalId,resultArrMinor:0})
+  const input={accountId:'globex',proposalId:loss.id}
+  if(!held){
+   // Losing a customer is measured by what is lost, so a small limit still holds it.
+   await refresh({...autonomousPolicy(),rules:[{id:'small',class:'commitment',do:'autonomous',max:{amount:1000,currency:'USD'}},{id:'ask',class:'commitment',do:'approval',approver:['sponsor'],wait:'PT1H'},{id:'rest',class:'*',do:'autonomous'}]})
+   assert.equal(code(await call('renewal.record',{...input,idempotency_key:key()})),'approval_required')
+   await refresh(blocked)
+   assert.equal(code(await call('renewal.record',{...input,idempotency_key:key()})),'policy_blocked')
+   await refresh(autonomousPolicy(),{paused:true})
+   assert.equal(code(await call('renewal.record',{...input,idempotency_key:key()})),'agents_paused')
+   await refresh()
+   assert.equal((await inspect('globex')).decisions.length,0)
+  }
+  await binding('renewal.record',input,['churned','0 USD minor units, was 120000','Reports too slow'])
+
+  const report=done(await call('renewals.retention',{from:day(0),to:day(70)}))
+  assert.deepEqual(['retained','lost','unresolved'].map(name=>report.counts[name].commitments),[1,1,1])
+  const {operator,decisions,proposals}=await api('/state')
+  assert.deepEqual(decisions.map(d=>[d.accountId,d.outcome,d.reason]).sort(),[['globex','churned','Reports too slow'],['northwind','renewed','Export fixed']])
+  for(const by of [...decisions.map(d=>d.recordedBy),proposals.find(p=>p.id===won.id).approvedBy])assert.match(by,new RegExp(`^agent:.+ \\[person:${operator.id}\\]$`))
+  const audit=await api('/audit?action=renewal.recorded')
+  assert.ok(audit.entries.length===2&&audit.entries.every(row=>row.actor.startsWith('agent:')&&row.actor.endsWith(' for person:'+operator.id)))
+
+  const terms={currency:'USD',contractStart:day(41),contractEnd:day(400),source:{reference:'Signed order R-9',confirmedOn:day(0)},lines:[{product:'Workspace',quantity:12,amountMinor:150000,frequency:'annual',entitlements:'Twelve seats'}]}
+  const [next]=await binding('account.contract',{accountId:'northwind',accountRevision:recorded.accountRevision,contract:terms},['150000 USD','Replaces'])
+  assert.deepEqual([next.arrMinor,next.renewalId],[150000,null])
+  if(held){
+   // Erasure clears the customer's words from reviews and approvals and closes a pending call.
+   const pending=await call('account.save',{accountId:'northwind',accountRevision:next.revision,renewalDate:day(400),idempotency_key:key()})
+   const id=pending.result._meta['com.runeditrun/error'].approval.id
+   const copies=async()=>(await app.db.prepare('SELECT saved,result FROM agent_door_approvals UNION ALL SELECT saved,NULL FROM agent_door_reviews').all()).results
+    .filter(row=>/Customer northwind|Export f|Signed order (northwind|R-9)|Twelve seats/.test(JSON.stringify(row))).length
+   assert.ok(await copies()>=6)
+   await api('/accounts/northwind','DELETE',{confirmation:'Customer northwind'})
+   assert.equal((await native('approvals/'+id)).approval.state,'expired')
+   // The other customers' complaints stay.
+   assert.equal(await copies(),2)
+   const back=await call('account.save',{accountId:'northwind',name:'Back',renewalDate:day(9),noticeDays:1,renewalEvidence:'x',idempotency_key:key()})
+   assert.equal(code(back),'native_conflict')
+  }
+  await refresh(held?heldPolicy():autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
+  assert.equal(code(await call('account.save',{accountId:'northwind',accountRevision:next.revision,name:'Late',idempotency_key:key()})),'unauthenticated')
+  assert.deepEqual(app.outbound,[])
+ }finally{await app.close()}
+}

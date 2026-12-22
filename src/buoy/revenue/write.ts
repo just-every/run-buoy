@@ -1,10 +1,12 @@
-import {accountAudit} from '../audit-records'
+import {commitPrivateTasks,type ApprovalBatch} from '../private-task'
+import {accountAuthority} from '../door/authority'
+import {accountAudit,identity} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {confirmedContract,calculateRevenue} from './model'
 import type {RevenueSourceKind} from './types'
 
-export async function saveContract(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
- requirePerson(actor)
+export async function saveContract(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>,approvalBatch?:ApprovalBatch){
+ if(!actor.door)requirePerson(actor)
  const body=object(input);insist(Object.keys(body).every(key=>['revision','contract'].includes(key)),'Unsupported recurring contract save property.')
  const revision=text(body.revision,'Account revision',200),contract=confirmedContract(body.contract),stamp=now()
  const prior=await stmt(db,`SELECT a.revision,c.version_id AS versionId,v.source_kind AS sourceKind
@@ -14,8 +16,8 @@ export async function saveContract(db:D1Database,actor:Actor,accountId:string,in
  insist(prior.revision===revision,'Account changed. Reload before saving recurring terms.',409)
  const source=await stmt(db,"SELECT id FROM buoy_recurring_contract_versions WHERE account_id=? AND source_kind<>'person-confirmed' LIMIT 1",accountId).first()
  insist(!source,'Provider revenue records exist. A source authority policy is required before entering manual recurring terms.',409)
- const versionId=id(),contractRevision=id(),nextRevision=id(),recordedBy=`person:${actor.id}`
- await db.batch([authority(db,actor,true),
+ const versionId=id(),contractRevision=id(),nextRevision=id(),recordedBy=identity(actor)
+ await commitPrivateTasks(db,approvalBatch,[...(actor.door?accountAuthority(db,actor,'account.contract',accountId,revision):[authority(db,actor,true)]),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
   guard(db,'(SELECT version_id FROM buoy_recurring_contract_current WHERE account_id=?) IS ?',accountId,prior.versionId),
   // Future provider ingestion must retain its source kind here; absent a real

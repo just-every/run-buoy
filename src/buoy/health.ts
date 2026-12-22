@@ -4,16 +4,19 @@ import type {ScorecardHealth} from './scorecard-health'
 import {scorecardProjectionDates,weightedHealth} from './scorecard-health'
 import {applyConsumerHealth,type ConsumerEvaluation} from './adoption/consumers-model'
 import { usDay } from './core'
+import { subscriptionRisks, type Subscription } from './subscription'
 import { majorAmount } from './currencies'
 import { DEFAULT_STALENESS, observationIsStale, type Staleness } from './settings'
 // Adapted from Nectar receivables.ts BALANCE_SQL at c76a60ccffa39cc1a207b52c152bda16d6d7b1df.
 // Only payments allocated to this invoice reduce the evidence balance.
 export const HEALTH_INTERPRETATION = 'Health describes recorded evidence; it is not a churn prediction or proof of causation.'
+export const NO_RISK_SIGNAL = 'Current billing and support snapshots show no defined risk signal.'
 export interface Account {
  migrationJourneys?:import('./migrate/churnzero-journeys').PausedJourneyDraft[];
  migrationHealth?:import('./migrate/churnzero-health').MigrationHealth;
  id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string;
- billing: null | {observedAt: string; reference: string; currency: string; totalMinor: number; creditsMinor: number; allocatedMinor: number; dueDate: string};
+ billing: null | {observedAt: string; reference: string; currency: string; totalMinor: number; creditsMinor: number; allocatedMinor: number; dueDate: string; failedPayment?: {on: string; reason: string}};
+ subscription?: Subscription;
  support: null | {observedAt: string; reference: string; openTickets: number; urgentTickets: number};
 }
 export interface Sentiment { rating: 'red' | 'amber' | 'green'; reason: string; recordedBy: string; recordedAt: string; expiresOn: string }
@@ -28,6 +31,16 @@ function judgment(sentiment: Sentiment | null, today: string) {
   ? `CSM sentiment from ${by} expired after ${usDay(sentiment.expiresOn)}; the sentiment measure is missing until someone records a new rating.`
   : `${rating} CSM sentiment — ${by}’s judgment, not source data, counting through ${usDay(sentiment.expiresOn)}: ${sentiment.reason}`}
 }
+/** Recorded billing warnings with their money, whatever a published scorecard makes of them. */
+export function billingRisks({billing, subscription}: Account, today: string) {
+ const reasons: string[] = [], balance = billing ? billing.totalMinor - billing.creditsMinor - billing.allocatedMinor : 0
+ if (billing && balance > 0) {
+  const open = `${billing.currency} ${majorAmount(balance, billing.currency)}`
+  if (billing.failedPayment) reasons.push(`Payment failed ${usDay(billing.failedPayment.on)} (${billing.failedPayment.reason}): ${open} open in ${billing.reference}.`)
+  if (billing.dueDate < today) reasons.push(`${open} overdue in ${billing.reference}.`)
+ }
+ return [...reasons, ...subscriptionRisks(subscription)]
+}
 // DATA-001: evidence is stale when its observation date is more than the source
 // kind's threshold in whole UTC days before today. Every observation is a manual snapshot today.
 export function health(account: Account, today = new Date().toISOString().slice(0, 10), sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
@@ -39,9 +52,9 @@ export function health(account: Account, today = new Date().toISOString().slice(
  if (!account.billing) gaps.push('Billing evidence is missing.')
  else {
   if (evidence[0].stale) gaps.push(`Billing evidence is older than ${limits.billingDays} days.`)
-  const balance = account.billing.totalMinor - account.billing.creditsMinor - account.billing.allocatedMinor
-  if (balance > 0 && account.billing.dueDate < today) reasons.push(`${account.billing.currency} ${majorAmount(balance, account.billing.currency)} overdue in ${account.billing.reference}.`)
  }
+ reasons.push(...billingRisks(account, today))
+ if (account.subscription && observationIsStale(account.subscription.observedAt, today, limits.billingDays)) gaps.push(`Subscription evidence is older than ${limits.billingDays} days.`)
  if (!account.support) gaps.push('Support evidence is missing.')
  else {
   if (evidence[1].stale) gaps.push(`Support evidence is older than ${limits.supportDays} days.`)
@@ -50,7 +63,7 @@ export function health(account: Account, today = new Date().toISOString().slice(
  const evidenceRisk = reasons.length > 0
  if (judged && !judged.expired && judged.rating === 'red') reasons.push(judged.line)
  const notes = judged && (judged.expired || judged.rating !== 'red') ? [judged.line] : []
- return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? ['Current billing and support snapshots show no defined risk signal.'] : []), ...notes],
+ return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? [NO_RISK_SIGNAL] : []), ...notes],
   evidence, sentiment: judged && {rating: judged.rating, reason: judged.reason, by: judged.by, recordedAt: judged.recordedAt, expiresOn: judged.expiresOn, expired: judged.expired} }, stripe, today), scorecard), adoption),communications,account.id)
 }
 // Adapted from Locket's confirmed-term deadline path. Calendar dates use UTC
@@ -65,7 +78,7 @@ export function noticeDate(account: Pick<Account,'renewalDate'|'noticeDays'>) {
 const DAY = 86400000
 const shift = (value: string, days: number) => new Date(Date.parse(value.slice(0, 10)) + days * DAY).toISOString().slice(0, 10)
 export function outlook(account: Account, today: string, sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
- const turns = [stripe?.observedAt&&shift(stripe.observedAt,stripe.staleDays+1),account.billing && shift(account.billing.observedAt, limits.billingDays + 1), account.support && shift(account.support.observedAt, limits.supportDays + 1), sentiment && shift(sentiment.expiresOn, 1),...scorecardProjectionDates(scorecard)]
+ const turns = [stripe?.observedAt&&shift(stripe.observedAt,stripe.staleDays+1),account.billing && shift(account.billing.observedAt, limits.billingDays + 1), account.subscription && shift(account.subscription.observedAt, limits.billingDays + 1), account.support && shift(account.support.observedAt, limits.supportDays + 1), sentiment && shift(sentiment.expiresOn, 1),...scorecardProjectionDates(scorecard)]
  const days = [...new Set([today, ...turns.filter((day): day is string => !!day && day > today && day < account.renewalDate)])].sort()
  const segments: {from: string; status: string}[] = []
  for (const day of days) {

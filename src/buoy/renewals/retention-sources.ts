@@ -4,6 +4,7 @@ import type {ConfirmedContract} from '../revenue/types'
 import {annualTotals} from '../revenue/model'
 import {subscriptionArr} from './billing'
 import type {Renewal} from './index'
+import type {Subscription} from '../subscription'
 
 export type Window={from:string;to:string;asOf:string}
 export type Opportunity=Renewal & {approvedBy?:string;sourcePeriodStart?:string;sourcePeriodEnd?:string}
@@ -11,7 +12,7 @@ export type Source={id:string;on:string;recordedAt:string;currency:string;arrMin
 type Contract=Source & {start:string;end:string}
 type Observation={id:string;observedAt:string;receivedAt:string;document:BillingDocument}
 export type BookAccount={
- accountId:string;renewalDate:string;contracts:Contract[];observations:Observation[]
+ accountId:string;renewalDate:string;subscription:Subscription|null;contracts:Contract[];observations:Observation[]
  renewals:Map<string,Opportunity>
 }
 
@@ -45,7 +46,7 @@ export async function retentionSources(db:D1Database,ids:string[],{from,to,asOf}
  const allowed=JSON.stringify(ids)
  const [accounts,contracts,renewals,snapshots,extra]=(await db.batch<Record<string,string>>([
   ...fences,
-  stmt(db,`SELECT id,json_extract(document,'$.renewalDate') AS due FROM buoy_accounts
+  stmt(db,`SELECT id,json_extract(document,'$.renewalDate') AS due,json_extract(document,'$.subscription') AS subscription FROM buoy_accounts
    WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`,allowed),
   stmt(db,`SELECT v.account_id AS accountId,v.id,v.document,v.recorded_at AS recordedAt
    FROM buoy_recurring_contract_versions v LEFT JOIN buoy_recurring_contract_current c ON c.account_id=v.account_id
@@ -68,7 +69,7 @@ export async function retentionSources(db:D1Database,ids:string[],{from,to,asOf}
   db.prepare('DELETE FROM buoy_assertions'),
  ])).slice(fences.length)
  const book=new Map<string,BookAccount>()
- for(const {id,due} of accounts.results)book.set(id,{accountId:id,renewalDate:due,contracts:[],observations:[],renewals:new Map()})
+ for(const {id,due,subscription} of accounts.results)book.set(id,{accountId:id,renewalDate:due,subscription:subscription?JSON.parse(subscription):null,contracts:[],observations:[],renewals:new Map()})
  for(const {accountId,id,recordedAt,document} of contracts.results){
   const term=JSON.parse(document) as ConfirmedContract
   if(term.source.confirmedOn<=asOf.slice(0,10))book.get(accountId)!.contracts.push({

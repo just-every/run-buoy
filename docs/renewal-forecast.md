@@ -47,9 +47,11 @@ generated opportunities and makes no inference about cash or collections.
 | `retained` | For a closed window, the latest weekly evaluation on or before its end, with its original forecast, count and gaps |
 | `accuracy` | Signed actual minus retained forecast and absolute error, only for a complete matching closed book |
 
-A person-approved confirmed term supplies its actual. A subscription needs
-a later billing observation. A missing value stays null, including money
-on an empty book. A known churn result or a book with no commits can
+A confirmed term with an outcome a person approved, or an agent recorded under
+company policy, supplies its actual. While a subscription reported on the account
+does not show the new term, the actual stays null with `missing_actual`. A Stripe
+subscription needs a later billing observation. A missing value stays null,
+including money on an empty book. A known churn result or a book with no commits can
 genuinely contribute zero. `gaps` distinguishes `missing_fx`, `stale_billing`,
 `billing_unavailable`, `missing_actual` and `deferred`. A later disconnection
 does not erase an already observed actual. Check the gaps alongside it.

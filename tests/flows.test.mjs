@@ -1,3 +1,4 @@
+import {firstRenewalJourney} from './first-renewal-journey.mjs'
 import {forecastRestartJourney} from './forecast-restart.mjs'
 import {forecastEvidenceJourney,forecastBillingJourney} from './forecast-evidence.mjs'
 import {forecastPolicyJourney} from './forecast-policy.mjs'
@@ -10,6 +11,7 @@ import {pipelinePolicyJourney,pipelineErasureJourney} from './pipeline-policy.mj
 import {renewalPipelineJourney,pipelineReviewJourney} from './renewal-pipeline.mjs'
 import {renewalRetentionJourney} from './renewal-retention.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
+import {customerWeekJourney} from './customer-week.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
 import {trustIdentityJourney,trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
@@ -63,6 +65,14 @@ test('AGENT-001 delegated account onboarding and recovery under signed company p
  const {accountJourney}=await import('./account-journey.mjs')
  await accountJourney('autonomous')
  await accountJourney('review')
+})
+test('RENEW-001 AGENT-003 carried billing evidence opens work and confirms a renewal', async () => {
+ const {billingEvidenceJourney}=await import('./billing-evidence-journey.mjs')
+ await billingEvidenceJourney()
+})
+test('RENEW-001 AGENT-003 joined renewal evidence agrees across the worklist, reports and erasure', async () => {
+ const {joinedRenewalJourney}=await import('./joined-renewal-journey.mjs')
+ await joinedRenewalJourney()
 })
 test('AGENT-001 private follow-up tasks under signed company policy',async()=>{
  const {privateTaskJourney}=await import('./private-task-journey.mjs')
@@ -687,6 +697,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
+test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
 test('RENEW-001 RENEW-004 signed forecast evidence, retained FX and incomplete cohorts',forecastEvidenceJourney)
 test('RENEW-001 RENEW-004 signed forecast billing freshness and observed actuals',forecastBillingJourney)
@@ -695,6 +706,9 @@ test('RENEW-001 RENEW-004 signed forecast follows pipeline and approved actuals'
 test('RENEW-001 RENEW-004 signed forecast limits both books to current manager scope',forecastScopeJourney)
 test('RENEW-001 REPORT-001 signed renewal retention by due term and book',renewalRetentionJourney)
 test('RENEW-001 REPORT-001 verified renewal cash by settlement and refund date',renewalCashJourney)
+test('RENEW-001 signed agent takes a new installation to a decided renewal',async()=>{
+ await Promise.all(['autonomous','held'].map(firstRenewalJourney))
+})
 test('RENEW-001 signed pipeline update, replay, native history and independent retention',renewalPipelineJourney)
 test('RENEW-001 signed pipeline concurrent edits and company review',pipelineReviewJourney)
 test('RENEW-001 signed pipeline live sponsor and both assignments',pipelineAssignmentJourney)

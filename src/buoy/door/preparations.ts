@@ -17,7 +17,8 @@ export function preparationTools(env:Bindings):ToolDefinition[]{
  }
  return {
   name:`buoy.${command}`,title:kind==='playbook'?'Prepare a risk playbook':'Prepare renewal evidence',
-  description:'Prepare an inert native proposal from current evidence as the sponsor. An agent cannot approve the proposal, change pricing, confirm a customer outcome or send it.',
+  description:kind==='playbook'?'Prepare an inert native proposal from current evidence as the sponsor. An agent cannot approve the proposal, change pricing, confirm a customer outcome or send it.'
+   :'Prepare an inert renewal outcome from current evidence. Pass renewalId and resultArrMinor so reports can count it. A plain renewal or deferral keeps the renewal amount, a loss is 0. Nothing is decided until a person approves it or buoy.renewal.record records it under its own consent and company policy. A subscription reported on the account must then show the new term before reports count the renewal.',
   scope:command,readOnly:false,classes:['standard'],clauses:kind==='playbook'?['PLAY-001','AGENT-001','SURFACE-002']:['RENEW-001','AGENT-003','SURFACE-003'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,payload:kind==='playbook'?objectSchema({title:{...string,maxLength:500},dueDate:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'}},['title','dueDate']):objectSchema({outcome:{enum:['renewed','churned','deferred','renewed-with-expansion','renewed-with-contraction']},reason:string,evidence:string,renewalId:identifier,resultArrMinor:{type:'integer',minimum:0}},['outcome','reason','evidence'])},['accountId','payload']),
   outputSchema:proposalOutput,revisionType:'string',
@@ -42,7 +43,7 @@ function taskTool(env:Bindings):ToolDefinition{
  const title={...string,maxLength:500},dueDate={type:'string',format:'date'} as const
  return {
   name:'buoy.task.create',scope:'task.create',title:'Create a private follow-up task',
-  description:'Create one internal task on an at-risk account or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
+  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
   readOnly:false,classes:['standard'],clauses:['PLAY-001','PLAY-002','AGENT-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,
    run:objectSchema({id:identifier,revision:string},['id','revision'])},['accountId','accountRevision','title','dueDate']),

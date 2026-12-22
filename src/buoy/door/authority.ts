@@ -2,7 +2,7 @@ import {guard, insist, type Actor} from '../core'
 import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
-export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'
+export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'|'account.save'|'account.contract'|'renewal.record'
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
 export type PipelineScope = 'renewals.update'
 export type PlayScope = 'playbook.publish_private_waits'|'playbook.publish_private'|'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'
@@ -38,14 +38,16 @@ export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, comm
 
 // Bind the Business write to its running decision even if policy changed
 // between admission and dispatch. Plan writes also carry planAccess fences.
+// A new account has no revision yet: null requires its ID to stay unused.
 export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown,taskId?:string){
  const door=actor.door
- insist(door?.consent && door.sponsorId===actor.id && !actor.tokenId && typeof revision==='string','Signed account authority and revision required.',403)
+ insist(door?.consent && door.sponsorId===actor.id && !actor.tokenId && (typeof revision==='string' || revision===null && scope==='account.save'),'Signed account authority and revision required.',403)
  const task=scope==='task.complete'
  insist(!task||taskId,'Task identity required.',403)
  return [
   doorAuthority(db,actor,false,scope),
-  guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
+  revision===null?guard(db,'NOT EXISTS(SELECT 1 FROM buoy_accounts WHERE id=?)',accountId)
+   :guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
   runningDecision(db,door,scope,task?'task':'account',task?taskId!:accountId),
  ]
 }

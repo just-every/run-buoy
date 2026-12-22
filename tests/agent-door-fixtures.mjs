@@ -11,6 +11,10 @@ const tenureKey = 'door_customer_since'
 export default async function prepare(context) {
  const call = personApi(context), stamp = randomUUID(), today = new Date().toISOString().slice(0, 10)
  const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+ // Outside the shared due window: this renewal ends the phase with a recorded outcome.
+ const firstEnd = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10)
+ const firstTerms=(quantity,amountMinor)=>({currency:'USD',contractStart:today,contractEnd:firstEnd,source:{reference:'Synthetic signed order',confirmedOn:today},
+  lines:[{product:'Workspace',quantity,amountMinor,frequency:'monthly',entitlements:quantity+' seats'}]})
  const fields = await call('/fields')
  if (!fields.definitions.some(field => field.key === tenureKey)) {
   await call('/fields', 'POST', {key: tenureKey, label: 'Customer since', type: 'date'}, 201)
@@ -64,6 +68,10 @@ export default async function prepare(context) {
   playAccount,playAudience:{segmentId,segmentRevision},pipeline,forecast:{start:dueDate.slice(0,7)+'-01'},
   retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
+  firstUse:{account:{accountId:'first-'+stamp,name:'First customer',renewalDate:firstEnd,noticeDays:7,renewalEvidence:'Synthetic signed order',
+    support:{observedAt:today,reference:'Export fails',openTickets:2,urgentTickets:1},
+    billing:{observedAt:today,reference:'Synthetic invoice',currency:'USD',totalMinor:7000,creditsMinor:0,allocatedMinor:7000,dueDate:today}},
+   contract:firstTerms(4,7000),changed:firstTerms(5,8000)},
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
   playbook: {title: 'Review the cited incident with the customer', dueDate},
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},

@@ -18,6 +18,7 @@ import {nativeActor,nativeCall} from './native'
 import {identifier,objectSchema,string} from './schema'
 
 type Args=Record<string,unknown>
+const managed=new Set<AccountScope>(['task.create','task.complete','account.save','account.contract','renewal.record'])
 export async function permitted(env:Bindings,ctx:ToolContext,scope:AccountScope,accountId:string){
  if(!ctx.consent)throw refusal('insufficient_scope')
  const {person,actor,access}=await nativeActor(env,ctx,scope,scope!=='account.inspect'&&scope!=='sponsor.read')
@@ -25,7 +26,7 @@ export async function permitted(env:Bindings,ctx:ToolContext,scope:AccountScope,
  if(!readableIds(image.value,person,access).includes(accountId))throw refusal('resource_unavailable')
  const account=image.value.accounts.find(row=>row.id===accountId)!
  const manager=['owner','admin'].includes(person.role)
- if((scope==='task.create'||scope==='task.complete'||scope.startsWith('onboarding.'))&&!manager)throw refusal('native_authority_refused')
+ if((managed.has(scope)||scope.startsWith('onboarding.'))&&!manager)throw refusal('native_authority_refused')
  if(scope.startsWith('recovery.'))await planAccess(env.DB,person,accountId,true)
  return {person,actor,access,image,account,manager}
 }
@@ -47,6 +48,7 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
  return {
   id,revision,name:row.name,renewalDate:row.renewalDate,health:access.restricted?{status:row.health.status}:row.health,
   ...(access.restricted?{}:{support:row.support,renewalEvidence:row.renewalEvidence}),
+  ...(full&&!access.restricted?{billing:row.billing,subscription:row.subscription??null}:{}),
   ...(full?{arrMinor:money?.arrMinor??null,currency:money?.currency??null}:{}),
   ...(manager&&actor.door?.scopes.includes('task.create')?{delegatedTasks:await delegatedTasks(db,id)}:{}),
   ...(manager&&actor.door?.scopes.includes('task.complete')?{completableTaskIds:await completableTaskIds(db,actor,id)}:{}),

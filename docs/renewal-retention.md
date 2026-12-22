@@ -149,8 +149,8 @@ January 1 does not. The seven commitments belong to six accounts.
 ## Evidence and limits
 
 * `from` is inclusive and `to` exclusive. `asOf` is the Worker read time.
-  `unfinished` flags windows still open. Only dated, evidenced person
-  approvals qualify. An outcome without an approval time is `current_only`
+  `unfinished` flags windows still open. Only dated, evidenced decisions
+  qualify, approved by a person or recorded by an agent under company policy. An outcome without an approval time is `current_only`
   and unresolved. A forecast, deferred approval or missing opportunity
   supplies no closed result. `counts.renewed` includes unchanged, expanded
   and contracted terms. Accounts are distinct within each group and can
@@ -183,6 +183,9 @@ January 1 does not. The seven commitments belong to six accounts.
   expansion. A later 115,200 observation leaves a −10,800 difference.
   A new observation of 126,000 closes the variance. The original approval
   and its source remain unchanged. Absent observations cannot prove zero.
+* An account can carry a reported [subscription](agents.md#carry-billing-evidence).
+  While it does not show the new term, an approved renewal of a confirmed term
+  stays `unresolved` with the gap `billing_not_confirmed`.
 * Check `coverage`, `missingHistoryAccounts`, row `gaps` and `excluded`
   before presenting the totals. The lab changes the approved source for
   grow and moves wait into January. USD known due drops to 3,600. It also

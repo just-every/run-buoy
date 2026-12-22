@@ -5,7 +5,7 @@ import type {Match} from './discovery'
 // Only declared narrative fields are editable. Identity, money, dates, source
 // proofs and routing fields never participate in a text replacement.
 interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string;versioned?:boolean}
-const evidenceFields=['renewalEvidence','billing.reference','support.reference']
+const evidenceFields=['renewalEvidence','billing.reference','billing.failedPayment.reason','support.reference','subscription.reference']
 const stores:Store[]=[
  {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference','evidence.undo.reason']},
  {kind:'trust-review',table:'buoy_trust_proposals',columns:['reason'],jsonColumn:null,fields:[]},

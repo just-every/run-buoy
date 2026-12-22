@@ -81,17 +81,23 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     sql(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.accountId','$.args.pipeline','$.summary.items'),
       state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
       WHERE json_extract(saved,'$.tool')='buoy.renewals.update' AND json_extract(saved,'$.args.accountId')=?`,id),
-    sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')
-      WHERE json_extract(saved,'$.tool')='resources/read' AND json_extract(saved,'$.args.uri') LIKE 'buoy://renewals/%'
-      AND json_extract(json_extract(result,'$.result.contents[0].text'),'$.accountId')=?`,id),
-    // An executed read held for company approval can contain the old book.
-    // Drop that entire projection (including sums and links), preserving the
-    // person's decision and receipt. The shared door re-reads on replay.
+    // Account, terms and outcome calls carry the customer's name, complaints and answer.
+    sql(`UPDATE agent_door_reviews SET saved=json_remove(saved,'$.summary.items','$.summary.target.name')
+      WHERE json_extract(saved,'$.tool') IN ('buoy.account.save','buoy.account.contract','buoy.renewal.prepare','buoy.renewal.record')
+      AND json_extract(saved,'$.summary.nativeTarget.id')=?`,id),
+    sql(`UPDATE agent_door_approvals SET saved=json_set(json_remove(saved,'$.summary.items','$.summary.target.name'),'$.args',json('{}')),
+      result=json_remove(result,'$.result'),state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
+      WHERE json_extract(saved,'$.tool') IN ('buoy.account.save','buoy.account.contract','buoy.renewal.prepare','buoy.renewal.record')
+      AND json_extract(saved,'$.summary.nativeTarget.id')=?`,id),
+    // An executed answer can contain the old book, whichever tool or evidence
+    // link produced it. Drop the entire projection (including sums and links),
+    // preserving the person's decision and receipt. The door re-reads on replay.
     sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result','$.resources')
-      WHERE json_extract(saved,'$.tool')='buoy.renewals.retention' AND result IS NOT NULL
-      AND (EXISTS(SELECT 1 FROM json_each(result,'$.result.rows') WHERE json_extract(value,'$.accountId')=?)
-        OR EXISTS(SELECT 1 FROM json_each(result,'$.result.excluded') WHERE json_extract(value,'$.accountId')=?)
-        OR EXISTS(SELECT 1 FROM json_each(result,'$.result.accountEvidence') WHERE json_extract(value,'$.accountId')=?))`,id,id,id),
+      WHERE EXISTS(SELECT 1 FROM json_tree(result,'$.result') WHERE key IN ('id','accountId') AND atom=?)
+      OR json_extract(saved,'$.tool')='resources/read' AND json_valid(json_extract(result,'$.result.contents[0].text'))
+       AND json_extract(json_extract(result,'$.result.contents[0].text'),'$.accountId')=?`,id,id),
+    sql(`UPDATE agent_door_calls SET outcome=json_remove(outcome,'$.result','$.resources')
+      WHERE EXISTS(SELECT 1 FROM json_tree(outcome,'$.result') WHERE key IN ('id','accountId') AND atom=?)`,id),
     // Forecast results deliberately have no account index. Discard all saved
     // aggregates on erasure, leaving the approval, receipt and audit intact.
     sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')

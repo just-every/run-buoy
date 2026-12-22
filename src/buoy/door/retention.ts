@@ -18,6 +18,7 @@ const definition=[
  'Account counts can overlap across outcomes. Renewed includes expansions and contractions.',
  'Known ARR in native minor units only. Opening uses same-term evidence dated before from.',
  'Movement compares approved results with their due sources, excluding unresolved or disputed pairs. Retained is the lesser of each pair.',
+ 'An approved renewal stays unresolved with the gap billing_not_confirmed while the subscription reported on the account does not show the new term.',
  'Billing shows a later subscription observation. Separate account evidence, when permitted, shows current billed totals and unlinked decisions without renewal credit.',
  'No collections, historical status reconstruction, FX or causal attribution.',
 ].join(' ')

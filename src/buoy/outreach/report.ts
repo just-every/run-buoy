@@ -1,3 +1,4 @@
+import {APPROVER_SQL} from '../renewals/outcomes'
 import {date,insist,now,stmt,type Actor} from '../core'
 import {commercialFor,readableIds,scopeImage,type RoleAccess} from '../roles/access'
 import {templates,type Template} from './receiver'
@@ -20,7 +21,7 @@ export async function outreachReport(db:D1Database,accounts:string[],query:Outre
  const counts=await stmt(db,`WITH exposure AS (
   SELECT o.status,o.response,(o.status='accepted' OR o.response IS NOT NULL) AS accepted,
    CASE WHEN json_extract(r.document,'$.approvedAt') BETWEEN o.requested_at AND ?
-    AND json_extract(r.document,'$.approvedBy') LIKE 'person:%' THEN json_extract(r.document,'$.outcome') END AS outcome
+    AND ${APPROVER_SQL} THEN json_extract(r.document,'$.outcome') END AS outcome
   FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
   WHERE o.template=? AND o.requested_at>=? AND o.requested_at<? AND o.requested_at<=?
    AND r.account_id IN (SELECT value FROM json_each(?)))

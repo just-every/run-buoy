@@ -69,7 +69,9 @@ code and reconciled authority are in place.
 Each outreach request computes `external` for one known recipient.
 Signed play enrollment and Stop compute `live` for service `playbook`.
 Private publication and advance each compute `standard` and `live`. Sending a play message computes
-`external` and `live`. Each class measures one. Other tools compute `standard`. Renewal listing counts visible native
+`external` and `live`. Each class measures one. Recording a renewal outcome computes `commitment`,
+as does replacing recorded terms or moving their dates. Each adds `money` when the yearly amount
+changes. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
 Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
@@ -78,12 +80,12 @@ or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
-| `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.list` | `renewals.list` | Read the day's working list, a period's decisions, or renewal and billing evidence, or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
-| `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
@@ -107,6 +109,9 @@ or confirmation cannot change classification.
 | `buoy.onboarding.complete` | `onboarding.complete` | Complete an internal task | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | Create a private success plan | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | Record observed internal action evidence | PLAN-001, AGENT-001 |
+| `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
+| `buoy.account.contract` | `account.contract` | Record one account's confirmed recurring terms | ACCOUNT-001, RENEW-001, SURFACE-003 |
+| `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
 
 ## Update an assigned renewal
 
@@ -420,13 +425,21 @@ Local grants need the account class. Churn also requires billing access and
 an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 
 ```json
+{"cohort":{"metric":"worklist","from":"2026-01-01","to":"2026-02-01"}}
+{"cohort":{"metric":"decisions","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"renewals","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"churn","from":"2026-01-01","to":"2026-01-10"}}
 ```
 
+- **Worklist** and **decisions** return account rows for a day's work and a
+  period report. See [a week of renewals](agents.md#work-a-week-of-renewals).
+  They need an owner or admin sponsor. Local grants need all four data classes.
+  Decisions include outcomes recorded under company policy and are selected by approval date and the other cohorts by due date.
+  Account erasure removes saved answers that name the account.
 - **Renewals** counts each person-confirmed account, start and end combination
   once by due date. Only evidenced, approved renewals count, including expansion
-  and contraction. The denominator includes all due terms. Open forecasts,
+  and contraction. An approved renewal is unresolved while the account's reported
+  subscription does not show the new term. The denominator includes all due terms. Open forecasts,
   unresolved terms (including deferrals) and accounts without terms appear as
   `forecasts`, `unknown` and `missingAccounts`.
 - **Churn** uses the last confirmed positive recurring coverage active immediately
@@ -468,6 +481,13 @@ the retained native scope, including a possible zero. `partial` flags limited
 evidence. `no_source` marks missing evidence and `read_failure` a failed source
 read. Unavailable counts are null. A zero denominator has no rate. Scope,
 native authority and policy refusals return MCP errors without counts.
+
+### Run a synthetic week
+
+`node tests/customer-week.mjs` plays five days for sixty invented customers
+against the built Worker. It prints each morning's order, the week's decisions
+in money, the next month and every agent call. Edit the customers in
+`tests/customer-week-fixture.mjs`.
 
 ### Renewal cash
 
@@ -596,8 +616,8 @@ Under an all-autonomous policy, the permitted operation runs. Under a held
 policy with standard set to review, standard operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,
 admins and explicitly authorized staff still use their native approval doors;
-these tools grant no person approval, account creation, price or term change,
-erasure or credential-management operation. No tool supplies native undo.
+these tools grant no person approval, provider account, erasure
+or credential-management operation. No tool supplies native undo.
 
 ## Revisions, replay and accounting
 
@@ -658,12 +678,12 @@ preparation, matching, dual attribution, changed-argument replay refusal and
 stale opaque-revision refusal. This is evidence for the declared CORE slice,
 not a completion claim for the full customer-success contract.
 
-Owner erasure removes the saved retention projection from executed read
-approvals that include that account. It also removes pipeline summaries,
+Owner erasure removes every saved answer that names the account from executed
+approvals and call receipts, whichever tool produced it. It also removes pipeline summaries,
 held pipeline edits and the affected approved renewal resource contents. For signed plays, contact erasure invalidates the reply authorization and
 removes rendered draft previews, including reviews queued after erasure.
 Account erasure drops the run, expires pending work and removes saved
-play read results. Other retained door arguments, outcomes,
+play read results. Other retained door arguments,
 approvals and audit still need broader account/contact custody mapping. No agent erasure or
 privacy tool is enabled by this adoption; broader custody proof remains owed.
 Installation-bound door policy, grants, saved calls and approvals are excluded

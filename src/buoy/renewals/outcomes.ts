@@ -1,6 +1,11 @@
+import {identity} from '../audit-records'
 import {guard,id,insist,now,stmt,text,type Actor} from '../core'
 import type {Renewal} from './index'
 export const RENEWAL_OUTCOMES=['renewed','renewed-with-expansion','renewed-with-contraction','churned','deferred']
+/** A decision needs a named authority: a person's approval, or an agent's own
+ * record for its sponsor that company policy permitted. */
+export const APPROVER_SQL="(json_extract(r.document,'$.approvedBy') LIKE 'person:%' OR json_extract(r.document,'$.approvedBy') LIKE 'agent:% for person:%')"
+export const namedApprover=(value:string|undefined)=>/^(?:person:|agent:.+ for person:)/.test(value??'')
 export async function linkedRenewal(db:D1Database,accountId:string,recordId:unknown){
  const key=text(recordId,'Renewal opportunity',100),row=await stmt(db,'SELECT document,revision FROM buoy_renewals WHERE id=? AND account_id=?',key,accountId).first<{document:string;revision:string}>();insist(row,'Renewal opportunity not found on this account.',404);return {id:key,revision:row.revision,document:JSON.parse(row.document) as Renewal}
 }
@@ -25,6 +30,6 @@ export async function renewalApproval(db:D1Database,actor:Actor,accountId:string
  const current=await linkedRenewal(db,accountId,payload.renewalId)
  insist(current.revision===payload.renewalRevision&&!current.document.outcome,'Renewal opportunity changed. Prepare a new outcome.',409)
  const baseline=current.document.sourceKind==='stripe-test'?await stmt(db,'SELECT snapshot_id AS id FROM buoy_billing_current WHERE account_id=?',accountId).first<{id:string}>():null
- const next={...current.document,billingBaselineSnapshotId:baseline?.id,outcome:payload.outcome,reason:payload.reason,evidence:payload.evidence,resultArrMinor:Number(payload.resultArrMinor),approvedBy:`person:${actor.id}`,approvedAt:now(),billingReconciliation:'pending-provider-sync'}
- return [...(baseline?[guard(db,'EXISTS(SELECT 1 FROM buoy_billing_current WHERE account_id=? AND snapshot_id=?)',accountId,baseline.id)]:[]),guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',current.id,current.revision),stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',JSON.stringify(next),id(),current.id),stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',id(),current.id,'outcome',JSON.stringify(current.document),JSON.stringify(next),`person:${actor.id}`,payload.evidence,now())]
+ const next={...current.document,billingBaselineSnapshotId:baseline?.id,outcome:payload.outcome,reason:payload.reason,evidence:payload.evidence,resultArrMinor:Number(payload.resultArrMinor),approvedBy:identity(actor),approvedAt:now(),billingReconciliation:'pending-provider-sync'}
+ return [...(baseline?[guard(db,'EXISTS(SELECT 1 FROM buoy_billing_current WHERE account_id=? AND snapshot_id=?)',accountId,baseline.id)]:[]),guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',current.id,current.revision),stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',JSON.stringify(next),id(),current.id),stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',id(),current.id,'outcome',JSON.stringify(current.document),JSON.stringify(next),identity(actor),payload.evidence,now())]
 }

@@ -27,6 +27,8 @@ Amounts are nonnegative whole minor units at the currency's ISO 4217 exponent: `
 
 Only payments allocated to that invoice reduce its outstanding amount. For example, a total of `120000`, credits of `10000` and allocated payments of `30000` leave `80000` minor units outstanding. If its payment due date is before today, that is an at-risk signal.
 
+An integration can also record the date and reason of a `failedPayment` on that invoice. It is an at-risk signal while the invoice has an outstanding amount, whatever its due date. An account can carry one `subscription` observation too: its annual recurring amount, current term, latest change and any recorded cancellation. A cancellation or a lower annual amount is an at-risk signal while it is reported. Both appear under **Recorded evidence**. Saving the account form keeps them; evidence for a different invoice drops the failed payment. See [Carry billing evidence](/docs/agents#carry-billing-evidence).
+
 ## Add support evidence
 
 Select **Include support observation** and enter the observation date, source reference, open-ticket count and urgent-ticket count. Counts are nonnegative whole numbers; urgent tickets cannot exceed open tickets. Any urgent open ticket is an at-risk signal.
@@ -37,7 +39,7 @@ Observation dates cannot be in the future. Use the date of the source observatio
 
 Health names the recorded signals and gaps:
 
-- **At risk** — an overdue unpaid invoice or an urgent open support ticket is recorded. Missing or stale evidence is also shown when present.
+- **At risk** — an overdue unpaid invoice, a failed payment on an unpaid invoice, a cancelled or reduced subscription, or an urgent open support ticket is recorded. Missing or stale evidence is also shown when present.
 - **Unknown** — no defined risk signal is recorded, but billing or support evidence is missing or stale.
 - **Healthy** — fresh billing and support snapshots show no defined risk signal.
 

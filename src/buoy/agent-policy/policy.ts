@@ -37,6 +37,7 @@ export function projectAccounts<T extends {id: string; revision: unknown; health
   const row = account as T & Record<string, unknown>, result: Record<string, unknown> = {id: row.id, revision: row.revision}
   if (policy.dataClasses.includes('account')) for (const key of ['name','renewalDate','noticeDays','renewalEvidence','noticeDate','ownerId']) result[key] = row[key]
   for (const key of ['billing','support'] as const) if (policy.dataClasses.includes(key)) result[key] = row[key]
+  if (policy.dataClasses.includes('billing') && row.subscription) result.subscription = row.subscription
   if (policy.dataClasses.includes('sentiment')) result.sentiment = row.health.sentiment
   return result
  })

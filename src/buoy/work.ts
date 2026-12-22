@@ -1,4 +1,5 @@
 import {accountAuthority} from './door/authority'
+import {refusal} from './door/refusal'
 import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
 import {RENEWAL_OUTCOMES,linkedRenewal,renewalPreparation,renewalApproval} from './renewals/outcomes'
@@ -12,10 +13,12 @@ import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
 import {commitPrivateTasks,privateTaskWrites,type ApprovalBatch} from './private-task'
-import { taskCompletion } from './task-completion'
+import { taskAttribution, taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
 
+// Named in the refusal so an agent knows which evidence would open the action.
+const RISK_EVIDENCE = 'Recorded billing, subscription, support or sentiment evidence must show the risk first.'
 // Revision-bound drafts and guarded approval adapted from Orbit approval-repository
 // 38cef87571a413802dbaa7aa6afbab332d8cd778 and Nectar subscriptions
 // c76a60ccffa39cc1a207b52c152bda16d6d7b1df. No outbound effect exists in Buoy R1.
@@ -25,7 +28,7 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
  insist(kind === 'playbook' || kind === 'renewal', 'Choose playbook or renewal.')
  let normalized: Record<string, string>
  if (kind === 'playbook') {
-  insist((await accountHealth(db, current)).status === 'at-risk', 'An at-risk signal is needed to prepare this playbook.', 409)
+  insist((await accountHealth(db, current)).status === 'at-risk', 'An at-risk signal is needed to prepare this playbook. ' + RISK_EVIDENCE, 409)
   // PLAY-002: priority and type default to medium and risk. The owner named here, else
   // the account's CSM at approval, else the approving person owns the task.
   insist(payload.priority === undefined || PRIORITIES.includes(String(payload.priority)), `Priority is one of ${PRIORITIES.join(', ')}.`)
@@ -62,7 +65,10 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const image=await snapshot(db),hierarchy=await hierarchyApprovalImage(db,accountId)
  const taskId=id(),revision=id(),at=now()
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
- if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up.',409)
+ // A risk with reasons on the open renewal counts even where health has no signal.
+ if(!play&&(await accountHealth(db,current)).status!=='at-risk'&&!await stmt(db,`SELECT 1 FROM buoy_renewals WHERE account_id=? AND json_type(document,'$.outcome')='null'
+  AND json_extract(document,'$.forecast')='at-risk' AND json_array_length(document,'$.riskReasons')>0`,accountId).first())
+  throw refusal('native_conflict',{next:'This account has no at-risk signal. '+RISK_EVIDENCE+' If its open renewal is at risk, record that and the reason with buoy.renewals.update, inspect the account again and retry. Otherwise leave this follow-up to staff.'})
  const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}
@@ -106,7 +112,15 @@ export async function approveWithAuthorization(db:D1Database,actor:Actor,proposa
  insist(actor.kind==='person','A staff session is required.',403)
  return applyApproval(db,actor,proposalId,authorize)
 }
-async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>){
+/** RENEW-001: an agent records the prepared outcome of one linked renewal. Company
+ * policy admitted the call; the record names the agent and its sponsor, never a person's approval. */
+export async function recordRenewal(db:D1Database,actor:Actor,proposalId:string,approvalBatch:ApprovalBatch){
+ return applyApproval(db,actor,proposalId,async proposal=>{
+  insist(proposal.kind==='renewal'&&proposal.status==='prepared','This renewal outcome is no longer awaiting a decision.',409)
+  return accountAuthority(db,actor,'renewal.record',proposal.account_id,proposal.account_revision)
+ },approvalBatch)
+}
+async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>,approvalBatch?:ApprovalBatch){
  const proposal = await stmt(db, 'SELECT * FROM buoy_proposals WHERE id=?', proposalId).first<Record<string, string>>()
  insist(proposal, 'Proposal not found.', 404)
  const payload = JSON.parse(proposal.payload)
@@ -131,7 +145,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  const hierarchy=await hierarchyApprovalImage(db,current.id);insist(payload.hierarchyProof===hierarchy.proof,'Hierarchy sources or evidence day changed. Prepare a new proposal.',409)
  const linkedWrites=proposal.kind==='renewal'?await renewalApproval(db,actor,current.id,payload):[]
  if(proposal.kind==='playbook'&&payload.renewalId)await linkedRenewal(db,current.id,payload.renewalId)
- const at = now(), actorLabel = `person:${actor.id}:${actor.displayName}`, statements = [...(playFence?[playFence]:[]),hierarchyApprovalFence(db,hierarchy),...linkedWrites,
+ const at = now(), actorLabel = taskAttribution(actor), statements = [...(playFence?[playFence]:[]),hierarchyApprovalFence(db,hierarchy),...linkedWrites,
   ...(image?[fence(db,image)]:[]),
   guard(db, "EXISTS(SELECT 1 FROM buoy_proposals p JOIN buoy_accounts a ON a.id=p.account_id WHERE p.id=? AND p.status='prepared' AND a.revision=p.account_revision)", proposalId),
   stmt(db, "UPDATE buoy_proposals SET status='approved',approved_by=?,approved_at=? WHERE id=?", actorLabel, at, proposalId)]
@@ -146,7 +160,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
   if(variant)statements.push(stmt(db,'INSERT INTO buoy_decision_outcomes(decision_id,outcome) VALUES(?,?)',decisionId,payload.outcome))
  }
  statements.push(stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), current.id))
- if(authorization)await db.batch([...authorization,...statements,...accountAudit(db,actor,current.id,`${proposal.kind}.approved`),stmt(db,'DELETE FROM buoy_assertions')])
+ if(authorization)await commitPrivateTasks(db,approvalBatch,[...authorization,...statements,...accountAudit(db,actor,current.id,`${proposal.kind}.${actor.door?'recorded':'approved'}`),stmt(db,'DELETE FROM buoy_assertions')])
  else await commit(db, actor, current.id, `${proposal.kind}.approved`, statements, true)
  return {id: proposalId, status: 'approved'}
 }
