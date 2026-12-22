@@ -10,6 +10,7 @@ import {pipelinePolicyJourney,pipelineErasureJourney} from './pipeline-policy.mj
 import {renewalPipelineJourney,pipelineReviewJourney} from './renewal-pipeline.mjs'
 import {renewalRetentionJourney} from './renewal-retention.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
+import {customerWeekJourney} from './customer-week.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
 import {trustIdentityJourney,trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
@@ -687,6 +688,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
+test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
 test('RENEW-001 RENEW-004 signed forecast evidence, retained FX and incomplete cohorts',forecastEvidenceJourney)
 test('RENEW-001 RENEW-004 signed forecast billing freshness and observed actuals',forecastBillingJourney)

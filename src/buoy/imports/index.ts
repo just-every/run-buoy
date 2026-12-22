@@ -92,6 +92,10 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
       AND (EXISTS(SELECT 1 FROM json_each(result,'$.result.rows') WHERE json_extract(value,'$.accountId')=?)
         OR EXISTS(SELECT 1 FROM json_each(result,'$.result.excluded') WHERE json_extract(value,'$.accountId')=?)
         OR EXISTS(SELECT 1 FROM json_each(result,'$.result.accountEvidence') WHERE json_extract(value,'$.accountId')=?))`,id,id,id),
+    sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')
+      WHERE json_extract(saved,'$.tool')='buoy.renewals.list' AND (
+       EXISTS(SELECT 1 FROM json_each(result,'$.result.cohort.rows') WHERE json_extract(value,'$.accountId')=?)
+       OR EXISTS(SELECT 1 FROM json_each(result,'$.result.cohort.unlinked') WHERE json_extract(value,'$.accountId')=?))`,id,id),
     // Forecast results deliberately have no account index. Discard all saved
     // aggregates on erasure, leaving the approval, receipt and audit intact.
     sql(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result')

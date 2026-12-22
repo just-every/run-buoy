@@ -200,7 +200,8 @@ An approval rule holds the exact action until the elected person acts.
 
 1. Inspect the account with `buoy.account.inspect`. Use its `id` and
    `revision` as `accountId` and `accountRevision`.
-2. For an at-risk account, call `buoy.task.create` with those fields, a
+2. For an account with at-risk health, or an open renewal recorded at-risk
+   with a reason, call `buoy.task.create` with those fields, a
    `title`, a `dueDate` in YYYY-MM-DD format and a new `idempotency_key`.
    The account owner, or the sponsor if unassigned, owns the task.
 3. To perform a published step instead, inspect with both `account.inspect`
@@ -221,6 +222,45 @@ An approval rule holds the exact action until the elected person acts.
    `idempotency_key`. Retry an interrupted call unchanged. Inspect once
    more to see who completed it and when. The checkoff grants no approval,
    sends no message and records no customer decision or renewal revenue.
+
+## Work a week of renewals
+
+Both reads use `buoy.renewals.list` and its existing `renewals.list` scope. An
+owner or administrator must sponsor them. A local credential needs all four
+data classes. Dates are UTC, start inclusive and end exclusive.
+
+1. Each morning ask for the working list, from today to a month ahead.
+
+   ```json
+   {"cohort":{"metric":"worklist","from":"2027-01-04","to":"2027-02-04"}}
+   ```
+
+   Rows come in the suggested order, with the native ARR, days left, recorded
+   `signals`, open tasks and the renewal `uri`. Priority 1 has a risk signal or
+   ends within seven days. Priority 2 has an open growth opportunity, 3 is any
+   other renewal in the window and 4 is due later with a signal. Within a
+   priority, more ARR per day left comes first. Overdue terms stay until a
+   person decides them. `unlisted` counts the accounts that need nothing today.
+   A `decisionDraft` of `waiting-for-approval` needs a person. Prepare an
+   `out-of-date` draft again from current evidence.
+2. Open the row's `uri` before changing its forecast. A customer record can
+   change the order the next morning. Judge the signals yourself, because the
+   order is no prediction.
+3. Report the week by approval date, whenever each term ends.
+
+   ```json
+   {"cohort":{"metric":"decisions","from":"2027-01-04","to":"2027-01-09"}}
+   ```
+
+   `native` totals renewed, saved, grown, reduced, lost and deferred ARR per
+   currency. `rows` give each customer, both amounts, the reason and the
+   evidence. Saved renewals were recorded at-risk before approval and are also
+   in the renewed total. Keep the at-risk forecast current, or a rescue
+   cannot be counted. Decisions in `unlinked` named no renewal and have no
+   amount, so always pass `renewalId` and `resultArrMinor` when preparing one.
+4. For the next month, request the working list for its dates and
+   [the forecast](https://github.com/just-every/run-buoy/blob/main/docs/renewal-forecast.md)
+   for its totals.
 
 ## Follow renewal evidence
 

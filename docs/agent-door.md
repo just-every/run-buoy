@@ -78,12 +78,12 @@ or confirmation cannot change classification.
 
 | Tool | Grant scope | Native action | Clause metadata |
 | --- | --- | --- | --- |
-| `buoy.renewals.list` | `renewals.list` | Read renewal and billing evidence or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
+| `buoy.renewals.list` | `renewals.list` | Read the day's working list, a period's decisions, or renewal and billing evidence, or summarize term outcomes, outreach and renewal cash | AGENT-003, RENEW-001, SURFACE-001, SURFACE-007 |
 | `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
-| `buoy.task.create` | `task.create` | Create a private follow-up on an at-risk account or delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
@@ -420,10 +420,17 @@ Local grants need the account class. Churn also requires billing access and
 an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 
 ```json
+{"cohort":{"metric":"worklist","from":"2026-01-01","to":"2026-02-01"}}
+{"cohort":{"metric":"decisions","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"renewals","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"churn","from":"2026-01-01","to":"2026-01-10"}}
 ```
 
+- **Worklist** and **decisions** return account rows for a day's work and a
+  period report. See [a week of renewals](agents.md#work-a-week-of-renewals).
+  They need an owner or admin sponsor. Local grants need all four data classes.
+  Decisions are selected by approval date and the other cohorts by due date.
+  Account erasure removes saved answers that name the account.
 - **Renewals** counts each person-confirmed account, start and end combination
   once by due date. Only evidenced, approved renewals count, including expansion
   and contraction. The denominator includes all due terms. Open forecasts,
@@ -468,6 +475,13 @@ the retained native scope, including a possible zero. `partial` flags limited
 evidence. `no_source` marks missing evidence and `read_failure` a failed source
 read. Unavailable counts are null. A zero denominator has no rate. Scope,
 native authority and policy refusals return MCP errors without counts.
+
+### Run a synthetic week
+
+`node tests/customer-week.mjs` plays five days for sixty invented customers
+against the built Worker. It prints each morning's order, the week's decisions
+in money, the next month and every agent call. Edit the customers in
+`tests/customer-week-fixture.mjs`.
 
 ### Renewal cash
 

@@ -42,7 +42,7 @@ function taskTool(env:Bindings):ToolDefinition{
  const title={...string,maxLength:500},dueDate={type:'string',format:'date'} as const
  return {
   name:'buoy.task.create',scope:'task.create',title:'Create a private follow-up task',
-  description:'Create one internal task on an at-risk account or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
+  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
   readOnly:false,classes:['standard'],clauses:['PLAY-001','PLAY-002','AGENT-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,
    run:objectSchema({id:identifier,revision:string},['id','revision'])},['accountId','accountRevision','title','dueDate']),

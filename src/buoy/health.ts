@@ -9,6 +9,7 @@ import { DEFAULT_STALENESS, observationIsStale, type Staleness } from './setting
 // Adapted from Nectar receivables.ts BALANCE_SQL at c76a60ccffa39cc1a207b52c152bda16d6d7b1df.
 // Only payments allocated to this invoice reduce the evidence balance.
 export const HEALTH_INTERPRETATION = 'Health describes recorded evidence; it is not a churn prediction or proof of causation.'
+export const NO_RISK_SIGNAL = 'Current billing and support snapshots show no defined risk signal.'
 export interface Account {
  migrationJourneys?:import('./migrate/churnzero-journeys').PausedJourneyDraft[];
  migrationHealth?:import('./migrate/churnzero-health').MigrationHealth;
@@ -50,7 +51,7 @@ export function health(account: Account, today = new Date().toISOString().slice(
  const evidenceRisk = reasons.length > 0
  if (judged && !judged.expired && judged.rating === 'red') reasons.push(judged.line)
  const notes = judged && (judged.expired || judged.rating !== 'red') ? [judged.line] : []
- return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? ['Current billing and support snapshots show no defined risk signal.'] : []), ...notes],
+ return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? [NO_RISK_SIGNAL] : []), ...notes],
   evidence, sentiment: judged && {rating: judged.rating, reason: judged.reason, by: judged.by, recordedAt: judged.recordedAt, expiresOn: judged.expiresOn, expired: judged.expired} }, stripe, today), scorecard), adoption),communications,account.id)
 }
 // Adapted from Locket's confirmed-term deadline path. Calendar dates use UTC
