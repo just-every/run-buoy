@@ -1,8 +1,9 @@
 import type {TermQuery} from './cohorts'
+import {awaitsBilling} from '../subscription'
 
 type Term={
  accountId:string;start:string;end:string;lossDay:string;confirmedOn:string
- positive:number;outcome:string|null;forecast:number
+ positive:number;outcome:string|null;forecast:number;subscription:string|null
 }
 
 // The native period key survives contract revisions. Project only dates,
@@ -16,7 +17,8 @@ async function history(db:D1Database,asOf:string){
   CASE WHEN json_extract(r.document,'$.approvedAt')<=? AND json_extract(r.document,'$.approvedBy') LIKE 'person:%'
    AND length(json_extract(r.document,'$.evidence'))>0 AND length(json_extract(r.document,'$.reason'))>0
    THEN json_extract(r.document,'$.outcome') END AS outcome,
-  json_extract(r.document,'$.outcome') IS NULL AND json_extract(r.document,'$.forecast') IS NOT NULL AS forecast
+  json_extract(r.document,'$.outcome') IS NULL AND json_extract(r.document,'$.forecast') IS NOT NULL AS forecast,
+  json_extract(a.document,'$.subscription') AS subscription
   FROM buoy_accounts a
   LEFT JOIN buoy_recurring_contract_versions v ON v.account_id=a.id AND v.source_kind='person-confirmed' AND v.recorded_at<=?
   LEFT JOIN buoy_renewals r ON r.account_id=a.id AND r.period_key=json_array(json_extract(v.document,'$.contractStart'),json_extract(v.document,'$.contractEnd'))
@@ -26,6 +28,8 @@ async function history(db:D1Database,asOf:string){
  for(const row of results){
   const terms=accounts.get(row.accountId)??[]
   accounts.set(row.accountId,terms)
+  // Reported billing that does not show the new term leaves the renewal unresolved.
+  if(row.subscription&&awaitsBilling(row.outcome,row.end,JSON.parse(row.subscription)))row.outcome=null
   if(row.start)terms.push(row)
  }
  return accounts

@@ -1,4 +1,4 @@
-import {refusal} from './refusal'
+import {nativeAnswers,refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
 import {type ToolContext} from '../../modules/agent-door/index.ts'
 import {Problem,type Actor} from '../core'
@@ -37,7 +37,10 @@ export async function nativeActor(env:Bindings,ctx:ToolContext,command:DoorComma
 
 export async function nativeCall<T>(call:()=>Promise<T>):Promise<T>{
  try{return await call()}catch(error){
-  if(error instanceof Problem)throw refusal(error.status===404?'resource_unavailable':error.status===409?'native_conflict':error.status===403?'native_authority_refused':'invalid_arguments')
+  // The native check names what is missing. Pass that on where the agent can act on it.
+  if(error instanceof Problem&&error.status===409)throw refusal('native_conflict',{next:error.message+' '+nativeAnswers.native_conflict.next})
+  if(error instanceof Problem&&error.status===400)throw refusal('invalid_arguments',{next:error.message})
+  if(error instanceof Problem)throw refusal(error.status===404?'resource_unavailable':error.status===403?'native_authority_refused':'invalid_arguments')
   if(error instanceof Error && /constraint|SQLITE_CONSTRAINT/i.test(error.message))throw refusal('native_conflict')
   throw error
  }

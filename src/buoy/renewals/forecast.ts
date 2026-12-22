@@ -7,18 +7,20 @@ import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,typ
 import {convertMinor,selectedRate,type RateTable} from '../revenue/fx'
 import type {Renewal} from './index'
 import type {Team} from '../team-plan'
+import {awaitsBilling,type Subscription} from '../subscription'
 
 // Current inputs, rate versions and source authority are fenced together. A
 // retained weekly item owns its own rate and evidence, never a mutable total.
 const IMAGE=`SELECT json_object(
  'renewals',json((SELECT json_group_array(json_object('id',r.id,'revision',r.revision,'document',json(r.document))) FROM(SELECT * FROM buoy_renewals ORDER BY id) r)),
+ 'subscriptions',json((SELECT json_group_object(id,json_extract(document,'$.subscription')) FROM(SELECT * FROM buoy_accounts WHERE json_type(document,'$.subscription')='object' ORDER BY id))),
  'rateDocument',(SELECT v.document FROM buoy_fx_current c JOIN buoy_fx_versions v ON v.id=c.version_id WHERE c.singleton=1),
  'rateVersionId',(SELECT version_id FROM buoy_fx_current WHERE singleton=1),
  'teams',(SELECT document FROM buoy_team_settings WHERE singleton=1),
  'people',json((SELECT json_group_array(json_object('id',id,'name',display_name)) FROM(SELECT * FROM oa_operators WHERE status='active' ORDER BY id))),
  'segments',json((SELECT json_group_array(json_object('id',s.id,'name',json_extract(s.document,'$.name'),'accountId',e.account_id)) FROM buoy_segments s LEFT JOIN buoy_segment_entries e ON e.segment_id=s.id AND e.exited_at IS NULL)),
  'providers',json((SELECT json_group_array(json_object('accountId',p.account_id,'customerId',s.customer_id,'observedAt',s.observed_at,'disconnected',c.disconnected_at,'credential',k.connection_id,'error',b.last_error,'staleDays',b.stale_days)) FROM buoy_billing_current p JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id JOIN buoy_connections c ON c.id=s.connection_id JOIN buoy_billing_settings b ON b.connection_id=c.id LEFT JOIN buoy_connection_credentials k ON k.connection_id=c.id)))`
-interface Image {renewals:{id:string;revision:string;document:Renewal&{forecastOverride?:Override}}[];rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
+interface Image {renewals:{id:string;revision:string;document:Renewal&{forecastOverride?:Override}}[];subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
 interface Override {from:string;to:string;reason:string;actor:string;at:string}
 export interface ForecastRecord {id:string;revision:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;forecastUsdMinor:number|null;actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
 async function image(db:D1Database){const raw=(await db.prepare(IMAGE+' AS snapshot').first<{snapshot:string}>())!.snapshot;return {raw,value:JSON.parse(raw) as Image}}
@@ -41,8 +43,10 @@ function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
    else if(provider.error)gaps.push(billingGaps.failed)
    else if(Date.parse(on)-Date.parse(provider.observedAt.slice(0,10))>provider.staleDays*86400000)gaps.push(billingGaps.stale)
   }
-  const usd=convertMinor(r.expectedArrMinor,r.currency,rate),actualNative=r.outcome&&r.outcome!=='deferred'?(r.sourceKind==='stripe-test'?r.billingActual?.arrMinor??null:r.resultArrMinor??null):null
-  if(r.outcome&&r.outcome!=='deferred'&&actualNative===null)gaps.push('Approved outcome has no later provider actual')
+  const awaiting=r.sourceKind!=='stripe-test'&&awaitsBilling(r.outcome,r.renewalDate,value.subscriptions[r.accountId])
+  const usd=convertMinor(r.expectedArrMinor,r.currency,rate),actualNative=r.outcome&&r.outcome!=='deferred'&&!awaiting?(r.sourceKind==='stripe-test'?r.billingActual?.arrMinor??null:r.resultArrMinor??null):null
+  if(awaiting)gaps.push('Approved renewal is not yet shown by reported billing')
+  else if(r.outcome&&r.outcome!=='deferred'&&actualNative===null)gaps.push('Approved outcome has no later provider actual')
   if(r.outcome==='deferred')gaps.push('Deferred outcome has no closed actual')
   const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate)
   return {id:row.id,revision:row.revision,accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],renewalDate:r.renewalDate,stage:r.stage,category:r.forecast,currency:r.currency,nativeArrMinor:r.expectedArrMinor,usdArrMinor:usd,forecastUsdMinor:r.outcome&&r.outcome!=='deferred'?actual:gaps.length?null:usd,actualUsdMinor:actual,actualNativeMinor:actualNative,actualSource:actualNative===null?null:r.sourceKind==='stripe-test'?r.billingActual!.sourceReference:'Human-approved outcome '+r.evidence,rate,sourceReference:r.sourceReference,sourceVersionId:r.sourceVersionId,outcome:r.outcome,override:r.forecastOverride??null,gaps}
@@ -108,7 +112,7 @@ export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchP
   const gaps=[...new Set(filtered.flatMap(r=>r.gaps.map(g=>r.name+': '+g)))]
   if(!selected)gaps.push('No retained weekly snapshot is available for this period')
   if(w.closed&&summary.actualCount<summary.count)gaps.push('Closed period actual coverage is incomplete: '+summary.actualCount+' of '+summary.count)
-  return {...book,snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. No probability weighting. Closed native actuals are human-approved outcomes; Stripe actuals require a later provider observation. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
+  return {...book,snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. No probability weighting. Closed native actuals are human-approved outcomes, counted once reported billing shows the new term when an account carries subscription evidence; Stripe actuals require a later provider observation. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
  }
  return {book,sameCohort,verify,staff}
 }

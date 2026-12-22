@@ -4,6 +4,7 @@ import type {ScorecardHealth} from './scorecard-health'
 import {scorecardProjectionDates,weightedHealth} from './scorecard-health'
 import {applyConsumerHealth,type ConsumerEvaluation} from './adoption/consumers-model'
 import { usDay } from './core'
+import { subscriptionRisks, type Subscription } from './subscription'
 import { majorAmount } from './currencies'
 import { DEFAULT_STALENESS, observationIsStale, type Staleness } from './settings'
 // Adapted from Nectar receivables.ts BALANCE_SQL at c76a60ccffa39cc1a207b52c152bda16d6d7b1df.
@@ -13,7 +14,8 @@ export interface Account {
  migrationJourneys?:import('./migrate/churnzero-journeys').PausedJourneyDraft[];
  migrationHealth?:import('./migrate/churnzero-health').MigrationHealth;
  id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string;
- billing: null | {observedAt: string; reference: string; currency: string; totalMinor: number; creditsMinor: number; allocatedMinor: number; dueDate: string};
+ billing: null | {observedAt: string; reference: string; currency: string; totalMinor: number; creditsMinor: number; allocatedMinor: number; dueDate: string; failedPayment?: {on: string; reason: string}};
+ subscription?: Subscription;
  support: null | {observedAt: string; reference: string; openTickets: number; urgentTickets: number};
 }
 export interface Sentiment { rating: 'red' | 'amber' | 'green'; reason: string; recordedBy: string; recordedAt: string; expiresOn: string }
@@ -40,8 +42,11 @@ export function health(account: Account, today = new Date().toISOString().slice(
  else {
   if (evidence[0].stale) gaps.push(`Billing evidence is older than ${limits.billingDays} days.`)
   const balance = account.billing.totalMinor - account.billing.creditsMinor - account.billing.allocatedMinor
+  if (balance > 0 && account.billing.failedPayment) reasons.push(`Payment failed ${usDay(account.billing.failedPayment.on)} (${account.billing.failedPayment.reason}): ${account.billing.currency} ${majorAmount(balance, account.billing.currency)} open in ${account.billing.reference}.`)
   if (balance > 0 && account.billing.dueDate < today) reasons.push(`${account.billing.currency} ${majorAmount(balance, account.billing.currency)} overdue in ${account.billing.reference}.`)
  }
+ reasons.push(...subscriptionRisks(account.subscription))
+ if (account.subscription && observationIsStale(account.subscription.observedAt, today, limits.billingDays)) gaps.push(`Subscription evidence is older than ${limits.billingDays} days.`)
  if (!account.support) gaps.push('Support evidence is missing.')
  else {
   if (evidence[1].stale) gaps.push(`Support evidence is older than ${limits.supportDays} days.`)
@@ -65,7 +70,7 @@ export function noticeDate(account: Pick<Account,'renewalDate'|'noticeDays'>) {
 const DAY = 86400000
 const shift = (value: string, days: number) => new Date(Date.parse(value.slice(0, 10)) + days * DAY).toISOString().slice(0, 10)
 export function outlook(account: Account, today: string, sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
- const turns = [stripe?.observedAt&&shift(stripe.observedAt,stripe.staleDays+1),account.billing && shift(account.billing.observedAt, limits.billingDays + 1), account.support && shift(account.support.observedAt, limits.supportDays + 1), sentiment && shift(sentiment.expiresOn, 1),...scorecardProjectionDates(scorecard)]
+ const turns = [stripe?.observedAt&&shift(stripe.observedAt,stripe.staleDays+1),account.billing && shift(account.billing.observedAt, limits.billingDays + 1), account.subscription && shift(account.subscription.observedAt, limits.billingDays + 1), account.support && shift(account.support.observedAt, limits.supportDays + 1), sentiment && shift(sentiment.expiresOn, 1),...scorecardProjectionDates(scorecard)]
  const days = [...new Set([today, ...turns.filter((day): day is string => !!day && day > today && day < account.renewalDate)])].sort()
  const segments: {from: string; status: string}[] = []
  for (const day of days) {

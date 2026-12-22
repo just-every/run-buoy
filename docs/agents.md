@@ -119,6 +119,59 @@ messages, paid plans or commercial commitments. Keep no-send choices in force.
 Provider sign-ins and approvals, account creation, payments, paid subscriptions
 and legal commitments stay with the owner.
 
+## Carry billing evidence
+
+Use this when another tool holds the company's subscriptions and invoices. Buoy
+needs no connection to it: you read there and write here. The owner issues one
+[integration token](https://github.com/just-every/run-buoy/blob/main/docs/integration-api.md)
+with `accounts.read` and `accounts.write`. Keep it apart from your `/mcp` credential.
+
+1. Match accounts by ID, never by name. Use the billing tool's stable customer
+   reference as the Buoy account ID when you create the account, or record the
+   pairs once. Stop and ask when a customer has no single match.
+2. Read the account, change only the evidence and send the whole account back with
+   its `revision` and an `Idempotency-Key`. Leave out `migrationHealth` and
+   `migrationJourneys`. After a 409, read it again.
+
+```http
+PUT /api/buoy/v1/accounts/example-account
+Authorization: Bearer <integration token>
+Idempotency-Key: example-account-2027-01-04
+Content-Type: application/json
+
+{"id":"example-account","revision":"<from the read>","name":"Example account",
+ "renewalDate":"2027-03-01","noticeDays":30,"renewalEvidence":"Subscription SUB-1",
+ "billing":{"observedAt":"2027-01-04","reference":"Invoice INV-1","currency":"USD",
+  "totalMinor":150000,"creditsMinor":0,"allocatedMinor":0,"dueDate":"2027-02-03",
+  "failedPayment":{"on":"2027-01-04","reason":"insufficient_funds"}},
+ "subscription":{"observedAt":"2027-01-04","reference":"Subscription SUB-1","currency":"USD",
+  "arrMinor":1800000,"termStart":"2026-03-01","termEnd":"2027-03-01",
+  "change":{"on":"2027-01-05","fromArrMinor":2400000},"endsOn":"2027-03-01"},
+ "support":null}
+```
+
+- A failed card or payment: send `billing.failedPayment` with the invoice and its amounts.
+- That payment later succeeded: send the same invoice with its new `allocatedMinor`.
+- Fewer seats or a lower price: send the new annual amount in `subscription.arrMinor` and the earlier one in `change.fromArrMinor`.
+- A cancellation: send `subscription.endsOn`.
+- A renewed term: send the new `termStart` and `termEnd`, without `change` or `endsOn`.
+
+Send `billing: null` when there is no invoice. `arrMinor` is the amount for a
+whole year in minor units. Omitted `failedPayment` and `subscription` values stay
+as recorded; inside a `subscription` you send, omitted parts are gone.
+
+`buoy.renewals.list` then returns the reasons in `health` and the amount in
+`subscription.arrMinor`, so you can start with the at-risk account worth most.
+`buoy.task.create` and `buoy.playbook.prepare` accept these signals.
+
+A renewal is won when billing shows it. Record the new term first and keep the
+account's `renewalDate`. Then call `buoy.renewal.prepare` with the billing record as
+evidence and let the person decide. In `buoy.account.inspect` the decision's
+`billing.status` is `confirmed`. Any other status is not a win yet: `awaiting`,
+`contradicted` or `not-reported`. Move `renewalDate` to the next term after the
+decision is approved. Billing evidence never sends a message, takes a payment or
+changes the other tool.
+
 ## Signed playbooks
 
 Use separate signed Business scopes for PLAY-001, PLAY-003 and AGENT-005.

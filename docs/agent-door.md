@@ -426,7 +426,8 @@ an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 
 - **Renewals** counts each person-confirmed account, start and end combination
   once by due date. Only evidenced, approved renewals count, including expansion
-  and contraction. The denominator includes all due terms. Open forecasts,
+  and contraction. An approved renewal is unresolved while the account's reported
+  subscription does not show the new term. The denominator includes all due terms. Open forecasts,
   unresolved terms (including deferrals) and accounts without terms appear as
   `forecasts`, `unknown` and `missingAccounts`.
 - **Churn** uses the last confirmed positive recurring coverage active immediately

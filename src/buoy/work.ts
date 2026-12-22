@@ -16,6 +16,8 @@ import { taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
 import {accountAudit} from './audit-records'
 
+// Named in the refusal so an agent knows which evidence would open the action.
+const RISK_EVIDENCE = 'Recorded billing, subscription, support or sentiment evidence must show the risk first.'
 // Revision-bound drafts and guarded approval adapted from Orbit approval-repository
 // 38cef87571a413802dbaa7aa6afbab332d8cd778 and Nectar subscriptions
 // c76a60ccffa39cc1a207b52c152bda16d6d7b1df. No outbound effect exists in Buoy R1.
@@ -25,7 +27,7 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
  insist(kind === 'playbook' || kind === 'renewal', 'Choose playbook or renewal.')
  let normalized: Record<string, string>
  if (kind === 'playbook') {
-  insist((await accountHealth(db, current)).status === 'at-risk', 'An at-risk signal is needed to prepare this playbook.', 409)
+  insist((await accountHealth(db, current)).status === 'at-risk', 'An at-risk signal is needed to prepare this playbook. ' + RISK_EVIDENCE, 409)
   // PLAY-002: priority and type default to medium and risk. The owner named here, else
   // the account's CSM at approval, else the approving person owns the task.
   insist(payload.priority === undefined || PRIORITIES.includes(String(payload.priority)), `Priority is one of ${PRIORITIES.join(', ')}.`)
@@ -62,7 +64,7 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const image=await snapshot(db),hierarchy=await hierarchyApprovalImage(db,accountId)
  const taskId=id(),revision=id(),at=now()
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
- if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up.',409)
+ if(!play)insist((await accountHealth(db,current)).status==='at-risk','An at-risk signal is required for this follow-up. '+RISK_EVIDENCE,409)
  const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}

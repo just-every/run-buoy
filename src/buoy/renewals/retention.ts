@@ -1,4 +1,5 @@
 import {RENEWAL_OUTCOMES} from './outcomes'
+import {awaitsBilling,type Subscription} from '../subscription'
 import {replacementObservation,subscriptionEvidence,type BookAccount,type Opportunity,type Source,type Window} from './retention-sources'
 
 type Bucket='retained'|'expanded'|'contracted'|'lost'|'unresolved'
@@ -7,7 +8,7 @@ const movement=new Map<string,Bucket>([
 ])
 type Evidence={
  start:string;end:string;currency:string;renewal?:Opportunity
- due:Source|null;opening:Source|null;billing:Source|null;conflict?:Source
+ due:Source|null;opening:Source|null;billing:Source|null;conflict?:Source;subscription:Subscription|null
 }
 type Exclusion={accountId:string;dueOn:string;reason:string;renewalId:string|null;sourceId:string|null;replacementId:string|null}
 
@@ -54,6 +55,11 @@ function detail(accountId:string,term:Evidence,window:Window){
   gaps.push('inconsistent_result')
   status.bucket='unresolved'
  }
+ // A person approved the renewal, but reported billing does not show the new term yet.
+ if(r&&r.sourceKind!=='stripe-test'&&awaitsBilling(status.outcome,end,term.subscription)){
+  gaps.push('billing_not_confirmed')
+  status.bucket='unresolved'
+ }
  const resultArrMinor=status.bucket==='unresolved'?null:approvedArrMinor
  const differenceMinor=billing&&approvedArrMinor!==null?billing.arrMinor-approvedArrMinor:null
  if(r?.sourceKind==='stripe-test'&&approvedArrMinor!==null){
@@ -81,7 +87,7 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
  const inWindow=(day:string)=>day>=window.from&&day<window.to
  let missingHistoryAccounts=0
  for(const account of book.values()){
-  const {accountId,contracts,renewals}=account
+  const {accountId,contracts,renewals,subscription}=account
   const exclude=(dueOn:string,reason:string,r?:Opportunity,sourceId=r?.sourceVersionId,replacementId?:string)=>{
    excluded.push({accountId,dueOn,reason,renewalId:r?.id??null,sourceId:sourceId??null,replacementId:replacementId??null})
   }
@@ -104,13 +110,13 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
    // A closed opportunity keeps its own version even if a subsequent
    // confirmation changes that period. Do not quietly reprice the decision.
    const conflict=due&&(due.currency!==latest.currency||due.arrMinor!==latest.arrMinor)?latest:undefined
-   rows.push(detail(accountId,{start,end,currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict},window))
+   rows.push(detail(accountId,{start,end,currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription},window))
   }
   for(const [key,r] of renewals){
    const end=r.renewalDate,start=r.contractStart
    if(!inWindow(end)||periods.has(key))continue
    if(!r.sourceKind){
-    rows.push(detail(accountId,{start,end,currency:r.currency,renewal:r,due:null,opening:null,billing:null},window))
+    rows.push(detail(accountId,{start,end,currency:r.currency,renewal:r,due:null,opening:null,billing:null,subscription},window))
     continue
    }
    // REPORT-001 gives a confirmed account contract precedence. A parallel
@@ -119,7 +125,7 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
    if(replacement){exclude(end,'superseded_date',r,r.sourceVersionId,replacement);continue}
    const manual=[...current.values()].find(v=>v.start<=end&&v.end>=start)
    if(manual){exclude(end,'parallel_billing',r,r.sourceVersionId,manual.id);continue}
-   rows.push(detail(accountId,{start,end,currency:r.currency,renewal:r,...subscriptionEvidence(account,r,window.from)},window))
+   rows.push(detail(accountId,{start,end,currency:r.currency,renewal:r,...subscriptionEvidence(account,r,window.from),subscription},window))
   }
   if(!contracts.length&&!renewals.size)missingHistoryAccounts++
   if(inWindow(account.renewalDate)&&!contracts.some(v=>v.end===account.renewalDate)&&

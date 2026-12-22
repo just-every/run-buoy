@@ -8,6 +8,7 @@ import {account} from '../accounts'
 import {auditIfChanged} from '../audit-records'
 import {guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
 import {notErasedSql,parseAccount} from '../imports'
+import {keepBillingFacts} from '../imports/validation'
 import {canonicalJson} from '../../modules/import-kit/src/d1/index.ts'
 import {refreshAccountConsumers} from '../account-consumers'
 import {openapi} from './openapi'
@@ -138,6 +139,7 @@ async function write(db:D1Database,t:Token,request:Request,accountId?:string){
  if(accountId){
   insist(typeof body.revision==='string','An update requires the current revision.')
   const prior=await account(db,accountId);insist(prior.revision===body.revision,'Account changed. Reload before saving.',409)
+  keepBillingFacts(value,body,prior)
   if(prior.migrationHealth)value.migrationHealth=prior.migrationHealth
   if(prior.migrationJourneys)value.migrationJourneys=prior.migrationJourneys
   statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,body.revision),stmt(db,'UPDATE buoy_accounts SET document=?,revision=? WHERE id=?',canonicalJson(value),revision,accountId))

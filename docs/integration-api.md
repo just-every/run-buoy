@@ -36,6 +36,11 @@ identifies the integration credential; no raw token or request body is logged.
 Existing native consumers refresh through the issuing owner's approved path.
 These account snapshots are manual evidence, never a provider verification.
 
+`billing.failedPayment` and `subscription` are optional. A write that omits them
+keeps the recorded values, so an older client cannot erase them. A failed payment
+stays only with the same invoice `reference`. Send `null` to remove either one.
+[Carry billing evidence](/docs/agents#carry-billing-evidence) shows a full example.
+
 Both writes require `Idempotency-Key` (1 to 128 letters, numbers, dots, underscores
 or hyphens). A key is local to one token and binds the method, path and canonical
 JSON request. Concurrent identical requests return the same ID and revision;

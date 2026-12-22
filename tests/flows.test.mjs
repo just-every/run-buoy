@@ -64,6 +64,10 @@ test('AGENT-001 delegated account onboarding and recovery under signed company p
  await accountJourney('autonomous')
  await accountJourney('review')
 })
+test('RENEW-001 AGENT-003 carried billing evidence opens work and confirms a renewal', async () => {
+ const {billingEvidenceJourney}=await import('./billing-evidence-journey.mjs')
+ await billingEvidenceJourney()
+})
 test('AGENT-001 private follow-up tasks under signed company policy',async()=>{
  const {privateTaskJourney}=await import('./private-task-journey.mjs')
  await privateTaskJourney()

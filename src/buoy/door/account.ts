@@ -47,6 +47,7 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
  return {
   id,revision,name:row.name,renewalDate:row.renewalDate,health:access.restricted?{status:row.health.status}:row.health,
   ...(access.restricted?{}:{support:row.support,renewalEvidence:row.renewalEvidence}),
+  ...(full&&!access.restricted?{billing:row.billing,subscription:row.subscription??null}:{}),
   ...(full?{arrMinor:money?.arrMinor??null,currency:money?.currency??null}:{}),
   ...(manager&&actor.door?.scopes.includes('task.create')?{delegatedTasks:await delegatedTasks(db,id)}:{}),
   ...(manager&&actor.door?.scopes.includes('task.complete')?{completableTaskIds:await completableTaskIds(db,actor,id)}:{}),

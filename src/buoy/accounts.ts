@@ -7,6 +7,8 @@ import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
 import { health, noticeDate, outlook, type Account } from './health'
 import { parseAccounts, notErasedSql } from './imports/index'
+import { keepBillingFacts } from './imports/validation'
+import { billingConfirmation } from './subscription'
 import { latestSentiments, today } from './sentiment'
 import { staleness, taskTiming } from './settings'
 import { TASKS_SQL, people, taskToday } from './tasks'
@@ -28,6 +30,7 @@ export async function saveAccount(db: D1Database, actor: Actor, input: Record<st
  const statements: D1PreparedStatement[] = []
  if (accountId) {
   const prior = await account(db, accountId)
+  keepBillingFacts(value, native, prior)
   if(prior.migrationHealth)value.migrationHealth=prior.migrationHealth
   if(prior.migrationJourneys)value.migrationJourneys=prior.migrationJourneys
   insist(revision === prior.revision, 'Account changed. Reload before saving.', 409)
@@ -60,6 +63,7 @@ export async function state(db: D1Database, actor: Actor) {
   db.prepare(TASKS_SQL).bind(taskDay, taskDay),
   db.prepare('SELECT d.id,d.account_id AS accountId,d.proposal_id AS proposalId,COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.renewal_date AS renewalDate,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY d.recorded_at DESC,d.id'),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
+ const subscriptions = new Map(accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; return [a.id, a.subscription] as const}))
  const picklistRow = picklist?.results[0]
  const definition = picklistRow ? JSON.parse(String(picklistRow.document)) as Definition : undefined
  const handovers = (await db.prepare('SELECT account_id AS accountId,from_id AS fromId,to_id AS toId,note,actor_id AS actorId,recorded_at AS recordedAt FROM buoy_handovers ORDER BY recorded_at DESC,id').all()).results
@@ -74,5 +78,6 @@ export async function state(db: D1Database, actor: Actor) {
   people: await people(db), notifications: await notifications(db, actor),
   accounts: accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; const judged = sentiments.get(a.id) ?? null; return {...a, tier:classifications.find(c=>c.account_id===a.id)?.tier??null,stage:classifications.find(c=>c.account_id===a.id)?.stage??null,segments:memberships.filter(m=>m.accountId===a.id).map(m=>({id:m.id,name:JSON.parse(m.document).name,enteredAt:m.enteredAt})), revision: row.revision, ownerId: row.ownerId ?? null, handovers: handovers.filter(h=>h.accountId===a.id), health: (()=>{const result=health(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications);return {...result,reasons:[...result.reasons,...notes.get(a.id)??[]]}})(), outlook: outlook(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications), stripeBilling:stripe.get(a.id)??null, noticeDate: noticeDate(a)}}),
   proposals: proposals.results.map(row => ({...row, payload: JSON.parse(String(row.payload)), snapshot: JSON.parse(String(row.snapshot))})),
-  tasks: tasks.results, decisions: decisions.results}
+  // An approved renewal and what reported billing shows about it stay separate facts.
+  tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => ({...row, billing: billingConfirmation(String(row.outcome), String(row.renewalDate), subscriptions.get(String(row.accountId)))}))}
 }

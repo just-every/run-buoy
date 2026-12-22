@@ -2,6 +2,7 @@ import type {ScorecardHealth} from '../scorecard-health';
 export interface Billing {
   observedAt: string; reference: string; currency: string; totalMinor: number;
   creditsMinor: number; allocatedMinor: number; dueDate: string;
+  failedPayment?: { on: string; reason: string };
 }
 type Support = import('../imports/validation').SupportSnapshot
 export interface Account {
@@ -9,6 +10,7 @@ export interface Account {
   migrationHealth?:import('../migrate/churnzero-health').MigrationHealth;
   stripeBilling?:import('../billing-evidence').StripeEvidence|null;
   id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string;
+  subscription?: import('../subscription').Subscription;
   billing: Billing | null; support: Support | null; revision: string; noticeDate: string; ownerId: string | null;
   tier:string|null;stage:string|null;segments:{id:string;name:string;enteredAt:string}[];
   handovers?: {fromId:string|null;toId:string;note:string;actorId:string;recordedAt:string}[];
@@ -31,7 +33,7 @@ export interface Task {
 }
 export interface Person { id: string; displayName: string; role: string; managerId: string | null; away: { coverId: string; startsOn: string; endsOn: string }[] }
 export interface Reminder { id: string; kind: 'due-soon' | 'due-today' | 'escalated'; onDate: string; email: string; emailLabel: string; taskId: string; title: string; dueDate: string; accountId: string; accountName: string }
-export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string }
+export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; billing?: import('../subscription').BillingConfirmation | null }
 export interface State {
   operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null } };
   accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};

@@ -20,6 +20,15 @@ An owner or admin reviews the proposal in **Proposals awaiting review and approv
 
 The approved record appears under **Renewal decisions**, with the outcome, reason, evidence, renewal date, person who recorded it and date of recording. Repeating approval of the same proposal preserves the original approval and does not duplicate the decision.
 
+An approved renewal is a person's decision, not proof that the customer renewed. **Billing** beside it says what the account's reported [subscription](/docs/agents#carry-billing-evidence) shows:
+
+- `confirmed`: a new term that starts on or after the renewal date has begun by the observation date.
+- `awaiting`: the observation still shows the earlier term.
+- `contradicted`: it shows a cancellation and no new term.
+- `not-reported`: the account carries no subscription observation.
+
+Awaiting and contradicted renewals of confirmed terms count as unresolved in renewal reports and have no closed actual in the forecast. Accounts without a subscription observation keep counting the approved decision.
+
 ## Keep the original terms
 
 A decision stays attached to the renewal date and source snapshot it approved. Refreshing an account’s terms later does not rewrite earlier decisions. Recording an outcome does not automatically advance the account’s renewal date; use **Refresh account sources** when you have confirmed new terms.
@@ -122,7 +131,7 @@ Expected and best-case ARR sum open opportunities plus known closed actuals.
 Commit and worst case include commit opportunities plus those closed actuals;
 at-risk ARR includes open at-risk opportunities. These are unweighted judgments,
 not guaranteed predictions. A native closed actual is a separately approved human
-outcome; a Stripe actual requires a later provider observation. Deferred, open or
+outcome, held back while reported billing does not show the new term; a Stripe actual requires a later provider observation. Deferred, open or
 missing actuals remain unavailable, including for a closed period.
 
 An owner/admin can **Capture this week’s forecast**. The hourly job also captures
