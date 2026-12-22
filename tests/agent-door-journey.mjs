@@ -261,6 +261,17 @@ export async function afterStep(context) {
   assert.ok(activity.records.some(row=>row.id==='completion:'+task.id&&row.reference.includes(task.completedBy)))
   assert.ok(!activity.records.some(row=>row.id==='approval:'+task.proposalId))
  }else assert.deepEqual(state.tasks, prior.tasks, `${step.tool} leaves approved work unchanged`)
+ if(step.tool==='buoy.import.plan'){
+  assert.deepEqual([result.state,result.customers.new,result.rejected.count],['waiting-for-owner',1,0])
+  assert.deepEqual(accountProjection(state),accountProjection(prior),'A plan changes no customer')
+ }
+ if(step.tool==='buoy.import.read'){
+  assert.equal(result.applied,null)
+  // The owner discards the plan, so the next policy phase prepares its own.
+  const response=await context.request(new URL('/api/operator/import/cancel',context.origin).href,{method:'POST',
+   headers:{Origin:context.origin,Cookie:context.cookie,'Content-Type':'application/json','x-buoy-import-source':'csv'},body:JSON.stringify({planId:result.waiting.planId})})
+  assert.equal(response.status,200)
+ }
  if(step.tool==='buoy.account.save'){
   const existing=prior.accounts.find(a=>a.id===args.accountId)
   const {id,...saved}=state.accounts.find(a=>a.id===args.accountId)

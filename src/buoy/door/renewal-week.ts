@@ -1,7 +1,7 @@
 import type {state} from '../accounts'
 import {stmt} from '../core'
 import type {JsonSchema} from '../../modules/agent-door/index.ts'
-import {NO_RISK_SIGNAL,billingRisks} from '../health'
+import {NOTICE_UNCONFIRMED,NO_RISK_SIGNAL,billingRisks,noticeDate} from '../health'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
@@ -27,7 +27,7 @@ function healthSignals(account:Book['accounts'][number],today:string):Signal[]{
  if(health.status!=='at-risk')return billingRisks(account,today).map(detail=>({kind:'billing',detail:detail.slice(0,500)}))
  // Give the matched values once, without each measure's full provenance.
  const measures=health.adoptionMeasures??[]
- return [...health.reasons.filter(reason=>reason!==NO_RISK_SIGNAL&&!measures.some(m=>reason.startsWith(m.reason))),
+ return [...health.reasons.filter(reason=>reason!==NO_RISK_SIGNAL&&reason!==NOTICE_UNCONFIRMED&&!measures.some(m=>reason.startsWith(m.reason))),
   ...measures.filter(m=>m.health&&m.matched).map(m=>`${m.name}: ${m.metric} is ${m.subjects.filter(s=>s.matched).map(s=>s.value===null?'missing':Math.round(s.value*1000)/1000).join(', ')}`),
  ].map(detail=>({kind:'health',detail:detail.slice(0,500)}))
 }
@@ -80,10 +80,12 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    if(!inWindow&&!signals.length&&!grows.length)return []
    const priority=!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
+   // Said on every listed row without raising its priority: the date itself is still the recorded one.
+   if(!held&&dueOn!==null&&account.noticeDays===null&&!term?.noticeDeadline&&!signals.some(s=>s.detail===NOTICE_UNCONFIRMED))signals.push({kind:'notice-not-confirmed',detail:NOTICE_UNCONFIRMED})
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
    return [{weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{
-    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:term?.noticeDeadline??null,
+    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:term?term.noticeDeadline??null:dueOn===account.renewalDate?noticeDate(account):null,
     currency,arrMinor,stage:term?.stage??null,forecast:term?.forecast??null,health:account.health.status,signals:[...signals,...grows],
     openTasks:tasks.length,nextTaskDue:tasks.length?String(tasks[0].dueDate):null,
     decisionDraft:!draft?null:draft.accountRevision===revision?'waiting-for-approval':'out-of-date',

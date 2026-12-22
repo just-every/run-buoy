@@ -7,6 +7,7 @@ import {taskAttribution} from '../task-completion'
 import type {Evidence,SignedRun} from './access'
 import type {Choice} from './audience'
 import type {EmailTemplate} from './email-drafts'
+import {notCarriedStopped} from '../outreach/carried-stops'
 import {event} from './records'
 
 export async function dispatchDraft(env:Bindings,e:Evidence,r:SignedRun,choice:Choice,content:EmailTemplate,guards:D1PreparedStatement[]){
@@ -17,10 +18,10 @@ export async function dispatchDraft(env:Bindings,e:Evidence,r:SignedRun,choice:C
  const {route}=via
  insist(via.ready&&route!=='none',via.reason??'',409)
  const channel=route==='mail'?await mailChannel(env,{accountId,contactId:contact.id,field:'play_outreach',permission:r.version_id+':'+step.id},deliveryId,content)
-  :{...await playReceiver(env),clear:null}
+  :{...await playReceiver(env),clear:()=>notCarriedStopped(db,contact.id,accountId)}
  // This is the point of no return. A crash on either side of fetch leaves a
  // visible unconfirmed claim. Neither Cron nor a fresh key can spend it again.
- await db.batch([...guards,via.unchanged(),...(channel.clear?[channel.clear()]:[]),
+ await db.batch([...guards,via.unchanged(),channel.clear(),
   guard(db,'EXISTS(SELECT 1 FROM buoy_delegated_plays WHERE run_id=? AND delivery_id IS NULL AND contact_id=? AND contact_revision=?)',
    r.id,contact.id,contact.revision),
   stmt(db,`UPDATE buoy_delegated_plays SET delivery_id=?,requested_at=?,reply_hash=?,status='unconfirmed',route=? WHERE run_id=?`,

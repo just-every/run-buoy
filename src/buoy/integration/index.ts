@@ -118,10 +118,12 @@ integrationApi.get(prefix+'/accounts',async c=>{
  insist(/^\d+$/.test(raw),'Invalid page limit.');const limit=integer(Number(raw),1,100,'Page limit')
  insist(after===''||/^[A-Za-z0-9_-]{1,64}$/.test(after),'Invalid page cursor.')
  const rows=await stmt(env.DB,`SELECT document,revision FROM buoy_accounts WHERE (?='all' OR id IN(SELECT value FROM json_each(?))) AND id>? ORDER BY id LIMIT ?`,t.account_scope,t.account_ids,after,limit+1).all<{document:string;revision:string}>()
- return c.json({items:rows.results.slice(0,limit).map(r=>({...JSON.parse(r.document),revision:r.revision})),next:rows.results.length>limit?JSON.parse(rows.results[limit-1].document).id:null})
+ return c.json({items:rows.results.slice(0,limit).map(r=>shared({...JSON.parse(r.document),revision:r.revision})),next:rows.results.length>limit?JSON.parse(rows.results[limit-1].document).id:null})
 })
-integrationApi.get(prefix+'/accounts/:id',async c=>{const t=c.get('token');scope(t,'accounts.read');accountScope(t,c.req.param('id')!);return c.json(await account(runtimeBindings(c.env).DB,c.req.param('id')!))})
+integrationApi.get(prefix+'/accounts/:id',async c=>{const t=c.get('token');scope(t,'accounts.read');accountScope(t,c.req.param('id')!);return c.json(shared(await account(runtimeBindings(c.env).DB,c.req.param('id')!)))})
 
+// People, notes and work carried from an old product stay with staff.
+const shared=({moveIn:_moveIn,...row}:Awaited<ReturnType<typeof account>>)=>row
 async function write(db:D1Database,t:Token,request:Request,accountId?:string){
  scope(t,'accounts.write')
  const rawKey=request.headers.get('idempotency-key')??''
@@ -142,6 +144,7 @@ async function write(db:D1Database,t:Token,request:Request,accountId?:string){
   keepBillingFacts(value,body,prior)
   if(prior.migrationHealth)value.migrationHealth=prior.migrationHealth
   if(prior.migrationJourneys)value.migrationJourneys=prior.migrationJourneys
+  if(prior.moveIn)value.moveIn=prior.moveIn
   statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,body.revision),stmt(db,'UPDATE buoy_accounts SET document=?,revision=? WHERE id=?',canonicalJson(value),revision,accountId))
  }else{
   const erased=notErasedSql(value.id)

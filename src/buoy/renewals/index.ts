@@ -10,7 +10,7 @@ import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
-import {contractNoticeRisk,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
+import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork} from './paperwork'
 
 export {saveRenewal}
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:'commit'|'likely'|'at-risk';riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
@@ -40,8 +40,7 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   if(!prior&&on<opensOn)continue
   const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
   if(previous?.outcome)continue
-  const riskReasons=sourceData.noticeDeadline===null?[contractNoticeRisk]:[]
-  const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:previous?.riskReasons??riskReasons,outcome:previous?.outcome??null}
+  const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:noticeRisks(previous?.riskReasons,sourceData.noticeDeadline,account,contractNoticeRisk),outcome:previous?.outcome??null}
   if(previous&&JSON.stringify(next)===JSON.stringify(previous))continue
   const recordId=prior?.id??id(),stamp=now()
   statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,periodKey,prior?.revision??null),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,periodKey,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',JSON.stringify(previous),JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))

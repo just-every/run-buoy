@@ -12,8 +12,9 @@ import {identifier,objectSchema,string} from './schema'
 async function renewalAccountView(env:Bindings,ctx:ToolContext,command:AgentCommand='renewals.list'){
  const {grant,person,access}=await nativeAuthority(env,ctx,command)
  const raw=await state(env.DB,person)
- const accounts=access.restricted?(await projectState(env.DB,person,raw,access)).accounts:raw.accounts
- return {accounts:grant?projectAccounts(accounts as typeof raw.accounts,grant.policy):accounts,evidence:evidenceAccess(person,access,grant?.policy)}
+ const book=raw.accounts.map(({moveIn:_moveIn,...row})=>row)
+ const accounts=access.restricted?(await projectState(env.DB,person,raw,access)).accounts:book
+ return {accounts:grant?projectAccounts(accounts as typeof book,grant.policy):accounts,evidence:evidenceAccess(person,access,grant?.policy)}
 }
 export async function renewalAccounts(env:Bindings,ctx:ToolContext,command:AgentCommand='renewals.list'){
  return (await renewalAccountView(env,ctx,command)).accounts

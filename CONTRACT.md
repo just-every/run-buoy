@@ -1267,7 +1267,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares thirty-two tools and
+**Current native subset.** `agent-surface.json` declares thirty-four tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `2631f7bb212c2b41b225d718e099cce7d99924f9`,
@@ -1307,6 +1307,8 @@ clauses above are preserved in full.
 | `buoy.onboarding.complete` | `onboarding.complete` | standard, measure 1 | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | standard, measure 1 | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | standard, measure 1 | PLAN-001, AGENT-001 |
+| `buoy.import.plan` | `import.plan` | standard, measure 1; prepares a plan only the owner can apply | DATA-001, IMPORT-001 |
+| `buoy.import.read` | `import.read` | standard, measure 1 | DATA-001, IMPORT-001 |
 | `buoy.account.save` | `account.save` | standard, measure 1; moving the date or notice of an account with terms adds commitment at current ARR | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | standard, measure 1 on the first record; replaced terms carry commitment at the new ARR, and money for a changed amount | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | commitment at the larger of the expected and resulting ARR, and money for a changed amount | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
@@ -1414,6 +1416,12 @@ permission. The renewal resource names the route and distinguishes
 acceptance, refusal, an uncertain request, the customer's response and the
 later approved outcome. Managers can count those facts by template and window.
 
+Separate signed `import.plan` and `import.read` consents let the owner's own
+agent prepare a move from another product and prove afterwards that what
+arrived equals the export. The plan changes nothing. Only the owner can apply
+the exact fingerprint, undo it or erase it, on the same Imports screen. See
+[moving a whole company](docs/agents.md#move-a-company-from-another-product).
+
 Separate signed `account.save`, `account.contract` and `renewal.record`
 consents let an owner's or administrator's agent add an account, record its
 confirmed terms and record a prepared outcome on one linked renewal. Changed
@@ -1518,7 +1526,7 @@ alone is not a passing conformance or field receipt.
 | `buoy.erase.contact_level_privacy_requests` | Contact-level privacy requests | ERASE-002 | destructive (+ sensitive) | not implemented as MCP |
 | `buoy.api.public_api_and_webhooks` | Public API and webhooks | API-001 | access · security (+ external) | not implemented as MCP |
 | `buoy.migrate.gainsight_cs_migration` | Gainsight CS migration | MIGRATE-001 | standard | not implemented as MCP |
-| `buoy.migrate.churnzero_migration` | ChurnZero migration | MIGRATE-002 | standard | not implemented as MCP |
+| `buoy.migrate.churnzero_migration` | ChurnZero migration | MIGRATE-002 | standard | buoy.import.plan and buoy.import.read for accounts and the read-only records that come with them; the owner applies |
 | `buoy.migrate.totango_migration` | Totango migration | MIGRATE-003 | standard | not implemented as MCP |
 | `buoy.migrate.planhat_migration` | Planhat migration | MIGRATE-004 | standard | not implemented as MCP |
 | `buoy.migrate.vitally_velaris_and_spreadsheet_migration` | Vitally, Velaris and spreadsheet migration | MIGRATE-005 | standard | not implemented as MCP |
@@ -1546,7 +1554,7 @@ alone is not a passing conformance or field receipt.
 
 **Prompts.** Resolve account risk (AGENT-001); compare an intervention (AGENT-002); prepare a renewal (AGENT-003); find portfolio causes (AGENT-004); run scaled success (AGENT-005); follow onboarding (AGENT-006); repair data trust (AGENT-007); configure and back-test (AGENT-008).
 
-**Not tools, and why.** HTTP-001: transport door; DATA-001: observation validation is part of each data/import door; IMPORT-001: single reviewed import door; RESTORE-001: installation archive operation; SITE-001: public reading screen; STYLE-001: presentation on a person’s screen; MOBILE-001: device-only native client and offline synchronization; A11Y-001: accessibility of a person’s screens; SCALE-001: installation capacity fact; BOUNDARY-001: installation scope: no billing processor; BOUNDARY-002: installation scope: connected sibling products; BOUNDARY-003: interpretation of displayed evidence; BOUNDARY-004: installation sending-network and suppression boundary; BOUNDARY-005: installation and deployment certification fact. All other Core jobs are in the table.
+**Not tools, and why.** HTTP-001: transport door; RESTORE-001: installation archive operation; SITE-001: public reading screen; STYLE-001: presentation on a person’s screen; MOBILE-001: device-only native client and offline synchronization; A11Y-001: accessibility of a person’s screens; SCALE-001: installation capacity fact; BOUNDARY-001: installation scope: no billing processor; BOUNDARY-002: installation scope: connected sibling products; BOUNDARY-003: interpretation of displayed evidence; BOUNDARY-004: installation sending-network and suppression boundary; BOUNDARY-005: installation and deployment certification fact. All other Core jobs are in the table.
 
 **Limits.** Capacity follows SCALE-001; request, body and byte limits are documented in the agent guide. Business thresholds and provider spend caps are the company’s policy.
 

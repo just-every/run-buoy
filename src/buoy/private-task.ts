@@ -20,7 +20,7 @@ type Task={
  ownerId:string;title:string;dueDate:string;type:'general'|'risk'
 }
 type Source={experimentId?:string;playRun:string;playStep:number;playTimeZone:string}|
- {delegation:{agentId:string;sponsorId:string;clientId?:string}}
+ {delegation:{agentId:string;sponsorId:string;clientId?:string};openWorkId?:string}
 
 // Keep the private marker for portal, notification and activity handling.
 // Only ordinary task.create work receives a task.complete delegation.

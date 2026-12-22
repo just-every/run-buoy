@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prepare a lossless migration bundle for the existing reviewed Imports screen.
 import {csvRows} from './csv.ts'
+import {timeZone} from './dates.ts'
 import {acquireTotango} from './totango-api.ts'
 import {acquireChurnzero} from './churnzero-api.ts'
 import {parseJson} from '../../modules/import-kit/src/readers/json.ts'
@@ -13,10 +14,11 @@ import {createInterface} from 'node:readline/promises'
 const flags = new Map()
 for(let i=2;i<process.argv.length;i+=2) {
  const name=process.argv[i], value=process.argv[i+1]
- if(!['--source','--input','--output','--columns','--date-order','--api-query','--region','--references','--source-format'].includes(name)||!value||flags.has(name))throw new Error('Use --source, --input, --output, optional --columns JSON, --date-order, --source-format and --references manifest.')
+ if(!['--source','--input','--output','--columns','--date-order','--api-query','--region','--references','--source-format','--time-zone'].includes(name)||!value||flags.has(name))throw new Error('Use --source, --input, --output, optional --columns JSON, --date-order, --time-zone, --source-format and --references manifest.')
  flags.set(name,value)
 }
 const source=flags.get('--source'), input=flags.get('--input'), output=flags.get('--output'), dateOrder=flags.get('--date-order')??'iso'
+const zone=timeZone(flags.get('--time-zone')),placed=zone?{timeZone:zone}:{}
 if(flags.has('--source-format')&&(source!=='churnzero'||!input||!['csv','json'].includes(flags.get('--source-format'))))throw new Error('--source-format selects csv or json for a ChurnZero input file only.')
 if(!['csv','vitally','velaris','totango','churnzero'].includes(source)||(!input&&!flags.has('--api-query'))||(input&&flags.has('--api-query'))||!output||!['iso','day-first','month-first'].includes(dateOrder))throw new Error('Choose csv, totango, churnzero, vitally or velaris, input and output files, and an explicit date order.')
 let references
@@ -39,7 +41,7 @@ if(flags.has('--api-query')){
   if(!flags.has('--columns')||flags.has('--region'))throw new Error('ChurnZero acquisition requires explicit --columns and a tenant origin in its query, without --region.')
   const query=JSON.parse(await readFile(flags.get('--api-query'),'utf8'))
   const api=await acquireChurnzero(query,process.env.BUOY_CHURNZERO_USERNAME??'',process.env.BUOY_CHURNZERO_API_KEY??'')
-  const bundle={format:'buoy-migration-v1',source,dateOrder,columns:JSON.parse(flags.get('--columns')),api}
+  const bundle={format:'buoy-migration-v1',source,dateOrder,...placed,columns:JSON.parse(flags.get('--columns')),api}
   const encoded=JSON.stringify(bundle)
   if(Buffer.byteLength(encoded)>2_000_000)throw new Error('Prepared ChurnZero bundle exceeds 2 MB; narrow the source filter.')
   await writeFile(output,encoded,{mode:0o600,flag:'wx'})
@@ -49,7 +51,7 @@ if(flags.has('--api-query')){
  if(source!=='totango'||!flags.has('--columns'))throw new Error('Totango API acquisition requires explicit --columns and --source totango.')
  const query=JSON.parse(await readFile(flags.get('--api-query'),'utf8'))
  const api=await acquireTotango(query,flags.get('--region')??'us',process.env.BUOY_TOTANGO_APP_TOKEN??'')
- const bundle={format:'buoy-migration-v1',source,dateOrder,columns:JSON.parse(flags.get('--columns')),api,...(references?{references}:{})}
+ const bundle={format:'buoy-migration-v1',source,dateOrder,...placed,columns:JSON.parse(flags.get('--columns')),api,...(references?{references}:{})}
  const encoded=JSON.stringify(bundle)
  if(Buffer.byteLength(encoded)>2_000_000)throw new Error('Prepared API bundle exceeds 2 MB; narrow the source segment.')
  await writeFile(output,encoded,{mode:0o600,flag:'wx'})
@@ -77,11 +79,11 @@ if(csvSource&&!columns) {
   for(const field of ['id','name','renewalDate','noticeDays','renewalEvidence','invoiceTotal','invoiceCurrency','invoiceObservedAt','invoiceDueDate','supportObservedAt','supportReference','openTickets','urgentTickets',...(source==='churnzero'?['churnScore','churnScoreFactors']:[])]) {
    const answer=(await terminal.question(`${field}: `)).trim()
    if(answer)columns[field]=answer
-   else if(['id','name','renewalDate','noticeDays','renewalEvidence'].includes(field))throw new Error(`A source header is required for ${field}.`)
+   else if(['id','name','renewalDate'].includes(field))throw new Error(`A source header is required for ${field}.`)
   }
  } finally {terminal.close()}
 }
-const bundle={format:'buoy-migration-v1',source,dateOrder,...(references?{references}:{}),...(columns?{columns}:{}),...(csvSource?{csv:text,originalSha256:createHash('sha256').update(bytes).digest('hex')}:{exportText:text,originalSha256:createHash('sha256').update(bytes).digest('hex')})}
+const bundle={format:'buoy-migration-v1',source,dateOrder,...placed,...(references?{references}:{}),...(columns?{columns}:{}),...(csvSource?{csv:text,originalSha256:createHash('sha256').update(bytes).digest('hex')}:{exportText:text,originalSha256:createHash('sha256').update(bytes).digest('hex')})}
 const encoded=JSON.stringify(bundle)
 if(Buffer.byteLength(encoded)>2_000_000)throw new Error('Prepared bundle exceeds 2 MB; split the source into smaller reviewed bundles.')
 await writeFile(output,encoded,{mode:0o600,flag:'wx'})

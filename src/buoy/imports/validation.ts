@@ -13,7 +13,8 @@ export interface SupportSnapshot {
 export interface ImportedAccount {
   migrationJourneys?:import('../migrate/churnzero-journeys').PausedJourneyDraft[];
   migrationHealth?:import('../migrate/churnzero-health').MigrationHealth;
-  id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string
+  moveIn?:import('../migrate/carried').MoveInRecord;
+  id: string; name: string; renewalDate: string; noticeDays: number | null; renewalEvidence: string
   billing: BillingSnapshot | null; support: SupportSnapshot | null
   subscription?: Subscription
 }
@@ -88,7 +89,7 @@ export function parseAccount(value: unknown, at = 'account'): ImportedAccount {
     if (support.observedAt > new Date().toISOString().slice(0, 10)) throw new Error(`${at}.support observation cannot be in the future.`)
     if (support.urgentTickets > support.openTickets) throw new Error(`${at}.support.urgentTickets cannot exceed openTickets.`)
   }
-  return { id, name: text(row.name, `${at}.name`, 200), renewalDate: date(row.renewalDate, `${at}.renewalDate`), noticeDays: integer(row.noticeDays, `${at}.noticeDays`, 3650), renewalEvidence: text(row.renewalEvidence, `${at}.renewalEvidence`), billing, support,
+  return { id, name: text(row.name, `${at}.name`, 200), renewalDate: date(row.renewalDate, `${at}.renewalDate`), noticeDays: row.noticeDays === null ? null : integer(row.noticeDays, `${at}.noticeDays`, 3650), renewalEvidence: text(row.renewalEvidence, `${at}.renewalEvidence`), billing, support,
     ...(row.subscription === undefined || row.subscription === null ? {} : { subscription: parseSubscription(row.subscription, `${at}.subscription`) }) }
 }
 export function parseAccounts(body: unknown): ImportedAccount[] {

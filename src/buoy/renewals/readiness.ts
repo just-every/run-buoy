@@ -68,6 +68,7 @@ function draftTimeline(renewal:Renewal):Milestone[]{
  const byNotice=(on:string)=>noticeReview&&noticeReview<on?noticeReview:on
  const milestones=[
   {on:start,title:'Confirm the decision maker, champion and renewal process with the customer.'},
+  ...(notice?[]:[{on:start,title:'Confirm the notice period. Until then, the notice deadline may be earlier than the dates below.'}]),
   {on:byNotice(daysBefore(renewal.renewalDate,90)),title:'Review success goals and agree who will resolve open items.'},
   {on:byNotice(daysBefore(renewal.renewalDate,60)),title:'Review the renewal options and agree when a decision is needed.'},
   ...(noticeReview?[{on:noticeReview,title:noticeReview===notice?'Review the notice deadline with the customer.':'Review the notice deadline that fell before this readiness window ('+notice+').'}]:[]),
@@ -126,7 +127,7 @@ export async function renewalReadinessState(db:D1Database,actor:Actor,renewals:R
   readiness.set(renewal.id,{opensOn:opensOn(renewal),timeline:draftTimeline(renewal),checklist:[
    {
     key:'notice-terms',status:renewal.noticeDeadline?'ready':'needs-attention',
-    message:renewal.noticeDeadline?'Notice deadline recorded for '+renewal.noticeDeadline+'.':'Confirm the notice deadline for this renewal.',
+    message:renewal.noticeDeadline?'Notice deadline recorded for '+renewal.noticeDeadline+'.':'Notice deadline not confirmed; it may be earlier than the renewal date. Confirm it for this renewal.',
     evidence:[{label:'Review terms and notice',href:account+'#evidence'}],
    },
    stakeholder('economic-buyer','Economic buyer contact','No economic buyer contact recorded.'),

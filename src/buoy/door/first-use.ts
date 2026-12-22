@@ -66,7 +66,7 @@ function saveTool(env:Bindings):ToolDefinition{
   description:'Add one customer with your own stable accountId, name, renewalDate, noticeDays and the renewalEvidence that proves the date. To refresh an account, send its accountRevision and only the fields that changed. support holds what the customer complains about: ticket counts and a reference naming the complaint. billing holds one invoice, with failedPayment when a payment on it failed. Send null to clear either. An omitted failedPayment stays with the same invoice and null removes it. A subscription carried in by the integration API stays as recorded. Health is recalculated at once: an urgent or overdue item makes the account at-risk. Record what the source says, with its observedAt date. Then record what they bought with buoy.account.contract.',
   readOnly:false,classes:['standard','commitment'],clauses:['ACCOUNT-001','RENEW-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:accountKey,accountRevision:string,name:{...string,maxLength:200},renewalDate:day,
-   noticeDays:{...count,maximum:3650},renewalEvidence:short,
+   noticeDays:{...count,maximum:3650,type:['integer','null'],description:'Days of notice before renewal. null when nobody has confirmed it; never send a guess. 0 is a confirmed 0.'},renewalEvidence:short,
    support:{...objectSchema({observedAt:day,reference:short,openTickets:count,urgentTickets:count,
     defectIds:{type:'array',maxItems:20,items:{...string,maxLength:80}}},['observedAt','reference','openTickets','urgentTickets']),type:['object','null']},
    billing:{...objectSchema({observedAt:day,reference:short,currency:{type:'string',pattern:'^[A-Z]{3}$'},totalMinor:count,creditsMinor:count,allocatedMinor:count,dueDate:day,

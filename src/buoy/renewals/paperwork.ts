@@ -1,6 +1,6 @@
 import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,requirePerson,stmt,type Actor} from '../core'
-import {noticeDate,type Account} from '../health'
+import {NOTICE_UNCONFIRMED,noticeDate,type Account} from '../health'
 import {confirmedRenewalTerm,signedRenewalDocument} from '../revenue/model'
 import type {RenewalPaperwork} from '../revenue/types'
 import type {Renewal} from './index'
@@ -17,6 +17,11 @@ export async function renewalPeriods(db:D1Database){
 export function renewalNoticeDeadline(renewalDate:string,account:Account,confirmedNoticeDays:number|null|undefined){
  if(confirmedNoticeDays!=null)return noticeDate({renewalDate,noticeDays:confirmedNoticeDays})
  return account.renewalDate===renewalDate?noticeDate(account):null
+}
+
+export function noticeRisks(prior:string[]|undefined,deadline:string|null,account:Account,mismatch:string){
+ if(prior)return deadline===null?prior:prior.filter(reason=>reason!==NOTICE_UNCONFIRMED)
+ return deadline===null?[account.noticeDays===null?NOTICE_UNCONFIRMED:mismatch]:[]
 }
 
 export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){
@@ -40,7 +45,7 @@ export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:st
  if(item==='noticeDays'&&next.noticeDays){
   renewal.noticeDeadline=noticeDate({renewalDate:renewal.renewalDate,noticeDays:next.noticeDays.value})
   const sourceRisk=renewal.sourceKind==='stripe-test'?subscriptionNoticeRisk:contractNoticeRisk
-  renewal.riskReasons=renewal.riskReasons.filter(reason=>reason!==sourceRisk)
+  renewal.riskReasons=renewal.riskReasons.filter(reason=>reason!==sourceRisk&&reason!==NOTICE_UNCONFIRMED)
  }
 
  await db.batch([authority(db,actor,true),

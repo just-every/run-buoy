@@ -65,6 +65,9 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
     missing.push(header.includes('Notice Days') ? 'Renewal Evidence' : 'Notice Days')
   }
 
+  const slashDate = (row: string[]) => /^(\d{1,2})[/-](\d{1,2})[/-]\d{4}$/.exec(row.length === header.length ? row[header.indexOf('Renewal Date')]?.trim() ?? '' : '')
+  const dayFirst = rows.findIndex(row => { const date = slashDate(row); return date && Number(date[1]) > 12 && Number(date[2]) <= 12 })
+
   const records = rows.map((row, index): ParsedRecord => {
     const rowNumber = index + 2
     const pointer = `/csv/rows/${rowNumber}`
@@ -83,14 +86,18 @@ export async function readGainsightCompanies({ bytes }: ImportDoorRawUpload, db:
       // Gainsight's US date display can use slashes or hyphens. Keep the
       // source calendar day without any time zone conversion.
       const date = sourceFields['Renewal Date'].trim()
+      const parts = slashDate(row)
+      if (dayFirst >= 0 && parts && Number(parts[1]) <= 12 && Number(parts[2]) <= 12) {
+        throw new Error(`Renewal Date ${date} is ambiguous because row ${dayFirst + 2} (${slashDate(rows[dayFirst])![0]}) puts the day first. Export Renewal Date as YYYY-MM-DD.`)
+      }
       const usDate = /^\d{1,2}-\d{1,2}-\d{4}$/.test(date) ? date.replaceAll('-', '/') : date
       const noticeDays = sourceFields['Notice Days']?.trim()
-      if (noticeDays !== undefined && !/^\d+$/.test(noticeDays)) throw new Error('Notice Days must be a nonnegative whole number.')
+      if (noticeDays && !/^\d+$/.test(noticeDays)) throw new Error('Notice Days must be a nonnegative whole number.')
       const account = parseAccount({
         id: accountId,
         name: sourceFields['Name'],
         renewalDate: realDate(usDate, 'month-first'),
-        noticeDays: noticeDays === undefined ? 0 : Number(noticeDays),
+        noticeDays: noticeDays ? Number(noticeDays) : null,
         renewalEvidence: sourceFields['Renewal Evidence'] ?? `Gainsight Company ${id}. Confirm the notice period against the contract.`,
         billing: null,
         support: null,

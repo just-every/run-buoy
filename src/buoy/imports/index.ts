@@ -89,6 +89,10 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
       result=json_remove(result,'$.result'),state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
       WHERE json_extract(saved,'$.tool') IN ('buoy.account.save','buoy.account.contract','buoy.renewal.prepare','buoy.renewal.record')
       AND json_extract(saved,'$.summary.nativeTarget.id')=?`,id),
+    // A held import request carries the whole export. A pending one can no longer run.
+    sql(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.args',json('{}')),
+      state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
+      WHERE json_extract(saved,'$.tool')='buoy.import.plan'`),
     // An executed answer can contain the old book, whichever tool or evidence
     // link produced it. Drop the entire projection (including sums and links),
     // preserving the person's decision and receipt. The door re-reads on replay.

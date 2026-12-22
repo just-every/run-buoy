@@ -11,10 +11,12 @@ import { DEFAULT_STALENESS, observationIsStale, type Staleness } from './setting
 // Only payments allocated to this invoice reduce the evidence balance.
 export const HEALTH_INTERPRETATION = 'Health describes recorded evidence; it is not a churn prediction or proof of causation.'
 export const NO_RISK_SIGNAL = 'Current billing and support snapshots show no defined risk signal.'
+export const NOTICE_UNCONFIRMED = 'Notice period not confirmed on the account. The notice deadline may be earlier than the renewal date.'
 export interface Account {
  migrationJourneys?:import('./migrate/churnzero-journeys').PausedJourneyDraft[];
  migrationHealth?:import('./migrate/churnzero-health').MigrationHealth;
- id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string;
+ moveIn?:import('./migrate/carried').MoveInRecord;
+ id: string; name: string; renewalDate: string; noticeDays: number | null; renewalEvidence: string;
  billing: null | {observedAt: string; reference: string; currency: string; totalMinor: number; creditsMinor: number; allocatedMinor: number; dueDate: string; failedPayment?: {on: string; reason: string}};
  subscription?: Subscription;
  support: null | {observedAt: string; reference: string; openTickets: number; urgentTickets: number};
@@ -62,13 +64,14 @@ export function health(account: Account, today = new Date().toISOString().slice(
  }
  const evidenceRisk = reasons.length > 0
  if (judged && !judged.expired && judged.rating === 'red') reasons.push(judged.line)
- const notes = judged && (judged.expired || judged.rating !== 'red') ? [judged.line] : []
+ const notes = [...(judged && (judged.expired || judged.rating !== 'red') ? [judged.line] : []), ...(account.noticeDays === null ? [NOTICE_UNCONFIRMED] : [])]
  return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? [NO_RISK_SIGNAL] : []), ...notes],
   evidence, sentiment: judged && {rating: judged.rating, reason: judged.reason, by: judged.by, recordedAt: judged.recordedAt, expiresOn: judged.expiresOn, expired: judged.expired} }, stripe, today), scorecard), adoption),communications,account.id)
 }
 // Adapted from Locket's confirmed-term deadline path. Calendar dates use UTC
 // arithmetic, never browser-local parsing; no billing period implies renewal.
 export function noticeDate(account: Pick<Account,'renewalDate'|'noticeDays'>) {
+ if (account.noticeDays === null) return null
  return new Date(Date.parse(account.renewalDate) - account.noticeDays * 86400000).toISOString().slice(0, 10)
 }
 // The runway's health along a lane: today's band, then each day before renewal on

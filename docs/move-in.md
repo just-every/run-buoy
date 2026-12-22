@@ -75,6 +75,10 @@ The owner can use imports even when **Business imports** is off. Business reques
 
 Local and Business approvals appear in one history, labelled **approved by** or **approved via Business by**. Earlier imports remain in **Earlier import journal**; the owner can read and undo earlier admin jobs. Account editing permissions are unchanged.
 
+## Approve a plan an agent prepared
+
+An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and approves or discards it. The agent cannot apply, undo or erase an import.
+
 ## Undo an import
 
 Open its history entry and select **Undo import**. Undo is strict: account edits and dependent proposals, tasks or decisions prevent removal. Owner undo works while Business is disabled. Undo a newer import before an earlier import whose records it superseded.
@@ -89,4 +93,4 @@ Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2
 
 Buoy accepts Excel date cells, ISO calendar dates and English dates such as July 26, 2027. Convert slash dates stored as text to `YYYY-MM-DD` after confirming the day and month. Blank renewals, status-only renewals, invalid dates, missing names or IDs, and duplicate IDs are reported with worksheet row numbers.
 
-The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports start at zero notice days and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.
+The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports leave the notice period unconfirmed, which shows no notice deadline, and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.

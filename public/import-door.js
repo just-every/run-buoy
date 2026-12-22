@@ -27,7 +27,7 @@ async function request(path, body) {
   }
   return data
 }
-const failureMessage = code => ({ import_door_apply_constraint: 'A record did not meet the destination’s rules.', import_door_apply_transient: 'The destination was temporarily unavailable.', import_door_apply_failed: 'The destination could not apply a record.' })[code] || String(code || 'The destination changed or rejected a record.').replaceAll('_', ' ')
+const failureMessage = code => ({ upload_not_found: 'This upload was not found for this source. Ask for a new review link.', catchup_required: 'An earlier import from this source is already applied. This upload must be planned as an update to it.', catchup_requires_baseline: 'There is no earlier import from this source to update.', namespace_has_pending_import: 'Another plan from this source is waiting for approval. Discard it before reviewing a different one.', import_door_apply_constraint: 'A record did not meet the destination’s rules.', import_door_apply_transient: 'The destination was temporarily unavailable.', import_door_apply_failed: 'The destination could not apply a record.' })[code] || String(code || 'The destination changed or rejected a record.').replaceAll('_', ' ')
 const door = (action, body) => request('import/' + action, body)
 const notice = text => { element('notice').textContent = text }
 function items(id, values) {
@@ -140,7 +140,7 @@ async function status() {
   else {
     element('review').hidden = true; element('result').hidden = true
     element('discard').hidden = false
-    notice('Upload the same file to review this pending plan, or discard the plan to upload a different file.')
+    notice('Open its review link again or upload the same file to review this pending plan, or discard the plan to upload a different file.')
   }
 }
 async function apply() {
@@ -156,6 +156,50 @@ async function apply() {
     notice(`Applying batch ${batch + 1}…`)
   }
   notice('Progress saved. Continue import to apply the next batches.')
+}
+async function planUpload(uploadId, catchup) {
+  try {
+    return await door('plan', { uploadId, ...(catchup ? { catchup: true } : {}) })
+  } catch (error) {
+    const pendingId = error.data?.details?.planId
+    if (pendingId && ['namespace_has_pending_import', 'plan_staging_interrupted_cancel_and_replan'].includes(error.message)) {
+      if (plan?.planId !== pendingId) {
+        plan = { planId: pendingId }
+        element('review').hidden = true
+      }
+      remember(pendingId)
+      element('discard').hidden = false
+    }
+    throw error
+  }
+}
+const forgetLink = () => window.history.replaceState(window.history.state, '', location.pathname + location.hash)
+/** Opens the plan an agent prepared from /app/imports?upload=<id>&source=<source>. */
+async function openLink(query) {
+  const uploadId = query.get('upload'), source = query.get('source') || ''
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uploadId) || (source && !sourceNames.has(source))) {
+    forgetLink()
+    throw new Error('This review link is incomplete or damaged. Ask for a new review link.')
+  }
+  migrationSource = source
+  notice('Opening the prepared import…')
+  try {
+    const next = await planUpload(uploadId, false)
+    // A link opened again after approval shows the import, not a fresh review.
+    const saved = next.created ? null : await door('status', { planId: next.planId })
+    if (saved?.job) {
+      plan = { planId: next.planId, fingerprint: next.fingerprint }
+      remember(next.planId)
+      showJob(saved)
+      notice('This import was already approved.')
+    } else showPlan(next)
+    forgetLink()
+  } catch (error) {
+    // Without an answer from the server the link stays, so a reload retries it.
+    if (error.data) forgetLink()
+    notice('The prepared import could not be opened.')
+    throw error
+  }
 }
 async function run(action) {
   if (busy) return
@@ -204,20 +248,7 @@ element('upload').addEventListener('submit', event => {
       uploadId = result.uploadId
       notice(`Uploaded chunk ${index + 1} of ${totalChunks}.`)
     }
-    try {
-      showPlan(await door('plan', { uploadId, ...(element('catchup').checked ? { catchup: true } : {}) }))
-    } catch (error) {
-      const pendingId = error.data?.details?.planId
-      if (pendingId && ['namespace_has_pending_import', 'plan_staging_interrupted_cancel_and_replan'].includes(error.message)) {
-        if (plan?.planId !== pendingId) {
-          plan = { planId: pendingId }
-          element('review').hidden = true
-        }
-        remember(pendingId)
-        element('discard').hidden = false
-      }
-      throw error
-    }
+    showPlan(await planUpload(uploadId, element('catchup').checked))
   })
 })
 element('discard').addEventListener('click', async () => {
@@ -264,6 +295,13 @@ void run(async () => {
   const reads = await Promise.allSettled([settings(), history()])
   if (reads[0].status === 'rejected') element('revocations').textContent = 'Import settings could not be loaded. Reload settings to try again.'
   if (reads[1].status === 'rejected') element('history').textContent = 'Import history could not be loaded. Refresh history to try again.'
+  const query = new URLSearchParams(location.search)
+  if (query.has('upload')) {
+    await openLink(query)
+    const title = element(element('review').hidden ? 'result-title' : 'review-title')
+    title.tabIndex = -1; title.focus()
+    return
+  }
   const saved = remembered()
   if (saved) { plan = { planId: saved }; await status() }
 })

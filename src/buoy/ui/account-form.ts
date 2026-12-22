@@ -18,9 +18,9 @@ export function accountForm(account?: Account, values?: Fields, picklist?: State
     return `<fieldset><legend>${kind === 'billing' ? 'Billing evidence' : 'Support evidence'}</legend><label class="check"><input type="checkbox" name="${kind}Enabled" data-source="${kind}"${enabled ? ' checked' : ''}> Include ${kind} observation</label><div class="form-grid">${common}${specific}</div></fieldset>`;
   };
   return form(account ? 'account-update' : 'account-create', account ? `/app/accounts/${encodeURIComponent(account.id)}` : '/app', hidden('action', account ? 'account-update' : 'account-create') + (account ? hidden('revision', v('revision', account.revision)) : '')
-    + `<div class="form-grid">${field('name', 'Account name', v('name', account?.name))}${field('renewalDate', 'Renewal date', v('renewalDate', account?.renewalDate), 'date')}${field('noticeDays', 'Notice period (days)', v('noticeDays', account?.noticeDays ?? 30), 'number', true, 'min="0" step="1"')}</div>`
+    + `<div class="form-grid">${field('name', 'Account name', v('name', account?.name))}${field('renewalDate', 'Renewal date', v('renewalDate', account?.renewalDate), 'date')}${field('noticeDays', 'Notice period (days)', v('noticeDays', account?.noticeDays ?? ''), 'number', false, 'min="0" step="1" placeholder="Not confirmed"')}</div>`
     + textarea('renewalEvidence', 'Renewal evidence reference', v('renewalEvidence', account?.renewalEvidence)) + choice
-    + '<p>Use the source’s observation date and reference. Amounts are whole minor units: 100 means 1.00 for a two-decimal currency. Missing sources remain unknown.</p>' + source('billing') + source('support')
+    + '<p>Leave the notice period blank until someone confirms it; 0 means a confirmed 0 days. Use the source’s observation date and reference. Amounts are whole minor units: 100 means 1.00 for a two-decimal currency. Missing sources remain unknown.</p>' + source('billing') + source('support')
     + button(account ? 'Save source refresh' : 'Create account'));
 }
 
@@ -30,5 +30,5 @@ export function accountBody(values: Fields, id?: string): Record<string, unknown
   const support = values.supportEnabled === 'on' ? { observedAt: values['support.observedAt'], reference: values['support.reference'], openTickets: number('support.openTickets'), urgentTickets: number('support.urgentTickets'), defectIds: (values['support.defectIds'] ?? '').split(',').map(id => id.trim()).filter(Boolean) } : null;
   const customFields = !id && customization.accountPicklist && values.accountPicklist
     ? {customFields: {[customization.accountPicklist]: values.accountPicklist}} : {};
-  return { ...(id ? { id, revision: values.revision } : {}), name: values.name, renewalDate: values.renewalDate, noticeDays: number('noticeDays'), renewalEvidence: values.renewalEvidence, billing, support, ...customFields };
+  return { ...(id ? { id, revision: values.revision } : {}), name: values.name, renewalDate: values.renewalDate, noticeDays: values.noticeDays?.trim() ? number('noticeDays') : null, renewalEvidence: values.renewalEvidence, billing, support, ...customFields };
 }

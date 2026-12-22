@@ -7,6 +7,7 @@ import {auditIfChanged} from '../audit-records'
 import {authority,guard,id,insist,now,object,Problem,requirePerson,stmt,type Actor} from '../core'
 import {emailTemplate,type EmailTemplate} from '../play/email-drafts'
 import {escape} from '../ui/html'
+import {carriedStop,carriedStopped} from './carried-stops'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
 
 export type Purpose='renewals'|'playbooks'
@@ -71,6 +72,7 @@ const blocked=`CASE
  WHEN (${address}) IS NULL THEN 'no-address'
  WHEN EXISTS(SELECT 1 FROM (${answers}) a LEFT JOIN buoy_customer_values v ON v.person_id=a.contactId
   WHERE a.response='stop' AND (a.accountId=? OR a.contactId=? OR lower(trim(json_extract(v.document,'$.email')))=(${address}))) THEN 'opted-out'
+ WHEN ${carriedStop('?','?')} THEN 'opted-out'
  WHEN EXISTS(SELECT 1 FROM (${answers}) a WHERE a.response<>'stop' AND a.accountId=? AND a.at>=coalesce(
   (SELECT max(h.recorded_at) FROM buoy_customer_history h WHERE h.person_id=? AND h.field_key=? AND json_extract(h.new_value,'$')=?),'')) THEN 'already-replied' END`
 export const blockedReasons:Record<string,string>={
@@ -80,7 +82,7 @@ export const blockedReasons:Record<string,string>={
 }
 export interface Recipient {accountId:string;contactId:string;field:'renewal_outreach'|'play_outreach';permission:string}
 export function recipientCheck(db:D1Database,{accountId,contactId,field,permission}:Recipient){
- const params=[contactId,accountId,accountId,contactId,contactId,accountId,accountId,contactId,field,permission]
+ const params=[contactId,accountId,accountId,contactId,contactId,accountId,contactId,accountId,accountId,contactId,field,permission]
  return {
   blocked:()=>stmt(db,'SELECT '+blocked+' AS reason',...params).first<string|null>('reason'),
   clear:()=>guard(db,'('+blocked+') IS NULL',...params),
@@ -91,7 +93,8 @@ export function recipientCheck(db:D1Database,{accountId,contactId,field,permissi
 /** What would hold one playbook message now, before enrollment and before its step. */
 export async function playDelivery(env:Bindings,accountId:string,contactId:string,versionId:string,stepId:string){
  const via=await outreachRoute(env,'playbooks')
- const blocked=via.route==='mail'?await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId}).blocked():null
+ const blocked=via.route==='mail'?await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId}).blocked()
+  :await carriedStopped(env.DB,contactId,accountId)?'opted-out':null
  return {blocked,delivery:{...routeView(via),...(via.ready&&blocked?{ready:false,reason:blockedReasons[blocked]}:{})}}
 }
 

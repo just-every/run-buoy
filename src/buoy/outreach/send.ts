@@ -2,6 +2,7 @@ import type {Bindings} from '../../auth.server'
 import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
+import {carriedStopped,notCarriedStopped} from './carried-stops'
 import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,type Recipient} from './mail'
 import {receiver,templates,type Template} from './receiver'
 
@@ -46,7 +47,7 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
  const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
  const permissions=await Promise.all(rows.map(async row=>{
   const {template,contactRevision}=row
-  if(route.route!=='mail')return {template,contactRevision}
+  if(route.route!=='mail')return {template,contactRevision,...(await carriedStopped(db,row.contactId,row.accountId)?{blocked:blockedReasons['opted-out']}:{})}
   const approved=route.templates[template],reason=await recipientCheck(db,recipient(renewalId,template,row)).blocked()
   return {template,contactRevision,templateRevision:approved?.revision??null,subject:approved?.subject??null,body:approved?.body??null,
    blocked:!approved?'The owner has not approved the '+template+' text.':reason?blockedReasons[reason]:null}
@@ -76,13 +77,14 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
  const params=[renewalId,revision,stamp.slice(0,10),contactRevision,template]
  const row=await stmt(db,eligible,...params).first<{accountId:string;contactId:string}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
+ insist(!await carriedStopped(db,row.contactId,row.accountId),blockedReasons['opted-out'],409)
  const to=recipient(renewalId,template,row)
- const channel=mail?await mailChannel(env,to,deliveryId,await merged(db,renewalId,row,mail.approved)):{...await receiver(env),clear:null}
+ const channel=mail?await mailChannel(env,to,deliveryId,await merged(db,renewalId,row,mail.approved)):{...await receiver(env),clear:()=>notCarriedStopped(db,row.contactId,row.accountId)}
  // The unique term claim survives a crash or a different operation key.
  // Never automatically repeat an ambiguous external effect.
  await db.batch([
   authority(db,actor,false,'outreach.send'),guard(db,`EXISTS(${eligible})`,...params),
-  ...(mail&&channel.clear?[mail.unchanged(),channel.clear()]:[]),
+  ...(mail?[mail.unchanged()]:[]),channel.clear(),
   stmt(db,`INSERT INTO buoy_outreach(id,renewal_id,renewal_revision,template,requested_at,reply_hash,status,route,contact_id)
     VALUES(?,?,?,?,?,?,'unconfirmed',?,?) ON CONFLICT(renewal_id) DO UPDATE SET id=excluded.id,renewal_revision=excluded.renewal_revision,
     template=excluded.template,requested_at=excluded.requested_at,reply_hash=excluded.reply_hash,status=excluded.status,route=excluded.route,

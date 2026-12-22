@@ -68,6 +68,7 @@ export default async function prepare(context) {
   playAccount,playAudience:{segmentId,segmentRevision},pipeline,forecast:{start:dueDate.slice(0,7)+'-01'},
   retention:{from:dueDate,to:new Date(Date.parse(dueDate)+86400000).toISOString().slice(0,10)},
   followup:{id:ids[2],revision:state.accounts.find(row=>row.id===ids[2]).revision,dueDate},
+  move:{plan:{source:'csv',format:'csv',columns:{id:'Id',name:'Name',renewalDate:'Renews'},export:`Id,Name,Renews\nmove-${stamp},Moved customer,${firstEnd}\n`}},
   firstUse:{account:{accountId:'first-'+stamp,name:'First customer',renewalDate:firstEnd,noticeDays:7,renewalEvidence:'Synthetic signed order',
     support:{observedAt:today,reference:'Export fails',openTickets:2,urgentTickets:1},
     billing:{observedAt:today,reference:'Synthetic invoice',currency:'USD',totalMinor:7000,creditsMinor:0,allocatedMinor:7000,dueDate:today}},
