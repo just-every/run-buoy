@@ -1267,7 +1267,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares twenty-eight tools and
+**Current native subset.** `agent-surface.json` declares thirty-two tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `2631f7bb212c2b41b225d718e099cce7d99924f9`,
@@ -1307,6 +1307,9 @@ clauses above are preserved in full.
 | `buoy.onboarding.complete` | `onboarding.complete` | standard, measure 1 | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | standard, measure 1 | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | standard, measure 1 | PLAN-001, AGENT-001 |
+| `buoy.account.save` | `account.save` | standard, measure 1; moving the date or notice of an account with terms adds commitment at current ARR | ACCOUNT-001, RENEW-001, SURFACE-002 |
+| `buoy.account.contract` | `account.contract` | standard, measure 1 on the first record; replaced terms carry commitment at the new ARR, and money for a changed amount | ACCOUNT-001, RENEW-001, SURFACE-003 |
+| `buoy.renewal.record` | `renewal.record` | commitment at the larger of the expected and resulting ARR, and money for a changed amount | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
 
 These tools use current native sponsor authority and preserve agent attribution.
 Local credential command/data-class grants only narrow that authority. The same
@@ -1408,7 +1411,15 @@ permitted renewal template from an installation-configured receiver. It binds
 a current at-risk term to a contact with recorded permission. The renewal
 resource distinguishes receiver acceptance, authenticated response and the
 later approved outcome. Managers can count those facts by template and window.
-No tool approves work, confirms a renewal, changes terms or supplies native undo. Standard review in a held company policy
+
+Separate signed `account.save`, `account.contract` and `renewal.record`
+consents let an owner's or administrator's agent add an account, record its
+confirmed terms and record a prepared outcome on one linked renewal. Changed
+terms and every outcome carry commitment, with money for a changed amount, so
+company policy runs, holds or blocks the exact call. The record names the agent
+for its sponsor and is never a person's approval. Renewal reports count a
+person's approval or this policy-permitted record. No tool approves another
+proposal, bills a customer or supplies native undo. Standard review in a held company policy
 does not substitute for the separate native person approval. No metered agent
 charge or provider-spend enforcement is established by these tools; existing
 internal notification mail remains a separate native flow with provider fees.
@@ -1435,9 +1446,9 @@ alone is not a passing conformance or field receipt.
 
 | Tool | Does | Core clauses | Risk class | Today |
 | --- | --- | --- | --- | --- |
-| `buoy.approval.revision_bound_human_approval` | Revision-bound human approval | APPROVAL-001 | standard or commitment (+ money) | not implemented as MCP |
+| `buoy.approval.revision_bound_human_approval` | Revision-bound human approval | APPROVAL-001 | standard or commitment (+ money) | buoy.renewal.record for a prepared renewal outcome under company policy only |
 | `buoy.erase.owner_erasure_with_tombstones` | Owner erasure with tombstones | ERASE-001 | destructive (+ sensitive) | not implemented as MCP |
-| `buoy.account.account_hierarchy_people_and_ownership` | Account hierarchy, people and ownership | ACCOUNT-001 | standard (+ access or sensitive) | not implemented as MCP |
+| `buoy.account.account_hierarchy_people_and_ownership` | Account hierarchy, people and ownership | ACCOUNT-001 | standard (+ access or sensitive) | buoy.account.save and buoy.account.contract for account evidence and confirmed terms only |
 | `buoy.account.unified_customer_timeline` | Unified customer timeline | ACCOUNT-002 | standard (+ access or sensitive) | not implemented as MCP |
 | `buoy.account.workspaces_lists_and_saved_views` | Workspaces, lists and saved views | ACCOUNT-003 | standard (+ access or sensitive) | not implemented as MCP |
 | `buoy.account.custom_fields_calculated_fields_and_field_history` | Custom fields, calculated fields and field history | ACCOUNT-004 | standard (+ access or sensitive) | not implemented as MCP |
@@ -1490,7 +1501,7 @@ alone is not a passing conformance or field receipt.
 | `buoy.chat.slack_microsoft_teams_and_nook_alerts_and_actions` | Slack, Microsoft Teams and Nook alerts and actions | CHAT-001 | standard or external (+ live) | not implemented as MCP |
 | `buoy.survey.nps_and_csat_relationship_surveys` | NPS and CSAT relationship surveys | SURVEY-001 | standard or external (+ live) | not implemented as MCP |
 | `buoy.notify.in_app_notifications_and_digests` | In-app notifications and digests | NOTIFY-001 | standard | not implemented as MCP |
-| `buoy.renew.renewal_pipeline` | Renewal pipeline | RENEW-001 | standard or commitment (+ money or external) | buoy.renewals.list, buoy.renewals.retention, buoy.renewals.update and buoy.renewal.prepare cover reads, assigned pipeline edits and inert proposals |
+| `buoy.renew.renewal_pipeline` | Renewal pipeline | RENEW-001 | standard or commitment (+ money or external) | buoy.renewals.list, buoy.renewals.retention, buoy.renewals.update, buoy.renewal.prepare and buoy.renewal.record cover reads, assigned pipeline edits, inert proposals and prepared outcomes |
 | `buoy.renew.expansion_pipeline_and_cs_qualified_leads` | Expansion pipeline and CS-qualified leads | RENEW-002 | standard or commitment (+ money or external) | not implemented as MCP |
 | `buoy.renew.crm_renewal_opportunity_sync` | CRM renewal opportunity sync | RENEW-003 | standard or commitment (+ money or external) | not implemented as MCP |
 | `buoy.renew.renewal_forecast` | Renewal forecast | RENEW-004 | standard or commitment (+ money or external) | buoy.renewals.forecast covers private totals and closed accuracy only |
@@ -1914,7 +1925,7 @@ Judged from the code and tests at commit `e89d4a74a47b5368483be8dc56a5ed6caa524d
 | `AGENT-008` | Plain-language configuration | push-further | partial | `tests/flows.test.mjs`; `tests/configuration-journey.mjs`; `tests/configuration-browser.mjs`; `tests/portable.mjs`; `tests/configuration-portability.mjs` | Not asserted by the cited baseline evidence: Configuration calls enforce provider-bound credential selection, metered budget and Pause before effects; the cited configuration bodies do not assert this complete guard set. Asserted: Signal definition has exact weekly-drop and urgent-ticket predicates; Preparation and backtest publish no signal; Twelve-month fire count matches seeded expectation; Distinct churn capture matches expected denominator; Exact-fingerprint approval is required in held slice; Publication returns one definition; Scorecard draft; Segment draft; Playbook draft; Report draft; Complete outgoing body contains only description/schema/instructions; Weekly drop and urgent-ticket conjunction has independent account-week matches; Backtest spans exact twelve-month window; Fire count and churn capture are independently expected; Equal-timestamp retained-scorecard ordering is asserted on the exact historical source image; Missing history remains visibly missing; Wrong exact fingerprint is refused; Replay returns same definition; Exactly one definition is published; Pause has one audit action; Paused fresh-day signal suppresses new notices; Active control still produces new fresh-day notices; Account erasure withdraws every dependent configuration draft; Restored archive excludes pending person-approval authority for every draft kind; Request consent refusal makes no model request; Changed model policy invalidates publication; Disabled model hides configuration preparation; An explicitly skipped historical week remains absent; Usable current inputs do not fabricate history for the history-free account; Missing account-week count equals exact independently expected 107; Scorecard replay keeps one native version; Segment/report/playbook replay preserves the complete definition set. |
 | `SURFACE-001` | Complete customer-success registry | target | partial | Source/declaration: `agent-surface.json`; `src/buoy/door/`; `docs/agent-door.md` | The current tools include private onboarding and recovery, scoped sponsor evidence, assigned renewal updates, private renewal forecasts and the preparation witness. The full Core-job registry and complete native action parity remain owed; unsupported jobs are not non-tool exceptions. Historical CORE conformance passed 588/588. It does not prove complete native parity. |
 | `SURFACE-002` | Internal work and outside exposure | target | partial | Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/experiments.ts`; `src/buoy/door/pipeline.ts`; `tests/renewal-pipeline.mjs`; `agent-surface.json` | Private account actions and assigned renewal updates compute standard with measure 1. Consented outreach uses external. General writeback and changes to externally shared plans still lack complete exposure and recipient proof. |
-| `SURFACE-003` | Commercial facts and binding decisions | target | partial | Source/declaration: `src/buoy/door/preparations.ts`; `agent-surface.json` | Renewal preparation is an inert standard draft. Money and commitment execution/classification, binding sign-off and unchanged-variance proof through the full commercial journey remain owed; native person approval is not granted to agents. |
+| `SURFACE-003` | Commercial facts and binding decisions | target | partial | Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/first-use.ts`; `tests/first-renewal-journey.mjs`; `agent-surface.json` | Renewal preparation is an inert standard draft. Changed recurring terms and recorded renewal outcomes compute commitment, and money for a changed amount, from native evidence. Concessions, offers, plan sign-off and unchanged-variance proof through the full commercial journey remain owed; native person approval is not granted to agents. |
 | `SURFACE-004` | Customer access and protective settings | target | partial | Source/declaration: `src/buoy/door/native.ts`; `src/buoy/door/credentials.ts` | Current sponsor and local grants constrain the subset. No MCP ownership, role, sharing, grant, credential, identity-enforcement or model-protection mutation is declared; access/security facts and complete native parity remain unproved. |
 | `SURFACE-005` | Irreversible and regulated customer data | target | missing | | No destructive or regulated-data operation is declared. Irreversible erasure/merge hold outcomes and selected regulated-data sensitive classification remain owed. Ordinary commercial evidence in the current subset is not treated as regulated identity or bank data. |
 | `SURFACE-006` | Provider setup and running automation | target | partial | Source/declaration: `agent-surface.json`; `src/buoy/door/` | Tools also update private account work. Provider account creation, person-held provider setup and running-automation changes have no declared MCP adapter or accounts/gated/live journey; inert preparation proves none of them. |

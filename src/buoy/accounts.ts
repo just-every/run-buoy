@@ -6,6 +6,9 @@ import {consumerMeasurements} from './adoption/consumers'
 import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
 import { health, noticeDate, outlook, type Account } from './health'
+import {commitPrivateTasks,type ApprovalBatch} from './private-task'
+import {accountAuthority} from './door/authority'
+import {accountAudit} from './audit-records'
 import { parseAccounts, notErasedSql } from './imports/index'
 import { latestSentiments, today } from './sentiment'
 import { staleness, taskTiming } from './settings'
@@ -20,8 +23,8 @@ export async function account(db: D1Database, accountId: string) {
  if (!row) throw new Problem(404, 'Account not found.')
  return { ...JSON.parse(row.document) as Account, revision: row.revision }
 }
-export async function saveAccount(db: D1Database, actor: Actor, input: Record<string, unknown>, accountId?: string) {
- requirePerson(actor)
+export async function saveAccount(db: D1Database, actor: Actor, input: Record<string, unknown>, accountId?: string, approvalBatch?: ApprovalBatch) {
+ if (!actor.door) requirePerson(actor)
  const {revision, customFields, ...native} = input
  insist(accountId === undefined || customFields === undefined, 'Edit custom values through the account fields endpoint.')
  const value = parseAccounts({accounts: [{...native, id: accountId ?? input.id ?? id()}]})[0]
@@ -42,7 +45,11 @@ export async function saveAccount(db: D1Database, actor: Actor, input: Record<st
   statements.push(stmt(db, 'INSERT INTO buoy_accounts(id,document,revision,created_at) VALUES(?,?,?,?)', value.id, document, initialRevision, now()))
   if (fields) statements.push(...fields.statements)
  }
- await commit(db, actor, value.id, accountId ? 'account.updated' : 'account.created', statements, true)
+ const action = accountId ? 'account.updated' : 'account.created'
+ // A delegated agent brings the signed admission for this exact account instead of a staff session.
+ if (actor.door) await commitPrivateTasks(db, approvalBatch, [...accountAuthority(db, actor, 'account.save', value.id, accountId ? revision : null),
+  ...statements, ...accountAudit(db, actor, value.id, action), stmt(db, 'DELETE FROM buoy_assertions')])
+ else await commit(db, actor, value.id, action, statements, true)
  return account(db, value.id)
 }
 

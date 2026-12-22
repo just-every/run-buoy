@@ -1,4 +1,4 @@
-import {RENEWAL_OUTCOMES} from './outcomes'
+import {RENEWAL_OUTCOMES,namedApprover} from './outcomes'
 import {replacementObservation,subscriptionEvidence,type BookAccount,type Opportunity,type Source,type Window} from './retention-sources'
 
 type Bucket='retained'|'expanded'|'contracted'|'lost'|'unresolved'
@@ -17,7 +17,7 @@ function decision(r:Opportunity|undefined,window:Window,gaps:string[]){
  let bucket:Bucket='unresolved'
  if(!r)gaps.push('no_opportunity')
  else if(!r.outcome)gaps.push('open_forecast')
- else if(!outcome||!approvedAt||!r.approvedBy?.startsWith('person:')||!r.reason?.trim()||!r.evidence?.trim())gaps.push('unverified_decision')
+ else if(!outcome||!approvedAt||!namedApprover(r.approvedBy)||!r.reason?.trim()||!r.evidence?.trim())gaps.push('unverified_decision')
  else if(outcome==='deferred')gaps.push('deferred')
  else bucket=movement.get(outcome)??'unresolved'
  const timing=!outcome?'open':!approvedAt?'current_only':approvedAt.slice(0,10)<window.to?'by_end':'after_end'

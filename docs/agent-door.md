@@ -69,7 +69,9 @@ code and reconciled authority are in place.
 Each outreach request computes `external` for one known recipient.
 Signed play enrollment and Stop compute `live` for service `playbook`.
 Private publication and advance each compute `standard` and `live`. Sending a play message computes
-`external` and `live`. Each class measures one. Other tools compute `standard`. Renewal listing counts visible native
+`external` and `live`. Each class measures one. Recording a renewal outcome computes `commitment`,
+as does replacing recorded terms or moving their dates. Each adds `money` when the yearly amount
+changes. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
 Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
@@ -107,6 +109,9 @@ or confirmation cannot change classification.
 | `buoy.onboarding.complete` | `onboarding.complete` | Complete an internal task | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | Create a private success plan | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | Record observed internal action evidence | PLAN-001, AGENT-001 |
+| `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
+| `buoy.account.contract` | `account.contract` | Record one account's confirmed recurring terms | ACCOUNT-001, RENEW-001, SURFACE-003 |
+| `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
 
 ## Update an assigned renewal
 
@@ -596,8 +601,8 @@ Under an all-autonomous policy, the permitted operation runs. Under a held
 policy with standard set to review, standard operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,
 admins and explicitly authorized staff still use their native approval doors;
-these tools grant no person approval, account creation, price or term change,
-erasure or credential-management operation. No tool supplies native undo.
+these tools grant no person approval, provider account, erasure
+or credential-management operation. No tool supplies native undo.
 
 ## Revisions, replay and accounting
 

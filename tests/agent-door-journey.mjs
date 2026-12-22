@@ -261,7 +261,24 @@ export async function afterStep(context) {
   assert.ok(activity.records.some(row=>row.id==='completion:'+task.id&&row.reference.includes(task.completedBy)))
   assert.ok(!activity.records.some(row=>row.id==='approval:'+task.proposalId))
  }else assert.deepEqual(state.tasks, prior.tasks, `${step.tool} leaves approved work unchanged`)
- assert.deepEqual(state.decisions, prior.decisions, `${step.tool} leaves confirmed outcomes unchanged`)
+ if(step.tool==='buoy.account.save'){
+  const existing=prior.accounts.find(a=>a.id===args.accountId)
+  const {id,...saved}=state.accounts.find(a=>a.id===args.accountId)
+  assert.deepEqual(result,{id,revision:saved.revision,status:existing?'updated':'created'})
+  for(const field of ['name','renewalDate','noticeDays','renewalEvidence','support','billing'])assert.deepEqual(saved[field],args[field]??existing[field])
+  assert.equal(saved.health.status,'at-risk')
+ }
+ if(step.tool==='buoy.account.contract'){
+  const renewal=(await call('/renewals')).records.find(r=>r.accountId===args.accountId)
+  assert.deepEqual(result,{id:args.accountId,revision:state.accounts.find(a=>a.id===args.accountId).revision,arrMinor:step.id==='first-terms'?84000:96000,currency:'USD',renewalId:renewal.id})
+ }
+ if(step.tool==='buoy.renewal.record'){
+  const [decision,...others]=state.decisions.filter(d=>!prior.decisions.some(p=>p.id===d.id))
+  assert.equal(others.length,0)
+  assert.equal(decision.proposalId,args.proposalId)
+  assert.deepEqual([decision.outcome,decision.reason,decision.evidence],['renewed-with-expansion','Export fixed','Synthetic signed order'])
+  attributedAgent(decision.recordedBy,state.operator)
+ }else assert.deepEqual(state.decisions, prior.decisions, `${step.tool} leaves confirmed outcomes unchanged`)
  before.delete(stepKey(context))
 }
 

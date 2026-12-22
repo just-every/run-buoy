@@ -17,7 +17,8 @@ export function preparationTools(env:Bindings):ToolDefinition[]{
  }
  return {
   name:`buoy.${command}`,title:kind==='playbook'?'Prepare a risk playbook':'Prepare renewal evidence',
-  description:'Prepare an inert native proposal from current evidence as the sponsor. An agent cannot approve the proposal, change pricing, confirm a customer outcome or send it.',
+  description:kind==='playbook'?'Prepare an inert native proposal from current evidence as the sponsor. An agent cannot approve the proposal, change pricing, confirm a customer outcome or send it.'
+   :'Prepare an inert renewal outcome from current evidence. Pass renewalId and resultArrMinor so reports can count it. A plain renewal or deferral keeps the renewal amount, a loss is 0. Nothing is decided until a person approves it or buoy.renewal.record records it under its own consent and company policy.',
   scope:command,readOnly:false,classes:['standard'],clauses:kind==='playbook'?['PLAY-001','AGENT-001','SURFACE-002']:['RENEW-001','AGENT-003','SURFACE-003'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,payload:kind==='playbook'?objectSchema({title:{...string,maxLength:500},dueDate:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'}},['title','dueDate']):objectSchema({outcome:{enum:['renewed','churned','deferred','renewed-with-expansion','renewed-with-contraction']},reason:string,evidence:string,renewalId:identifier,resultArrMinor:{type:'integer',minimum:0}},['outcome','reason','evidence'])},['accountId','payload']),
   outputSchema:proposalOutput,revisionType:'string',

@@ -1700,8 +1700,8 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 2. A binding renewal outcome, commercial offer or plan sign-off carries commitment with its exact version and counterparty; a draft alone remains standard.
 3. Company policy decides both classes when one call changes price and commits terms; BILLING-003 continues to show outstanding source variance.
 
-**Evidence.** Source/declaration: `src/buoy/door/preparations.ts`; `agent-surface.json`
-**Gap.** Renewal preparation is an inert standard draft. Money and commitment execution/classification, binding sign-off and unchanged-variance proof through the full commercial journey remain owed; native person approval is not granted to agents.
+**Evidence.** Source/declaration: `src/buoy/door/preparations.ts`; `src/buoy/door/first-use.ts`; `tests/first-renewal-journey.mjs`; `agent-surface.json`
+**Gap.** Renewal preparation is an inert standard draft. Changed recurring terms and recorded renewal outcomes compute commitment, and money for a changed amount, from native evidence. Concessions, offers, plan sign-off and unchanged-variance proof through the full commercial journey remain owed; native person approval is not granted to agents.
 
 #### SURFACE-004 — Customer access and protective settings
 

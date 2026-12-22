@@ -1,3 +1,4 @@
+import {APPROVER_SQL} from '../renewals/outcomes'
 import type {TermQuery} from './cohorts'
 
 type Term={
@@ -13,7 +14,7 @@ async function history(db:D1Database,asOf:string){
   date(json_extract(v.document,'$.contractEnd'),'+1 day') AS lossDay,
   json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,
   EXISTS(SELECT 1 FROM json_each(v.document,'$.lines') WHERE json_extract(value,'$.amountMinor')>0) AS positive,
-  CASE WHEN json_extract(r.document,'$.approvedAt')<=? AND json_extract(r.document,'$.approvedBy') LIKE 'person:%'
+  CASE WHEN json_extract(r.document,'$.approvedAt')<=? AND ${APPROVER_SQL}
    AND length(json_extract(r.document,'$.evidence'))>0 AND length(json_extract(r.document,'$.reason'))>0
    THEN json_extract(r.document,'$.outcome') END AS outcome,
   json_extract(r.document,'$.outcome') IS NULL AND json_extract(r.document,'$.forecast') IS NOT NULL AS forecast

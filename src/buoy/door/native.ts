@@ -1,6 +1,6 @@
 import {refusal} from './refusal'
 import type {Bindings} from '../../auth.server'
-import {type ToolContext} from '../../modules/agent-door/index.ts'
+import {ToolRefusal,type ToolContext} from '../../modules/agent-door/index.ts'
 import {Problem,type Actor} from '../core'
 import {roleAccess, type RoleAccess} from '../roles/access'
 import {COMMANDS,requireCommand} from '../agent-policy/policy'
@@ -37,7 +37,9 @@ export async function nativeActor(env:Bindings,ctx:ToolContext,command:DoorComma
 
 export async function nativeCall<T>(call:()=>Promise<T>):Promise<T>{
  try{return await call()}catch(error){
-  if(error instanceof Problem)throw refusal(error.status===404?'resource_unavailable':error.status===409?'native_conflict':error.status===403?'native_authority_refused':'invalid_arguments')
+  // A rejected value or state carries its reason, so the agent can correct the call.
+  if(error instanceof Problem&&[400,409].includes(error.status))throw new ToolRefusal(error.status===409?'native_conflict':'invalid_arguments',error.message)
+  if(error instanceof Problem)throw refusal(error.status===404?'resource_unavailable':error.status===403?'native_authority_refused':'invalid_arguments')
   if(error instanceof Error && /constraint|SQLITE_CONSTRAINT/i.test(error.message))throw refusal('native_conflict')
   throw error
  }
