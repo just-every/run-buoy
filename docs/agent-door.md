@@ -406,9 +406,10 @@ There are two kinds. A yes to one does not cover the other.
   a request waits, a yes sends nothing and says why. The request then no longer
   shows on Today. It can still be answered on `/agents`.
 - A request already waiting when this version is installed never reaches Today.
-  The owner finds it on `/agents`. A yes to a message held by the earlier version
-  sends nothing, because that request does not show the message as this version
-  does. The agent asks again with a new key.
+  The owner finds it on `/agents`. A yes to a message, account details, recorded
+  terms or a recorded outcome held by the earlier version changes and sends
+  nothing, because this version words those approvals differently. The agent asks
+  again with a new key.
 
 Migration `0103_agent_standing_approvals.sql` must be applied before this
 version runs. Without its table these sends are refused. The previous version

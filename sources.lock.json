@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a26251d1a765c7acd6138c40861d40e1499d56a915838cb8bebfaf6388887620",
+      "sha256": "04115d5482f8c1e86d1dec9734dcfec08c3a444c3d145dd220fb50b5db9b4e41",
       "executable": false
     },
     "COMMANDS.md": {
@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "8aa4f64f86d5bb2a727ebe30f7fa529a77513a3dc38cc048bafef066b17697ef",
+      "sha256": "d1d58a6f330b6de55d80cbb0268624038e764920abd155e69eac0f7c23bbef7f",
       "executable": false
     },
     "docs/agents.md": {
@@ -1084,7 +1084,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1d35a23e875dd6f62401f76b3d315ac76b10c291de1c624bf2045ec1ab339bc8",
+      "sha256": "63c3035a0fc0fac55cc8fd6d426d66592306dc423eaa3c904b427b23523ee2a1",
       "executable": false
     },
     "rer-project.json": {
@@ -6256,7 +6256,7 @@
       "executable": false
     },
     "tests/door-upgrade-undo.mjs": {
-      "sha256": "bc4d4eaa9de7f280d18b32ad20e467f48a2cd213271141ad5fa92058a1a472ce",
+      "sha256": "af7cbf6437289d27d49cfe99388ac3dfa7daff4ace41b8f4417cdd00010da960",
       "executable": false
     },
     "tests/email-link.mjs": {

@@ -68,12 +68,12 @@ function lab(request,refresh){
   const body={revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes?{yes}:{})}
   return ()=>request(path+'/approve',{method:'POST',cookie,body})
  }
- // The two builds show a message differently, so a yes to the other build's view sends nothing. The agent asks again.
+ // The two builds word a message and an account change differently, so a yes to the other build's view does nothing. The agent asks again.
  const again=async({name,args,id})=>{
-  const count=received.length
+  const count=received.length,accounts=async()=>(await api('/state')).accounts.map(a=>a.id).sort(),before=await accounts()
   assert.equal((await (await (await press(id))()).json()).approval.state,'refused')
   assert.equal(code(await call(name,args)),'approval_evidence_changed')
-  assert.equal(received.length,count)
+  assert.deepEqual([received.length,await accounts()],[count,before])
   return hold(name,{...args,idempotency_key:randomUUID()})
  }
  const approve=async({name,args,id},yes)=>{
@@ -121,7 +121,7 @@ function lab(request,refresh){
 }
 // Work left waiting by one build is finished by the other.
 async function finish(l,work,stopped){
- const sent=received.length,account=await l.approve(work.account),message=await l.approve(await l.again(work.message))
+ const sent=received.length,account=await l.approve(await l.again(work.account)),message=await l.approve(await l.again(work.message))
  assert.equal(account.status,'created')
  assert.equal((await l.api('/state')).accounts.filter(a=>a.id===account.id).length,1)
  assert.equal(message.status,'accepted')
