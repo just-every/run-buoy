@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.30 (2026-12-22)
+
+Buoy now says what its yearly figure means. ARR is a yearly rate, so a contract signed for three months reads as four times what the customer signed for. The forecast, renewal, review and revenue views say that it is a yearly figure and show the signed term’s worth beside it: its months, its total and what renewing on the same terms would bring. The forecast also totals the signed terms and says how many it covers. That total stays unavailable unless every term and every exchange rate it needs is known. A term that is not a whole number of months shows no term worth: check that the contract end is the last covered day, not the day after. A period read from Stripe shows none either.
+
+A new renewal is not judged until a person or a permitted agent sets a forecast. Older renewals that were created as likely, and that nobody judged, now read not judged. Their stored records are not rewritten, so rules, custom formulas and saved columns that read the stored forecast still see likely on them. A rule that matches likely no longer matches new renewals. If somebody saved the older pipeline form with likely already selected, it counts as judged.
+
+Contract terms that an agent recorded now read agent-recorded and name the agent, also for terms recorded earlier. A saved segment or rule that matches person-confirmed no longer matches them. Records an agent made, automation approvals and accounts without a contract are no longer described as confirmed or approved by a person.
+
+Before anybody asks the customer, an owner or admin can decide on the renewal, under Offer for the next term, whether to offer another term, at what price and for how long. Agents can read the decision and its link. It sends nothing, adds no permission and is not the customer’s answer. It cannot be changed once that answer is recorded. Saving it changes the renewal, so an outcome prepared before it must be prepared again.
+
+If a contract end was recorded as the day after the last covered day, correcting it now updates the open renewal. Before, it opened a second one and counted the yearly figure twice.
+
+There is no new migration.
+
+Known money faults. Changing a recorded contract’s dates in any other way after its renewal has opened leaves the earlier renewal open beside the new one, and forecasts and the weekly worklist count both. Reports that count every recorded term still include a mistaken one, also after it is corrected. A price can only be recorded per month or per year, so a total over more than twelve months that does not divide evenly can show a few minor units away from the signed total.
+
+If you return to v0.1.29, an owner’s offer is kept but not shown: only the renewal history lists it, and agents do not see it. A renewal that is not judged shows the words not-judged. The older pipeline form has no such choice and shows commit instead, so saving it records commit. Do not save that form for such a renewal unless you mean to set its forecast. Older records that nobody judged read likely again, agent-recorded terms read person-confirmed again, and yearly figures show without the signed term’s worth. All of it shows again when you update again.
+
+This was tested with invented customers on a local installation, not with a real provider or a live installation. Imports of real accounts stay paused and managed use stays on hold.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations, settings or bindings. Preserve the ledger through 0102, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues, receipts and import journals. There is no new tool, scope or consent. Refresh each client’s tool list: answers now carry termMonths, termMinor, offer and offerHref, and a forecast can be not-judged. Review saved segments and rules that match person-confirmed or a likely forecast. After the update, compare one signed total with its termMinor, and prepare again any outcome drafted before an offer was saved.
+
+Before an undo, note each renewal that is not judged and each owner’s offer. For isolated health checks only, switch Worker code to signed v0.1.29 on the same frozen stores. It does not show offers, refuses not-judged from forms and agents, and its pipeline form shows commit for a renewal that is not judged, so do not save it there. Send nothing to customers from it. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.29 (2026-12-22)
 
 A request that needs your yes now waits for your answer. It waits 30 days, or as long as your company’s policy sets for that action, and a shorter wait your company chose still applies. Before, the request ended with the agent’s key, after about five minutes. A wait already written into your policy stays as it is. Change it on the agent policy page if you want longer.

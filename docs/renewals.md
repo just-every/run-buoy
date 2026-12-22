@@ -44,7 +44,9 @@ recurring contract on the account. **Configure renewal generation** sets 0–730
 whole UTC lead days and the stage names. The hourly job and successful native
 source writes use the same once-per-contract-period generation rule. Changing a
 source within a period refreshes that opportunity; changing the period creates
-another and keeps the earlier history.
+another and keeps the earlier history. One correction stays on the same
+opportunity: an end date first recorded as the day after the last covered day,
+while no outcome is recorded.
 
 The board and list show quarter, stage, owner, forecast, risk reasons, expected ARR
 in the contract’s native minor units. The notice deadline uses confirmed notice
@@ -74,8 +76,9 @@ an owner or admin saves either no offer, or an offer with its price, billing
 frequency and length, together with where the decision was made. The page shows
 what the offered term would bring, and history keeps every change. Agents who can
 read the renewal see the decision and its link. It sends nothing and is not the
-customer's answer, which stays a separate decision. A draft outcome prepared
-before the offer was saved must be prepared again.
+customer's answer, which stays a separate decision. Once that answer is recorded,
+on the renewal or from the account page, the offer can no longer change. A draft
+outcome prepared before the offer was saved must be prepared again.
 
 ### Record paperwork for a renewal
 
