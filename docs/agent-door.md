@@ -413,7 +413,8 @@ There are two kinds. A yes to one does not cover the other.
 Migration `0103_agent_standing_approvals.sql` must be applied before this
 version runs. Without its table these sends are refused. The previous version
 ignores the table: company policy alone decides there, and a lasting yes counts
-again after the next update.
+again after the next update. Turn both **Customer messages** boxes off before
+going back.
 
 **Through this installation's own mail service.** This is off until the owner
 turns it on, including after an upgrade and in a copy restored at another

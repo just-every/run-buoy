@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ebd0d42aac702deb6e1c9ac1a5bdb95e3b16a64cb739121200b74754993dbead",
+      "sha256": "a26251d1a765c7acd6138c40861d40e1499d56a915838cb8bebfaf6388887620",
       "executable": false
     },
     "COMMANDS.md": {
@@ -144,11 +144,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "bcef88d3c974c5af558d7f665a112934071a1f908d84760a16d87c40e72970f3",
+      "sha256": "8aa4f64f86d5bb2a727ebe30f7fa529a77513a3dc38cc048bafef066b17697ef",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "dab15bff018fc4c4c0d27a1e091d189a8fd06b913e2e79ebeadcf1043f56d48f",
+      "sha256": "1b0ec50e8f90ed92163f2f86ba53ffbdd8702a86d8217081fe9e93f81ac3029f",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/index.md": {
-      "sha256": "179b13332cd56b33b1a7f49abf56b54e519e1b5564644164a7281db893b42f22",
+      "sha256": "f6a04352910c52de58c6397ee6e6682e1ab3c33598e50c341f16ba7409767f43",
       "executable": false
     },
     "docs/integration-api.md": {
@@ -944,7 +944,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "46c70c8dc5e4398ae65ec8be142ae86ca7612de1816c4cd05c0b776ea43f5cdd",
+      "sha256": "45594243c03d3790a0e56a5f07221aedd23143773023a3ea239772fd0e4c2646",
       "executable": false
     },
     "packaging.json": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "8f91d94ecc631f162d45adc56b13d86a811b160e70d39376d14f6da4936455c9",
+      "sha256": "603bf89e53b0698d83a7dfacd287f103547d3a29ec6b76db8aa95ddbb8b19160",
       "executable": false
     },
     "SOURCES.md": {
@@ -2440,7 +2440,7 @@
       "executable": false
     },
     "src/buoy/imports/index.ts": {
-      "sha256": "0441716be4fae2e47900f2a39dfb47e672e648dec9b61aed137070f411c071ad",
+      "sha256": "eed7eb63bd6d4b596b084e36d0d1441ffab3e6ac0e5ce455e8c445592d927a4c",
       "executable": false
     },
     "src/buoy/imports/source.ts": {
