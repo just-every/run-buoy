@@ -100,7 +100,7 @@ without counting its linked open invoice twice. Closed/paid invoices and recover
 payment intents no longer produce those current risks. Every risk belongs only
 to its reviewed account and carries its source record ID, currency, minor amount
 and observation instant. The native screen links source details, subscription
-changes and retained history. Manual billing and person-confirmed recurring
+changes and retained history. Manual billing and recorded recurring
 contracts remain separately sourced; binding Stripe does not silently replace
 a confirmed contract or claim a field-authority/reconciliation decision.
 

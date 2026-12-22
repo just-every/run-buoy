@@ -3,15 +3,17 @@ import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor}
 import {doorAuthority,runningDecision} from '../door/authority'
 import {assignedPipeline} from './pipeline-access'
 import type {Renewal} from './index'
+import {NOT_JUDGED} from './judged'
 
 type Input=Record<string,unknown>
-export const forecasts=['commit','likely','at-risk']
+// Not judged stays available, so a change of stage never invents a judgement.
+export const forecasts=[NOT_JUDGED,'commit','likely','at-risk']
 export const pipelineScope='renewals.update'
 
 function pipeline(input:Input,stages:string[]){
  const {stage,forecast,riskReasons}=input
  insist(typeof stage==='string'&&stages.includes(stage),'Choose a configured renewal stage.')
- insist(typeof forecast==='string'&&forecasts.includes(forecast),'Choose commit, likely or at-risk.')
+ insist(typeof forecast==='string'&&forecasts.includes(forecast),'Choose commit, likely, at-risk or not-judged.')
  insist(Array.isArray(riskReasons)&&riskReasons.length<=20,'List at most 20 risk reasons.')
  return {stage,forecast,riskReasons:riskReasons.map(value=>text(value,'Risk reason',1000))}
 }

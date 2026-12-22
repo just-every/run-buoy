@@ -57,6 +57,26 @@ on open renewals to a signed Business agent. The sponsoring owner or admin
 must own both the account and the renewal. Check the agent and sponsor in
 history. Staff keep control of ownership and approved outcomes.
 
+Expected ARR is a yearly rate, also when the term is shorter. Beside it Buoy shows
+the signed term: a customer who signed USD 420.00 a month for three months has an
+expected ARR of USD 5,040.00 and a signed term of USD 1,260.00 in all, which is
+also what renewing on the same terms would bring. The contract end is the last
+covered day. Terms that do not cover whole months show no term total.
+
+A new renewal is **Not judged** until a person, or an agent with that consent,
+sets a forecast. Terms an agent recorded under company policy say so and name the
+agent. They are not shown as confirmed by a person.
+
+### Decide whether to offer another term
+
+Open the renewal before anybody asks the customer. Under **Offer for the next term**,
+an owner or admin saves either no offer, or an offer with its price, billing
+frequency and length, together with where the decision was made. The page shows
+what the offered term would bring, and history keeps every change. Agents who can
+read the renewal see the decision and its link. It sends nothing and is not the
+customer's answer, which stays a separate decision. A draft outcome prepared
+before the offer was saved must be prepared again.
+
 ### Record paperwork for a renewal
 
 Open the renewal for the contract period you reviewed. In **Record renewal
@@ -126,6 +146,11 @@ renewal shows native expected ARR beside USD, its exact reporting-rate table and
 source, the retained source reference, and any missing input. Reports use the
 explicit rates configured under **Revenue and retention**; missing rates do not
 become zero. Source amounts stay unchanged when reporting rates change.
+
+Every ARR total is a yearly rate. **Signed terms in all** adds what the signed
+terms are worth and says how many of them are known. **Not judged** counts open
+renewals without a forecast from anybody. They count in the expected and best
+case, never in commit or at risk.
 
 Expected and best-case ARR sum open opportunities plus known closed actuals.
 Commit and worst case include commit opportunities plus those closed actuals;

@@ -13,12 +13,14 @@ const basis={count,expectedUsdMinor:money,gaps}
 export const forecastInput=fields({period,start:{...day,description:'First UTC day of the month or calendar quarter.'}})
 export const forecastOutput=fields({
  window:fields({period,start:day,end:day,on:day,closed:{type:'boolean'}}),
- summary:fields({...basis,worstUsdMinor:money,atRiskUsdMinor:money,actualCount:count,actualUsdMinor:money}),
+ definition:{type:'string'},
+ summary:fields({...basis,worstUsdMinor:money,atRiskUsdMinor:money,actualCount:count,actualUsdMinor:money,signedTermCount:count,signedTermUsdMinor:money,notJudgedCount:count}),
  retained:{oneOf:[{type:'null'},fields({on:day,...basis})]},
  comparison:{enum:['open','empty','no_snapshot','cohort_changed','forecast_unavailable','incomplete_actuals','comparable']},
  accuracy:{oneOf:[{type:'null'},fields({errorUsdMinor:{type:'integer'},absoluteErrorUsdMinor:count})]},
 })
 
+const definition='USD cents. Expected, worst, at-risk, actual and error are ARR: yearly rates, so a three-month contract counts four times its worth. signedTermUsdMinor is what the same contracts bring over their own signed terms, and what renewing them all on the same terms would bring again. It is null unless signedTermCount equals count. notJudgedCount is open renewals nobody has given a forecast; they are in expected and not in worst.'
 function flags(rows:ForecastRecord[]){
  const found=new Set<typeof issues[number]>()
  for(const row of rows){
@@ -42,9 +44,10 @@ export function forecastSummary({book,sameCohort}:Awaited<ReturnType<typeof prep
  const comparison=!count?'empty':!window.closed?'open':!retained?'no_snapshot':!sameCohort?'cohort_changed':
   retained.expectedUsdMinor===null?'forecast_unavailable':!accuracy?'incomplete_actuals':'comparable'
  return {
-  window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
+  definition,window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
   summary:{count,expectedUsdMinor:count?summary.expectedUsdMinor:null,worstUsdMinor:count?summary.worstUsdMinor:null,
-   atRiskUsdMinor:count?summary.atRiskUsdMinor:null,actualCount,actualUsdMinor:count?summary.actualUsdMinor:null,gaps:flags(records)},
+   atRiskUsdMinor:count?summary.atRiskUsdMinor:null,actualCount,actualUsdMinor:count?summary.actualUsdMinor:null,
+   signedTermCount:summary.signedTermCount,signedTermUsdMinor:count?summary.signedTermUsdMinor:null,notJudgedCount:summary.notJudgedCount,gaps:flags(records)},
   retained,comparison,accuracy:accuracy?{errorUsdMinor:accuracy.errorUsdMinor,absoluteErrorUsdMinor:accuracy.absoluteErrorUsdMinor}:null,
  }
 }

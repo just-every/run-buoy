@@ -120,7 +120,7 @@ or confirmation cannot change classification.
 | `buoy.import.plan` | `import.plan` | Prepare a move from another product for the owner to approve | DATA-001, IMPORT-001 |
 | `buoy.import.read` | `import.read` | Compare what arrived with the export | DATA-001, IMPORT-001 |
 | `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
-| `buoy.account.contract` | `account.contract` | Record one account's confirmed recurring terms | ACCOUNT-001, RENEW-001, SURFACE-003 |
+| `buoy.account.contract` | `account.contract` | Record one account's signed recurring terms as stated by an agent | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
 
 ## Update an assigned renewal
@@ -503,10 +503,10 @@ an owner or admin sponsor. The renewal and churn counts exclude Stripe.
   They need an owner or admin sponsor. Local grants need all four data classes.
   Decisions include outcomes recorded under company policy and are selected by approval date and the other cohorts by due date.
   Account erasure removes saved answers that name the account.
-- **Renewals** counts each person-confirmed account, start and end combination
+- **Renewals** counts each recorded contract's account, start and end combination
   once by due date. Only evidenced, approved renewals count, including expansion
   and contraction. An approved renewal is unresolved while the account's reported
-  subscription does not show the new term. The denominator includes all due terms. Open forecasts,
+  subscription does not show the new term. The denominator includes all due terms. Terms still open, judged or not,
   unresolved terms (including deferrals) and accounts without terms appear as
   `forecasts`, `unknown` and `missingAccounts`.
 - **Churn** uses the last confirmed positive recurring coverage active immediately
@@ -630,8 +630,9 @@ Neither metric establishes ARR, approves a renewal or attributes cash to outreac
 ### Renewal evidence resources
 
 Follow the MCP resource links in `buoy.renewals.list` using `resources/read`.
-`buoy://renewals/{id}` carries the renewal revision, expected ARR in native
-currency, and the exact confirmed contract version or linked Stripe observation
+`buoy://renewals/{id}` carries the renewal revision, expected ARR as a yearly
+rate in native currency, `amounts` with the signed term's own worth, the owner's
+`offer` decision with its `offerHref`, and the exact confirmed contract version or linked Stripe observation
 used to compute it. If a subsequent Stripe observation was used to reconcile an
 approved outcome, the renewal includes that observation's URI alongside the
 expected amount, observed amount, and difference. The comparison URI is null

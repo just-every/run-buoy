@@ -2,7 +2,7 @@
 
 An experiment offers an optional additional customer success check-in. It keeps every contracted service and price unchanged. There is no customer message transport, automatic service change or commercial change in this experiment. By default, an active owner or administrator acts as CS leadership and approves the frozen experiment and success metric. A company can separately delegate private agenda work through signed Business consent. Existing assigned profiles remain denied until ROLE-001 supplies explicit authority for this door.
 
-First record active, person-confirmed recurring terms and a typed custom date field for when each customer relationship began. Field entry requires a source reference through the existing account field door. Installation creation time is never substituted for customer tenure.
+First record active recurring terms and a typed custom date field for when each customer relationship began. Field entry requires a source reference through the existing account field door. Installation creation time is never substituted for customer tenure.
 
 Prepare with `POST /api/buoy/experiments`, or the explicitly granted `experiment.prepare` command on `POST /api/buoy/commands`. The input is:
 

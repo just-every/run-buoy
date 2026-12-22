@@ -4,6 +4,7 @@ import {monthlyRevenueHistory} from './monthly'
 import {deriveRevenueReconciliation,RECONCILIATION_PROVIDERS_SQL,REVENUE_RESOLUTIONS_SQL,type RevenueResolution} from './reconciliation'
 import type {RateTable} from './fx'
 import {stripeFreshness,type StripeEvidence} from '../billing-evidence'
+import {statedBy} from './model'
 import {parseRevenueImage,revenueImageSql} from './snapshot'
 import type {ContractVersion} from './types'
 
@@ -23,12 +24,12 @@ export async function revenueState(db:D1Database,actor:Actor,on=new Date().toISO
   db.prepare('SELECT ('+REVENUE_RESOLUTIONS_SQL+') AS history')
  ])
  const raw=(image.results[0] as {snapshot:string}).snapshot
- const versions=history.results.map(row=>{const {document,...rest}=row;return {...rest,contract:JSON.parse(String(document))} as ContractVersion})
+ const versions=history.results.map(row=>{const {document,...rest}=row;return {...rest,sourceKind:statedBy(String(rest.sourceKind),String(rest.recordedBy)),contract:JSON.parse(String(document))} as ContractVersion})
  const parsed=JSON.parse(raw),table:RateTable=parsed.rateDocument?{...JSON.parse(parsed.rateDocument),revision:parsed.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}
  const providers=(parsed.billing??[] as StripeEvidence[]).map((s:StripeEvidence)=>({accountId:s.accountId,snapshotId:s.snapshotId,reference:s.reference,observedAt:s.observedAt,freshness:stripeFreshness(s,day),amounts:s.document?providerAmounts(s.document,table,day).map(({currency,arr,mrr,reporting})=>({currency,arr,mrr,reporting})):[]}))
  const accounts=parseRevenueImage(raw,day),retained=JSON.parse(String(providerHistory.results[0]?.history??'[]')) as ProviderVersion[]
  const monthly=actor.kind==='person'&&['owner','admin'].includes(actor.role)?accounts.flatMap(account=>{const identity={accountId:account.accountId,name:account.name},primary=monthlyRevenueHistory(identity,retained,versions,table,day);return account.contract&&retained.some(v=>v.accountId===account.accountId)?[primary,monthlyRevenueHistory(identity,retained,[],table,day)]:[primary]}):[]
  const reconciliation=actor.kind==='person'&&['owner','admin'].includes(actor.role)?accounts.flatMap(account=>{const row=deriveRevenueReconciliation(account,JSON.parse(String(currentProviders.results[0]?.history??'[]')),JSON.parse(String(resolutionHistory.results[0]?.history??'[]')) as RevenueResolution[],day);return row?[row]:[]}):[]
  return {on:day,providers,accounts,versions,monthly,reconciliation,
-  interpretation:'Contracted recurring revenue in native minor units. USD reporting uses the explicitly named rate table; missing rates remain unavailable. Reviewed Stripe sources supply revenue when no person-confirmed contract exists. Both sources remain separate when a contract exists.'}
+  interpretation:'Contracted recurring revenue in native minor units. USD reporting uses the explicitly named rate table; missing rates remain unavailable. Reviewed Stripe sources supply revenue when no recorded contract exists. sourceKind says who stated the terms: person-confirmed by a staff member, agent-recorded by an agent under company policy, with recordedBy naming both. Both sources remain separate when a contract exists.'}
 }

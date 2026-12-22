@@ -19,7 +19,7 @@ export async function revenueHealthBrowser(app,{api},{accountId,segmentId,contra
    const form=page.locator('#contract-editor')
    await form.getByLabel('Recurring contract currency',{exact:true}).fill('USD')
    await form.getByLabel('Recurring contract starts (UTC)',{exact:true}).fill(contract.contractStart)
-   await form.getByLabel('Recurring contract ends (UTC)',{exact:true}).fill(contract.contractEnd)
+   await form.getByLabel('Recurring contract ends, last covered day (UTC)',{exact:true}).fill(contract.contractEnd)
    await form.getByLabel('Recurring contract confirmation reference',{exact:true}).fill('Customer-confirmed annual reporting contract')
    await form.getByLabel('Recurring terms confirmed on (UTC)',{exact:true}).fill(contract.source.confirmedOn)
    await form.getByLabel('Product for recurring line 1',{exact:true}).fill('Annual reporting workspace')

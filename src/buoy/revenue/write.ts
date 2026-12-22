@@ -2,7 +2,7 @@ import {commitPrivateTasks,type ApprovalBatch} from '../private-task'
 import {accountAuthority} from '../door/authority'
 import {accountAudit,identity} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
-import {confirmedContract,calculateRevenue} from './model'
+import {confirmedContract,calculateRevenue,statedBy} from './model'
 import type {RevenueSourceKind} from './types'
 
 export async function saveContract(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>,approvalBatch?:ApprovalBatch){
@@ -16,7 +16,7 @@ export async function saveContract(db:D1Database,actor:Actor,accountId:string,in
  insist(prior.revision===revision,'Account changed. Reload before saving recurring terms.',409)
  const source=await stmt(db,"SELECT id FROM buoy_recurring_contract_versions WHERE account_id=? AND source_kind<>'person-confirmed' LIMIT 1",accountId).first()
  insist(!source,'Provider revenue records exist. A source authority policy is required before entering manual recurring terms.',409)
- const versionId=id(),contractRevision=id(),nextRevision=id(),recordedBy=identity(actor)
+ const versionId=id(),contractRevision=id(),nextRevision=id(),recordedBy=identity(actor),sourceKind=statedBy('person-confirmed',recordedBy)
  await commitPrivateTasks(db,approvalBatch,[...(actor.door?accountAuthority(db,actor,'account.contract',accountId,revision):[authority(db,actor,true)]),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
   guard(db,'(SELECT version_id FROM buoy_recurring_contract_current WHERE account_id=?) IS ?',accountId,prior.versionId),
@@ -28,5 +28,5 @@ export async function saveContract(db:D1Database,actor:Actor,accountId:string,in
   // Pending approvals and other editors must observe the new source revision.
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',nextRevision,accountId),
   ...accountAudit(db,actor,accountId,'revenue.contract-confirmed'),stmt(db,'DELETE FROM buoy_assertions')])
- return {accountId,revision:nextRevision,versionId,contractRevision,contract,sourceKind:'person-confirmed' as const,recordedBy,recordedAt:stamp,revenue:calculateRevenue(contract,stamp.slice(0,10))}
+ return {accountId,revision:nextRevision,versionId,contractRevision,contract,sourceKind,recordedBy,recordedAt:stamp,revenue:calculateRevenue(contract,stamp.slice(0,10),sourceKind)}
 }

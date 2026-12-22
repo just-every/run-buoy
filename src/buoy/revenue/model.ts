@@ -1,6 +1,6 @@
 import {date,id,insist,object,text} from '../core'
 import {isCurrency} from '../currencies'
-import type {ConfirmedContract,PaperworkConfirmation,RecurringLine,RenewalPaperwork,RenewalTermValues,Revenue,RevenueSourceKind,RevenueValues} from './types'
+import type {ConfirmedContract,PaperworkConfirmation,RecurringLine,RenewalOffer,RenewalPaperwork,RenewalTermValues,Revenue,RevenueSourceKind,RevenueValues} from './types'
 
 const keys=(row:Record<string,unknown>,allowed:string[])=>insist(Object.keys(row).every(key=>allowed.includes(key)),'Unsupported recurring contract property.')
 function integer(value:unknown,label:string,min=0){
@@ -25,6 +25,24 @@ export function annualTotals(contract:ConfirmedContract){
  insist(seats<=BigInt(Number.MAX_SAFE_INTEGER),'Purchased quantity total exceeds a safe integer.')
  return {arrMinor:Number(arr),seats:Number(seats)}
 }
+/** An agent's terms share the stored kind with a person's. recorded_by has always named the agent, so earlier records read right without a rewrite. */
+export const statedBy=<Kind extends string|null>(kind:Kind,recordedBy:string|null)=>kind==='person-confirmed'&&recordedBy?.startsWith('agent:')?'agent-recorded' as const:kind
+/** Whole months from the first day through the last covered day, or null. A last day one too late is null. */
+export function termMonths(start:string,end:string){
+ const first=new Date(start),next=new Date(Date.parse(end)+86400000)
+ const months=(next.getUTCFullYear()-first.getUTCFullYear())*12+next.getUTCMonth()-first.getUTCMonth()
+ const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+months+1,0)).getUTCDate()
+ return months>0&&next.getUTCDate()===Math.min(first.getUTCDate(),last)?months:null
+}
+/** ARR is a yearly rate. A term is worth that rate for its own months, half up to a minor unit. */
+export const termWorth=(arrMinor:number,months:number)=>Number((BigInt(arrMinor)*BigInt(months)*2n+12n)/24n)
+export interface SignedTerm {termMonths:number|null;termMinor:number|null}
+export function signedTerm({contractStart,renewalDate,expectedArrMinor,sourceKind}:{contractStart:string;renewalDate:string;expectedArrMinor:number;sourceKind?:string}):SignedTerm {
+ // Stripe reports a billing period, which says nothing about the signed term.
+ const months=sourceKind==='stripe-test'?null:termMonths(contractStart,renewalDate)
+ return {termMonths:months,termMinor:months===null?null:termWorth(expectedArrMinor,months)}
+}
+export const TERM_MEANING='arrMinor is a yearly rate, not what the customer signed for. termMinor is what the whole signed term of termMonths brings, and what renewing on the same terms for the same length would bring again. Both are null when the term is not a whole number of months: check that contractEnd is the last covered day, not the day after.'
 export function confirmedContract(value:unknown,on=new Date().toISOString().slice(0,10)):ConfirmedContract {
  const row=object(value);keys(row,['currency','contractStart','contractEnd','lines','source'])
  const currency=shortText(row.currency,'Currency',3);insist(isCurrency(currency),'Currency must be an ISO 4217 code with minor units.')
@@ -54,6 +72,28 @@ export function confirmedRenewalTerm(item:keyof RenewalTermValues,value:unknown,
  case 'terminationRights':
   return {terminationRights:{...confirmation,value:text(value,'Termination rights',2000),reference}}
  }
+}
+export function renewalOffer(value:unknown,source:unknown,currency:string){
+ const row=object(value),reference=shortText(source,'Offer reason or reference',1000)
+ if(row.decision==='do-not-offer'){keys(row,['decision']);return {decision:row.decision,reference} as const}
+ insist(row.decision==='offer','Choose to offer another term or not to offer one.')
+ keys(row,['decision','amountMinor','frequency','months'])
+ insist(row.frequency==='monthly'||row.frequency==='annual','Offered price must be per month or per year.')
+ const months=integer(row.months,'Offered term in months',1),amountMinor=integer(row.amountMinor,'Offered price in minor units')
+ insist(months<=120,'Offered term must be at most 120 months.')
+ insist(amountMinor<=Number.MAX_SAFE_INTEGER/120,'Offered price is too large.')
+ return {decision:row.decision,currency,amountMinor,frequency:row.frequency,months,reference} as const
+}
+export function offerWorth(offer:RenewalOffer){
+ if(offer.decision!=='offer')return null
+ const arrMinor=offer.amountMinor*(offer.frequency==='monthly'?12:1)
+ return {arrMinor,termMinor:termWorth(arrMinor,offer.months)}
+}
+/** The company's own decision, with what it would bring. Null until somebody has made it. */
+export function offerView(paperwork:RenewalPaperwork){
+ if(!paperwork.offer)return null
+ const {confirmedBy:decidedBy,confirmedAt:decidedAt,confirmedByName:_name,...offer}=paperwork.offer
+ return {...offer,...offerWorth(offer),decidedBy,decidedAt}
 }
 export function signedRenewalDocument(value:unknown,on:string){
  const row=object(value)

@@ -100,31 +100,66 @@ An owner or administrator can grant `account.save`, `account.contract` and
 `renewals.list`, `renewal.prepare` and `renewals.retention`. Local credentials
 cannot use the three new writes.
 
+Buoy knows only the customers recorded in it. Someone who signed or pays in
+another tool, such as Platter for proposals or Nectar for billing, does not
+appear until you bring them over, and nothing here warns that they are missing.
+List the signed customers there, compare them by name with
+`buoy.renewals.list` and add each one that is absent. Repeat the comparison
+whenever a new customer may have signed.
+
 1. `buoy.renewals.list` returns an empty `accounts` list on a new installation.
    For each customer call `buoy.account.save` with your own stable `accountId`,
    `name`, `renewalDate`, `noticeDays` and the `renewalEvidence` that proves the
-   date. Add `support` with ticket counts and a `reference` naming the complaint,
+   date. `renewalDate` is the last day the customer is covered. Send
+   `noticeDays` as null when the source states no notice period. Add `support` with ticket counts and a `reference` naming the complaint,
    and `billing` for one invoice, with `failedPayment` when a payment on it failed.
    For a large or existing book, ask the owner to
    use the reviewed [import](https://github.com/just-every/run-buoy/blob/main/docs/move-in.md).
 2. Record what the customer bought with `buoy.account.contract`: the returned
    `revision` as `accountRevision`, term dates, products, quantities, amounts in
-   minor units and the signed source. `renewalId` is null until the term enters
-   the company's renewal lead time.
+   minor units and the signed source. `contractEnd` is the last covered day, not
+   the first day after it: three months from 1 October end on 31 December.
+   Compare `termMinor` in the answer with the total the customer signed.
+   `renewalId` is null until the term enters the company's renewal lead time.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
-4. When something changes, inspect the account and call `buoy.account.save` with
+4. Before anybody asks the customer, the owner decides whether to offer another
+   term and at what price. While `offer` in the renewal resource is null, give
+   the owner its `offerHref` with `termMinor`, the price of the same terms
+   again. They save the decision under **Offer for the next term** on that
+   page. Then read `offer` and work from it. Buoy sends no offer by itself, and
+   the decision is not the customer's answer.
+5. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts
    [carried in](#carry-billing-evidence) by the integration API stay unless you replace
    or clear the invoice or its failed payment. A new call that sends `subscription`, `null` included, is refused and saves nothing.
-5. Once the customer answers, inspect the account. Call `buoy.renewal.prepare`
+6. Once the customer answers, inspect the account. Call `buoy.renewal.prepare`
    with `renewalId`, `resultArrMinor`, the outcome, the reason and the evidence
-   of that answer. Pass the returned proposal ID to `buoy.renewal.record`.
+   of that answer. `resultArrMinor` is a yearly rate. Pass the returned proposal ID to `buoy.renewal.record`.
    Preparation binds the account revision, so prepare again after any change.
-6. Read the outcome in `buoy.renewals.retention` for the window holding the
+7. Read the outcome in `buoy.renewals.retention` for the window holding the
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
    new term. Without a reported subscription the recorded decision counts.
+
+### Read the amounts and labels
+
+ARR is a yearly rate, also when the term is shorter. A customer who signed USD
+420.00 a month for three months reads:
+
+- `arrMinor` and `expectedArrMinor` 504000: twelve times the monthly price.
+- `termMonths` 3: the whole months covered.
+- `termMinor` 126000: what the signed term brings, and what renewing on the same terms would bring again.
+
+`termMonths` and `termMinor` are null when the dates do not cover whole months.
+Check first that the end is the last covered day. They are also null for a
+Stripe subscription period.
+
+`sourceKind` says who stated the terms. `person-confirmed` means a person
+confirmed them in the app. `agent-recorded` means an agent recorded them under
+company policy, and `recordedBy` names the agent and its sponsor where your
+access shows it. A forecast stays `not-judged` until a person or a permitted
+agent has set one.
 
 Adding an account, refreshing evidence and recording first terms are `standard`.
 Replacing recorded terms, or moving the renewal date or notice period of an
@@ -431,7 +466,11 @@ Each morning ask for the working list, from today to a month ahead:
 {"cohort":{"metric":"worklist","from":"2027-01-04","to":"2027-02-04"}}
 ```
 
-Rows come in the suggested order, with the native ARR, days left, recorded
+`cohort` is one object, and `metric`, `from` and `to` go inside it. Send `{}` for
+every recorded customer instead.
+
+Rows come in the suggested order, with the native ARR (a yearly rate), the
+signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 `signals`, open tasks and the renewal `uri`:
 
 - Priority 1 has a risk signal or ends undecided within seven days.
@@ -502,7 +541,8 @@ and the open renewal. Local credentials cannot perform this update.
    the `accountRevision` and `settingsRevision` from `pipelineUpdate`.
    Use a fresh `idempotency_key` and include the full `pipeline` object.
    Choose a stage from `pipelineUpdate.stages` and a forecast of `commit`,
-   `likely` or `at-risk`. Supply up to 20 nonblank `riskReasons` of at most
+   `likely` or `at-risk`. Keep `not-judged` while there is no evidence for one.
+   Supply up to 20 nonblank `riskReasons` of at most
    1,000 characters each. At-risk requires at least one reason.
 3. Follow any approval instructions at `/agents`. After execution, reopen
    the returned link to verify the new revisions, stage, forecast and reasons.

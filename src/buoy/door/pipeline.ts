@@ -22,7 +22,7 @@ export function pipelineTool(env:Bindings):ToolDefinition{
  })
  return {
   name:'buoy.'+pipelineScope,scope:pipelineScope,title:'Update an assigned renewal pipeline',
-  description:'Use renewals.list and read the renewal resource for pipelineUpdate, source and revisions. Replace the configured stage, forecast and risk reasons on one open renewal assigned with its account to the sponsoring owner or administrator. At-risk requires a reason. No reassignment, outcome, terms, billing or contact.',
+  description:'Use renewals.list and read the renewal resource for pipelineUpdate, source and revisions. Replace the configured stage, forecast and risk reasons on one open renewal assigned with its account to the sponsoring owner or administrator. Keep not-judged until there is evidence for a forecast. At-risk requires a reason. No reassignment, outcome, terms, billing or contact.',
   readOnly:false,classes:['standard'],clauses:['RENEW-001','AGENT-003','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema(fields,Object.keys(fields)),outputSchema:objectSchema(receipt,Object.keys(receipt)),
   target:async(args,ctx)=>(await admit(args,ctx)).target,

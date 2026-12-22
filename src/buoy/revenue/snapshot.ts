@@ -2,7 +2,7 @@ import {BILLING_EVIDENCE_SQL,providerRevenue} from './provider'
 import type {StripeEvidence} from '../billing-evidence'
 import {reportingRevenue,type RateTable} from './fx'
 import {date,insist} from '../core'
-import {calculateRevenue,revenueValues} from './model'
+import {calculateRevenue,revenueValues,statedBy} from './model'
 import type {ConfirmedContract,RevenueAccount,RevenueSourceKind} from './types'
 
 // The raw ordered SQL image is also a transaction fence. Include every account
@@ -32,7 +32,7 @@ export function revenueRateTable(image:RevenueImage):RateTable{
 export function parseRevenueImage(raw:string,on:string){
  const image=JSON.parse(raw) as RevenueImage,rows=Array.isArray(image)?image:image.accounts
  const table=revenueRateTable(image)
- return rows.map(row=>{const source=Array.isArray(image)?undefined:image.billing?.find(b=>b.accountId===row.accountId),revenue=calculateRevenue(row.contract,on,row.sourceKind);return {...row,revenue:!row.contract&&source?providerRevenue(source,on,table):{...revenue,reporting:reportingRevenue(revenue,table,on)}}}) as RevenueAccount[]
+ return rows.map(stored=>{const row={...stored,sourceKind:statedBy(stored.sourceKind,stored.recordedBy)},source=Array.isArray(image)?undefined:image.billing?.find(b=>b.accountId===row.accountId),revenue=calculateRevenue(row.contract,on,row.sourceKind);return {...row,revenue:!row.contract&&source?providerRevenue(source,on,table):{...revenue,reporting:reportingRevenue(revenue,table,on)}}}) as RevenueAccount[]
 }
 export async function revenueInputs(db:D1Database,on=new Date().toISOString().slice(0,10)){
  const day=date(on,'Revenue measurement date'),sql=revenueImageSql(day),row=await db.prepare(sql).first<{snapshot:string}>()

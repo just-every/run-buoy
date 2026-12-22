@@ -15,8 +15,10 @@ export interface RenewalTermValues {
 export interface PaperworkConfirmation {confirmedBy:string;confirmedByName:string;confirmedAt:string}
 export type RenewalPaperwork = {
  [K in keyof RenewalTermValues]?: PaperworkConfirmation & {value:RenewalTermValues[K];reference:string}
-} & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string}}
-export type RevenueSourceKind='person-confirmed'|'billing'|'crm'|'warehouse'|'file'
+} & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string};offer?:PaperworkConfirmation & RenewalOffer & {reference:string}}
+/** What the company decided to propose, before the customer answers. */
+export type RenewalOffer={decision:'do-not-offer'}|{decision:'offer';currency:string;amountMinor:number;frequency:'monthly'|'annual';months:number}
+export type RevenueSourceKind='person-confirmed'|'agent-recorded'|'billing'|'crm'|'warehouse'|'file'
 export interface ContractVersion {
  id:string;accountId:string;revision:string;sourceKind:RevenueSourceKind;
  contract:ConfirmedContract;recordedBy:string;recordedAt:string

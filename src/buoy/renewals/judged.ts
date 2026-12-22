@@ -1,0 +1,23 @@
+import {offerView,signedTerm} from '../revenue/model'
+import type {RenewalPaperwork} from '../revenue/types'
+import type {Renewal} from './index'
+
+/** A generated renewal has no forecast until somebody gives it one. */
+export const NOT_JUDGED='not-judged'
+export type Forecast='commit'|'likely'|'at-risk'|typeof NOT_JUDGED
+
+/** When each renewal first got a forecast from a person or an agent. */
+export const JUDGED_SQL=`SELECT record_id,min(recorded_at) AS judgedAt FROM buoy_renewal_history
+ WHERE field_key IN ('pipeline','forecast-override') AND json_extract(new_value,'$.forecast')<>'${NOT_JUDGED}' GROUP BY record_id`
+
+// Renewals were once generated as likely. The history shows which of those
+// anybody judged, so the stored record stays as it is and only its reading changes.
+export const judgedForecast=<Stored extends string>(stored:Stored,judgedAt:string|null|undefined,at?:string)=>
+ stored==='likely'&&(!judgedAt||at!==undefined&&judgedAt>at)?NOT_JUDGED:stored
+
+/** One stored renewal as every reader shows it: who judged it, what its signed term is worth and what the company offers. */
+export function readRenewal<Stored extends Renewal>(renewal:Stored,paperwork:string|null,judgedAt:string|null){
+ return {...renewal,forecast:judgedForecast(renewal.forecast,judgedAt),...signedTerm(renewal),offer:offerView(paperwork?JSON.parse(paperwork) as RenewalPaperwork:{})}
+}
+/** Where an owner or administrator decides whether to offer another term. */
+export const offerHref=(renewalId:string)=>'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-offer'

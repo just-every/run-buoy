@@ -232,6 +232,12 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       if(item==='noticeDays'&&value?.trim())input.value=Number(value);
       if(item==='autoRenew'&&(value==='yes'||value==='no'))input.value=value==='yes';
       if(item==='signature'){input.value={documentUrl,signedOn};delete input.reference;}
+      if(item==='offer'){
+        const whole=(text?:string)=>text?.trim()?Number(text):undefined;
+        input.value=fields.decision==='offer'?{decision:'offer',amountMinor:whole(fields.amountMinor),frequency:fields.frequency,months:whole(fields.months)}:{decision:fields.decision};
+        await send(record+'/paperwork',input,'PUT');
+        return {redirect:target+'#renewal-offer',message:'Offer decision saved.'};
+      }
       await send(record+'/paperwork',input,'PUT');
       return {redirect:target+'#renewal-paperwork',message:'Renewal paperwork saved.'};
     }

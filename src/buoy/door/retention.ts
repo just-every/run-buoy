@@ -16,7 +16,7 @@ const scope='renewals.retention'
 const definition=[
  'Current decisions for distinct terms due in [from,to) UTC, including later approvals. Current owner and team scope.',
  'Account counts can overlap across outcomes. Renewed includes expansions and contractions.',
- 'Known ARR in native minor units only. Opening uses same-term evidence dated before from.',
+ 'Known ARR in native minor units only: a yearly rate, also for a shorter term. sourceKind says whether a person confirmed the terms or an agent recorded them. Opening uses same-term evidence dated before from.',
  'Movement compares approved results with their due sources, excluding unresolved or disputed pairs. Retained is the lesser of each pair.',
  'An approved renewal stays unresolved with the gap billing_not_confirmed while the subscription reported on the account does not show the new term.',
  'Billing shows a later subscription observation. Separate account evidence, when permitted, shows current billed totals and unlinked decisions without renewal credit.',

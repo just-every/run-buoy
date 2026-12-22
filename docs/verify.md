@@ -18,4 +18,13 @@ The carried-done assertion audit is in [DONE-AUDIT.md](contract/DONE-AUDIT.md). 
 Run `node scripts/verify-test-budget.mjs` to check the 200-test cap using the same counter as CI.
 It counts Node test and subtest declarations once per file, plus one journey per standalone test script invocation in the Verify plan.
 
+The `signed-plays` shard guards signed plays that reach customers or create work: consent and
+delivery, evidence, company policy with Stop and opt-outs, and private publication. Running all nine
+signed-play files in Verify would pass the 200-test cap. Run the other five after
+a change to their subject, namely capacity, discovery, history, recurrence and waits:
+
+```sh
+node --test --test-concurrency=1 tests/signed-play-{capacity,discovery,history,recurrence,waits}.test.mjs
+```
+
 Buoy runs Verify on branch pushes. Use the Verify workflow's manual dispatch for an on-demand run.

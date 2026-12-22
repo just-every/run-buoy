@@ -72,7 +72,7 @@ function detail(accountId:string,term:Evidence,window:Window){
  return {
   accountId,href:r?'/app/forecast?period=month&start='+end.slice(0,7)+'-01#forecast-'+encodeURIComponent(r.id):'/app/accounts/'+encodeURIComponent(accountId),
   renewalId:r?.id??null,revision:r?.revision??null,
-  sourceKind:r?.sourceKind??'person-confirmed',contractStart:start,dueOn:end,currency,...status,
+  sourceKind:r?.sourceKind??due?.statedBy??'person-confirmed',contractStart:start,dueOn:end,currency,...status,
   source:source(due),opening:source(opening),conflictingSource:source(conflict??null),billing:source(billing),differenceMinor,
   dueArrMinor,approvedArrMinor,resultArrMinor,gaps,
  }

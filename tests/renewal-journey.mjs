@@ -166,6 +166,18 @@ export async function renewalPaperworkJourney(){
   assert.ok(confirmed.fields.history.some(entry=>entry.recordId===next.id&&entry.key==='notice_window'&&entry.newValue===0))
   assert.deepEqual((await row()).paperwork,paperwork)
 
+  // The company decides what to offer next. It is no confirmed term and no answer from the customer.
+  const offer=async(fields,session)=>form({renewalId:next.id,revision:(await readNext()).revision,item:'offer',reference:'Pricing review',...fields},session)
+  assert.equal((await offer({decision:'offer',amountMinor:'45000',frequency:'monthly',months:'0'})).status,400)
+  assert.equal((await offer({decision:'do-not-offer'},member)).status,403)
+  assert.equal((await readNext()).offer,null)
+  const offered=await offer({decision:'offer',amountMinor:'45000',frequency:'monthly',months:'3'})
+  assert.equal(offered.status,303,await offered.clone().text())
+  assert.match(offered.headers.get('location'),new RegExp(`renewal=${next.id}.*#renewal-offer$`))
+  const decided=await readNext()
+  assert.deepEqual([decided.offer.termMinor,decided.offer.arrMinor,decided.offer.decidedBy,decided.outcome],[135000,540000,`person:${adminUser.id}`,null])
+  assert.match(await readPage(next.id),/Offer 3 months at \$450 per month, \$1,350 in all<br>Pricing review · Decided by Contract administrator/)
+
   await api(`/accounts/${accountId}`,'DELETE',{confirmation:name})
   const erased=await api('/renewals')
   assert.equal(erased.records.length,0)
@@ -215,7 +227,7 @@ export async function renewalJourney(){
   await app.scheduled('0 * * * *',firstTerm.opens-hourMs);assert.equal((await api('/renewals')).records.length,0,'Nothing is generated on the UTC day before the lead window')
   await app.scheduled('0 * * * *',firstTerm.opens);await app.scheduled('0 * * * *',firstTerm.opens+hourMs)
   let data=await api('/renewals');assert.equal(data.records.length,6);assert.equal(new Set(data.records.map(r=>r.id)).size,6)
-  for(const r of data.records){assert.equal(r.renewalDate,firstTerm.end);assert.equal(r.noticeDeadline,firstTerm.notice);assert.equal(r.stage,'Planning');assert.equal(r.ownerId,owner);assert.equal(r.forecast,'likely')}
+  for(const r of data.records){assert.equal(r.renewalDate,firstTerm.end);assert.equal(r.noticeDeadline,firstTerm.notice);assert.equal(r.stage,'Planning');assert.equal(r.ownerId,owner);assert.equal(r.forecast,'not-judged')}
   await app.scheduled('0 * * * *',secondTerm.opens);await app.scheduled('0 * * * *',secondTerm.opens+hourMs)
   data=await api('/renewals');assert.equal(data.records.length,12);assert.deepEqual(data.quarters,terms.map(term=>term.quarter))
   for(const {quarter} of terms)assert.equal((await api('/renewals?quarter='+quarter)).records.length,6)

@@ -19,7 +19,7 @@ const dates={from:day,to:day}
 const event={type:'string',minLength:1,maxLength:200}
 const usage={...dates,sourceId:identifier,event}
 export const termInput=objectSchema({
- cohort:{oneOf:[
+ cohort:{description:'One object, not a name: metric, from and to go inside it, for example {"metric":"worklist","from":"2026-01-01","to":"2026-02-01"}. Leave cohort out for every recorded customer.',oneOf:[
   objectSchema({metric:{enum:['worklist','decisions','renewals','churn','renewal_cash','renewal_recovery']},...dates},['metric','from','to']),
   objectSchema({metric:{const:'outreach'},template:{enum:[...templates]},...dates},['metric','template','from','to']),
  ]},
@@ -77,7 +77,7 @@ const definitions={
  ...weekDefinitions,
  renewal_recovery:'Distinct cycle invoices in each reviewed binding first observed failed in [from,to). Follow verified payments and refunds through asOf in native minor units. Open means still observed failed. No ARR, renewal decision or causal attribution.',
  renewal_cash:'Native minor units in [from,to). Succeeded subscription-cycle payments by invoice paid time, less linked successful refunds by refund creation time. Excludes ARR and renewal decisions.',
- renewals:'Distinct confirmed account terms due in [from,to) with an approved renewal, including expansion or contraction, over all due terms. Open forecasts are separate.',
+ renewals:'Distinct recorded account terms due in [from,to) with an approved renewal, including expansion or contraction, over all due terms. forecasts counts the due terms still open, judged or not.',
  churn:'Distinct effective losses in [from,to) over positive accounts active immediately before from. Approved churn takes effect the UTC day after the inclusive end, without continuing coverage.',
  retained:'Distinct linked people repeating the participation event in [returnFrom,returnTo) over those participating in [from,to).',
  day7:'Distinct linked people active on UTC calendar day +7 over first observed signups in [from,to) whose entire day +7 has elapsed.',
@@ -134,7 +134,7 @@ export async function cohortRead(env:Bindings,ctx:ToolContext,input:unknown){
  validate(query)
  const book=authority&&'book' in authority?authority.book:null
  const report={...query,timezone:'UTC',definition:definitions[query.metric],
-  source:book?'Recorded account, renewal and approval evidence':query.metric==='renewal_cash'||query.metric==='renewal_recovery'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Person-confirmed contracts and native renewal approvals'}
+  source:book?'Recorded account, renewal and approval evidence':query.metric==='renewal_cash'||query.metric==='renewal_recovery'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Recorded contracts and native renewal decisions'}
  if(book)try{
   return {result:{cohort:{...report,...await (query.metric==='worklist'?worklist:decisions)(env.DB,book,query)}}}
  }catch{throw refusal('read_failure')}

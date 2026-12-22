@@ -50,6 +50,27 @@ export async function firstRenewalJourney(policy){
   assert.deepEqual(accounts.filter(a=>a.health.status==='at-risk').map(a=>a.id).sort(),['globex','northwind'])
   assert.match(JSON.stringify(accounts.find(a=>a.id==='northwind').health.reasons),/Export fails/)
 
+  // USD 420.00 a month, signed elsewhere for three whole months: a yearly rate of 5,040.00 and 1,260.00 in all.
+  const month=offset=>{const now=new Date();return new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+offset,1)).toISOString().slice(0,10)}
+  const contractStart=month(-1),contractEnd=new Date(Date.parse(month(2))-86400000).toISOString().slice(0,10)
+  const fern=await write('account.save',{accountId:'fern',name:'Customer fern',renewalDate:contractEnd,noticeDays:null,renewalEvidence:'Signed order fern'})
+  const short=await write('account.contract',{accountId:'fern',accountRevision:fern.revision,contract:{currency:'USD',contractStart,contractEnd,
+   source:{reference:'Signed order fern',confirmedOn:contractStart},lines:[{product:'Care plan',quantity:1,amountMinor:42000,frequency:'monthly',entitlements:'Care'}]}})
+  assert.deepEqual([short.arrMinor,short.termMonths,short.termMinor],[504000,3,126000])
+  const seen=await inspect('fern'),[open]=seen.renewals
+  assert.equal(seen.contract.sourceKind,'agent-recorded','No person confirmed what an agent recorded')
+  assert.match(seen.contract.recordedBy,/^agent:.+ for person:/)
+  assert.deepEqual([open.forecast,open.arrMinor,open.termMinor,open.offer],['not-judged',504000,126000,null])
+  const week=async()=>done(await call('renewals.list',{cohort:{metric:'worklist',from:day(0),to:day(70)}})).cohort.rows.find(r=>r.accountId==='fern')
+  const due=await week()
+  assert.deepEqual([due.dueOn,due.arrMinor,due.termMinor,due.offer],[contractEnd,504000,126000,null])
+  // The owner decides on the page the agent links to. It is no answer from the customer.
+  const {revision}=(await api('/renewals')).records.find(r=>r.id===short.renewalId)
+  await api('/renewals/'+short.renewalId+'/paperwork','PUT',{revision,item:'offer',value:{decision:'offer',amountMinor:45000,frequency:'monthly',months:6},reference:'Price review'})
+  const [offered]=(await inspect('fern')).renewals
+  assert.deepEqual([offered.offer.termMinor,offered.offer.reference,offered.outcome,offered.termMinor],[270000,'Price review',null,126000])
+  assert.equal((await week()).offer,'offer')
+
   // Refusals leave the record alone and say what to correct.
   const bad=await call('account.save',{accountId:'northwind',accountRevision:kept.revision,support:{observedAt:day(0),reference:'x',openTickets:0,urgentTickets:1},idempotency_key:key()})
   assert.equal(code(bad),'invalid_arguments')
@@ -96,7 +117,7 @@ export async function firstRenewalJourney(policy){
   await binding('renewal.record',input,['churned','0 USD minor units, was 120000','Reports too slow'])
 
   const report=done(await call('renewals.retention',{from:day(0),to:day(70)}))
-  assert.deepEqual(['retained','lost','unresolved'].map(name=>report.counts[name].commitments),[1,1,1])
+  assert.deepEqual(['retained','lost','unresolved'].map(name=>report.counts[name].commitments),[1,1,2])
   const {operator,decisions,proposals}=await api('/state')
   assert.deepEqual(decisions.map(d=>[d.accountId,d.outcome,d.reason]).sort(),[['globex','churned','Reports too slow'],['northwind','renewed','Export fixed']])
   for(const by of [...decisions.map(d=>d.recordedBy),proposals.find(p=>p.id===won.id).approvedBy])assert.match(by,new RegExp(`^agent:.+ \\[person:${operator.id}\\]$`))

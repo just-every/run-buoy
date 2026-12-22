@@ -40,7 +40,9 @@ generated opportunities and makes no inference about cash or collections.
 
 | Field | Interpretation |
 | --- | --- |
-| `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting |
+| `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting. Every ARR here is a yearly rate: USD 420.00 a month signed for three months counts 504000 |
+| `summary.signedTermUsdMinor`, `summary.signedTermCount` | What the signed terms are worth in all, 126000 in that example, and how many renewals it covers. Compare the count with `summary.count` |
+| `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
 | `summary.worstUsdMinor` | Downside using commits plus known closed actuals |
 | `summary.atRiskUsdMinor` | Open at-risk ARR, already included in expected ARR |
 | `summary.actualCount`, `summary.actualUsdMinor` | Count with a USD actual and the total only when all have one |

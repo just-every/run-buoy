@@ -5,7 +5,7 @@ import {canManage,type Fields,type State} from './types'
 export function revenueReconciliationPage(row:RevenueReconciliation|null,state:State,fields?:Fields){
  if(!canManage(state)||!row)return ''
  const draft=fields?.action==='revenue-reconcile'?fields:undefined
- const sources=`<dl><dt>Person-confirmed ARR</dt><dd>${escape(row.contract.currency)} ${money(row.contract.arrMinor,row.contract.currency)}</dd>
+ const sources=`<dl><dt>Recorded contract ARR</dt><dd>${escape(row.contract.currency)} ${money(row.contract.arrMinor,row.contract.currency)}</dd>
  <dt>Reviewed Stripe subscription ARR</dt><dd>${row.stripe.amounts.map(amount=>`${escape(amount.currency)} ${money(amount.arr.roundedMinor,amount.currency)} (${escape(amount.arr.numeratorMinor)}/${escape(amount.arr.denominator)} exact minor units)`).join('<br>')}</dd></dl>
  <p><a href="/app/accounts/${encodeURIComponent(row.accountId)}#contract-history">Confirmed contract source</a>: ${escape(row.contract.reference)}<br>
  <a href="/app/billing#billing-observation-${encodeURIComponent(row.billingSnapshotId)}">Reviewed Stripe source</a>: ${escape(row.stripe.reference)} · ${escape(row.stripe.observedAt)} UTC</p>`

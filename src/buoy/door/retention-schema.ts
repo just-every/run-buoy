@@ -27,7 +27,7 @@ const totals=fields({
 })
 const source={oneOf:[{type:'null'},fields({id:identifier,on:string,recordedAt:string,currency,arrMinor:count})]}
 const row=fields({
- accountId:identifier,href:string,renewalId:nullable,revision:nullable,sourceKind:{enum:['person-confirmed','stripe-test']},
+ accountId:identifier,href:string,renewalId:nullable,revision:nullable,sourceKind:{enum:['person-confirmed','agent-recorded','stripe-test']},
  contractStart:day,dueOn:day,currency,outcome:{enum:[...RENEWAL_OUTCOMES,null]},approvedAt:nullable,
  timing:{enum:['open','current_only','by_end','after_end']},bucket:{enum:['retained','expanded','contracted','lost','unresolved']},
  source,opening:source,conflictingSource:source,billing:source,differenceMinor:{type:['integer','null']},

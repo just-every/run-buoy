@@ -6,7 +6,9 @@ import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
 import {revenueInputs,revenueRateTable} from '../revenue/snapshot'
+import {TERM_MEANING} from '../revenue/model'
 import type {Renewal} from '../renewals'
+import {JUDGED_SQL,readRenewal} from '../renewals/judged'
 import {renewalUri} from './resources'
 import {identifier,objectSchema} from './schema'
 
@@ -17,8 +19,8 @@ type Term=Renewal & {reason?:string;evidence?:string;resultArrMinor?:number;appr
 const DAY=86400000,SOON=7,LIMIT=50
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal. Priority 1 has a risk signal or is due within ${SOON} days, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Within a priority, ARR at the renewal-date USD rate divided by days left, largest first. Amounts are native minor units. The order is a starting point, not a churn prediction.`,
- decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
+ worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal. Priority 1 has a risk signal or is due within ${SOON} days, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Within a priority, ARR at the renewal-date USD rate divided by days left, largest first. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
 }
 
 function healthSignals(account:Book['accounts'][number],today:string):Signal[]{
@@ -35,7 +37,7 @@ function healthSignals(account:Book['accounts'][number],today:string):Signal[]{
 export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const today=asOf.slice(0,10),ids=JSON.stringify(book.accounts.map(a=>a.id))
  const [renewals,departures,growth]=await db.batch<Record<string,string>>([
-  stmt(db,`SELECT id,account_id AS accountId,document FROM buoy_renewals
+  stmt(db,`SELECT id,account_id AS accountId,document,paperwork,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id
    WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY json_extract(document,'$.renewalDate'),id`,ids),
   stmt(db,`SELECT h.account_id AS accountId,substr(max(h.recorded_at),1,10) AS day FROM buoy_hierarchy_history h
    WHERE json_type(h.new_value,'$.championDeparture')='object' AND h.account_id IN (SELECT value FROM json_each(?))
@@ -44,8 +46,9 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
  ])
  const inputs=await revenueInputs(db,today),rates=revenueRateTable(inputs.value)
- const terms=new Map<string,Term[]>(book.accounts.map(a=>[a.id,[]]))
- for(const {id,accountId,document} of renewals.results)terms.get(accountId)?.push({...JSON.parse(document),id,accountId})
+ const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>readRenewal({...JSON.parse(document),id,accountId} as Term,paperwork,judgedAt)
+ const terms=new Map<string,ReturnType<typeof readTerm>[]>(book.accounts.map(a=>[a.id,[]]))
+ for(const row of renewals.results)terms.get(row.accountId)?.push(readTerm(row))
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
  const left=new Map(departures.results.map(r=>[r.accountId,r.day])),revenue=new Map(inputs.accounts.map(r=>[r.accountId,r]))
  const rows=book.accounts.flatMap(account=>{
@@ -86,7 +89,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
    return [{weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{
     priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:term?term.noticeDeadline??null:dueOn===account.renewalDate?noticeDate(account):null,
-    currency,arrMinor,stage:term?.stage??null,forecast:term?.forecast??null,health:account.health.status,signals:[...signals,...grows],
+    currency,arrMinor,termMonths:term?.termMonths??null,termMinor:term?.termMinor??null,offer:term?.offer?.decision??null,stage:term?.stage??null,forecast:term?.forecast??null,health:account.health.status,signals:[...signals,...grows],
     openTasks:tasks.length,nextTaskDue:tasks.length?String(tasks[0].dueDate):null,
     decisionDraft:!draft?null:draft.accountRevision===revision?'waiting-for-approval':'out-of-date',
    }}]
@@ -139,7 +142,7 @@ const fields=(properties:Record<string,JsonSchema>)=>objectSchema(properties,Obj
 const list=(items:object)=>({type:'array',items})
 export const worklistFields={rows:list(fields({
  rank:count,priority:{type:'integer',minimum:1,maximum:4},accountId:identifier,name:text,renewalId:nullable,uri:nullable,dueOn:nullable,daysLeft:{type:['integer','null']},
- noticeDeadline:nullable,currency:nullable,arrMinor:money,stage:nullable,forecast:nullable,health:text,signals:list(fields({kind:text,detail:text})),
+ noticeDeadline:nullable,currency:nullable,arrMinor:money,termMonths:money,termMinor:money,offer:{enum:['offer','do-not-offer',null]},stage:nullable,forecast:nullable,health:text,signals:list(fields({kind:text,detail:text})),
  openTasks:count,nextTaskDue:nullable,decisionDraft:{enum:['waiting-for-approval','out-of-date',null]},
 })),omitted:count,unlisted:count}
 export const decisionFields={rows:list(fields({

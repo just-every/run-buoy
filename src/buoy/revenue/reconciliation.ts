@@ -29,7 +29,7 @@ export const RECONCILIATION_PROVIDERS_SQL=`SELECT json_group_array(json_object('
 
 export function deriveRevenueReconciliation(account:RevenueAccount,providers:ProviderVersion[],resolutions:RevenueResolution[],on:string):RevenueReconciliation|null {
  const day=date(on,'Revenue measurement date')
- if(account.sourceKind!=='person-confirmed'||!account.contract||!account.versionId||!account.contractRevision)return null
+ if(!['person-confirmed','agent-recorded'].includes(account.sourceKind??'')||!account.contract||!account.versionId||!account.contractRevision)return null
  const sources=providers.filter(source=>source.accountId===account.accountId)
  // History alone cannot establish which reviewed observation is current.
  insist(sources.length<=1,'Provide one current reviewed Stripe observation per account.')

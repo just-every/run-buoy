@@ -11,6 +11,7 @@ const suites={
  http:['test:ai','test:migrate','test:site','test:connections','test:email-link'],
  records:['test:records'],
  volume:['test:volume'],
+ 'signed-plays':['test:signed-plays'],
  'ai-browser':['test:ai-browser'],
  'reporting-browser':['test:reviews-browser','test:dashboards-browser'],
  'records-browser':['test:customer-people-browser','test:custom-objects-browser','test:privacy-renewal-browser','test:nps-browser'],
@@ -30,7 +31,7 @@ const suites={
 // needs rer's additional hosted-output and hydration checks.
 export async function verificationPlan() {
  return {push:Object.entries(suites).map(([name,tests])=>({
-  name,browser:!['records','volume','adoption','adoption-consumers','adoption-aggregates'].includes(name),
+  name,browser:!['records','volume','signed-plays','adoption','adoption-consumers','adoption-aggregates'].includes(name),
   hosted:name==='http',commands:tests.map(test=>`pnpm run ${test}`),
  })),nightly:[]}
 }

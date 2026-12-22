@@ -13,14 +13,18 @@ export async function signedForecastJourney(){
  try{
   const {owner,row,account,term,close,accountId,end}=await pipelineLab(app)
   await account('next','2054-02-01',owner)
-  await term('next','2054-02-01',27000)
+  await term('next','2054-02-01',27000,{start:'2053-08-02'})
   const token=await signed(scope),writer=await signed(grants)
   const step=surface.journey.find(step=>step.tool===name)
   const args=resolveArgs(step.args,new Map(),{fixtures:{forecast:{start:january.start}}})
   const context={step,origin,cookie,phase:'autonomous',request:(url,options)=>app.dispatch(new Request(url,options))}
   const quarter={...january,period:'quarter'}
   const before=await compare(app,token)
-  assert.deepEqual(before.summary,{count:1,expectedUsdMinor:73000,worstUsdMinor:0,atRiskUsdMinor:0,actualCount:0,actualUsdMinor:null,gaps:[]})
+  assert.deepEqual(before.summary,{count:1,expectedUsdMinor:73000,worstUsdMinor:0,atRiskUsdMinor:0,actualCount:0,actualUsdMinor:null,signedTermCount:0,signedTermUsdMinor:null,notJudgedCount:1,gaps:[]})
+  const half=(await compare(app,token,{...january,start:'2054-02-01'})).summary
+  assert.deepEqual([half.expectedUsdMinor,half.signedTermUsdMinor],[27000,13500],'Six signed months are worth half the yearly rate')
+  const partly=(await compare(app,token,quarter)).summary
+  assert.deepEqual([partly.count,partly.signedTermCount,partly.signedTermUsdMinor],[2,1,null],'A total never leaves a term out silently')
   assert.equal(before.comparison,'open')
   assert.equal(before.retained,null)
   assert.equal((await compare(app,token,quarter)).summary.expectedUsdMinor,100000)
@@ -34,7 +38,7 @@ export async function signedForecastJourney(){
   assert.deepEqual(content(await update(app,writer,change)),receipt)
   await beforeStep(context)
   const moved=await compare(app,token,args)
-  assert.deepEqual(moved,{...before,summary:{...before.summary,atRiskUsdMinor:73000}})
+  assert.deepEqual(moved,{...before,summary:{...before.summary,atRiskUsdMinor:73000,notJudgedCount:0}})
   await afterStep({...context,args,result:moved})
   const extra={...step.inject,on:'2099-01-01',accountId:'next',outcome:'renewed'}
   const {_notice,...noticed}=content(await forecast(app,token,{...args,...extra}))
@@ -53,7 +57,7 @@ export async function signedForecastJourney(){
   const state=await api('/state'),book=await api('/renewals')
   const closed=await compare(app,token)
   assert.equal(closed.comparison,'comparable')
-  assert.deepEqual(closed.summary,{count:1,expectedUsdMinor:51000,worstUsdMinor:51000,atRiskUsdMinor:0,actualCount:1,actualUsdMinor:51000,gaps:[]})
+  assert.deepEqual(closed.summary,{count:1,expectedUsdMinor:51000,worstUsdMinor:51000,atRiskUsdMinor:0,actualCount:1,actualUsdMinor:51000,signedTermCount:0,signedTermUsdMinor:null,notJudgedCount:0,gaps:[]})
   assert.deepEqual(closed.accuracy,{errorUsdMinor:-22000,absoluteErrorUsdMinor:22000})
   assert.deepEqual(closed.retained,open.retained)
   const ongoing=await compare(app,token,quarter)
@@ -117,7 +121,7 @@ export async function forecastScopeJourney(){
   const empty=async()=>{
    const result=await selected()
    assert.equal(result.comparison,'empty')
-   assert.deepEqual(result.summary,{count:0,actualCount:0,expectedUsdMinor:null,atRiskUsdMinor:null,worstUsdMinor:null,actualUsdMinor:null,gaps:[]})
+   assert.deepEqual(result.summary,{count:0,actualCount:0,expectedUsdMinor:null,atRiskUsdMinor:null,worstUsdMinor:null,actualUsdMinor:null,signedTermCount:0,signedTermUsdMinor:null,notJudgedCount:0,gaps:[]})
    assert.equal(result.retained,null)
   }
   await api('/accounts/inside/owner','PUT',{ownerId:owner})

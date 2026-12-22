@@ -59,7 +59,7 @@ export async function accountJourney(policy){
   assert.equal(neighbour.arrMinor,120000)
   assert.equal(neighbour.renewals.length,1)
   assert.equal(neighbour.renewals[0].outcome,null)
-  assert.equal(neighbour.renewals[0].forecast,'likely')
+  assert.equal(neighbour.renewals[0].forecast,'not-judged')
   assert.equal(before.health.status,'at-risk')
   assert.equal(before.arrMinor,null)
   assert.doesNotMatch(JSON.stringify(before),/dock-10/)

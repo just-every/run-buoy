@@ -82,7 +82,7 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
   if(result==='lost')numerator++
   if(result==='unknown')unknown++
  }
- if(missingAccounts===accounts.size)return {coverage:'no_source',reason:metric==='renewals'?'No person-confirmed contract history.':'No confirmed opening account history.',numerator:null,denominator:null}
+ if(missingAccounts===accounts.size)return {coverage:'no_source',reason:metric==='renewals'?'No recorded contract history.':'No confirmed opening account history.',numerator:null,denominator:null}
  if(metric==='churn'&&from>today)return {coverage:'partial',reason:'The opening boundary has not been observed.',numerator:null,denominator:null}
  const partial=missingAccounts>0||unknown>0||forecasts>0||to>today
  return {numerator,denominator,unknown,missingAccounts,...(metric==='renewals'?{forecasts}:{}),

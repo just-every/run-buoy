@@ -60,6 +60,7 @@
     "test:health": "node tests/adoption-consumers.mjs health && node tests/health-history-browser.mjs",
     "test:flows:core": "node --test --test-concurrency=1 --test-name-pattern=\"^(Buoy public|HTTP-001 IMPORT-001|AGENT-001|AGENT-002|AGENT-004|API-001|AGENT-007|IDENTITY-001)\" tests/flows.test.mjs",
     "test:records": "node --test --test-concurrency=1 --test-name-pattern=\"^(REPORT-002|ACCOUNT-005|ACCOUNT-006|ERASE-002|RENEW-001|RENEW-002|ACCOUNT-003|ACCOUNT-001|PLAY-00[13]|PRODUCT-001|SURVEY-001|SIGNAL-001|RENEW-005)\" tests/flows.test.mjs",
+    "test:signed-plays": "node --test --test-concurrency=1 tests/signed-plays.test.mjs tests/signed-play-evidence.test.mjs tests/signed-play-policy.test.mjs tests/signed-play-private.test.mjs",
     "test:volume": "node --test --test-concurrency=1 --test-name-pattern=\"^(USAGE-001 receiver|TEAM-001 300-account)\" tests/flows.test.mjs",
     "test:records-browser": "node tests/record-browser.mjs",
     "test:nps-browser": "node tests/nps-invitation-browser.mjs",

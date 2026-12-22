@@ -1,6 +1,6 @@
 # USD reporting and retention
 
-Open **Revenue** at `/app/revenue`. Reports use person-confirmed recurring terms when present. Otherwise, an explicitly reviewed Stripe customer binding supplies retained subscription reads. Both sources remain separate; IDENTITY-001 owns future cross-source authority and conflict resolution. Invoice totals never substitute for recurring ARR.
+Open **Revenue** at `/app/revenue`. Reports use the recurring terms recorded in Buoy when present, and say whether a person confirmed them or an agent recorded them. ARR is a yearly rate, also for a shorter term. Otherwise, an explicitly reviewed Stripe customer binding supplies retained subscription reads. Both sources remain separate; IDENTITY-001 owns future cross-source authority and conflict resolution. Invoice totals never substitute for recurring ARR.
 
 Owners and admins publish a named rate table. Fixed corporate rates cover an inclusive 365- or 366-day fiscal year. Daily rates are manually recorded for one UTC date, naming European Central Bank reference rates or Open Exchange Rates; Buoy does not fetch or verify their origin. Each row names `currency`, `from`, `to`, `usdPerUnit` as decimal text and `source`. USD is intrinsically 1. Overlapping periods are refused. Publishing requires the current table revision, retains the author, time and version, and records `revenue.rates-published`. It preserves every native contract, subscription, invoice and payment, restates reporting and invalidates pending account approvals.
 

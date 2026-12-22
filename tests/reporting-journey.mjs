@@ -16,7 +16,7 @@ export async function seedReporting(api){
 }
 export async function reportingJourney({api,request,member}){
  const fixture=await seedReporting(api),{ids,segmentId,save}=fixture,query='?period=quarter&end=2026-06-30&segmentId='+segmentId,report=()=>api('/revenue/retention'+query),before=await report()
- assert.equal(before.count,6);assert.equal(before.cohortCount,4);assert.equal(before.reconciliation,'unavailable-person-confirmed-sources-only')
+ assert.equal(before.count,6);assert.equal(before.cohortCount,4);assert.equal(before.reconciliation,'unavailable-recorded-terms-only')
  const usd=before.usd;assert.equal(usd.startMinor,41500);assert.equal(usd.endCohortMinor,36900);assert.equal(usd.expansionMinor,5500);assert.equal(usd.contractionMinor,2600);assert.equal(usd.churnMinor,7500);assert.equal(usd.fxMinor,2300);assert.equal(usd.endPortfolioMinor,45200);assert.equal(usd.startMinor+usd.expansionMinor-usd.contractionMinor-usd.churnMinor+usd.newMinor+usd.reactivationMinor+usd.fxMinor,usd.endPortfolioMinor,'Every portfolio movement reconciles to actual ending-rate ARR');assert.equal(usd.newMinor,5000);assert.equal(usd.reactivationMinor,1000);assert.deepEqual(usd.nrr,{numeratorMinor:36900,denominatorMinor:41500});assert.deepEqual(usd.grr,{numeratorMinor:31400,denominatorMinor:41500});assert.deepEqual(usd.logoRetention,{retained:3,starting:4})
  assert.deepEqual(before.native.map(n=>[n.currency,n.startMinor,n.endCohortMinor]),[['CAD',10000,0],['EUR',10000,15000],['GBP',10000,8000],['USD',10000,10000]])
  assert.deepEqual(before.rows.map(r=>r.movement),['unchanged','expansion','contraction','churn','new','reactivation'])
