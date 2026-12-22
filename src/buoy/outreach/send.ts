@@ -1,7 +1,9 @@
 import type {Bindings} from '../../auth.server'
 import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
-import {receiver,type Template} from './receiver'
+import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
+import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,type Recipient} from './mail'
+import {receiver,templates,type Template} from './receiver'
 
 // Consent is manual, source-backed and held on the exact opportunity. Old
 // opportunities stay readable after a new contract replaces the active one.
@@ -25,27 +27,80 @@ const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision A
 
 const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND template=?`
 
-export async function outreachEvidence(db:D1Database,renewalId:string,revision:string){
- const delivery=await stmt(db,`SELECT id AS deliveryId,template,status,requested_at AS requestedAt,response,responded_at AS respondedAt
-  FROM buoy_outreach WHERE renewal_id=?`,renewalId).first()
- const permissions=delivery?[]:(await stmt(db,`SELECT template,contactRevision FROM (${permitted})`,renewalId,revision,now().slice(0,10)).all()).results
- return {delivery,permissions}
+// The mail service's own refusal proves nothing was sent. Only that leaves
+// the opportunity open to a fresh request. Every other outcome is final.
+const reopened=`route='mail' AND status='http-error' AND response IS NULL`
+type Sent={deliveryId:string;template:Template;route:string;status:string;reason:string|null;requestedAt:string;response:string|null;respondedAt:string|null;open:number}
+const sent=async(db:D1Database,renewalId:string)=>{
+ const row=await stmt(db,`SELECT id AS deliveryId,template,route,status,reason,requested_at AS requestedAt,response,responded_at AS respondedAt,${reopened} AS open
+  FROM buoy_outreach WHERE renewal_id=?`,renewalId).first<Sent>()
+ if(!row)return null
+ const {open,...delivery}=row
+ return {open:!!open,delivery:{...delivery,status:outcomeName(row.status,row.route)}}
+}
+const recipient=(renewalId:string,template:string,row:{accountId:string;contactId:string}):Recipient=>
+ ({accountId:row.accountId,contactId:row.contactId,field:'renewal_outreach',permission:renewalId+':'+template})
+
+export async function outreachEvidence(env:Bindings,renewalId:string,revision:string){
+ const db=env.DB,prior=await sent(db,renewalId),route=await outreachRoute(env,'renewals')
+ const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
+ const permissions=await Promise.all(rows.map(async row=>{
+  const {template,contactRevision}=row
+  if(route.route!=='mail')return {template,contactRevision}
+  const approved=route.templates[template],reason=await recipientCheck(db,recipient(renewalId,template,row)).blocked()
+  return {template,contactRevision,templateRevision:approved?.revision??null,subject:approved?.subject??null,body:approved?.body??null,
+   blocked:!approved?'The owner has not approved the '+template+' text.':reason?blockedReasons[reason]:null}
+ }))
+ return {route:routeView(route),delivery:prior?.delivery??null,permissions,
+  permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
+   by:'Only staff can record permission, on a linked customer contact with this account as its source. The renewal must be forecast at-risk.'}}
 }
 
-export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template){
- const db=env.DB,channel=await receiver(env),stamp=now(),deliveryId=id()
+export async function approvedText(env:Bindings,template:Template,revision:unknown){
+ const route=await outreachRoute(env,'renewals')
+ insist(route.ready,route.reason??'',409)
+ if(route.route!=='mail'){
+  insist(revision===undefined,'The route changed. Read the renewal resource again.',409)
+  return null
+ }
+ const approved=route.templates[template]
+ insist(approved,'The owner has not approved the '+template+' text.',409)
+ insist(approved.revision===revision,'Read the renewal resource again and pass its current templateRevision with the approved text.',409)
+ return {approved,unchanged:route.unchanged}
+}
+
+export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown){
+ const db=env.DB,stamp=now(),deliveryId=id(),mail=await approvedText(env,template,templateRevision)
+ const prior=await sent(db,renewalId)
+ insist(!prior||prior.open,'This renewal already has request '+prior?.delivery.deliveryId+' with status '+prior?.delivery.status+'. It is never repeated. Read the renewal resource.',409)
  const params=[renewalId,revision,stamp.slice(0,10),contactRevision,template]
  const row=await stmt(db,eligible,...params).first<{accountId:string;contactId:string}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
+ const to=recipient(renewalId,template,row)
+ const channel=mail?await mailChannel(env,to,deliveryId,await merged(db,renewalId,row,mail.approved)):{...await receiver(env),clear:null}
  // The unique term claim survives a crash or a different operation key.
  // Never automatically repeat an ambiguous external effect.
  await db.batch([
   authority(db,actor,false,'outreach.send'),guard(db,`EXISTS(${eligible})`,...params),
-  stmt(db,`INSERT INTO buoy_outreach(id,renewal_id,renewal_revision,template,requested_at,reply_hash,status)
-    VALUES(?,?,?,?,?,?,'unconfirmed')`,deliveryId,renewalId,revision,template,stamp,channel.replyHash),
-  ...accountAudit(db,actor,row.accountId,'outreach.requested'),stmt(db,'DELETE FROM buoy_assertions'),
+  ...(mail&&channel.clear?[mail.unchanged(),channel.clear()]:[]),
+  stmt(db,`INSERT INTO buoy_outreach(id,renewal_id,renewal_revision,template,requested_at,reply_hash,status,route,contact_id)
+    VALUES(?,?,?,?,?,?,'unconfirmed',?,?) ON CONFLICT(renewal_id) DO UPDATE SET id=excluded.id,renewal_revision=excluded.renewal_revision,
+    template=excluded.template,requested_at=excluded.requested_at,reply_hash=excluded.reply_hash,status=excluded.status,route=excluded.route,
+    contact_id=excluded.contact_id,reason=NULL WHERE buoy_outreach.route='mail' AND buoy_outreach.status='http-error' AND buoy_outreach.response IS NULL`,
+   deliveryId,renewalId,revision,template,stamp,channel.replyHash,mail?'mail':'receiver',row.contactId),
+  guard(db,'EXISTS(SELECT 1 FROM buoy_outreach WHERE id=?)',deliveryId),
+  ...accountAudit(db,actor,row.accountId,'outreach.requested',mail?'By mail, '+template+' text '+mail.approved.revision:''),stmt(db,'DELETE FROM buoy_assertions'),
  ])
- const status=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
- await stmt(db,'UPDATE buoy_outreach SET status=? WHERE id=?',status,deliveryId).run()
- return {deliveryId,renewalId,template,status}
+ const {status,reason}=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
+ await stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId).run()
+ const route=mail?'mail':'receiver'
+ return {deliveryId,renewalId,template,route,status:outcomeName(status,route),...(reason?{reason}:{})}
+}
+
+async function merged(db:D1Database,renewalId:string,{contactId}:{contactId:string},text:EmailTemplate){
+ const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact
+  FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
+  .first<{account:string;renewalDate:string;contact:string}>()
+ insist(row,'Renewal changed, closed or lacks current permission.',409)
+ return fillEmailDraft(text,{name:row.account,renewalDate:row.renewalDate},{name:row.contact})
 }

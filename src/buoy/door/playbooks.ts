@@ -24,14 +24,16 @@ const context=schema({on:string,tier:nullable(string),score:number,urgentTickets
  events:number,weeklyActive:number,priorWeeklyActive:number,weeklyChange:number})
 const signals={context,health:string,stage:nullable(string),daysToRenewal:{type:'number'}}
 const reentryDays={type:'integer',minimum:1,maximum:365} as const
+const delivery=schema({route:string,ready:{type:'boolean'},reason:nullable(string)})
 const play={name:string,segment:string,steps:rows,enroll:schema(enrollment)}
 const list=schema({...account,...signals,accountRevision:identifier,
- plays:{type:'array',items:objectSchema({...play,reentryDays},Object.keys(play))},runs:{type:'array',maxItems:runPageSize,
+ plays:{type:'array',items:objectSchema({...play,reentryDays,delivery},Object.keys(play))},runs:{type:'array',maxItems:runPageSize,
   items:schema({...receipt,playbookId:identifier,status:string,startedAt:string})},nextRunCursor:nullable(identifier)})
 const journal=schema({...stop,...signals,playbookId:identifier,status:string,position:{type:'integer'},dueAt:nullable(string),reason:string,
  journal:rows,stop:nullable(schema(stop)),next:nullable(schema({tool:string,args:schema(step),step:nullable(identifier),
  kind:string,title:nullable(string),matched:nullable({type:'boolean'}),dueDate:nullable(string)})),
- handoff:nullable(schema({deliveryId:identifier,status:string,requestedAt:string,receiverReportedDeliveryAt:nullable(string),
+ delivery:nullable(delivery),
+ handoff:nullable(schema({deliveryId:identifier,route:string,status:string,reason:nullable(string),requestedAt:string,receiverReportedDeliveryAt:nullable(string),
   response:nullable(string),respondedAt:nullable(string)})),interpretation:string})
 const standard:ClassAndFacts={class:'standard',facts:{measure:1}}
 const live:ClassAndFacts={class:'live',facts:{measure:1,service:'playbook'}}
@@ -51,11 +53,11 @@ const publicationResult=objectSchema({...published,reentryDays},Object.keys(publ
 const tools=[
  ['playbook.publish_private','Publish a private task playbook','Publish manual delegated tasks on one assigned account and exact segment revision. Set config.reentryDays to 1–365 days from run start (default 30). Omit replace for a new playbook. To revise your own version pass its playbookId and versionId in replace. Keep this scope for list, enrollment and advance.',publication(false),publicationResult,[standard,live]],
  ['playbook.publish_private_waits','Publish a private follow-up with waits','Publish manual delegated tasks with at least one elapsed wait directly between tasks on one assigned account and segment revision. Use 1–31536000 whole seconds per wait. Re-entry defaults to 30 days. To revise your own timed version pass its playbookId and versionId in replace. Keep this scope for reads, enrollment and advance.',publication(true),publicationResult,[standard,live]],
- ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. Copy nextRunCursor into runCursor until null for older runs. Restart without it on conflict. Use playbook.progress before acting.',{...account,runCursor:identifier},list,[standard]],
+ ['playbook.list','Find eligible plays','Select a version on the sponsoring owner or administrator’s assigned account. For a play with a message, delivery names its route and what holds it: settle that before enrolling, because a changed contact ends an open run’s eligibility. Copy nextRunCursor into runCursor until null for older runs. Restart without it on conflict. Use playbook.progress before acting.',{...account,runCursor:identifier},list,[standard]],
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
- ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate receiver reports. A handoff establishes no revenue.',run,journal,[standard]],
+ ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate delivery and response reports. When a message is next, delivery names its route and what holds it. A handoff establishes no revenue.',run,journal,[standard]],
  ['playbook.advance','Advance one internal step','Use the exact next.args from progress. Evaluate a branch or wait, create a delegated private task, reach a human gate or finish. Cannot approve or send.',step,objectSchema({...receipt,taskId:identifier},['runId']),[standard,live]],
- ['playbook.send','Request one approved playbook message','Use next.args only when progress names this tool. Hand off the current published draft to the one permitted contact. Never retry an uncertain delivery with another key.',step,schema({...receipt,deliveryId:identifier,status:{enum:['accepted','http-error','unconfirmed']}}),[external,live]],
+ ['playbook.send','Request one approved playbook message','Use next.args only when progress names this tool. Hand the current published draft for the one permitted contact to the route named in progress delivery: this installation’s mail service or the company’s receiver. Never retry an uncertain delivery with another key.',step,objectSchema({...receipt,deliveryId:identifier,route:string,reason:string,status:{enum:['accepted','refused','http-error','unconfirmed']}},['runId','deliveryId','status']),[external,live]],
  ['playbook.stop','Stop one play run','Use the exact stop object from progress. Ends future steps. A claimed handoff cannot be recalled.',stop,schema({...receipt,revision:identifier,status:{const:'exited'}}),[live]],
 ] as const
 
@@ -82,7 +84,7 @@ async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:strin
  if(next.choice.book.entry_id!==null&&next.step?.kind==='wait')items.push((r.status==='waiting'?'Finish':'Start')+' wait of '+next.step.seconds+' seconds')
  if(next.content){
   const content=next.content,contact=next.choice.contact!
-  return {items:[...items,'Recipient '+contact.id,content.subject,content.body],
+  return {items:[...items,'Recipient '+contact.id,...(next.delivery?.route==='mail'?['Sent by this installation’s mail service with an opt-out link']:[]),content.subject,content.body],
    apply:()=>dispatchDraft(env,view,r,next.choice,content,guards)}
  }
  return {items,apply:()=>advanceStep(env,view,r,next,guards)}
@@ -128,7 +130,7 @@ export function playTools(env:Bindings):ToolDefinition[]{
    })}),
    run:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
-    if(scope==='playbook.list')return {result:await listPlays(await evidence(access),args.runCursor as string|undefined)}
+    if(scope==='playbook.list')return {result:await listPlays(env,await evidence(access),args.runCursor as string|undefined)}
     if(scope==='playbook.progress')return {result:await progress(env,await evidence(access),await ownRun(access,String(args.runId)))}
     const plan=await prepare(env,access,scope,args,ctx.idempotencyKey!)
     return {result:await plan.apply()}

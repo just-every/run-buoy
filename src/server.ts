@@ -29,10 +29,12 @@ import { runNotifications } from './buoy/notify-mail'
 import {runOnboarding} from './buoy/onboarding/follow-through'
 import { runReminders } from './buoy/reminders'
 import { surveyReplyPage } from './buoy/surveys/page'
+import { outreachReplyPage } from './buoy/outreach/page'
+import { version } from '../package.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.route('/', buoyApi)
-api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
+api.get('/health', (context) => context.json({ status: 'ok', version, ...deploymentHealth(context.env) }))
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
 // rewrites the HTML React hydrates (Cloudflare's email address obfuscation
@@ -49,6 +51,8 @@ export default withDemo({
     if (asset) return asset
     const survey = await surveyReplyPage(request, runtimeBindings(env))
     if (survey) return survey
+    const reply = await outreachReplyPage(request, runtimeBindings(env))
+    if (reply) return reply
     const agents = await agentDoorResponse(request, env)
     if (agents) return rejectedResponse(request, agents)
     const legacy = await legacyCommands(request, env)

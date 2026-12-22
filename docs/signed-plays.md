@@ -377,8 +377,15 @@ before returning to compatible code. See the [local rehearsal](private-reentry-c
    manual `values`. This operation replaces the manual values. Missing,
    ambiguous or other-account evidence blocks selection. Changing the
    contact revision invalidates this enrollment even after a regrant.
-4. Only the separately configured installation receiver can accept a
-   message. `BUOY_PLAY_OUTREACH_URL` and `BUOY_PLAY_OUTREACH_SECRET` are
+4. The owner chooses the route. **Renewals, Customer messages** has a switch
+   to send playbook messages through this installation's mail service. It is
+   off by default. Staff also record the contact's address in the field keyed
+   `email`, before enrollment, because a changed contact ends an open run's
+   eligibility. `delivery` in `playbook.list` and `playbook.progress` names
+   the route and what holds the message. See
+   [renewal outreach](agent-door.md#renewal-outreach) for the opt-out link,
+   replies and results of the mail route. When it is off, only the separately
+   configured installation receiver can accept a message. `BUOY_PLAY_OUTREACH_URL` and `BUOY_PLAY_OUTREACH_SECRET` are
    independent of renewal outreach and webhook bindings. Use the lab
    bindings above for verification. Receivers must enforce the current
    destination, opt-outs, send limits and applicable communication controls.
@@ -425,7 +432,9 @@ Inspect progress after every write. Available health, tier, stage, renewal
 timing, support and usage come from the native rule evaluation. Missing
 measurements are unknown. Check `dueAt` for waits. If there is no `next`,
 inspect `reason`, the native journal and any handoff. For
-`receiver-unavailable`, ask the owner to review the dedicated binding. An audience exit,
+`receiver-unavailable` or `mail-unavailable`, ask the owner to review the
+route named in `delivery`. `no-address`, `opted-out` and `already-replied`
+need staff. An audience exit,
 changed publication, handover or lost permission prevents further work.
 Cron and person approvals cannot release signed actions. Use Stop for an
 ineligible open run. For a stale request reread the run and review the
@@ -433,7 +442,7 @@ new facts. For a lost response, inspect the original decision, run journal and d
 
 ## Receiver evidence and undo
 
-The request includes `deliveryId`, `accountId`, `contactId`, `playbookId`,
+This section describes the receiver route. The request includes `deliveryId`, `accountId`, `contactId`, `playbookId`,
 `versionId`, `runId`, `stepId`, `subject` and `body`. The receiver must
 deduplicate the delivery ID. The claim is durable before network access.
 A redirect is an HTTP error. A timeout or crash can leave the outcome

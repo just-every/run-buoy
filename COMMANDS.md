@@ -20,7 +20,7 @@ An owner creates a credential with `POST /api/buoy/agent-tokens` and `{"label":"
 {"command":"renewal.prepare","input":{"accountId":"harbor","payload":{"outcome":"renewed","reason":"Customer accepted another year","evidence":"Signed order R-17, section 2"}}}
 ```
 
-See [renewal outreach](docs/agent-door.md#renewal-outreach) for the separate `outreach.send` grant, receiver setup, reply and cohort read.
+See [renewal outreach](docs/agent-door.md#renewal-outreach) for the separate `outreach.send` grant, mail and receiver setup, reply and cohort read.
 
 Preparation returns a proposal ID and changes no outcome or task. An owner/admin opens the account, reviews the exact evidence and approves. Direct `POST /api/buoy/proposals/:id/approve` also requires a person session and same-origin protection. The agent credential cannot call it, even when its issuing owner could. Approval is idempotent; a changed account revision refuses a stale proposal. Duplicate preparation creates separate drafts; clients should retain the returned proposal ID.
 
@@ -28,4 +28,4 @@ Owner/admin record creation and source refresh use `POST /api/buoy/accounts` and
 
 Owner management is also available on the Audit screen. `GET /api/buoy/agents` lists grants and the latest 100 ledger entries without token hashes or secrets. `PUT /api/buoy/agents/settings` with `{"disabled":true}` pauses every agent (false resumes valid grants). Each authenticated attempt consumes its UTC-minute reservation; a 429 includes `Retry-After`. The kill switch is rechecked in the atomic preparation commit.
 
-No metered agent charge; internal notification mail may use your provider. Current command ledger amounts are USD0 in metered agent operations. NOTIFY-001/PLAY-002 provider fees are outside that budget and are not measured. The outreach receiver must provide a no-charge handoff. The agent ledger does not meter downstream services.
+No metered agent charge; internal notification mail may use your provider. Current command ledger amounts are USD0 in metered agent operations. NOTIFY-001/PLAY-002 provider fees are outside that budget and are not measured. Customer messages sent through the installation's own mail service can also incur provider fees that are not measured. The outreach receiver must provide a no-charge handoff. The agent ledger does not meter downstream services.

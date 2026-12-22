@@ -83,7 +83,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    }:undefined
    return {untrusted:true,json:{
     ...renewal,pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
-    ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env.DB,row.id,row.revision)}:{}),
+    ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),
     reconciliationObservationUri:observationUri(row.actualObservationId),

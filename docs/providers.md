@@ -25,6 +25,8 @@ For native unassigned staff, notification mail contains the title, account name,
 
 Each person's saved mail preferences apply to the notice types that are available to them. Erasing an account in Buoy does not delete mail the provider or recipient already holds.
 
+When the owner turns it on under **Renewals, Customer messages**, the same provider also receives approved renewal and playbook messages to permitted customer contacts: the contact's email address, your sender address, the message text and a private link to answer or opt out. This is off by default. See [renewal outreach](agent-door.md#renewal-outreach).
+
 ### rer
 
 - **When:** `MAIL_PROVIDER=rer` in a Managed installation, with the platform-provided `MAIL_RELAY_URL` and private `MAIL_API_KEY`.

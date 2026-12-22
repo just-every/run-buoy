@@ -1,0 +1,60 @@
+import type {Bindings} from '../../auth.server'
+import {rejectedResponse} from '../../base/rejected-response'
+import {digest} from '../access'
+import {id,insist,now,Problem,stmt} from '../core'
+import {document} from '../surveys/page'
+import {escape} from '../ui/html'
+import {respond} from './receiver'
+
+const path=/^\/outreach\/([a-f0-9-]{72})$/
+const gone='This link is no longer in use. Reply to the sender instead.'
+
+// One-click requests (RFC 8058) and the page's own forms carry one known pair.
+async function choice(request:Request){
+ const reader=request.body?.getReader(),decoder=new TextDecoder()
+ let raw=''
+ while(reader){
+  const {done,value}=await reader.read()
+  if(done)break
+  raw+=decoder.decode(value,{stream:true})
+  if(raw.length>1000){void reader.cancel();throw new Problem(413,'This form is too large.')}
+ }
+ if(raw==='response=replied')return 'replied'
+ insist(raw==='response=stop'||/List-Unsubscribe[\s\S]*One-Click/i.test(raw),'Choose one of the answers.')
+ return 'stop'
+}
+
+/** The customer's own answer. The link is the authority, and opening it changes nothing. */
+export async function outreachReplyPage(request:Request,env:Bindings){
+ const url=new URL(request.url),method=request.method
+ if(!url.pathname.startsWith('/outreach/'))return null
+ const render=async(title:string,body:string,status=200)=>rejectedResponse(request,await document(title,body,status,method))
+ try{
+  const match=path.exec(url.pathname)
+  insist(match&&url.origin===env.AUTH_ORIGIN,gone,404)
+  insist(['GET','HEAD','POST'].includes(method),'Choose an allowed request method.',405)
+  const hash=await digest(match[1])
+  const row=await stmt(env.DB,`SELECT o.id,r.account_id AS accountId,o.response FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.reply_hash=?
+   UNION ALL SELECT d.delivery_id,p.account_id,d.response FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.reply_hash=?`,hash,hash)
+   .first<{id:string;accountId:string;response:string|null}>()
+  insist(row,gone,404)
+  let {response}=row
+  if(method==='POST'){
+   const chosen=await choice(request)
+   const result=await respond(env.DB,row.id,chosen,hash)
+   if(result!=='conflict')response=chosen
+   if(result==='recorded')await stmt(env.DB,`INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)
+    SELECT ?,o.owner_id,o.account_id,'signal',?,?,?,? FROM buoy_account_owners o JOIN oa_operators p ON p.id=o.owner_id AND p.status='active' WHERE o.account_id=?`,
+    id(),'outreach-'+chosen+':'+row.id,chosen==='stop'?'Customer asked for no more messages':'Customer asked you to get in touch',
+    'Answered from the link in message '+row.id+'.',now(),row.accountId).run()
+  }
+  const button=(value:string,label:string)=>'<form method="post"><input type="hidden" name="response" value="'+value+'"><button type="submit">'+escape(label)+'</button></form>'
+  if(response==='stop')return render('You are opted out','<p>We will not send you more of these messages.</p>')
+  if(response)return render('Thank you','<p>Your answer is recorded. We will get in touch.</p>'+button('stop','Stop these messages'))
+  return render('Your answer','<p>Choose what you would like.</p>'+button('replied','Ask us to get in touch')+button('stop','Stop these messages'))
+ }catch(error){
+  if(error instanceof Problem)return render('Link unavailable','<p>'+escape(error.message)+'</p>',error.status)
+  console.error('Outreach answer failed',error instanceof Error?error.name:'Error')
+  return render('Please try again','<p>Your answer was not recorded. Please try again.</p>',503)
+ }
+}

@@ -3,6 +3,7 @@ import {digest} from '../access'
 import {accountAudit} from '../audit-records'
 import {id,insist,stmt} from '../core'
 import {hierarchyApprovalFence,hierarchyApprovalImage} from '../hierarchy-approval'
+import {outcomeName,playDelivery} from '../outreach/mail'
 import {playDestination} from '../outreach/receiver'
 import {privateTaskWrites} from '../private-task'
 import {matches} from '../segments/rules'
@@ -34,12 +35,13 @@ export async function nextStep(env:Bindings,e:Evidence,r:SignedRun){
  }
  const dueDate=step?.kind==='task'?new Date(Date.parse(day)+step.dueDays!*86400000).toISOString().slice(0,10):null
  const content=sending?fillEmailDraft(step.template!,a.account,contact!):null
- const destination=sending?playDestination(env):null
+ const {delivery,blocked}=sending?await playDelivery(env,e.accountId,contact!.id,r.version_id,step.id):{delivery:null,blocked:null}
+ const destination=delivery?.route==='mail'?'mail':delivery?playDestination(env):null
  const proof=await digest(JSON.stringify([choice.selection,r.revision,r.cursor,r.delivered_at,r.response,step,matched,dueDate,timeZone,content,
   destination]))
  const args={...cursor(e,r),proof}
  const tool=sending?'buoy.playbook.send':'buoy.playbook.advance'
- return {choice,step,dueDate,content,tool,args,matched,available:!sending||!!destination}
+ return {choice,step,dueDate,content,tool,args,matched,delivery,blocked,available:!delivery||delivery.ready}
 }
 
 export async function progress(env:Bindings,e:Evidence,owned:Awaited<ReturnType<typeof ownRun>>){
@@ -52,15 +54,16 @@ export async function progress(env:Bindings,e:Evidence,owned:Awaited<ReturnType<
   WHERE x.run_id=? ORDER BY x.event_seq`,r.account_id,r.id).all()).results
  await db.batch([...e.guards(runTarget(r.id)),e.source(),current(),...(candidate?[candidate.choice.check()]:[]),stmt(db,'DELETE FROM buoy_assertions')])
  const reason=ended(r)?'ended':r.status==='approval'?'person-approval':r.status==='failed'?'person-review':
-  next?'ready':candidate?'receiver-unavailable':r.handoff==='unconfirmed'?'reconcile':r.status==='waiting'?'waiting-or-ineligible':'ineligible'
+  next?'ready':candidate?candidate.blocked??(candidate.delivery?.route==='mail'?'mail-unavailable':'receiver-unavailable'):r.handoff==='unconfirmed'?'reconcile':r.status==='waiting'?'waiting-or-ineligible':'ineligible'
  return {...cursor(e,r),context:playContext(e),health:e.a.values['health.status'],stage:e.a.stage,daysToRenewal:e.a.values.daysToRenewal,
   playbookId:r.playbook_id,status:r.status,position:r.cursor,dueAt:r.due_at,reason,journal,
   stop:ended(r)?null:cursor(e,r),
   next:next?{tool:next.tool,args:next.args,step:next.step?.id??null,kind:next.step?.kind??'complete',
    title:next.step?.title??null,matched:next.matched,dueDate:next.dueDate}:null,
-  handoff:r.delivery_id?{deliveryId:r.delivery_id,status:r.handoff,requestedAt:r.requested_at,
+  delivery:candidate?.delivery??null,
+  handoff:r.delivery_id?{deliveryId:r.delivery_id,route:r.route,status:outcomeName(r.handoff!,r.route),reason:r.handoff_reason,requestedAt:r.requested_at,
    receiverReportedDeliveryAt:r.delivered_at,response:r.response,respondedAt:r.responded_at}:null,
-  interpretation:'HTTP acceptance is a handoff. Delivery and response are separate receiver reports. No revenue or renewal is inferred.'}
+  interpretation:'Acceptance by the receiver or mail service is a handoff. Delivery and response are separate reports. No revenue or renewal is inferred.'}
 }
 
 export async function advanceStep(env:Bindings,e:Evidence,r:SignedRun,next:NonNullable<Awaited<ReturnType<typeof nextStep>>>,guards:D1PreparedStatement[]){

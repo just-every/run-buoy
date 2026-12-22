@@ -353,6 +353,45 @@ and retirement records across both version changes.
 
 ### Renewal outreach
 
+One of two routes carries a permitted message. `outreach.route` in the renewal
+resource names it as `mail`, `receiver` or `none`, with `ready` and the
+`reason` when it is not ready. A signed-in owner or administrator sees the
+same under **Renewals, Customer messages** and at `GET /api/buoy/outreach`.
+
+**Through this installation's own mail service.** This is off until the owner
+turns it on, including after an upgrade and in a copy restored at another
+address. It uses the mail service that already sends sign-in links
+([mail providers](providers.md#sign-in-mail)). There is nothing else to build.
+
+1. The owner opens **Renewals, Customer messages**, writes the check-in or
+   review text and saves it. Saving approves that exact wording. The text can
+   use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
+   Sign with the company name and postal address, and say how to answer.
+   Renewal and playbook messages have separate switches.
+2. Staff record the address in a manual text customer field keyed `email`, and
+   permission as described in step 2 of the receiver route. Both cite the
+   account as their source.
+3. The agent copies `templateRevision` with the other values from
+   `outreach.permissions`. An entry's `blocked` says what holds it. An approval
+   request shows the exact text. New wording needs a new read and approval.
+
+Each mail has one recipient, no attachment, a link to ask for contact or opt
+out, and the one-click unsubscribe headers that mail programs use. Opening the
+link changes nothing. An opt-out stops later messages to that contact and
+address on every account. A reply holds later mail to that account until staff
+clear the permission and record it again. The account owner gets a notice of
+each answer. An answer by phone or mailbox is recorded under **Customer
+messages**.
+
+`accepted` means the mail service took the message. It does not prove delivery.
+`refused` means it sent nothing, with the `reason`. Fix the cause, then ask
+with a new operation key. `unconfirmed` means the answer was lost. Check the
+mail service. Buoy never repeats it, even under a new key. A local or demo
+installation never sends customer mail. Provider fees, bounces, complaints,
+send windows and daily caps are not tracked here.
+
+**Through the company's receiver.** This route is used when the mail route is off.
+
 1. Configure `BUOY_OUTREACH_URL` with the company's exact HTTPS receiver URL
    and `BUOY_OUTREACH_SECRET` with a dedicated random bearer secret of at least
    32 characters. URLs cannot contain credentials, a query or a fragment.
@@ -396,11 +435,11 @@ with the outcome, reason and evidence. The existing person approval records
 the decision.
 
 Use the following `buoy.renewals.list` arguments to count outcomes. The cohort
-contains handoffs requested in the UTC window, including later responses and
+contains handoffs requested in the UTC window by either route, including later responses and
 approved decisions on those exact opportunities. The denominator counts
-receiver acceptance or a confirmed response. The numerator counts approved
-renewals. Unresolved outcomes, churn, response categories, HTTP errors and
-uncertain requests remain separate. This measures association only.
+acceptance or a confirmed response. The numerator counts approved
+renewals. Unresolved outcomes, churn, response categories, HTTP errors, mail
+refusals with their reasons in `refusals`, and uncertain requests remain separate. This measures association only.
 
 ```json
 {"cohort":{"metric":"outreach","template":"check-in","from":"2026-12-01","to":"2027-01-01"}}

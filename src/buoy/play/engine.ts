@@ -15,6 +15,7 @@ import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
 import type {SurveyResponse} from '../surveys/types'
 import {branchDestination,waitReady,waitUntil} from './flow'
+import {outcomeName} from '../outreach/mail'
 import {draftContacts,fillEmailDraft} from './email-drafts'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 import type {Bindings} from '../../auth.server'
@@ -416,9 +417,9 @@ export async function playState(db:D1Database,actor:Actor,accountId?:string){
  const runs=(await stmt(db,`SELECT id,playbook_id,version_id,account_id,entry_key,owner_id,cursor,status,revision,account_revision,started_at,updated_at,due_at,error,parent_run_id,parent_step FROM buoy_playbook_runs ${accountId?'WHERE account_id=?':''} ORDER BY started_at DESC,id LIMIT 100`,...(accountId?[accountId]:[])).all<Run>()).results
  const events=await Promise.all(runs.map(async r=>({runId:r.id,events:(await stmt(db,'SELECT step_index AS stepIndex,attempt,status,inputs,result,recorded_at AS recordedAt FROM buoy_playbook_events WHERE run_id=? ORDER BY event_seq',r.id).all<{stepIndex:number;attempt:number;status:string;inputs:string;result:string;recordedAt:string}>()).results.map(e=>({...e,inputs:JSON.parse(e.inputs),result:JSON.parse(e.result)}))})))
  const versions=(await stmt(db,'SELECT id,document FROM buoy_playbook_versions WHERE id IN(SELECT value FROM json_each(?))',JSON.stringify(runs.map(r=>r.version_id))).all<{id:string;document:string}>()).results
- const delegated=(await stmt(db,`SELECT run_id,delivery_id,status,requested_at,delivered_at,response,responded_at
+ const delegated=(await stmt(db,`SELECT run_id,delivery_id,route,status,reason,requested_at,delivered_at,response,responded_at
   FROM buoy_delegated_plays WHERE run_id IN (SELECT value FROM json_each(?))`,JSON.stringify(runs.map(r=>r.id)))
-  .all<{run_id:string;delivery_id:string|null;status:string|null;requested_at:string|null;delivered_at:string|null;response:string|null;responded_at:string|null}>()).results
+  .all<{run_id:string;delivery_id:string|null;route:string;status:string|null;reason:string|null;requested_at:string|null;delivered_at:string|null;response:string|null;responded_at:string|null}>()).results.map(d=>({...d,status:d.status&&outcomeName(d.status,d.route)}))
  const links=(await db.prepare('SELECT * FROM buoy_playbook_proposals').all<{run_id:string;step_index:number;proposal_id:string}>()).results
  return {fields:segmentFields((await snapshot(db)).value),definitions:books.map(b=>({id:b.id,revision:b.revision,...(b.private_version?{privatePublication:true}:{}),config:JSON.parse(b.document) as Definition})),runs:runs.map(r=>({...r,delegation:delegated.find(d=>d.run_id===r.id),config:JSON.parse(versions.find(v=>v.id===r.version_id)!.document) as Definition,events:events.find(e=>e.runId===r.id)!.events,proposalId:links.find(x=>x.run_id===r.id&&x.step_index===r.cursor)?.proposal_id??null})),interpretation:'Delivery attempts show the webhook receiver’s HTTP response. External-work receipts are unverified human reports. Disabled playbooks freeze existing runs; earlier versions remain pinned.'}
 }

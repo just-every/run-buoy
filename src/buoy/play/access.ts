@@ -93,7 +93,7 @@ export async function ownRuns(e:Evidence,view:object,checks:D1PreparedStatement[
 }
 export type SignedRun=Run&{
  entry_id:string;handovers:number;contact_id:string|null;contact_revision:string|null
- delivery_id:string|null;requested_at:string|null;delivered_at:string|null;handoff:string|null;response:string|null;responded_at:string|null
+ delivery_id:string|null;requested_at:string|null;delivered_at:string|null;handoff:string|null;route:string;handoff_reason:string|null;response:string|null;responded_at:string|null
 }
 export async function ownRun(access:Access,runId:string){
  // A narrower credential cannot read or replay private work. Stop remains
@@ -101,7 +101,7 @@ export async function ownRun(access:Access,runId:string){
  const {db,accountId,identity,scope,privateGrants}=access
  const params=[accountId,...identity,...(scope==='playbook.stop'?[1,1]:privateGrants),runId]
  const run=await stmt(db,`SELECT r.*,d.entry_id,d.handovers,d.contact_id,d.contact_revision,
-  d.delivery_id,d.requested_at,d.delivered_at,d.status AS handoff,d.response,d.responded_at ${owned} AND r.id=?`,...params).first<SignedRun>()
+  d.delivery_id,d.requested_at,d.delivered_at,d.status AS handoff,d.route,d.reason AS handoff_reason,d.response,d.responded_at ${owned} AND r.id=?`,...params).first<SignedRun>()
  insist(run,'Delegated run unavailable.',404)
  const current=()=>guard(db,`EXISTS(SELECT 1 ${owned} AND r.id=? AND r.revision=?
   AND d.delivery_id IS ? AND d.status IS ? AND d.delivered_at IS ? AND d.response IS ? AND d.contact_id IS ?)`,

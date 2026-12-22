@@ -60,7 +60,8 @@ import {runtimeBindings,type Bindings} from '../auth.server'
 import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
-import {recordReply} from './outreach/receiver'
+import {recordAnswer,recordReply} from './outreach/receiver'
+import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
 import { riskChecklist } from './risk-evidence'
 import { recordSentiment, healthOn, today } from './sentiment'
@@ -279,6 +280,9 @@ buoyApi.post('/api/buoy/accounts/:id/risks/:riskId/discard', async c => {
 buoyApi.get('/api/buoy/accounts/:id/health', async c => c.json(await healthOn(c.env.DB, c.req.param('id'), date(c.req.query('on') ?? today(), 'Health date'))))
 buoyApi.get('/api/buoy/accounts/:id/health/history', async c => c.json(await accountScorecardHistory(
  c.env.DB, c.get('actor'), c.req.param('id'), c.req.query('before') ?? null, c.req.query('calculation') ?? null)))
+buoyApi.get('/api/buoy/outreach', async c => c.json(await outreachSettings(runtimeBindings(c.env), c.get('actor'))))
+buoyApi.put('/api/buoy/outreach', async c => c.json(await saveOutreachMail(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
+buoyApi.post('/api/buoy/outreach/:id/answer', async c => c.json(await recordAnswer(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.
 buoyApi.put('/api/buoy/accounts/:id/owner', async c => c.json(await assignAccount(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))

@@ -1,6 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import {digest,jsonBody} from '../access'
-import {id,insist,now,stmt} from '../core'
+import {accountAudit} from '../audit-records'
+import {id,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {webhookEndpoint} from '../play/webhook'
 
 export const templates=['check-in','review'] as const
@@ -15,6 +16,7 @@ export const playReceiver=(env:Bindings)=>channel<PlayDelivery>(env,env.BUOY_PLA
 
 // Surface an unavailable channel before asking for approval. Never infer
 // play permission or a destination from an older installation binding.
+export const renewalDestination=(env:Bindings)=>destination(env,env.BUOY_OUTREACH_URL,env.BUOY_OUTREACH_SECRET)
 export const playDestination=(env:Bindings)=>destination(env,env.BUOY_PLAY_OUTREACH_URL,env.BUOY_PLAY_OUTREACH_SECRET)
 function destination(env:Bindings,endpoint?:string,secret?:string){
  const url=webhookEndpoint(endpoint,{AUTH_LOCAL:env.AUTH_LOCAL,BUOY_PLAYBOOK_WEBHOOK_URL:endpoint})
@@ -31,8 +33,8 @@ async function channel<T extends {deliveryId:string}>(env:Bindings,endpoint?:str
     headers:{'content-type':'application/json',authorization:'Bearer '+secret,'idempotency-key':delivery.deliveryId,'buoy-reply-key':replyKey},
     body:JSON.stringify(delivery)})
    await response.body?.cancel().catch(()=>{})
-   return response.ok?'accepted':'http-error'
-  }catch{return 'unconfirmed'}
+   return {status:response.ok?'accepted' as const:'http-error' as const,reason:null}
+  }catch{return {status:'unconfirmed' as const,reason:null}}
  }}
 }
 
@@ -50,15 +52,35 @@ export async function recordReply(env:Bindings,request:Request){
   return new Response(null,{status:204,headers:{'cache-control':'no-store'}})
  }
  insist(Object.keys(body).length===2&&typeof deliveryId==='string'&&typeof response==='string'&&['replied','cancelled','stop'].includes(response),'Invalid response.')
- const play=deliveryId.startsWith('play-')
- const table=play?'buoy_delegated_plays':'buoy_outreach',column=play?'delivery_id':'id'
- const result=await stmt(env.DB,`UPDATE ${table} SET response=?,responded_at=?
-  WHERE ${column}=? AND reply_hash=? AND (response IS NULL OR (?='stop' AND response<>'stop'))`,
- response,now(),deliveryId,hash,response).run()
- if(!result.meta.changes){
-  const row=await stmt(env.DB,`SELECT response FROM ${table} WHERE ${column}=? AND reply_hash=?`,deliveryId,hash).first<{response:string}>()
-  insist(row,'Unknown delivery.',404)
-  insist(row.response===response,'Response already recorded.',409)
- }
+ const recorded=await respond(env.DB,deliveryId,response,hash)
+ insist(recorded!=='conflict','Response already recorded.',409)
  return new Response(null,{status:204,headers:{'cache-control':'no-store'}})
+}
+
+const ledger=(deliveryId:string)=>deliveryId.startsWith('play-')?{table:'buoy_delegated_plays',column:'delivery_id'}:{table:'buoy_outreach',column:'id'}
+// The first answer stands, and an opt-out replaces any of them. The hash is
+// absent only for a signed-in person recording an answer given elsewhere.
+export async function respond(db:D1Database,deliveryId:string,response:string,hash:string|null){
+ const {table,column}=ledger(deliveryId),match=column+'=? AND (? IS NULL OR reply_hash=?)'
+ const result=await stmt(db,`UPDATE ${table} SET response=?,responded_at=?
+  WHERE ${match} AND (response IS NULL OR (?='stop' AND response<>'stop'))`,response,now(),deliveryId,hash,hash,response).run()
+ if(result.meta.changes)return 'recorded'
+ const row=await stmt(db,`SELECT response FROM ${table} WHERE ${match}`,deliveryId,hash,hash).first<{response:string}>()
+ insist(row,'Unknown delivery.',404)
+ return row.response===response?'repeated':'conflict'
+}
+
+/** A customer can also answer by phone or to the sender's own mailbox. */
+export async function recordAnswer(db:D1Database,actor:Actor,deliveryId:string,input:Record<string,unknown>){
+ requirePerson(actor)
+ const {response}=input
+ insist(Object.keys(input).length===1&&typeof response==='string'&&['replied','cancelled','stop'].includes(response),'Choose replied, cancelled or stop.')
+ const {table}=ledger(deliveryId)
+ const row=await stmt(db,table==='buoy_outreach'?'SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.id=?'
+  :'SELECT r.account_id AS accountId FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id WHERE d.delivery_id=?',deliveryId).first<{accountId:string}>()
+ insist(row,'Unknown delivery.',404)
+ const result=await respond(db,deliveryId,response,null)
+ insist(result!=='conflict','Response already recorded.',409)
+ if(result==='recorded')await db.batch(accountAudit(db,actor,row.accountId,'outreach.answer-recorded',response))
+ return {deliveryId,response}
 }

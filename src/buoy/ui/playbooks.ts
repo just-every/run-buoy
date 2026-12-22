@@ -33,14 +33,14 @@ export function playbooksPanel(data:PlayPage,state:State,accountId:string,values
    ?act('confirm-delivery','Record delivery reported by receiver',textarea('reference','Receiver evidence confirming delivery',entered?.runAction==='confirm-delivery'?entered.reference??'':'',true,'maxlength="1000"')):'';
   const d=r.delegation
   const delegated=d?'<p>Signed play. A fresh agent decision is required for each step.</p>'
-   +(d.delivery_id?'<p>Receiver handoff '+escape(d.status)+' · Delivery '+escape(d.delivered_at??'unverified')+
+   +(d.delivery_id?'<p>'+(d.route==='mail'?'Mail '+escape(d.status)+(d.reason?' ('+escape(d.reason)+')':''):'Receiver handoff '+escape(d.status))+' · Delivery '+escape(d.delivered_at??'unverified')+
     ' · Response '+escape(d.response??'none')+'. No renewal or revenue inferred.</p>':'')
    +(!['completed','exited'].includes(r.status)?act('stop','Stop this run'):''):''
   const controls=delegated+(pending?act('review','Review current inputs'):'')+(r.status==='approval'&&!draftStep&&!r.proposalId?act('approve','Approve this step',textarea('reference','Approval evidence',entered?.reference??'',true,'aria-label="Approval evidence"')):'')+(r.status==='receipt'?act('receipt','Record external-work result',select('outcome','External-work result',['succeeded','failed'],entered?.outcome??'','Choose result')+textarea('reference','External-work evidence reference',entered?.reference??'',true,'aria-label="External-work evidence reference"')):'')+(r.status==='failed'?act('retry','Retry failed step',personSelect('ownerId','Run owner for retry',state.people,entered?.ownerId??r.owner_id,'Choose an active owner')+retryEvidence):'')+resolveDelivery;
   const events=r.events.map((e,i)=>{
    const step=r.config.steps[e.stepIndex],label=step?'Step '+(e.stepIndex+1)+': '+step.title:e.stepIndex<0?'Enrollment':'Run';
    const webhook=e.result.webhookOutcome,receipt=step?.kind==='external'&&e.result.recordedBy;
-   const status=webhookLabels[webhook]??({dispatching:'Receiver request claimed',handoff:'Handoff '+e.result.status}[e.status])??(receipt?'Unverified external-work report ('+e.result.outcome+')':e.result.reviewedBy?'Current inputs reviewed':e.result.retriedBy?'Retry requested':({running:'Step completed',receipt:'Awaiting external-work result',approval:'Awaiting approval',waiting:'Waiting',failed:'Failed',completed:'Run completed',exited:'Exited',enrolled:'Enrolled'}[e.status]??e.status));
+   const status=webhookLabels[webhook]??({dispatching:'Message request claimed',handoff:'Handoff '+e.result.status+(e.result.reason?' ('+e.result.reason+')':'')}[e.status])??(receipt?'Unverified external-work report ('+e.result.outcome+')':e.result.reviewedBy?'Current inputs reviewed':e.result.retriedBy?'Retry requested':({running:'Step completed',receipt:'Awaiting external-work result',approval:'Awaiting approval',waiting:'Waiting',failed:'Failed',completed:'Run completed',exited:'Exited',enrolled:'Enrolled'}[e.status]??e.status));
    const http=e.result.httpStatus?' · HTTP '+escape(e.result.httpStatus):'';
    const delivery=e.result.deliveryId?'<p>Delivery ID <code>'+escape(e.result.deliveryId)+'</code></p>':'';
    return '<li><p>'+escape(label)+' · attempt '+e.attempt+' · '+escape(status)+http+' · '+escape(e.recordedAt)+'</p>'+delivery+details('play-event-'+r.id+'-'+i,label+' inputs and result',e)+'</li>';
