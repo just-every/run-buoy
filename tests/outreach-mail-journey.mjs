@@ -78,7 +78,8 @@ export async function outreachMailJourney({show=()=>{},root}={}){
    assert.equal(code(answer),'approval_required')
    const path='/agents/api/approvals/'+answer.result._meta['com.runeditrun/error'].approval.id
    const {approval:{revision,summary_sha256,summary}}=await (await app.request(path,{cookie:app.cookie})).json()
-   assert.ok(summary.items.includes(wording),'The approver reads the text that would be sent')
+   assert.ok(summary.text.startsWith('Subject: '+wording+'\n\nHello Ada held,'),'The approver reads the text that would be sent')
+   assert.deepEqual(summary.recipients,['held@customer.example.test'])
    return async()=>(await (await app.request(path+'/approve',{method:'POST',cookie:app.cookie,body:{revision,summary_sha256}})).json()).approval?.state
   }
   const approve=await decide('Renewing Lab held')

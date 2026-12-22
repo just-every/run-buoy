@@ -75,7 +75,15 @@ export async function pairedWorker({mailSink=false,bindings=()=>({}),initialPoli
     {iss:issuer,aud:origin,installation_id:installationId,business:company,token_id:jti,token_exp:exp,iat:now,exp:now+200})
    assert.equal((await app.request('/api/rer/agent-access/revoke',{method:'POST',body:{revocation}})).status,200)
   }
-  return {...app,api,call,read,refresh,stopBusiness,setTeam,revokeKey,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub,claims={})=>accessToken({...context,now:time()},{scope,sub,...claims})}
+  // The Business reads what waits for its owner, to show it on their Today.
+  const pull=async(name,claims)=>{
+   const iat=Math.floor(time()/1000),token=await signJws(privateKey,'test','rer-'+name+'+jwt',
+    {v:1,iss:issuer,aud:origin,sub:installationId,business,owner:person.sub,...claims,jti:crypto.randomUUID(),iat,exp:iat+60})
+   const response=await app.request('/api/rer/'+name,{method:'POST',body:{pull:token},
+    headers:{'Rer-Native-Approval-Owner-Authority':'v1','Rer-Native-Approval-Policy-Change':'v1','Rer-Business-Today':'v1'}})
+   return {status:response.status,...await response.json()}
+  }
+  return {...app,api,call,read,refresh,stopBusiness,setTeam,revokeKey,pull,consent:context.consent,trust:trust(origin),signed:(scope,sub=person.sub,claims={})=>accessToken({...context,now:time()},{scope,sub,...claims})}
  }catch(error){await app.close();throw error}
 }
 

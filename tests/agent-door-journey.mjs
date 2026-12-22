@@ -227,7 +227,9 @@ export async function afterStep(context) {
   assert.equal(result.tasks.length,2)
   const created=new Set(result.tasks.map(t=>t.id))
   assert.deepEqual(state.tasks.filter(t=>!created.has(t.id)),prior.tasks)
-  assert.deepEqual(state.proposals.filter(p=>!created.has(p.id)),prior.proposals)
+  // The treated accounts are drawn at random. Their new work outdates a renewal draft prepared on the earlier account, so nobody can approve it.
+  const treated=new Set(result.tasks.map(t=>t.accountId))
+  assert.deepEqual(state.proposals.filter(p=>!created.has(p.id)),prior.proposals.map(p=>p.approval&&treated.has(p.accountId)?{...p,approval:null}:p))
   for(const row of native.assignments){
    const task=result.tasks.find(t=>t.accountId===row.accountId)
    if(row.cohort==='comparison'){

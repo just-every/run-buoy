@@ -43,7 +43,7 @@ test('PLAY-001 separate effect gates, held execution, human approval and exact d
   assert.deepEqual(requests,[])
   await app.refresh(hold)
   const pending=await approval(await call('send',args))
-  assert.ok(pending.approval.summary.items.includes('Adoption at Lab held'))
+  assert.match(pending.approval.summary.text,/^Subject: Adoption at Lab held\n\nHello /)
   assert.equal(requests.length,0)
   assert.equal(await pending.approve(),'executed')
   assert.equal(content(await call('send',args),'approval').status,'accepted')

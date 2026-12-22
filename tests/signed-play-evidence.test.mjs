@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {code,fixture} from './retention-fixture.mjs'
 import {permit} from './outreach-fixture.mjs'
+import {mailAllowed} from './outreach-mail-fixture.mjs'
 import {condition} from './play-fixture.mjs'
 import {draft,lab,key,task,branch} from './signed-play-fixture.mjs'
 
@@ -104,7 +105,7 @@ test('PLAY-003 exact audience, staff enrollment race, disabled version, refusal 
 
 test('EMAIL-002 old receiver bindings cannot deliver plays and receiver Stop suppresses both paths',async()=>{
  for(const legacyOnly of [true,false]){
-  const l=await lab({legacyOnly}),{api,app,requests}=l
+  const l=await lab({legacyOnly,initialPolicy:mailAllowed()}),{api,app,requests}=l
   try{
    const id='suppression',p=await l.setup(id,[draft])
    await fixture(api).term(id,new Date(l.tick(0)+30*86400000).toISOString().slice(0,10),12000,{start:'2025-01-01'})

@@ -45,7 +45,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.experiment.report` uses scope `experiment.report`. Class: standard. Clauses: AGENT-002, SURFACE-001.
 - `buoy.workspace.snapshot` uses scope `workspace.snapshot`. Class: standard. Clauses: AUDIT-001, GOVERN-001, SURFACE-001.
 
-- `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient. The renewal resource says whether this installation's mail service or the company's receiver carries it, shows the exact text and says what holds it. Every status but `accepted` comes with `next`.
+- `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient. The renewal resource says whether this installation's mail service or the company's receiver carries it, shows the exact text and says what holds it. Every status but `accepted` comes with `next`. The first one waits for the owner's yes unless company policy names customer messages. `com.runeditrun/standing` in `tools/list` says so [before the call](agent-door.md#renewal-outreach).
 
 `buoy.renewal.record` computes `commitment`. `buoy.account.save` and
 `buoy.account.contract` do so when they change recorded terms. All three are

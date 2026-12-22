@@ -42,6 +42,14 @@ export async function outreachJourney(){
   await api('/agents/settings','PUT',{disabled:true})
   await send(args,403)
   await api('/agents/settings','PUT',{disabled:false})
+  // The policy names no customer messages, so the first one waits for the owner.
+  // Buoy never saw the receiver's words or its address, and says so.
+  const held=await command('outreach.send',args,key,202),path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
+  assert.equal(received.length,0)
+  const {approval:{revision,summary_sha256,summary}}=await (await app.request(path,{cookie:app.cookie})).json()
+  assert.deepEqual([summary.text,summary.recipients],[undefined,undefined])
+  assert.match(summary.items.join(' '),/receiver looks up the address and writes the words/)
+  assert.equal((await app.request(path+'/approve',{method:'POST',cookie:app.cookie,body:{revision,summary_sha256,yes:'standing'}})).status,200)
   const delivery=await command('outreach.send',args,key)
   assert.equal(delivery.status,'accepted')
   assert.deepEqual(await command('outreach.send',args,key),delivery)

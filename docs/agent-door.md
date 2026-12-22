@@ -6,10 +6,9 @@ work under company policy. They can also [run a published play](signed-plays.md)
 and permitted template outreach retain their own scopes.
 
 The copy record pins agent-door to Base
-`508550b6edc836ce44d21d4ce1394526fff5fb35`, with the held-request files from
-`rer-v0.2.275` (`f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`), and Business
+`rer-v0.2.278` (`8a5c7310c9b7404551e078050b19ea5224831b74`), and Business
 settings to `125433419f539aba1f49128403c7529ee4e62c25`. The package pin is
-`@runeditrun/rer` 0.2.270. Buoy migration `0093_buoy_agent_rate.sql`
+`@runeditrun/rer` 0.2.278. Buoy migration `0093_buoy_agent_rate.sql`
 preserves local grants while widening the owner-selectable rate.
 
 ## Declared capabilities
@@ -368,6 +367,54 @@ resource names it as `mail`, `receiver` or `none`, with `ready` and the
 `reason` when it is not ready. A signed-in owner or administrator sees the
 same under **Renewals, Customer messages** and at `GET /api/buoy/outreach`.
 
+**The owner says yes to the first message.** Under a policy that names no
+customer messages, such as one `*` rule that lets everything go, the first
+renewal message by each route waits for the owner. The call answers
+`approval_required` and nothing leaves. The owner chooses:
+
+| Answer | What happens |
+| --- | --- |
+| Yes, and later ones of this kind | It goes once. Later renewal messages by that route go without asking. |
+| Yes to this one only | It goes once. The next one waits again. |
+| No, with a reason if they give one | Nothing goes. The agent reads the reason when it repeats the call. |
+
+There are two kinds. A yes to one does not cover the other.
+
+| Kind | What a lasting yes allows |
+| --- | --- |
+| `buoy.outreach.mail` | The renewal check-in and review texts the owner approved, by this installation's mail service, to contacts with recorded permission. |
+| `buoy.outreach.receiver` | The same two templates handed to the company's receiver. It holds the words and the address, so Buoy cannot show them and says so. |
+
+- Before calling, read `_meta["com.runeditrun/standing"]` on the tool in
+  `tools/list`. `yes` is `needed`, `standing`, `not_needed`, `each_time` or
+  `policy` for each kind. The receipt's `yes` says `once` or `standing`.
+- A held call on a paired installation carries `business_request`. Pass its
+  `arguments` unchanged to the tool it names at the Business. The owner then
+  reads the title, the address and every word on their Today and answers there.
+  Every held call that only the owner can answer carries it, whichever tool
+  made it. Without a Business, the owner answers on this installation's
+  `/agents` page.
+- The owner takes a lasting yes back on `/agents`. The next message waits again.
+- A lasting yes ends when the mail service refuses the message it was given
+  with, for any cause but a used-up sending limit.
+- A rule that names `external` and lets it go is already the yes, and nothing
+  waits. A rule that asks each time, a daily limit and a block decide as written.
+  Permission, opt-outs, Pause and Stop apply after every yes.
+- A message in a play needs no such yes. The owner's published version is the
+  yes for its own steps, and company policy still decides.
+- If the wording changes, the contact opts out or permission is withdrawn while
+  a request waits, a yes sends nothing and says why. The request then no longer
+  shows on Today. It can still be answered on `/agents`.
+- A request already waiting when this version is installed never reaches Today.
+  The owner finds it on `/agents`. A yes to a message held by the earlier version
+  sends nothing, because that request does not show the message as this version
+  does. The agent asks again with a new key.
+
+Migration `0103_agent_standing_approvals.sql` must be applied before this
+version runs. Without its table these sends are refused. The previous version
+ignores the table: company policy alone decides there, and a lasting yes counts
+again after the next update.
+
 **Through this installation's own mail service.** This is off until the owner
 turns it on, including after an upgrade and in a copy restored at another
 address. It uses the mail service that already sends sign-in links
@@ -384,7 +431,7 @@ address. It uses the mail service that already sends sign-in links
 3. The agent copies `templateRevision` with the other values from
    `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
    are the exact words the contact would read. An approval request shows them
-   with the contact's ID. Changed wording, name or date ends it.
+   with the contact's name, ID and address. Changed wording, name or date ends it.
 
 Each mail has one recipient, no attachment, a link to ask for contact or opt
 out, and the one-click unsubscribe headers that mail programs use. Opening the
@@ -408,6 +455,7 @@ the cause and `next` says what to do:
 | `business_mail_recipient_forbidden:outside_mail_off` | The owner has not turned on mail to customers in the mail service. | Keep the message as a draft. Send it with a new key once they have. |
 | `business_mail_recipient_opted_out` | This person asked for no more messages. | Never write to them again. |
 | `business_mail_recipient_did_not_ask` | This person answered “I did not ask for this” to an earlier mail. | Do not write to them again. |
+| `rate_limited` or `provider_rate_limited` | The mail service's sending limit is used up for now. | Once it has ended, read the record again and send with a new key. |
 | any other name | The cause as the mail service gave it. | Fix that cause, then send with a new key. |
 
 The second and third hold that person and address on every account. A playbook
@@ -755,6 +803,19 @@ Account erasure drops the run, expires pending work and removes saved
 play read results. Other retained door arguments,
 approvals and audit still need broader account/contact custody mapping. No agent erasure or
 privacy tool is enabled by this adoption; broader custody proof remains owed.
+A waiting message request keeps the words, name and address it shows until it is
+decided, and erasure of the contact or account clears them and closes it. The door
+forgets a call's arguments once it is decided. For recorded terms and outcomes the
+approval keeps the account, proposal, term dates and source reference, so the record
+can still name who approved it. Account erasure removes those too.
+
+`agent_door_standing_approvals` holds the owner's lasting yes to a kind of customer
+message, and its take-back: `id`, `business`, `installation`, `owner`,
+`native_owner`, `surface`, `rule`, `classes`, `granted_at`, `granted_by_approval`,
+`revoked_at` and `revoked_by`. It names no customer, so contact and account erasure
+leave it. It travels in archives and exports and counts only for the installation
+and company it was given in. Look at `/agents` after a restore.
+
 Installation-bound door policy, grants, saved calls and approvals are excluded
 from portable transfers, while audit evidence remains retained.
 

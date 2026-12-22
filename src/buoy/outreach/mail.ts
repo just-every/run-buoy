@@ -99,15 +99,20 @@ export async function recipientCheck(db:D1Database,{accountId,contactId,field,pe
 /** What would hold one playbook message now, before enrollment and before its step. */
 export async function playDelivery(env:Bindings,accountId:string,contactId:string,versionId:string,stepId:string){
  const via=await outreachRoute(env,'playbooks')
- const blocked=via.route==='none'?null:(await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId},via.route)).blocked
- return {blocked,delivery:{...routeView(via),...(via.ready&&blocked?{ready:false,reason:blockedReasons[blocked]}:{})}}
+ const {blocked,email}=via.route==='none'?{blocked:null,email:null}:await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId},via.route)
+ return {blocked,to:via.route==='mail'?email:null,delivery:{...routeView(via),...(via.ready&&blocked?{ready:false,reason:blockedReasons[blocked]}:{})}}
 }
+
+/** The whole text that leaves. An approver reads the same text, with words in place of the link. */
+const mailText=({body}:EmailTemplate,link:string)=>body+'\n\n--\nTo ask us to get in touch, or to stop these messages, open:\n'+link+'\n'
+export const shownMessage=(content:EmailTemplate,byMail:boolean)=>'Subject: '+content.subject+'\n\n'+
+ (byMail?mailText(content,'[a private link, made when this message is sent]'):content.body)
 
 /** Prepare one message before anything is claimed. Its private link carries the reply authority. */
 export async function mailChannel(env:Bindings,to:string,deliveryId:string,content:EmailTemplate){
  const reply=id()+id(),url=env.AUTH_ORIGIN+'/outreach/'+reply
  const message={deliveryId,from:env.MAIL_FROM!,to:[to],subject:content.subject,
-  text:content.body+'\n\n--\nTo ask us to get in touch, or to stop these messages, open:\n'+url+'\n',
+  text:mailText(content,url),
   html:'<p>'+escape(content.body).replaceAll('\n','<br>')+'</p><p><a href="'+escape(url)+'">Ask us to get in touch, or stop these messages</a></p>',
   headers:{'Auto-Submitted':'auto-generated'},unsubscribe:{url,oneClick:true}}
  try{checkedMessage(message,env.MAIL_PROVIDER)}catch(error){
@@ -118,12 +123,13 @@ export async function mailChannel(env:Bindings,to:string,deliveryId:string,conte
   try{
    const {status,code,refusal}=await operatorMail(env)!.send(message) as {status:string;code?:string;refusal?:string}
    if(status==='accepted')return {status:'accepted',reason:null}
-   if(status==='rejected'||status==='rate_limited')return {status:'http-error',reason:refusal??code??status}
+   if(status==='rejected'||status==='rate_limited')return {status:'http-error',reason:refusal??code??status,...(status==='rate_limited'?{later:true}:{})}
    return {status:'unconfirmed',reason:code??'provider_uncertain'}
   }catch{return {status:'unconfirmed',reason:'mail_interrupted'}}
  }}
 }
-export interface Outcome {status:'accepted'|'http-error'|'unconfirmed';reason:string|null}
+/** `later`: the mail service took nothing for now, and the same message can go once its limit ends. */
+export interface Outcome {status:'accepted'|'http-error'|'unconfirmed';reason:string|null;later?:boolean}
 /** A receiver's HTTP error may have had an effect. A mail refusal had none. */
 export const outcomeName=(status:string,route:string)=>route==='mail'&&status==='http-error'?'refused':status
 

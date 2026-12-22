@@ -61,14 +61,25 @@ function lab(request,refresh){
   return {name,args,id:answer.result._meta['com.runeditrun/error'].approval.id}
  }
  // Approve what an earlier build held, twice, then collect the one receipt.
- const approve=async({name,args,id})=>{
+ const press=async(id,yes)=>{
   const path='/agents/api/approvals/'+id,{approval}=await person(path)
   assert.equal(approval.state,'pending')
   assert.ok(approval.summary.items.length)
-  const body={revision:approval.revision,summary_sha256:approval.summary_sha256}
-  const press=()=>request(path+'/approve',{method:'POST',cookie,body})
-  assert.equal((await (await press()).json()).approval.state,'executed')
-  await (await press()).body?.cancel()
+  const body={revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes?{yes}:{})}
+  return ()=>request(path+'/approve',{method:'POST',cookie,body})
+ }
+ // The two builds show a message differently, so a yes to the other build's view sends nothing. The agent asks again.
+ const again=async({name,args,id})=>{
+  const count=received.length
+  assert.equal((await (await (await press(id))()).json()).approval.state,'refused')
+  assert.equal(code(await call(name,args)),'approval_evidence_changed')
+  assert.equal(received.length,count)
+  return hold(name,{...args,idempotency_key:randomUUID()})
+ }
+ const approve=async({name,args,id},yes)=>{
+  const path='/agents/api/approvals/'+id,tap=await press(id,yes)
+  assert.equal((await (await tap()).json()).approval.state,'executed')
+  await (await tap()).body?.cancel()
   assert.equal((await person(path)).approval.state,'executed')
   const receipt=(await call(name,args)).result.structuredContent
   assert.deepEqual((await call(name,args)).result.structuredContent,receipt)
@@ -106,11 +117,11 @@ function lab(request,refresh){
  const replay=async({name,args,receipt})=>assert.deepEqual(result(await call(name,args)),receipt)
  const pending=async suffix=>({review:await review('review-'+suffix),
   ...(await refresh(held),{account:await hold(...save('held-'+suffix)),message:await hold(...await send('message-'+suffix)),token:await credential()})})
- return {api,call,autonomous:()=>refresh(autonomousPolicy()),hold,approve,decide,list,send,reply,outreach,replay,pending,refresh}
+ return {api,call,autonomous:()=>refresh(autonomousPolicy()),hold,approve,again,decide,list,send,reply,outreach,replay,pending,refresh}
 }
 // Work left waiting by one build is finished by the other.
 async function finish(l,work,stopped){
- const sent=received.length,account=await l.approve(work.account),message=await l.approve(work.message)
+ const sent=received.length,account=await l.approve(work.account),message=await l.approve(await l.again(work.message))
  assert.equal(account.status,'created')
  assert.equal((await l.api('/state')).accounts.filter(a=>a.id===account.id).length,1)
  assert.equal(message.status,'accepted')
@@ -149,6 +160,9 @@ try{
   assert.deepEqual([mail.renewals,mail.playbooks,mailProblem,routes.renewals.route],[false,false,null,'receiver'])
   await finish(l,before,stopped)
   await moved.arrive(l,request)
+  // The owner gives a lasting yes to the first message under the rule most companies have.
+  await l.autonomous()
+  assert.equal((await l.approve(await l.hold(...await l.send('lasting')),'standing')).status,'accepted')
   after=await l.pending('after')
  })
  await open(previous,async l=>{
@@ -156,12 +170,20 @@ try{
   await l.replay(before.review)
   assert.ok((await l.list(before.token)).includes('held-after'))
   await moved.previous(l)
+  // The previous build knows no lasting yes: company policy alone decides, as before.
+  await l.autonomous()
+  assert.equal(result(await l.call(...await l.send('between'))).status,'accepted')
  })
  await open(current,async l=>{
   await l.replay(after.review)
   assert.equal((await l.api('/outreach')).mail.renewals,false)
   await moved.again(l)
-  assert.equal(received.length,3)
+  assert.equal(received.length,5)
+  // Back on this build, the owner's lasting yes counts again.
+  await l.autonomous()
+  const later=await l.call(...await l.send('later'))
+  assert.equal(result(later).status,'accepted')
+  assert.equal(later.result._meta['com.runeditrun/receipt'].yes,'standing')
  })
  assert.deepEqual(stray,[],'No mail left the installation in either direction')
  console.log('Previous release → current with '+added.join(', ')+' → previous → current passed, with a moved company')

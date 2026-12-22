@@ -36,13 +36,13 @@ export async function nextStep(env:Bindings,e:Evidence,r:SignedRun){
  }
  const dueDate=step?.kind==='task'?new Date(Date.parse(day)+step.dueDays!*86400000).toISOString().slice(0,10):null
  const content=sending?fillEmailDraft(step.template!,a.account,contact!):null
- const {delivery,blocked}=sending?await playDelivery(env,e.accountId,contact!.id,r.version_id,step.id):{delivery:null,blocked:null}
+ const {delivery,blocked,to}=sending?await playDelivery(env,e.accountId,contact!.id,r.version_id,step.id):{delivery:null,blocked:null,to:null}
  const destination=delivery?.route==='mail'?'mail':delivery?playDestination(env):null
  const proof=await digest(JSON.stringify([choice.selection,r.revision,r.cursor,r.delivered_at,r.response,step,matched,dueDate,timeZone,content,
   destination]))
  const args={...cursor(e,r),proof}
  const tool=sending?'buoy.playbook.send':'buoy.playbook.advance'
- return {choice,step,dueDate,content,tool,args,matched,delivery,blocked,available:!delivery||delivery.ready}
+ return {choice,step,dueDate,content,to,tool,args,matched,delivery,blocked,available:!delivery||delivery.ready}
 }
 
 export async function progress(env:Bindings,e:Evidence,owned:Awaited<ReturnType<typeof ownRun>>){

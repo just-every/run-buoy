@@ -1,8 +1,9 @@
 import type {Bindings} from '../../auth.server'
+import type {StandingGuard} from '../../modules/agent-door/index.ts'
 import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
-import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,type Recipient} from './mail'
+import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,shownMessage,type Outcome,type Recipient} from './mail'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 
@@ -78,15 +79,8 @@ const permission=async(db:D1Database,params:unknown[])=>{
  return row
 }
 
-/** What an approver reads and binds on the mail route: the contact and the exact words. */
-export async function outreachPreview(env:Bindings,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown){
- const mail=await approvedText(env,template,templateRevision)
- if(!mail)return null
- const row=await permission(env.DB,[renewalId,revision,now().slice(0,10),contactRevision,template])
- return {contactId:row.contactId,...await merged(env.DB,renewalId,row,mail.approved)}
-}
-
-export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown){
+/** Every check a message must pass, and what would leave. Nothing is claimed or sent yet. */
+async function ready(env:Bindings,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown){
  const db=env.DB,stamp=now(),deliveryId=id(),mail=await approvedText(env,template,templateRevision)
  const prior=await sent(db,renewalId)
  insist(!prior||prior.open,'This renewal already has request '+prior?.delivery.deliveryId+' with status '+prior?.delivery.status+'. It is never repeated. Read the renewal resource.',409)
@@ -94,11 +88,26 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
  const row=await permission(db,params),route=mail?'mail':'receiver'
  const to=await recipientCheck(db,recipient(renewalId,template,row),route)
  insist(!to.blocked,blockedReasons[to.blocked??''],409)
- const channel=mail?await mailChannel(env,to.email!,deliveryId,await merged(db,renewalId,row,mail.approved)):await receiver(env)
+ const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
+ const channel=content?await mailChannel(env,to.email!,deliveryId,content):await receiver(env)
+ return {stamp,deliveryId,mail,params,row,route,to,names,content,channel}
+}
+
+/** What a person reads before a yes. A message that cannot go is refused here, before anybody is asked. */
+export async function outreachPreview(...input:Parameters<typeof ready>){
+ const {row,names,content,to}=await ready(...input)
+ return {contactId:row.contactId,account:names.account,contact:names.contact,
+  mail:content?{to:to.email!,text:shownMessage(content,true)}:null}
+}
+
+export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown,standing?:Pick<StandingGuard,'sql'|'values'>){
+ const db=env.DB,{stamp,deliveryId,mail,params,row,route,to,channel}=await ready(env,renewalId,revision,contactRevision,template,templateRevision)
  // The unique term claim survives a crash or a different operation key.
  // Never automatically repeat an ambiguous external effect.
  await db.batch([
   authority(db,actor,false,'outreach.send'),guard(db,`EXISTS(${eligible})`,...params),
+  // A lasting yes taken back, or a Stop, that lands first ends this send here.
+  ...(standing?[guard(db,standing.sql,...standing.values)]:[]),
   ...(mail?[mail.unchanged()]:[]),to.clear(),
   stmt(db,`INSERT INTO buoy_outreach(id,renewal_id,renewal_revision,template,requested_at,reply_hash,status,route,contact_id,address_hash)
     VALUES(?,?,?,?,?,?,'unconfirmed',?,?,?) ON CONFLICT(renewal_id) DO UPDATE SET id=excluded.id,renewal_revision=excluded.renewal_revision,
@@ -108,16 +117,20 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
   guard(db,'EXISTS(SELECT 1 FROM buoy_outreach WHERE id=?)',deliveryId),
   ...accountAudit(db,actor,row.accountId,'outreach.requested',mail?'By mail, '+template+' text '+mail.approved.revision:''),stmt(db,'DELETE FROM buoy_assertions'),
  ])
- const {status,reason}=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
+ const {status,reason,later}:Outcome=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
  await stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId).run()
  const outcome=outcomeName(status,route),next=nextStepFor(outcome,route,reason)
- return {deliveryId,renewalId,template,route,status:outcome,...(reason?{reason}:{}),...(next?{next}:{})}
+ // A sending limit ends by itself. Any other refusal needs somebody to act.
+ return {refused:outcome==='refused'&&!later,result:{deliveryId,renewalId,template,route,status:outcome,...(reason?{reason}:{}),...(next?{next}:{})}}
 }
 
-async function merged(db:D1Database,renewalId:string,{contactId}:{contactId:string},text:EmailTemplate){
+const merged=async(db:D1Database,renewalId:string,row:{contactId:string},text:EmailTemplate)=>filled(text,await parties(db,renewalId,row))
+type Parties=Awaited<ReturnType<typeof parties>>
+const filled=(text:EmailTemplate,row:Parties)=>fillEmailDraft(text,{name:row.account,renewalDate:row.renewalDate},{name:row.contact})
+async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:string}){
  const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
   .first<{account:string;renewalDate:string;contact:string}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
- return fillEmailDraft(text,{name:row.account,renewalDate:row.renewalDate},{name:row.contact})
+ return row
 }

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
 import {rpc,code} from './retention-fixture.mjs'
 
+/** A company whose own rule names customer messages. That rule is the yes to the first one. */
+export const mailAllowed=()=>({...autonomousPolicy(),rules:[...autonomousPolicy().rules,{id:'customer-mail',class:'external',do:'autonomous'}]})
+
 // One installation with only its own mail service. The fake is the Business
 // relay at the network edge: it refuses attachments, as the real one does.
-export async function outreachMail({show=()=>{},root,bindings={},...options}={}){
+export async function outreachMail({show=()=>{},root,bindings={},policy=mailAllowed(),...options}={}){
  const url='https://relay.example.test/mail',key=randomUUID()+randomUUID(),mails=[],notices=[]
  const relay={answer:()=>Response.json({messageId:'<m@relay.example.test>'},{status:202})},time={now:Date.now()}
  const mailRelay={url,async fetch(request){
@@ -15,8 +19,9 @@ export async function outreachMail({show=()=>{},root,bindings={},...options}={})
   ;(body.to==='owner@example.test'?notices:mails).push(body)
   return relay.answer()
  }}
- const app=await pairedWorker({...options,root,mailRelay,mailSink:true,clock:()=>time.now,
+ const paired=await pairedWorker({...options,root,mailRelay,mailSink:true,clock:()=>time.now,initialPolicy:policy,
   bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:url,MAIL_API_KEY:key,...bindings})})
+ const app={...paired,refresh:(document=policy,...rest)=>paired.refresh(document,...rest)}
  try{
   const {api}=app,owner=(await api('/state')).operator.id,day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
   const ask=async(method,params,scope)=>rpc(app,await app.signed(scope),method,params)

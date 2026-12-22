@@ -390,6 +390,9 @@ before returning to compatible code. See the [local rehearsal](private-reentry-c
    bindings above for verification. Receivers must enforce the current
    destination, opt-outs, send limits and applicable communication controls.
    The agent supplies no endpoint, address, recipient, subject or body.
+   The owner's published version is the yes to this message, so it does not
+   wait for the first yes that renewal outreach needs. When company policy
+   asks a person, the request shows the contact, the address and every word.
 
 ## Signed calls and review
 

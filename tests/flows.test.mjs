@@ -5,6 +5,7 @@ import {forecastEvidenceJourney,forecastBillingJourney} from './forecast-evidenc
 import {forecastPolicyJourney} from './forecast-policy.mjs'
 import {signedForecastJourney,forecastScopeJourney} from './forecast-signed.mjs'
 import {outreachJourney} from './outreach-journey.mjs'
+import {firstSendJourney} from './first-send-journey.mjs'
 import {outreachMailJourney} from './outreach-mail-journey.mjs'
 import {heldWaitJourney} from './held-wait-journey.mjs'
 import {outreachRefusalsJourney} from './outreach-refusals-journey.mjs'
@@ -701,6 +702,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('AGENT-005 EMAIL-002 approved messages leave once through the installation’s own mail service',()=>outreachMailJourney())
+test('AGENT-005 EMAIL-002 the first customer message waits for the owner and a lasting yes can be taken back',()=>firstSendJourney())
 test('AGENT-005 EMAIL-002 a refused message names its reason and an opt-out stays with the address',()=>outreachRefusalsJourney())
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())

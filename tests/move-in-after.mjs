@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {plus} from '../fixtures/move-in/churnzero/company.mjs'
+import {mailAllowed} from './outreach-mail-fixture.mjs'
 import {code} from './retention-fixture.mjs'
 
 const hash=email=>createHash('sha256').update('mail-address:'+email).digest('hex')
@@ -67,6 +68,8 @@ export async function afterTheMove({app,api,signIn,call,done,said,write,plan,rea
  assert.equal((await lift(app.cookie)).status,404)
  const free=await permission(renewal)
  assert.equal(free.blocked,null)
+ // The company's own rule names customer messages, so the first one needs no other yes.
+ await app.refresh(mailAllowed())
  assert.equal(done(await free.send()).status,'accepted')
  assert.equal(mails.filter(mail=>mail.to.includes('m.sorensen@advisor.example')).length,1)
 }

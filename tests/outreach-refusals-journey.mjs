@@ -85,14 +85,14 @@ export async function outreachRefusalsJourney(){
    return {view,approve:async({revision,summary_sha256})=>(await (await app.request(path+'/approve',{method:'POST',cookie:app.cookie,body:{revision,summary_sha256}})).json()).approval?.state}
   }
   const one=await request(agreed),shown=await one.view()
-  assert.ok(shown.summary.items.includes('Recipient '+agreed.contactId))
-  assert.ok(shown.summary.items.some(item=>item.startsWith('Hello Ada agreed,')))
+  assert.ok(shown.summary.items[0].endsWith('('+agreed.contactId+')'))
+  assert.match(shown.summary.text,/\n\nHello Ada agreed,/)
   const {revision,renewalDate,noticeDays,renewalEvidence}=(await api('/state')).accounts.find(a=>a.id==='agreed')
   await api('/accounts/agreed','PUT',{id:'agreed',name:'Lab renamed',revision,renewalDate,noticeDays,renewalEvidence,billing:null,support:null})
   assert.notEqual(await one.approve(shown),'executed','A changed name ends the approval')
   const gone=await request(erased),before=await gone.view()
   await erase(erased.contactId,'Ada erased')
-  assert.ok(!JSON.stringify(await gone.view()).includes('Ada erased'))
+  assert.doesNotMatch(JSON.stringify(await gone.view()),/Ada erased|erased@customer/)
   assert.notEqual(await gone.approve(before),'executed')
   assert.equal(mails.length,count)
   await app.refresh()

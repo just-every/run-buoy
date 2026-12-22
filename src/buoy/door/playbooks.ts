@@ -1,6 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import type {ClassAndFacts,JsonSchema,ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
 import {insist,stmt} from '../core'
+import {shownMessage} from '../outreach/mail'
 import {evidence,ownRun,playAccess,runPageSize,type Access} from '../play/access'
 import {choices,enrollPlay,listPlays} from '../play/audience'
 import {dispatchDraft} from '../play/dispatch'
@@ -57,7 +58,7 @@ const tools=[
  ['playbook.enroll','Enroll one account','Use an exact playbook.list enroll object. Starts one native run without executing steps.',enrollment,schema({...receipt,playbookId:identifier,versionId:identifier,status:{const:'running'}}),[live]],
  ['playbook.progress','Inspect a play run','Read the current journal, next tool and arguments, stop input and separate delivery and response reports. When a message is next, delivery names its route and what holds it. A handoff establishes no revenue.',run,journal,[standard]],
  ['playbook.advance','Advance one internal step','Use the exact next.args from progress. Evaluate a branch or wait, create a delegated private task, reach a human gate or finish. Cannot approve or send.',step,objectSchema({...receipt,taskId:identifier},['runId']),[standard,live]],
- ['playbook.send','Request one approved playbook message','Use next.args only when progress names this tool. Hand the current published draft for the one permitted contact to the route named in progress delivery: this installation’s mail service or the company’s receiver. Any status but accepted comes with next: do what it says. A message held because the owner has mail to customers off stays a draft on this step. Never retry an uncertain delivery with another key.',step,objectSchema({...receipt,deliveryId:identifier,route:string,reason:string,next:string,status:{enum:['accepted','refused','http-error','unconfirmed']}},['runId','deliveryId','status']),[external,live]],
+ ['playbook.send','Request one approved playbook message','Use next.args only when progress names this tool. Hand the current published draft for the one permitted contact to the route named in progress delivery: this installation’s mail service or the company’s receiver. The owner’s published version is already the yes to this message, so no first yes is asked. Company policy still decides. Any status but accepted comes with next: do what it says. A message held because the owner has mail to customers off stays a draft on this step. Never retry an uncertain delivery with another key.',step,objectSchema({...receipt,deliveryId:identifier,route:string,reason:string,next:string,status:{enum:['accepted','refused','http-error','unconfirmed']}},['runId','deliveryId','status']),[external,live]],
  ['playbook.stop','Stop one play run','Use the exact stop object from progress. Ends future steps. A claimed handoff cannot be recalled.',stop,schema({...receipt,revision:identifier,status:{const:'exited'}}),[live]],
 ] as const
 
@@ -83,8 +84,10 @@ async function prepare(env:Bindings,e:Access,scope:PlayScope,args:Args,key:strin
  const items=[next.choice.config.name,'Run '+r.id,next.step?.title??'Complete run',...(next.dueDate?['Due '+next.dueDate]:[])]
  if(next.choice.book.entry_id!==null&&next.step?.kind==='wait')items.push((r.status==='waiting'?'Finish':'Start')+' wait of '+next.step.seconds+' seconds')
  if(next.content){
-  const content=next.content,contact=next.choice.contact!
-  return {items:[...items,'Recipient '+contact.id,...(next.delivery?.route==='mail'?['Sent by this installation’s mail service with an opt-out link']:[]),content.subject,content.body],
+  const content=next.content,contact=next.choice.contact!,byMail=next.delivery?.route==='mail'
+  // Whom it is for and every word that leaves, for whoever company policy asks.
+  return {message:{name:contact.name+' at '+view.a.account.name,text:shownMessage(content,byMail),...(byMail?{recipients:[next.to!]}:{})},
+   items:[...items,'Recipient ('+contact.id+')',byMail?'Sent by this installation’s mail service':'Your company’s receiver looks up the address'],
    apply:()=>dispatchDraft(env,view,r,next.choice,content,guards)}
  }
  return {items,apply:()=>advanceStep(env,view,r,next,guards)}
@@ -126,7 +129,8 @@ export function playTools(env:Bindings):ToolDefinition[]{
    // Reads keep the door's declared-argument summary; only a change is prepared for review.
    ...(readOnly?{}:{summary:(args:Args,ctx:ToolContext)=>nativeCall(async()=>{
     const plan=await prepare(env,await admit(args,ctx),scope,args,ctx.idempotencyKey!)
-    return {target:{id:String(args.accountId)},items:[...(args.versionId?['Version '+args.versionId]:[]),'Account revision '+args.accountRevision,...plan.items]}
+    const {name=undefined,...message}='message' in plan&&plan.message||{}
+    return {target:{id:String(args.accountId),...(name?{name}:{})},...message,items:[...(args.versionId?['Version '+args.versionId]:[]),'Account revision '+args.accountRevision,...plan.items]}
    })}),
    run:(args,ctx)=>nativeCall(async()=>{
     const access=await admit(args,ctx)
