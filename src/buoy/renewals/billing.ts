@@ -3,7 +3,7 @@ import {financials} from '../billing/model'
 import type {BillingDocument,BillingSubscription} from '../billing/types'
 import {noticeDate,type Account} from '../health'
 import type {Renewal} from './index'
-import {renewalNoticeDeadline,renewalPeriods,subscriptionNoticeRisk} from './paperwork'
+import {noticeRisks,renewalNoticeDeadline,renewalPeriods,subscriptionNoticeRisk} from './paperwork'
 
 // One image includes both immutable observations and live source authority.
 // No stale, disconnected or failed source creates or reconciles an opportunity.
@@ -45,7 +45,7 @@ export async function generateBillingRenewals(db:D1Database,on:string,settings:{
     const key=JSON.stringify(['stripe-test',document.customerId,subscription.id,subscription.periodStart,subscription.periodEnd,amount.currency]),prior=existing.find(r=>r.accountId===source.accountId&&r.periodKey===key),previous=prior?JSON.parse(prior.document) as Renewal:null
     if(previous?.outcome||(!prior&&on<opensOn))continue
     const noticeDeadline=renewalNoticeDeadline(end,account,prior?.confirmedNoticeDays)
-    const next={...previous,accountId:source.accountId,name:account.name+' subscription renewal',ownerId:previous?previous.ownerId:source.ownerId,renewalDate:end,noticeDeadline,expectedArrMinor:amount.arr.roundedMinor,currency:amount.currency,contractStart:start,sourceVersionId:source.snapshotId,sourceReference:source.reference,sourceKind:'stripe-test',sourceCustomerId:document.customerId,sourceSubscriptionId:subscription.id,sourcePeriodStart:subscription.periodStart,sourcePeriodEnd:subscription.periodEnd,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:previous?.riskReasons??(noticeDeadline===null?[subscriptionNoticeRisk]:[]),outcome:null}
+    const next={...previous,accountId:source.accountId,name:account.name+' subscription renewal',ownerId:previous?previous.ownerId:source.ownerId,renewalDate:end,noticeDeadline,expectedArrMinor:amount.arr.roundedMinor,currency:amount.currency,contractStart:start,sourceVersionId:source.snapshotId,sourceReference:source.reference,sourceKind:'stripe-test',sourceCustomerId:document.customerId,sourceSubscriptionId:subscription.id,sourcePeriodStart:subscription.periodStart,sourcePeriodEnd:subscription.periodEnd,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??'likely',riskReasons:noticeRisks(previous?.riskReasons,noticeDeadline,account,subscriptionNoticeRisk),outcome:null}
     if(previous&&JSON.stringify(next)===JSON.stringify(previous))continue
     write(prior,source.accountId,key,next,source,'source')
    }

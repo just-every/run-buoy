@@ -8,10 +8,11 @@ type Support = import('../imports/validation').SupportSnapshot
 export interface Account {
   migrationJourneys?:import('../migrate/churnzero-journeys').PausedJourneyDraft[];
   migrationHealth?:import('../migrate/churnzero-health').MigrationHealth;
+  moveIn?:import('../migrate/carried').MoveInRecord;
   stripeBilling?:import('../billing-evidence').StripeEvidence|null;
-  id: string; name: string; renewalDate: string; noticeDays: number; renewalEvidence: string;
+  id: string; name: string; renewalDate: string; noticeDays: number | null; renewalEvidence: string;
   subscription?: import('../subscription').Subscription;
-  billing: Billing | null; support: Support | null; revision: string; noticeDate: string; ownerId: string | null;
+  billing: Billing | null; support: Support | null; revision: string; noticeDate: string | null; ownerId: string | null;
   tier:string|null;stage:string|null;segments:{id:string;name:string;enteredAt:string}[];
   handovers?: {fromId:string|null;toId:string;note:string;actorId:string;recordedAt:string}[];
   health: {communication?:import('../ai/communication-health').CommunicationScore|null; score?:number|null;recalculatedAt?:string;scorecard?:ScorecardHealth; interpretation: string; evaluatedOn: string; status: 'at-risk' | 'healthy' | 'unknown' | 'watch'; reasons: string[]; sentiment: Sentiment | null; evidence: Evidence[] };

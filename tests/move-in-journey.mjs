@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import {createHash,randomUUID} from 'node:crypto'
+import {company,pages,plus} from '../fixtures/move-in/churnzero/company.mjs'
+import {pairedWorker} from './cohort-journey.mjs'
+import {importClient} from './import-door-client.mjs'
+import {afterTheMove} from './move-in-after.mjs'
+import {code,rpc} from './retention-fixture.mjs'
+
+const target=id=>'migration_'+createHash('sha256').update(JSON.stringify(['churnzero',id])).digest('hex').slice(0,40)
+const columns={id:'ExternalId',name:'Name',renewalDate:'NextRenewalDate',noticeDays:'Cf/NoticeDays',renewalEvidence:'Cf/ContractReference',contractCurrency:'Cf/Currency'}
+const relay='https://relay.example.test/mail'
+/** Join the pages the way an agent would, checking that none is missing. */
+function join(source){
+ const joined={}
+ for(const [file,page] of pages(source)){const entity=file.split('.')[0];(joined[entity]??=[]).push(...page.value)}
+ const {Account,...rest}=joined
+ return {accounts:Account,...rest}
+}
+const sum=(rows,currency)=>rows.filter(row=>row.currency===currency).reduce((all,row)=>all+Math.round(Number(row.amount)*100),0)
+
+/** A company of 120 customers moves out of ChurnZero. An agent prepares and
+ * proves the move, the owner approves one plan, and the open work goes on here. */
+export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}={}){
+ const today=new Date().toISOString().slice(0,10),source=company(today),{truth}=source,mails=[]
+ const app=await pairedWorker({clock,mailSink:true,mailRelay:{url:relay,async fetch(request){mails.push(await request.json());return Response.json({messageId:'<m@relay.example.test>'},{status:202})}},
+  bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:relay,MAIL_API_KEY:randomUUID()+randomUUID()})}),{api}=app
+ try{
+  const scope='import.plan import.read account.inspect account.contract task.create renewals.list renewals.update outreach.send'+scopes
+  const call=async(name,args)=>rpc(app,await app.signed(scope),'tools/call',{name:'buoy.'+name,arguments:args})
+  const done=answer=>{assert.equal(code(answer),undefined,JSON.stringify(answer.result?.content??answer.error));return answer.result.structuredContent}
+  const said=answer=>JSON.parse(answer.result.content[0].text)
+  const write=(name,args)=>call(name,{...args,idempotency_key:randomUUID()})
+  const inspect=async id=>done(await call('account.inspect',{accountId:id}))
+  const owner=importClient((path,options)=>app.request(path,{...options,headers:{...options?.headers,'x-buoy-import-source':'churnzero'}}),app.cookie)
+  const plan=(data,extra={})=>write('import.plan',{source:'churnzero',format:'json',export:JSON.stringify(data),columns,timeZone:source.zone,...extra})
+  // Each colleague opens their own sign-in mail. That step is theirs.
+  const signIn=async email=>{
+   assert.equal((await app.request('/auth/magic-link',{method:'POST',body:{email}})).status,202)
+   const token=mails.findLast(mail=>mail.to.includes(email)&&mail.html.includes('/auth/confirm')).html.match(/token=([^"&]+)/)[1]
+   const session=await app.request('/auth/confirm',{method:'POST',body:{token}})
+   assert.equal(session.status,303)
+   return session.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ')
+  }
+  const read=async()=>{
+   const first=done(await call('import.read',{source:'churnzero'})),accounts=[...first.accounts]
+   for(let {next}=first;next;){const page=done(await call('import.read',{source:'churnzero',after:next}));accounts.push(...page.accounts);next=page.next}
+   return {...first,accounts}
+  }
+
+  // Look first. A date without its time zone is refused, and nothing is applied.
+  const blind=done(await plan(join(source),{timeZone:undefined}))
+  assert.ok(blind.rejected.records.some(row=>/Give the time zone/.test(row.reason)))
+  const waiting=await plan(join(source))
+  assert.equal(code(waiting),'native_conflict');assert.match(said(waiting).next,/replacePlanId/)
+  const raw=done(await plan(join(source),{replacePlanId:blind.planId}))
+  show('first look',raw)
+  assert.deepEqual(raw.customers,{new:118,changed:0,unchanged:0,absentButKept:0,editedHereAndKept:0})
+  assert.deepEqual(raw.rejected.records.map(row=>row.record),['row-21','row-120','row-121','row-122','row-123','row-124'])
+  assert.equal(raw.noticeNotConfirmed,2);assert.equal(raw.ownersNotHere,118)
+  assert.equal((await api('/state')).accounts.length,0,'A plan changes nothing')
+
+  // The agent drops the CRM's empty copy. The owner invites the team and gives the one missing date.
+  await app.setTeam(source.collections.UserAccount.filter(user=>user.IsActive).map(user=>({id:'u'+user.Id,email:user.Email,role:'member',name:user.Name,invite:1})))
+  for(const user of source.collections.UserAccount)if(user.IsActive)await signIn(user.Email)
+  const missing=plus(today,200)
+  const ready=()=>{
+   const data=join(source)
+   data.accounts=data.accounts.filter(row=>row.Id!==41999)
+   Object.assign(data.accounts.find(row=>row.ExternalId==='NL-1120'),{NextRenewalDate:missing+'T00:00:00Z','Cf/ContractReference':'Renewal date confirmed by the owner from the signed order'})
+   return data
+  }
+  Object.assign(truth.at(-1),{renewal:missing})
+  const reviewed=done(await plan(ready(),{replacePlanId:raw.planId}))
+  assert.equal(reviewed.customers.new,120);assert.equal(reviewed.ownersNotHere,5,'One former colleague still holds five accounts')
+  // The owner's one decision: the exact plan the review link opens.
+  const review=await owner.planUpload(new URL(reviewed.reviewUrl).searchParams.get('upload'))
+  assert.equal(review.fingerprint,reviewed.fingerprint);assert.equal(review.created,false)
+  await owner.apply(review)
+
+  // What arrived equals what was there.
+  const moved=await read(),{totals}=moved
+  show('totals after approval',{applied:moved.applied,totals})
+  assert.equal(moved.applied.unchangedSinceImport,true)
+  assert.equal(moved.accounts.length,120)
+  const byId=new Map(moved.accounts.map(row=>[row.sourceId,row]))
+  for(const row of truth){
+   const here=byId.get(row.externalId)
+   assert.deepEqual([here.name,here.renewalDate,here.noticeDays,here.healthScore,here.contract],[row.name,row.renewal,row.notice,row.score,{amount:row.amount,currency:row.currency,startDate:row.start}],row.externalId)
+  }
+  for(const {currency,total} of totals.amounts)assert.equal(Math.round(Number(total)*100),sum(truth,currency),String(currency))
+  assert.deepEqual([totals.contacts,totals.askedForNoMail,totals.openWork,totals.notes,totals.playbooks,totals.withoutOwner,totals.noticeNotConfirmed],[240,1,24,22,4,5,2])
+
+  // Undo leaves nothing behind, and the same export can come again.
+  await owner.undo(review)
+  assert.equal((await api('/state')).accounts.length,0);assert.deepEqual((await read()).totals.accounts,0)
+  await owner.apply(await owner.planUpload(new URL(done(await plan(ready())).reviewUrl).searchParams.get('upload')))
+  assert.deepEqual((await read()).totals,totals)
+
+  // The old product stays in charge until its last export. A late change catches up.
+  const [first]=source.collections.Account,late=source.collections.Contact.find(row=>row.AccountId===40007)
+  late.MarketingEmailUnsubscribed=true;first.NextRenewalDate=plus(today,6)+'T00:00:00Z'
+  const last=done(await plan(ready()))
+  assert.equal(last.updatesEarlierImport,true)
+  assert.deepEqual(last.customers,{new:0,changed:2,unchanged:118,absentButKept:0,editedHereAndKept:0})
+  await owner.apply(last)
+  const final=await read()
+  show('totals after the last export',final.totals)
+  assert.equal(final.totals.askedForNoMail,2)
+  assert.equal(final.accounts.find(row=>row.sourceId==='NL-1001').renewalDate,plus(today,6))
+
+  // Open work goes on, once, with the person who had it.
+  for(const account of final.accounts.filter(row=>row.openWork)){
+   let {revision,moveIn}=await inspect(account.id)
+   for(const item of moveIn.openWork){
+    const args={accountId:account.id,openWorkId:item.id,title:item.title,dueDate:item.dueDate}
+    done(await write('task.create',{...args,accountRevision:revision}));({revision}=await inspect(account.id))
+    if(account.sourceId==='NL-1001'){
+     const twice=await write('task.create',{...args,accountRevision:revision})
+     assert.equal(code(twice),'native_conflict');assert.match(said(twice).message,/already here/)
+    }
+   }
+  }
+  assert.equal((await read()).totals.openWorkHere,24)
+  const listed=done(await call('renewals.list',{cohort:{metric:'worklist',from:today,to:plus(today,31)}})).cohort.rows
+  assert.deepEqual(listed.map(row=>row.dueOn).sort(),[plus(today,6),...truth.slice(1,6).map(row=>row.renewal)])
+  for(const row of listed)assert.equal(row.noticeDeadline,plus(row.dueOn,-final.accounts.find(item=>item.id===row.accountId).noticeDays))
+  const people=new Map((await api('/state')).people.map(row=>[row.id,row.displayName])),call1=(await api('/state')).tasks.find(row=>row.title==='Call Maja, do not write')
+  assert.equal(people.get(call1.ownerId),'Tomás Reyes');assert.equal(call1.dueDate,plus(today,2))
+
+  // She asked the old product for no mail. A permission recorded here does not undo that.
+  for(const [key,label] of [['email','Email address'],['renewal_outreach','Permitted renewal and template']])await api('/customer-fields','POST',{key,label,type:'text'})
+  await api('/outreach','PUT',{renewals:true,playbooks:false,templates:{'check-in':{subject:'Your renewal',body:'Your term ends {{account.renewalDate}}.\nNordlicht, 1 Quay Road'}}})
+  /** Everything a renewal mail needs: confirmed terms, a risk and a permission. */
+  const permit=async(row,name,email)=>{
+   const id=target(row.externalId),{revision}=await inspect(id)
+   done(await write('account.contract',{accountId:id,accountRevision:revision,contract:{currency:'EUR',contractStart:plus(row.renewal,-365),contractEnd:row.renewal,
+    lines:[{product:'Service',quantity:1,amountMinor:384000,frequency:'annual',entitlements:'As ordered'}],source:{reference:row.reference,confirmedOn:today}}}))
+   const renewal=(await api('/renewals')).records.find(item=>item.accountId===id)
+   await api('/renewals/'+renewal.id,'PUT',{revision:renewal.revision,stage:renewal.stage,ownerId:null,forecast:'at-risk',riskReasons:['Usage down since the reorganisation']})
+   const made=await api('/customer-people','POST',{kind:'contact',name,accountIds:[id],source:'Account page'})
+   const person=(await api('/customer-people')).records.find(item=>item.id===made.id)
+   await api('/customer-people/'+made.id+'/fields','PUT',{revision:person.revision,values:{email,renewal_outreach:renewal.id+':check-in'},sourceAccountId:id,source:'Account page'})
+   return renewal.id
+  }
+  const permission=async renewalId=>{
+   const resource=JSON.parse((await rpc(app,await app.signed(scope),'resources/read',{uri:'buoy://renewals/'+renewalId})).result.contents[0].text),[found]=resource.outreach.permissions
+   return {blocked:found.blocked,send:()=>write('outreach.send',{renewalId,renewalRevision:resource.revision,contactRevision:found.contactRevision,template:found.template,templateRevision:found.templateRevision})}
+  }
+  const asked=await permission(await permit(truth[1],'M. Sorensen','M.Sorensen@advisor.example'))
+  assert.match(asked.blocked,/asked for no more/)
+  const refused=await asked.send()
+  show('mail to the person who said stop',said(refused))
+  assert.equal(code(refused),'native_conflict');assert.ok(!mails.some(mail=>mail.to.includes('advisor.example')))
+  await afterTheMove({app,api,signIn,call,done,said,write,plan,ready,read,inspect,owner,target,truth,today,mails,permit,permission,columns})
+  await next?.({app,api,call,done,said,write,inspect,read,target,source,today,truth})
+ }finally{await app.close()}
+}
+if(process.argv[2]==='--show')await moveInJourney({show:(title,value)=>console.log('\n## '+title+'\n'+JSON.stringify(value,null,1))})

@@ -62,6 +62,7 @@ import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, t
 import { saveAccount, account, state } from './accounts'
 import {recordAnswer,recordReply} from './outreach/receiver'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
+import {liftCarriedStop} from './outreach/carried-stops'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
 import { riskChecklist } from './risk-evidence'
 import { recordSentiment, healthOn, today } from './sentiment'
@@ -282,6 +283,7 @@ buoyApi.get('/api/buoy/accounts/:id/health/history', async c => c.json(await acc
  c.env.DB, c.get('actor'), c.req.param('id'), c.req.query('before') ?? null, c.req.query('calculation') ?? null)))
 buoyApi.get('/api/buoy/outreach', async c => c.json(await outreachSettings(runtimeBindings(c.env), c.get('actor'))))
 buoyApi.put('/api/buoy/outreach', async c => c.json(await saveOutreachMail(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
+buoyApi.post('/api/buoy/outreach/lift', async c => c.json(await liftCarriedStop(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/outreach/:id/answer', async c => c.json(await recordAnswer(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.

@@ -219,6 +219,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       await send('/api/buoy/outreach',{renewals:fields.renewals==='on',playbooks:fields.playbooks==='on',templates},'PUT');
       return {redirect:path+'#customer-messages',message:'Customer message settings saved.',saved:action};
     }
+    if(action==='outreach-lift'){
+      const {optedOutHere}=await send<{optedOutHere:boolean}>('/api/buoy/outreach/lift',{email:fields.email,confirmed:fields.confirmed==='on'});
+      return {redirect:path+'#customer-messages',message:optedOutHere?'The earlier request is lifted. This person also opted out here, and that stays.':'The earlier request is lifted. A message still needs this person’s recorded permission.'};
+    }
     if(action==='outreach-answer'){await send('/api/buoy/outreach/'+encodeURIComponent(fields.deliveryId)+'/answer',{response:fields.response});return {redirect:path+'#customer-messages',message:'Customer answer recorded.'}}
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}

@@ -12,6 +12,7 @@ import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson
 import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
+import {carriedWork} from './carried-work'
 import {commitPrivateTasks,privateTaskWrites,type ApprovalBatch} from './private-task'
 import { taskAttribution, taskCompletion } from './task-completion'
 import { REMEDY_OWNER, RISK_PLAN, RISK_TEAMS, readyToConfirm, recoveryFence, remedyTasks, riskAuthority, riskRecord } from './risk-evidence'
@@ -63,20 +64,21 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const current=await account(db,accountId)
  insist(current.revision===accountRevision,'The account changed.',409)
  const image=await snapshot(db),hierarchy=await hierarchyApprovalImage(db,accountId)
- const taskId=id(),revision=id(),at=now()
+ const carried=args.openWorkId===undefined?null:await carriedWork(db,current,text(args.openWorkId,'Open work',200),title,dueDate)
+ const taskId=carried?.taskId??id(),revision=id(),at=now()
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
  // A risk with reasons on the open renewal counts even where health has no signal.
- if(!play&&(await accountHealth(db,current)).status!=='at-risk'&&!await stmt(db,`SELECT 1 FROM buoy_renewals WHERE account_id=? AND json_type(document,'$.outcome')='null'
+ if(!play&&!carried&&(await accountHealth(db,current)).status!=='at-risk'&&!await stmt(db,`SELECT 1 FROM buoy_renewals WHERE account_id=? AND json_type(document,'$.outcome')='null'
   AND json_extract(document,'$.forecast')='at-risk' AND json_array_length(document,'$.riskReasons')>0`,accountId).first())
-  throw refusal('native_conflict',{next:'This account has no at-risk signal. '+RISK_EVIDENCE+' If its open renewal is at risk, record that and the reason with buoy.renewals.update, inspect the account again and retry. Otherwise leave this follow-up to staff.'})
- const ownerId=play?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
+  throw refusal('native_conflict',{next:'This account has no at-risk signal. '+RISK_EVIDENCE+' If it is work the account brought from another product, pass its openWorkId from account inspection. If its open renewal is at risk, record that and the reason with buoy.renewals.update, inspect the account again and retry. Otherwise leave this follow-up to staff.'})
+ const ownerId=play?.ownerId??carried?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}
  await commitPrivateTasks(db,approvalBatch,[
   ...accountAuthority(db,actor,'task.create',accountId,accountRevision),
   fence(db,image),hierarchyApprovalFence(db,hierarchy),...(play?.guards??[]),
-  ...privateTaskWrites(db,actor,{taskId,accountId,accountRevision,revision,at,current,ownerId,title,dueDate,type:play?'general':'risk'},
-   {delegation,...play?.payload},play?.writes??[]),
+  ...privateTaskWrites(db,actor,{taskId,accountId,accountRevision,revision,at,current,ownerId,title,dueDate,type:play||carried?'general':'risk'},
+   {delegation,...(carried?{openWorkId:String(args.openWorkId)}:{}),...play?.payload},play?.writes??[]),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
  return {id:taskId,accountId,title,dueDate,ownerId,status:'open'}

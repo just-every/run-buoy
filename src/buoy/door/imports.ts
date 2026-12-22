@@ -1,0 +1,43 @@
+import type {Bindings} from '../../auth.server'
+import type {ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
+import {agentSources,planImport,readImport,type AgentSource,type PlanInput} from '../imports/agent'
+import {fields} from '../migrate/source'
+import {doorPredicate,type ImportScope} from './authority'
+import {nativeActor,nativeCall} from './native'
+import {refusal} from './refusal'
+import {identifier,objectSchema,string} from './schema'
+
+type Args=Record<string,unknown>
+const source={enum:[...agentSources]}
+async function admitted(env:Bindings,ctx:ToolContext,scope:ImportScope){
+ if(!ctx.consent)throw refusal('insufficient_scope')
+ const {actor,person}=await nativeActor(env,ctx,scope,true)
+ if(person.role!=='owner')throw refusal('native_authority_refused',{next:'Only the owner’s own delegation can prepare or read an import. Ask the owner to sponsor it.'})
+ return ()=>doorPredicate(actor,false,scope)
+}
+
+// The names a mapping may hold, so a misspelt one is refused by the door.
+const columns=objectSchema({...Object.fromEntries([...fields,'contractCurrency','churnScore'].map(field=>[field,string])),
+ churnScoreFactors:{type:['string','object']},journeyDefinitions:{type:'object'}},['id','name','renewalDate'])
+
+/** Everything before and after the owner's one decision, the exact plan. */
+export function importTools(env:Bindings):ToolDefinition[]{
+ const common=(scope:ImportScope)=>({name:'buoy.'+scope,scope,classes:['standard' as const],clauses:['DATA-001','IMPORT-001'],untrusted:true,
+  target:(args:Args,ctx:ToolContext)=>nativeCall(async()=>{await admitted(env,ctx,scope);return {kind:'import',id:String(args.source)}}),
+  classify:(_args:Args,ctx:ToolContext)=>nativeCall(async()=>{await admitted(env,ctx,scope);return [{class:'standard' as const,facts:{measure:1}}]})})
+ return [{
+  ...common('import.plan'),readOnly:false,title:'Prepare a move from another product',
+  description:'Turn an export into an import plan for the owner to approve. Nothing changes until they do. Send the export text unchanged, with columns naming the source field for id, name, renewalDate and, where the source has them, noticeDays, renewalEvidence and contractCurrency (ChurnZero). For ChurnZero send JSON: accounts with every Account record, plus Contact, UserAccount, Task, Note, Journey, JourneyMilestone, JourneyProgress and JourneyMilestoneStepProgress as exported, all pages joined. They arrive on their customer: owner, contacts, open work, notes, halfway playbooks, health score and stated amounts. timeZone is where dates were typed, such as Europe/Berlin; without it a UTC moment is refused, never guessed. A missing notice period arrives as not confirmed. Every Contact needs its MarketingEmailUnsubscribed field: once the owner applies the plan, those addresses stay stopped here on every account, and only the owner can lift that. An export or mapping that cannot be read is refused and not stored. The answer counts what arrives, what is rejected and why, and which owners are not staff here yet. Give the owner reviewUrl. A later export of the same product updates the earlier import, except customers edited or worked on here since. Keep the same id field.',
+  inputSchema:objectSchema({source,export:{type:'string',minLength:1,maxLength:900000},format:{enum:['json','csv']},columns,
+   dateOrder:{enum:['iso','day-first','month-first']},timeZone:{...string,maxLength:100},replacePlanId:identifier},['source','export','format','columns']),
+  outputSchema:{type:'object',required:['source','planId','uploadId','fingerprint','state','reviewUrl','customers','rejected'],properties:{source,planId:identifier,uploadId:identifier,fingerprint:string,state:{const:'waiting-for-owner'},reviewUrl:string,customers:{type:'object'},rejected:{type:'object'}}},
+  summary:args=>({target:{id:String(args.source)},items:['Prepare an import from '+args.source+' for the owner to approve',String(args.export).length+' characters of '+args.format]}),
+  run:(args,ctx)=>nativeCall(async()=>({result:await planImport(env,args as unknown as PlanInput,await admitted(env,ctx,'import.plan'))})),
+ },{
+  ...common('import.read'),readOnly:true,title:'Check a move against its export',
+  description:'Read the import that waits for the owner, the one that was applied, and every customer it brought as they are here now, with totals: customers, owners, notice periods not confirmed, contacts, people the export says asked for no mail, open work, notes and stated amounts by currency. Compare them with the export. openWorkHere counts carried work already brought over with buoy.task.create. unchangedSinceImport is null while a plan waits and after a customer of the import was erased. Pass next as after for the following page.',
+  inputSchema:objectSchema({source,after:identifier},['source']),
+  outputSchema:{type:'object',required:['source','waiting','applied','totals','accounts','next'],properties:{source,waiting:{type:['object','null']},applied:{type:['object','null']},totals:{type:'object'},accounts:{type:'array',items:{type:'object'}},next:{type:['string','null']}}},
+  run:(args,ctx)=>nativeCall(async()=>({result:await readImport(env,args.source as AgentSource,String(args.after??''),await admitted(env,ctx,'import.read'))})),
+ }]
+}

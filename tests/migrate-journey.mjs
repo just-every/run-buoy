@@ -1,3 +1,4 @@
+import {moveInJourney} from './move-in-journey.mjs'
 import {journeyBundle,journeyDefinition,journeyPointers,structureBundle,structureDefinition,structureMapping,expectedStructure} from './churnzero-journey-fixture.mjs'
 import {csvRows} from '../src/buoy/migrate/csv.ts'
 import {churnzeroJourney} from './churnzero-journey.mjs'
@@ -94,7 +95,8 @@ test('MIGRATE-001 Gainsight Company CSV maps native accounts through Imports', a
   assert.ok(row, id)
   assert.equal(row.name, name)
   assert.equal(row.renewalDate, renewalDate)
-  assert.equal(row.noticeDays, 0)
+  assert.equal(row.noticeDays, null)
+  assert.equal(row.noticeDate, null)
   assert.equal(row.renewalEvidence, `Gainsight Company ${id}. Confirm the notice period against the contract.`)
   assert.equal(row.billing, null)
   assert.equal(row.support, null)
@@ -161,6 +163,11 @@ test('MIGRATE-001 Gainsight CSV preserves safe custody and withdraws rejected co
  assert.ok((await state(app)).some(row => row.id === target('gainsight', 'g-002')))
  await door.undo(changed)
  assert.equal((await state(app)).find(row => row.id === companyId).renewalDate, '2027-05-31')
+
+ const dayFirst = await door.plan(Buffer.from('GSID,Name,Renewal Date\ng-011,Ambiguous,05/06/2027\ng-012,Proof,25/12/2027\ng-013,Clear,2027-08-31\n'), true)
+ assert.equal(dayFirst.counts.mapped, 1)
+ assert.match(dayFirst.rejected.find(row => row.sourceId === 'row-2').reason, /05\/06\/2027 is ambiguous because row 3 \(25\/12\/2027\) puts the day first/)
+ assert.equal((await door.send('cancel', {planId: dayFirst.planId})).status, 200)
 
  const fixtureValue = 'synthetic-credential-cell-for-test'
  const csv = Buffer.from(`GSID,Name,Renewal Date,API Key,Notes\ng-001,First Company,,${fixtureValue},rejected-copy-marker\ng-002,Other Company,08/31/2027,,other\n`)
@@ -828,3 +835,4 @@ test('MIGRATE-003 and MIGRATE-005 existing Imports screen reviews migration bund
   for(const entry of manual)for(const rule of entry.rules)assert.equal(rule.id,'color-contrast','Every other incomplete accessibility check remains a failure')
  } finally {await browser.close();await app.close()}
 })
+test('IMPORT-001 AGENT-001 an agent prepares and proves a move of 120 customers that the owner approves once',()=>moveInJourney())

@@ -2,11 +2,12 @@ import {guard, insist, type Actor} from '../core'
 import type {AgentCommand} from '../agent-policy/policy'
 
 // Business consent is required for these scopes. They are never local token defaults.
+export type ImportScope = 'import.plan'|'import.read'
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'|'account.save'|'account.contract'|'renewal.record'
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
 export type PipelineScope = 'renewals.update'
 export type PlayScope = 'playbook.publish_private_waits'|'playbook.publish_private'|'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'
-export type DoorCommand = PlayScope | AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention' | 'renewals.forecast'
+export type DoorCommand = PlayScope | ImportScope | AgentCommand | AccountScope | ExperimentScope | PipelineScope | 'renewals.retention' | 'renewals.forecast'
 
 /** Admission snapshot fenced in the same native transaction as the effect. */
 export interface DoorActor {
@@ -16,9 +17,13 @@ export interface DoorActor {
 }
 
 export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, command?:DoorCommand) {
+ const {sql,params}=doorPredicate(actor,approval,command)
+ return guard(db,sql,...params)
+}
+export function doorPredicate(actor:Actor, approval:boolean, command?:DoorCommand):{sql:string;params:unknown[]} {
  const admission=actor.door!
  insist(actor.kind==='agent' && !approval && command && admission.scopes.includes(command), 'This action requires a current native grant.',403)
- return guard(db, `EXISTS(SELECT 1 FROM oa_operators o,agent_door_state s,buoy_role_settings r,buoy_agent_settings p
+ return {sql:`EXISTS(SELECT 1 FROM oa_operators o,agent_door_state s,buoy_role_settings r,buoy_agent_settings p
  WHERE o.id=? AND o.status='active' AND o.role=? AND o.version=?
  AND o.role IN ('owner','admin','member') AND r.singleton=1 AND r.revision=?
  AND (? IN ('account.inspect','sponsor.read','recovery.plan','recovery.record','renewals.retention','renewals.forecast') OR o.role IN ('owner','admin') OR NOT EXISTS(SELECT 1 FROM buoy_role_assignments WHERE person_id=o.id))
@@ -30,10 +35,10 @@ export function doorAuthority(db:D1Database, actor:Actor, approval:boolean, comm
   AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=?)
   AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=?)))
  AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)
- AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_agent_tokens t WHERE t.id=? AND t.owner_id=o.id AND t.owner_version=o.version AND t.revoked_at IS NULL AND t.expires_at>? AND EXISTS(SELECT 1 FROM json_each(t.scopes) WHERE value=?) AND (SELECT count(DISTINCT value) FROM json_each(t.data_classes) WHERE value IN ('account','billing','support','sentiment'))=4)))`,
+ AND (? IS NULL OR EXISTS(SELECT 1 FROM buoy_agent_tokens t WHERE t.id=? AND t.owner_id=o.id AND t.owner_version=o.version AND t.revoked_at IS NULL AND t.expires_at>? AND EXISTS(SELECT 1 FROM json_each(t.scopes) WHERE value=?) AND (SELECT count(DISTINCT value) FROM json_each(t.data_classes) WHERE value IN ('account','billing','support','sentiment'))=4)))`,params:[
  admission.sponsorId,admission.sponsorRole,admission.sponsorVersion,admission.roleRevision,command,
  admission.envelope,admission.document,admission.localRevision,admission.consent??null,Date.now(),admission.agentId,admission.consent??null,admission.agentId,
- actor.tokenId??null,actor.tokenId??null,Date.now(),command)
+ actor.tokenId??null,actor.tokenId??null,Date.now(),command]}
 }
 
 // Bind the Business write to its running decision even if policy changed

@@ -254,6 +254,30 @@
       ]
     },
     {
+      "name": "buoy.import.plan",
+      "scope": "import.plan",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DATA-001",
+        "IMPORT-001"
+      ]
+    },
+    {
+      "name": "buoy.import.read",
+      "scope": "import.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DATA-001",
+        "IMPORT-001"
+      ]
+    },
+    {
       "name": "buoy.account.save",
       "scope": "account.save",
       "readOnly": false,
@@ -440,13 +464,6 @@
         "HTTP-001"
       ],
       "reason": "installation"
-    },
-    {
-      "clauses": [
-        "DATA-001",
-        "IMPORT-001"
-      ],
-      "reason": "import-door"
     },
     {
       "clauses": [
@@ -1748,6 +1765,53 @@
           "$from": "play-enrolled",
           "pointer": "/runId"
         }
+      }
+    },
+    {
+      "id": "move-plan",
+      "tool": "buoy.import.plan",
+      "args": {
+        "$fixture": "move",
+        "pointer": "/plan"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "import",
+        "id": "csv"
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
+      }
+    },
+    {
+      "id": "move-read",
+      "tool": "buoy.import.read",
+      "args": {
+        "source": "csv"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "import",
+        "id": "csv"
+      },
+      "inject": {
+        "confirmExternal": true,
+        "resultArrMinor": 120000
       }
     },
     {

@@ -109,6 +109,8 @@ or confirmation cannot change classification.
 | `buoy.onboarding.complete` | `onboarding.complete` | Complete an internal task | ONBOARD-001, AGENT-006 |
 | `buoy.recovery.plan` | `recovery.plan` | Create a private success plan | PLAN-001, AGENT-001 |
 | `buoy.recovery.record` | `recovery.record` | Record observed internal action evidence | PLAN-001, AGENT-001 |
+| `buoy.import.plan` | `import.plan` | Prepare a move from another product for the owner to approve | DATA-001, IMPORT-001 |
+| `buoy.import.read` | `import.read` | Compare what arrived with the export | DATA-001, IMPORT-001 |
 | `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | Record one account's confirmed recurring terms | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
@@ -380,7 +382,9 @@ Each mail has one recipient, no attachment, a link to ask for contact or opt
 out, and the one-click unsubscribe headers that mail programs use. Opening the
 link changes nothing. An opt-out stops later messages to that contact and
 address on every account and by either route. It holds after the address changes
-or the contact or account is erased, by a one-way hash of the address. A reply holds later mail to that account until staff
+or the contact or account is erased, by a one-way hash of the address. A no-mail
+request [moved in from another product](agents.md#move-a-company-from-another-product)
+is kept the same way, and only the owner can lift that kind. A reply holds later mail to that account until staff
 clear the permission and record it again. The account owner gets a notice of
 each answer. An answer by phone or mailbox is recorded under **Customer
 messages**.

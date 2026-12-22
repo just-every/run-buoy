@@ -181,9 +181,9 @@ transaction as the edit, revision advance and opaque `account.updated` audit
 entry. A stale or withdrawn authority cannot partially apply an edit.
 
 The native account form is offered only when the projected record is currently
-editable. It prefills the permitted name/date and revision; it requires an
-explicit notice period when that value is not projected, and new confirmation
-evidence. It never fills hidden source evidence or monetary values into markup.
+editable. It prefills the permitted name/date and revision; a blank notice
+period keeps the recorded value when that value is not projected, and new
+confirmation evidence is required. It never fills hidden source evidence or monetary values into markup.
 This narrow operation does not enable the remaining account/contact/task/plan or
 commercial-edit matrix acceptance.
 

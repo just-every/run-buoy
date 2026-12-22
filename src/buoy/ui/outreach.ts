@@ -27,6 +27,12 @@ export function outreachPanel(data:OutreachSettings,state:State,fields?:Fields){
    +'<p>Saving approves this wording. Each message still needs the contact’s recorded permission and your agent policy. When off, only a configured receiver can carry messages.</p>'
    +button('Approve and save'))
   :'<p>Only the owner can approve wording or change the route.</p>'
+ // A typed address is not kept as a draft in the browser.
+ const lift=state.operator.role==='owner'
+  ?'<h3>Asked the previous product for no mail</h3><p>People who asked your previous product for no mail stay stopped here on every account. If one of them asks for mail again, lift that request. An opt-out given here cannot be lifted.</p>'
+   +form('outreach-lift',path,hidden('action','outreach-lift')+field('email','Email address','','email',true,'autocomplete="off" maxlength="254"')
+    +'<label class="check"><input type="checkbox" name="confirmed" required>This person asked to receive mail again</label>'+button('Lift the earlier request')).replace(' data-draft','')
+  :''
  const accounts=new Map(state.accounts.map(a=>[a.id,a.name]))
  const rows=data.deliveries.map(d=>{
   const answer=(value:string,label:string)=>form('outreach-answer-'+value+'-'+d.deliveryId,path,
@@ -37,5 +43,5 @@ export function outreachPanel(data:OutreachSettings,state:State,fields?:Fields){
    ${d.response?'':answer('replied','Record a reply')}${d.response==='stop'?'':answer('stop','Record an opt-out')}</li>`
  }).join('')
  return section('Customer messages',`<dl>${route('Renewal messages',data.routes.renewals)}${route('Playbook messages',data.routes.playbooks)}<dt>Mail sender</dt><dd>${escape(data.sender??'Not set')}${data.mailProblem?'<br>'+escape(data.mailProblem):''}</dd></dl>
-  ${editor}<h3>Latest messages</h3><p>Accepted means taken for delivery. It does not show that the customer received or read it. An unconfirmed message is never repeated.</p>${rows?`<ul class="journal">${rows}</ul>`:'<p>No messages requested yet.</p>'}`,'customer-messages')
+  ${editor}${lift}<h3>Latest messages</h3><p>Accepted means taken for delivery. It does not show that the customer received or read it. An unconfirmed message is never repeated.</p>${rows?`<ul class="journal">${rows}</ul>`:'<p>No messages requested yet.</p>'}`,'customer-messages')
 }

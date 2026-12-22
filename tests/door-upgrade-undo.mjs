@@ -1,5 +1,5 @@
 // Pass the separate, unmodified build root of the previous signed release.
-// One store goes previous → current → previous, with work waiting each time.
+// One store goes previous → current → previous, with work and a moved company waiting.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readdir,readFile,rm} from 'node:fs/promises'
@@ -8,6 +8,7 @@ import {join,resolve} from 'node:path'
 import {unstable_splitSqlQuery as splitSql} from 'wrangler'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
+import {movedCompany} from './move-in-upgrade.mjs'
 import {permit} from './outreach-fixture.mjs'
 import {code,rpc} from './retention-fixture.mjs'
 
@@ -55,7 +56,7 @@ async function open(root,run){
  const request=(path,{method='GET',body,token,cookie:session,headers}={})=>mf.dispatchFetch(origin+path,{method,redirect:'manual',
   headers:{origin,...headers,...(body?{'content-type':'application/json'}:{}),...(token?{authorization:'Bearer '+token}:{}),...(session?{cookie:session}:{})},
   ...(body?{body:JSON.stringify(body)}:{})})
- try{await run(lab(request,document=>app.refresh(document,{},mf)),await mf.getD1Database('DB'))}finally{await mf.dispose()}
+ try{await run(lab(request,document=>app.refresh(document,{},mf)),await mf.getD1Database('DB'),request)}finally{await mf.dispose()}
 }
 
 // Everything the agent and the person do, against whichever build is running.
@@ -118,7 +119,7 @@ function lab(request,refresh){
  const replay=async({name,args,receipt})=>assert.deepEqual(result(await call(name,args)),receipt)
  const pending=async suffix=>({review:await review('review-'+suffix),
   ...(await refresh(held),{account:await hold(...save('held-'+suffix)),message:await hold(...await send('message-'+suffix)),token:await credential()})})
- return {api,call,hold,approve,decide,list,send,reply,outreach,replay,pending,refresh}
+ return {api,call,autonomous:()=>refresh(autonomousPolicy()),hold,approve,decide,list,send,reply,outreach,replay,pending,refresh}
 }
 // Work left waiting by one build is finished by the other.
 async function finish(l,work,stopped){
@@ -139,39 +140,42 @@ async function finish(l,work,stopped){
  assert.equal(typeof code(await l.call(stopped.name,{...stopped.args,idempotency_key:randomUUID()})),'string')
 }
 
+const moved=movedCompany({cookie,day,permit})
 try{
- let stopped,before,after,extra
+ let stopped,before,after
  try{
   const l=lab(app.request,app.refresh),[name,args]=await l.send('stopped')
   stopped={name,args,receipt:result(await l.call(name,args))}
   await l.reply(received[0],'stop')
   before=await l.pending('before')
-  // The previous build took an argument it does not declare and ignored it.
+  // Both builds refuse an argument the tool does not declare.
   const [tool,fields]=save('undeclared')
-  extra=await l.hold(tool,{...fields,subscription:null})
+  assert.equal(code(await l.call(tool,{...fields,subscription:null})),'undeclared_arguments')
   assert.deepEqual([received.length,app.mails],[1,[]])
  }finally{await app.close()}
 
  const old=new Set(await migrations(previous)),added=(await migrations(current)).filter(f=>!old.has(f))
- await open(current,async(l,db)=>{
+ await open(current,async(l,db,request)=>{
   for(const file of added)await db.batch(splitSql(await readFile(join(current,'migrations/core',file),'utf8')).map(sql=>db.prepare(sql)))
   // The upgrade connects nobody's mail, although the service is ready.
   const {mail,mailProblem,routes}=await l.api('/outreach')
   assert.deepEqual([mail.renewals,mail.playbooks,mailProblem,routes.renewals.route],[false,false,null,'receiver'])
-  await l.approve(extra)
   await finish(l,before,stopped)
+  await moved.arrive(l,request)
   after=await l.pending('after')
  })
  await open(previous,async l=>{
   await finish(l,after,stopped)
   await l.replay(before.review)
   assert.ok((await l.list(before.token)).includes('held-after'))
+  await moved.previous(l)
  })
  await open(current,async l=>{
   await l.replay(after.review)
   assert.equal((await l.api('/outreach')).mail.renewals,false)
+  await moved.again(l)
   assert.equal(received.length,3)
  })
  assert.deepEqual(stray,[],'No mail left the installation in either direction')
- console.log('Previous release → current with '+added.join(', ')+' → previous → current passed')
+ console.log('Previous release → current with '+added.join(', ')+' → previous → current passed, with a moved company')
 }finally{await rm(directory,{recursive:true,force:true})}

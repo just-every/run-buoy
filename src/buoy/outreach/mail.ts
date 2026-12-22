@@ -7,6 +7,8 @@ import {auditIfChanged} from '../audit-records'
 import {authority,guard,id,insist,now,object,Problem,requirePerson,stmt,type Actor} from '../core'
 import {emailTemplate,type EmailTemplate} from '../play/email-drafts'
 import {escape} from '../ui/html'
+import {addressKey} from '../migrate/addresses'
+import {nameKey} from './carried-stops'
 import {nextStepFor} from './refusals'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
 
@@ -68,10 +70,11 @@ const plain="lower(trim(json_extract(v.document,'$.email')))"
 const address=`SELECT iif(instr(${plain},'<'),NULL,nullif(${plain},'')) FROM buoy_customer_values v
  JOIN buoy_customer_value_sources s ON s.person_id=v.person_id AND s.field_key='email' WHERE v.person_id=? AND s.account_id=?`
 // An opt-out reaches the contact and the address on every account, whichever
-// route carried it and even after that contact changes or is removed.
+// route carried it and even after that contact changes or is removed. A request
+// moved in from the previous product also holds by name on its account.
 const optedOut=`EXISTS(SELECT 1 FROM (${answers}) a LEFT JOIN buoy_customer_values v ON v.person_id=a.contactId
   WHERE a.response='stop' AND (a.accountId=? OR a.contactId=? OR ${plain}=?))
- OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.address_hash=?)`
+ OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.address_hash IN (?,?))`
 // A reply uses up the permission it followed: a person records it again.
 const blocked=`CASE WHEN ${optedOut} THEN 'opted-out'
  WHEN ? IS NULL THEN 'no-address'
@@ -85,9 +88,9 @@ export const blockedReasons:Record<string,string>={
 export interface Recipient {accountId:string;contactId:string;field:'renewal_outreach'|'play_outreach';permission:string}
 /** A receiver finds its own address, so only an opt-out holds that route here. */
 export async function recipientCheck(db:D1Database,{accountId,contactId,field,permission}:Recipient,route:'mail'|'receiver'){
- const email=await stmt(db,'SELECT ('+address+') AS email',contactId,accountId).first<string|null>('email')
- const addressHash=email?await digest('mail-address:'+email):null
- const out=[accountId,contactId,email,contactId,addressHash]
+ const {email,name}=(await stmt(db,'SELECT ('+address+') AS email,(SELECT name FROM buoy_customer_people WHERE id=?) AS name',contactId,accountId,contactId).first<{email:string|null;name:string|null}>())!
+ const addressHash=email?addressKey(email):null
+ const out=[accountId,contactId,email,contactId,addressHash,name===null?null:nameKey(accountId,name)]
  const [held,params]=route==='mail'?[blocked,[...out,email,accountId,contactId,field,permission]]:[`CASE WHEN ${optedOut} THEN 'opted-out' END`,out]
  return {email,addressHash,blocked:await stmt(db,'SELECT '+held+' AS reason',...params).first<string|null>('reason'),
   clear:()=>guard(db,`(${held}) IS NULL AND (${address}) IS ?`,...params,contactId,accountId,email)}

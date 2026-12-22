@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.28 (2026-12-22)
+
+An agent the owner sponsors can now prepare a whole move from another product. buoy.import.plan turns an export into a plan and answers what arrives, what is rejected and why, and what stays behind. Nothing changes until the owner approves that exact plan on the Imports screen. buoy.import.read then compares what arrived with the export. ChurnZero, Totango, Vitally, Velaris and a mapped CSV go through these tools. The owner still uploads Gainsight and Planhat files. The agent cannot apply, undo or erase an import.
+
+A ChurnZero export brings each customer with its owner, contacts, open tasks, notes, unfinished journeys, health score and stated amount, all read-only. buoy.task.create brings an open task over once, to the colleague who had it. A notice period the export does not state stays unconfirmed and gives no deadline. Dates are read in the company’s time zone, and refused without one when the day depends on it. Stated amounts count as no ARR until someone records the terms.
+
+The move was tested with one invented ChurnZero company of 120 customers, not with a real account. How ChurnZero writes a renewal date on its own screens is an assumption. Compare some renewal dates with those screens and the signed orders before approving.
+
+Anyone who asked ChurnZero for no mail stays stopped here on every account, also when their own account stays behind, is erased, or the import is undone. Buoy keeps the request as the same one-way hash as an opt-out given here. If that person asks for mail again, the owner can lift it under Renewals, Customer messages. An agent cannot. A later export that still carries the request puts it back.
+
+These do not come across: finished tasks, survey answers, event and score history, automatic plays, success plans, tags, licence counts and billing addresses. Unfinished journeys can be read but do not run on. The old health score is a fixed value. Permission to write to a contact must be recorded again, person by person. Erasing one person does not search the contacts and notes that came with a customer.
+
+A later export updates the earlier import, except customers edited or worked on here since. After a moved customer is erased, a later export is refused until the owner undoes that import. Before work starts here, a person must turn off the old product’s plays, mail and synchronisation. Buoy cannot do that.
+
+An installation holds up to 500 customers. One export holds up to 900,000 characters and can be sent in parts. Both tools need new grants from the owner, and clients should list the tools again.
+
+Imports of real accounts stay paused and managed use stays on hold.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Keep imports paused and managed use on hold. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations. Preserve the ledger through 0102, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues, receipts and import journals. Refresh each client’s tool list. import.plan and import.read need a new consent from the owner.
+
+Before an undo, apply or discard every waiting import plan, because v0.1.27 would apply one without keeping its no-mail requests. The owner turns both customer mail switches off. For isolated health checks only, switch Worker code to signed v0.1.27 on the same frozen stores. It keeps moved customers, their dates and the no-mail requests by address. It does not know a request kept by name for a person without an address, and cannot lift one. It shows an unconfirmed notice period as zero days, with the deadline on the renewal date. Do not save a moved customer there by form, API or buoy.account.save: it demands a notice period and drops the contacts, open work, notes and amounts that came along, and returning to this release does not bring them back. It also shows those records to integration tokens and account lists. Send nothing to customers from it. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.27 (2026-12-22)
 
 The owner can let Buoy send approved renewal and playbook messages through the installation’s own mail service. This mail is off until the owner turns it on under Renewals, Customer messages, and it is off again in a copy restored at another address. A Managed installation also needs the owner to turn on mail to customers in the mail service. Staff record the address and the permission of each contact. An approval shows the exact words and the contact, and ends if either changes.

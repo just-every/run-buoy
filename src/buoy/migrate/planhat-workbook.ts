@@ -122,7 +122,7 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
       const renewalCell = rows[index][renewalIndex]
       const account = parseAccount({ id: accountId, name: row[nameColumn],
         renewalDate: renewalCell instanceof Date ? renewalCell.toISOString().slice(0, 10) : renewalDate(row[renewalColumn]),
-        noticeDays: 0, renewalEvidence: `Planhat Company ${id}, ${renewalColumn} field from Export to Excel`,
+        noticeDays: null, renewalEvidence: `Planhat Company ${id}, ${renewalColumn} field from Export to Excel`,
         billing: null, support: null,
       })
       return { kind: KIND, sourceId: id, payload: { account: account as unknown as Json, unmapped, sourceFields }, pointer }

@@ -24,6 +24,8 @@ grants more native authority than the sponsor currently holds.
 - `buoy.onboarding.complete` uses `onboarding.complete` for ONBOARD-001, AGENT-006.
 - `buoy.recovery.plan` uses `recovery.plan` for PLAN-001, AGENT-001.
 - `buoy.recovery.record` uses `recovery.record` for PLAN-001, AGENT-001.
+- `buoy.import.plan` uses signed Business scope `import.plan` for DATA-001, IMPORT-001.
+- `buoy.import.read` uses signed Business scope `import.read` for DATA-001, IMPORT-001.
 - `buoy.account.save` uses signed Business scope `account.save` for ACCOUNT-001, RENEW-001, SURFACE-002.
 - `buoy.account.contract` uses signed Business scope `account.contract` for ACCOUNT-001, RENEW-001, SURFACE-003.
 - `buoy.renewal.record` uses signed Business scope `renewal.record` for RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003.
@@ -138,6 +140,77 @@ key or a new one. Ask staff to check the account and the audit log.
 The history names the agent and its sponsor, never a person's approval. Correct
 account evidence or terms by saving them again. A recorded outcome has no undo.
 None of these calls bills, messages or proves payment by the customer.
+
+## Move a company from another product
+
+The owner can sponsor an agent with `import.plan` and `import.read`. The agent
+does everything except the one decision that is the owner's: approving the exact
+plan. ChurnZero, Totango, Vitally, Velaris and a mapped CSV go through these
+tools. Gainsight and Planhat files are uploaded by the owner on the same screen.
+
+1. Export. For ChurnZero read every page of `Account`, `Contact`,
+   `UserAccount`, `Task`, `Note`, `Journey`, `JourneyMilestone`,
+   `JourneyProgress` and `JourneyMilestoneStepProgress`, follow
+   `@odata.nextLink` to its end, and join them into one JSON object. The account
+   list is called `accounts`; the others keep their names.
+2. Call `buoy.import.plan` with the export, the source column of each field and
+   the company's `timeZone`. An argument or column name the tool does not take,
+   and an export it cannot read, are refused before anything is stored. It
+   answers with counts, every rejected record and
+   its reason, what each collection brings, what stays behind, and whose
+   accounts have no colleague here. Nothing has changed yet.
+3. Settle what it names. Drop a duplicate, ask for a missing date, have the
+   owner invite the colleagues with the same email address. Then plan again with
+   `replacePlanId`.
+4. Give the owner the `reviewUrl`. They see the same plan and approve or discard
+   it. `buoy.import.read` says which of the two is true.
+5. Prove it. `buoy.import.read` returns every customer as it is here now, with
+   totals of customers, owners, contacts, people who asked for no mail, open
+   work, notes and stated amounts by currency. Compare each with the export.
+   `unchangedSinceImport` is the installation's own check of the same records.
+   `askedForNoMail` counts what the export said and does not change later.
+
+A renewal date at exactly midnight keeps its calendar day. Any other moment is
+read in the `timeZone`, and refused without one. A notice period that the export
+does not state stays unconfirmed and gives no notice deadline. It is never
+zero. The same rule covers due dates, note dates and start dates: a date that
+cannot be read rejects its customer by name. Two accounts with one ChurnZero `Id`
+are both rejected. Export `MarketingEmailUnsubscribed` with every contact;
+without it the plan is refused. Stated contract amounts stay beside the account and count as no ARR until
+someone records the terms from the signed order with `buoy.account.contract`.
+
+Agree one moment for the change:
+
+1. Stop editing in the old product and take the last export.
+2. Plan it. A second plan from the same product updates the first import.
+   Customers already edited or worked on here keep what they have and are
+   listed. A later export no longer updates them. Use the same source field for
+   `id` each time; another one is refused when it would bring the same customers
+   twice.
+3. After the owner approves and the totals agree, a person turns off the old
+   product's plays, mail and synchronisation.
+4. Only then start work here. For each `moveIn.openWork` item without a
+   `taskId`, call `buoy.task.create` with its `openWorkId`, title and due date.
+   It can be brought once, and goes to the colleague who had it. Mail stays off
+   until the owner turns it on.
+
+Someone who asked the old product for no mail stays stopped here on every
+account, whatever permission is recorded later. `buoy.outreach.send` and a
+play's message are both refused. When the owner applies the plan, Buoy keeps each
+request as the same one-way hash of the address as [an opt-out given
+here](agent-door.md#renewal-outreach). It covers people whose account stayed
+behind, and it outlives an undo of the import and the erasure of the customer. A
+person without an address is stopped by name on their own account. If someone
+asks for mail again, only the owner can lift the request, under **Renewals,
+Customer messages**. No agent tool does. A later export that still carries the
+request puts it back.
+
+An installation holds up to 500 customers and one export up to 900,000
+characters. A larger export can be sent in parts, each with its own contacts and
+work, and each approved by the owner. Until step 4 the owner can undo the whole
+move, the newest import first. Erasing a moved customer withdraws the reviewed copy of
+its import: `unchangedSinceImport` is then null, and a later export is refused
+until the owner undoes that import. The other customers stay.
 
 ## Delegated account work
 
@@ -515,7 +588,7 @@ A native owner or admin opens the account, checks the proposal’s retained evid
 
 The local agent credential can use its granted native operations through
 `/api/buoy/commands` or `/mcp`. It cannot approve, complete tasks, edit accounts,
-import records, erase accounts or manage credentials, even when its issuing
+apply an import, erase accounts or manage credentials, even when its issuing
 owner could do those things. It cannot change commercial terms either: a
 preparation carries only the fields shown above, so a price, discount, credit or
 term change is refused.

@@ -105,12 +105,15 @@ test('Planhat Company workbook reviews, preserves exact bytes and replays in iso
     assert.ok(found, `Missing Planhat Company ${number}`)
     assert.equal(found.name, name)
     assert.equal(found.renewalDate, renewalDate)
-    assert.equal(found.noticeDays, 0)
+    assert.equal(found.noticeDays, null)
+    assert.equal(found.noticeDate, null)
     assert.equal(found.renewalEvidence, `Planhat Company ${id}, Renewal field from Export to Excel`)
     assert.equal(found.billing, null)
     assert.equal(found.support, null)
     assert.equal(found.health.status, 'unknown')
   }
+  const runway = await (await app.request('/app', { cookie: app.cookie })).text()
+  assert.match(runway, /Sortline[^]*?Notice period not confirmed; the deadline may be earlier than the renewal date/)
   assert.deepEqual(await accounts(other), otherBefore)
   const { results: originals } = await app.db.prepare(`SELECT c.bytes FROM ik_d1_original_chunks c
     JOIN ik_door_plans p ON c.job_id=p.job_id WHERE p.id=? ORDER BY c.ordinal`).bind(plan.planId).all()

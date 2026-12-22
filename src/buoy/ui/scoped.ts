@@ -173,7 +173,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
     return new Response(null,{status:303,headers:{location:target.pathname+target.search+target.hash,'cache-control':'no-store'}})
    }
    if(fields.action!=='scoped-account-edit')throw new ApiError('This action is unavailable.',403)
-   await apiCall(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId),'PATCH',{revision:fields.revision,name:fields.name,renewalDate:fields.renewalDate,noticeDays:fields.noticeDays?Number(fields.noticeDays):null,renewalEvidence:fields.renewalEvidence})
+   await apiCall(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId),'PATCH',{revision:fields.revision,name:fields.name,renewalDate:fields.renewalDate,...(fields.noticeDays?.trim()?{noticeDays:/^\d+$/.test(fields.noticeDays.trim())?Number(fields.noticeDays):fields.noticeDays}:{}),renewalEvidence:fields.renewalEvidence})
    return new Response(null,{status:303,headers:{location:path+'?saved='+encodeURIComponent(path+'|scoped-account-edit')+'#scoped-account','cache-control':'no-store'}})
   }catch(caught){status=caught instanceof ApiError?caught.status:503;error=caught instanceof Error?caught.message:'The account could not be changed.'}
  }

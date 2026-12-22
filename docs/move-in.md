@@ -6,7 +6,7 @@ Bring your own account snapshots into Buoy. Review the dry run for your upload b
 
 In Gainsight NXT Data Designer, create a dataset from the **Company** object. In **Explore**, select **GS ID** (also accepted as **GSID**), **Name** and **Renewal Date** without grouping, then choose **Download → Download Data** and save the UTF-8 CSV. Buoy accepts ISO dates and US month-first dates such as `12/31/2026` or `12-31-2026`. If Gainsight displays localized dates, choose US English before exporting. [Gainsight Company fields](https://support.gainsight.com/v1/docs/gainsight-company-object) · [Gainsight Data Designer download](https://support.gainsight.com/v1/docs/explore-details-in-data-designer)
 
-In Buoy, open **Imports** as the owner and choose the CSV directly. Review and apply it using the steps below. Buoy matches accounts by GS ID. You can supply both `Notice Days` and `Renewal Evidence` as confirmed terms. With neither column present, Buoy records the Gainsight Company reference and notice days start at 0 because the Company export supplies no notice period. Confirm and enter the contract’s notice period after import. Billing and support start without observations, so health starts as **Unknown**.
+In Buoy, open **Imports** as the owner and choose the CSV directly. Review and apply it using the steps below. Buoy matches accounts by GS ID. You can supply both `Notice Days` and `Renewal Evidence` as confirmed terms. With neither column present, Buoy records the Gainsight Company reference and leaves the notice period unconfirmed because the Company export supplies none. Confirm and enter the contract’s notice period after import. Billing and support start without observations, so health starts as **Unknown**.
 
 Review lists extra columns, such as Industry, ARR, and Status, as unmapped. Their values stay in import custody subject to the credential and erasure rules below. Rows with missing required values, invalid dates, duplicate GS IDs, or a different number of cells from the header are rejected. The review counts CSV records starting with the header as record 1, including when a quoted cell spans multiple lines. If the CSV structure cannot be read, Buoy discards the upload and shows the error. The file can contain up to 2,000 data rows and 2 MB, subject to the installation’s 500-account limit.
 
@@ -75,6 +75,10 @@ The owner can use imports even when **Business imports** is off. Business reques
 
 Local and Business approvals appear in one history, labelled **approved by** or **approved via Business by**. Earlier imports remain in **Earlier import journal**; the owner can read and undo earlier admin jobs. Account editing permissions are unchanged.
 
+## Approve a plan an agent prepared
+
+An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and approves or discards it. The agent cannot apply, undo or erase an import. Applying a ChurnZero plan also keeps every no-mail request in it. The owner lifts one, when that person asks for mail again, under **Renewals, Customer messages**.
+
 ## Undo an import
 
 Open its history entry and select **Undo import**. Undo is strict: account edits and dependent proposals, tasks or decisions prevent removal. Owner undo works while Business is disabled. Undo a newer import before an earlier import whose records it superseded.
@@ -89,4 +93,4 @@ Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2
 
 Buoy accepts Excel date cells, ISO calendar dates and English dates such as July 26, 2027. Convert slash dates stored as text to `YYYY-MM-DD` after confirming the day and month. Blank renewals, status-only renewals, invalid dates, missing names or IDs, and duplicate IDs are reported with worksheet row numbers.
 
-The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports start at zero notice days and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.
+The renewal evidence references the Planhat Company and the exported field. Confirm the date against the agreement and set its notice period. Imports leave the notice period unconfirmed, which shows no notice deadline, and leave billing and support unknown. The plan lists extra columns as unmapped and retains the original workbook under reviewed import custody. If a workbook contains credentials, remove them before uploading it again.
