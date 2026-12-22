@@ -20,7 +20,7 @@ export const forecastOutput=fields({
  accuracy:{oneOf:[{type:'null'},fields({errorUsdMinor:{type:'integer'},absoluteErrorUsdMinor:count})]},
 })
 
-const definition='USD cents. Expected, worst, at-risk, actual and error are ARR: yearly rates, so a three-month contract counts four times its worth. signedTermUsdMinor is what the same contracts bring over their own signed terms, and what renewing them all on the same terms would bring again. It is null unless signedTermCount equals count. notJudgedCount is open renewals nobody has given a forecast; they are in expected and not in worst.'
+const definition='USD cents. Expected, worst, at-risk, actual and error are ARR: yearly rates, so a three-month contract counts four times its worth. signedTermUsdMinor is what the same contracts bring over their own signed terms, and what renewing them all on the same terms would bring again. It is null unless signedTermCount equals count and every exchange rate it needs is recorded. notJudgedCount is open renewals nobody has given a forecast; they are in expected and not in worst.'
 function flags(rows:ForecastRecord[]){
  const found=new Set<typeof issues[number]>()
  for(const row of rows){

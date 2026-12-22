@@ -24,6 +24,9 @@ export function noticeRisks(prior:string[]|undefined,deadline:string|null,accoun
  return deadline===null?[account.noticeDays===null?NOTICE_UNCONFIRMED:mismatch]:[]
 }
 
+const UNANSWERED=`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
+ WHERE d.account_id=? AND d.renewal_date=? AND d.outcome<>'deferred' AND json_extract(p.payload,'$.renewalId') IS NULL)`
+
 export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){
  requirePerson(actor)
  const item=input.item
@@ -36,8 +39,10 @@ export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:st
  insist(row.revision===input.revision,'Renewal changed. Reload before saving paperwork.',409)
 
  const renewal=JSON.parse(row.document) as Renewal
- // The company decides what to propose before the customer answers.
- insist(item!=='offer'||!renewal.outcome||renewal.outcome==='deferred','The customer’s answer is already recorded. Decide the offer on the next renewal.',409)
+ // The company decides what to propose before the customer answers. A decision
+ // prepared from the account page names no renewal and leaves its outcome empty.
+ const answer=[row.accountId,renewal.renewalDate]
+ if(item==='offer')insist((!renewal.outcome||renewal.outcome==='deferred')&&(await stmt(db,`SELECT ${UNANSWERED} AS open`,...answer).first<{open:number}>())!.open,'The customer’s answer is already recorded. Decide the offer on the next renewal.',409)
 
  const confirmedAt=now(),confirmedBy=`person:${actor.id}`
  const confirmation={confirmedAt,confirmedBy,confirmedByName:actor.displayName}
@@ -54,6 +59,7 @@ export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:st
 
  await db.batch([authority(db,actor,true),
   guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',recordId,row.revision),
+  ...(item==='offer'?[guard(db,UNANSWERED,...answer)]:[]),
   stmt(db,'UPDATE buoy_renewals SET paperwork=?,document=?,revision=? WHERE id=?',JSON.stringify(next),JSON.stringify(renewal),id(),recordId),
   stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',
    id(),recordId,'paperwork:'+item,JSON.stringify(prior[item]??null),JSON.stringify(next[item]),confirmedBy,item==='offer'?'Decision on the next term':'Manual renewal paperwork',confirmedAt),

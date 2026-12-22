@@ -124,6 +124,17 @@ export async function firstRenewalJourney(policy){
   const audit=await api('/audit?action=renewal.recorded')
   assert.ok(audit.entries.length===2&&audit.entries.every(row=>row.actor.startsWith('agent:')&&row.actor.endsWith(' for person:'+operator.id)))
 
+  // An end date sent as the day after the last covered day is corrected on the same renewal.
+  const moss=await write('account.save',{accountId:'moss',name:'Customer moss',renewalDate:contractEnd,noticeDays:null,renewalEvidence:'Signed order moss'})
+  const signed=end=>({currency:'USD',contractStart,contractEnd:end,source:{reference:'Signed order moss',confirmedOn:contractStart},
+   lines:[{product:'Care plan',quantity:1,amountMinor:42000,frequency:'monthly',entitlements:'Care'}]})
+  const late=new Date(Date.parse(contractEnd)+86400000).toISOString().slice(0,10)
+  const wrong=await write('account.contract',{accountId:'moss',accountRevision:moss.revision,contract:signed(late)})
+  assert.equal(wrong.termMinor,null)
+  const [right]=await binding('account.contract',{accountId:'moss',accountRevision:wrong.revision,contract:signed(contractEnd)},['Replaces'])
+  assert.deepEqual([right.renewalId,right.termMinor],[wrong.renewalId,126000])
+  assert.deepEqual((await inspect('moss')).renewals.map(r=>[r.id,r.renewalDate,r.termMinor]),[[wrong.renewalId,contractEnd,126000]])
+
   const terms={currency:'USD',contractStart:day(41),contractEnd:day(400),source:{reference:'Signed order R-9',confirmedOn:day(0)},lines:[{product:'Workspace',quantity:12,amountMinor:150000,frequency:'annual',entitlements:'Twelve seats'}]}
   const [next]=await binding('account.contract',{accountId:'northwind',accountRevision:recorded.accountRevision,contract:terms},['150000 USD','Replaces'])
   assert.deepEqual([next.arrMinor,next.renewalId],[150000,null])

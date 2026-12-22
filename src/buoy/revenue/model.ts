@@ -42,7 +42,7 @@ export function signedTerm({contractStart,renewalDate,expectedArrMinor,sourceKin
  const months=sourceKind==='stripe-test'?null:termMonths(contractStart,renewalDate)
  return {termMonths:months,termMinor:months===null?null:termWorth(expectedArrMinor,months)}
 }
-export const TERM_MEANING='arrMinor is a yearly rate, not what the customer signed for. termMinor is what the whole signed term of termMonths brings, and what renewing on the same terms for the same length would bring again. Both are null when the term is not a whole number of months: check that contractEnd is the last covered day, not the day after.'
+export const TERM_MEANING='arrMinor is a yearly rate, not what the customer signed for. termMinor is what the whole signed term of termMonths brings, and what renewing on the same terms for the same length would bring again. Both are null for a period read from billing, and when a contract term is not a whole number of months: check then that contractEnd is the last covered day, not the day after.'
 export function confirmedContract(value:unknown,on=new Date().toISOString().slice(0,10)):ConfirmedContract {
  const row=object(value);keys(row,['currency','contractStart','contractEnd','lines','source'])
  const currency=shortText(row.currency,'Currency',3);insist(isCurrency(currency),'Currency must be an ISO 4217 code with minor units.')

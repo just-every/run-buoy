@@ -40,7 +40,7 @@ export function dataTrustPanel(data:TrustPage,state:State,fields?:Fields,open=fa
   if(row.kind==='duplicate')facts=(source.accounts as {id:string;name:string}[]).map(a=>record('Company',`${a.name} (${a.id})`)).join('')+record('Match basis',source.match)
   else if(row.kind==='arr'){
    const contract=source.contract as {currency:string;arrMinor:number;reference:string},stripe=source.stripe as {reference:string;observedAt:string;amounts:{currency:string;arr:{roundedMinor:number}}[]}
-   facts=`<dt>Confirmed ARR</dt><dd>${escape(contract.currency)} ${money(contract.arrMinor,contract.currency)}</dd>`+record('Contract reference',contract.reference)+`<dt>Stripe ARR</dt><dd>${stripe.amounts.map(a=>escape(a.currency)+' '+money(a.arr.roundedMinor,a.currency)).join(', ')}</dd>`+record('Stripe reference',stripe.reference)+record('Observed at',stripe.observedAt)
+   facts=`<dt>Recorded contract ARR, a yearly rate</dt><dd>${escape(contract.currency)} ${money(contract.arrMinor,contract.currency)}</dd>`+record('Contract reference',contract.reference)+`<dt>Stripe ARR</dt><dd>${stripe.amounts.map(a=>escape(a.currency)+' '+money(a.arr.roundedMinor,a.currency)).join(', ')}</dd>`+record('Stripe reference',stripe.reference)+record('Observed at',stripe.observedAt)
   }else if(source.stripeIdentity){
    const {claim}=source.stripeIdentity as StripeReview
    facts=record('Source',claim.sourceName)+record('Stripe customer',claim.customerId)+record('Stripe event',claim.eventId)

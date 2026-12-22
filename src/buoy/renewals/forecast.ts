@@ -74,7 +74,7 @@ function window(query:URLSearchParams){
 const sum=(values:(number|null)[])=>values.some(v=>v===null)?null:values.reduce<number>((s,v)=>s+v!,0)
 function totals(rows:ForecastRecord[]){return {count:rows.length,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(r=>!r.outcome&&r.category==='at-risk').map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
  // ARR totals are yearly rates. This is the money the same contracts bring over their own signed terms.
- signedTermUsdMinor:sum(rows.map(r=>r.usdTermMinor??null)),signedTermCount:rows.filter(r=>r.usdTermMinor!=null).length,
+ signedTermUsdMinor:sum(rows.map(r=>r.usdTermMinor??null)),signedTermCount:rows.filter(r=>r.termMinor!=null).length,
  notJudgedCount:rows.filter(r=>(!r.outcome||r.outcome==='deferred')&&r.category===NOT_JUDGED).length}}
 async function access(db:D1Database,actor:Actor,provided?:RoleAccess){
  const role=provided??await roleAccess(db,actor),scope=await scopeImage(db)

@@ -178,6 +178,17 @@ export async function renewalPaperworkJourney(){
   assert.deepEqual([decided.offer.termMinor,decided.offer.arrMinor,decided.offer.decidedBy,decided.outcome],[135000,540000,`person:${adminUser.id}`,null])
   assert.match(await readPage(next.id),/Offer 3 months at \$450 per month, \$1,350 in all<br>Pricing review · Decided by Contract administrator/)
 
+  // An answer recorded from the account page names no renewal. It still ends the offer.
+  const current=async()=>(await api('/state')).accounts.find(a=>a.id===accountId)
+  const {revision,renewalEvidence,noticeDays}=await current()
+  await api('/accounts/'+accountId,'PUT',{id:accountId,revision,name,renewalDate:next.renewalDate,renewalEvidence,noticeDays,billing:null,support:null})
+  const answer=await api('/proposals','POST',{accountId,kind:'renewal',payload:{outcome:'churned',reason:'customer-confirmed',evidence:'Customer letter'}},201)
+  await api('/proposals/'+answer.id+'/approve','POST',{})
+  const late=await offer({decision:'do-not-offer'})
+  assert.equal(late.status,409,await late.clone().text())
+  assert.match(await late.text(),/customer’s answer is already recorded/)
+  assert.deepEqual([(await readNext()).outcome,(await readNext()).offer.decision],[null,'offer'])
+
   await api(`/accounts/${accountId}`,'DELETE',{confirmation:name})
   const erased=await api('/renewals')
   assert.equal(erased.records.length,0)

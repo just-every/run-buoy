@@ -148,7 +148,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const riskProposalIds = new Set(state.proposals.filter(p => p.accountId === account.id && p.payload.riskId).map(p => p.id));
   const proposalList = proposals.length ? proposals.map(proposal => {
     const stale = proposal.status === 'prepared' && proposal.accountRevision !== account.revision;
-    const action = proposal.approvedAt ? `<p>Approved by ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
+    const action = proposal.approvedAt ? `<p>${proposal.approvedBy?.startsWith('agent:') ? 'Recorded under company policy by agent' : 'Approved by'} ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
       : stale ? '<p>The account changed after this proposal was prepared. Prepare a new proposal below.</p>'
       : canManage(state) ? form(`approve-${proposal.id}`, base, hidden('action', 'approve') + hidden('id', proposal.id) + '<p>Approval records this proposal against the current account evidence. A source refresh may require a newly prepared proposal.</p>' + button(proposal.kind === 'playbook' ? 'Approve and create task' : 'Approve renewal decision'))
       : '<p>Awaiting owner or administrator approval.</p>';

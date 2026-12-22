@@ -41,8 +41,10 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  if(manage&&(!renewal.outcome||renewal.outcome==='deferred')){
   const draft=fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,prior=offer?.decision==='offer'?offer:undefined
   const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'monthly')
+  const recovery=draft&&draft.revision!==renewal.revision
+   ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-offer">Reload this renewal to review the current offer decision</a></p>`:''
   body+=disclosure(offer?'Change the decision':'Decide the offer','Offer another term with its price, or decide not to offer one.',
-   form('renewal-paperwork-offer',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offer')+hidden('revision',valueOf(draft,'revision',renewal.revision))+
+   recovery+form('renewal-paperwork-offer',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offer')+hidden('revision',valueOf(draft,'revision',renewal.revision))+
     `<label>Decision<select name="decision" aria-label="Offer decision" required>${option('','Choose a decision',decision)}${option('offer','Offer another term',decision)}${option('do-not-offer','Do not offer another term',decision)}</select></label>`+
     field('amountMinor',`Offered price in minor units (42000 is ${money(42000,currency)})`,valueOf(draft,'amountMinor',prior?.amountMinor),'number',false,'min="0" step="1"')+
     `<label>Price is per<select name="frequency" aria-label="Offered price is per">${option('monthly','Month',frequency)}${option('annual','Year',frequency)}</select></label>`+
@@ -68,7 +70,7 @@ function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  let body=section('Renewal paperwork',`<p>Contract period ${date(renewal.contractStart)} to ${date(renewal.renewalDate)}</p><dl>${terms}<dt>Signature evidence</dt><dd>${signed}</dd></dl>`,'renewal-paperwork')
  if(!manage)return body
 
- const active=fields?.action==='renewal-paperwork'?fields:undefined
+ const active=fields?.action==='renewal-paperwork'&&fields.item!=='offer'?fields:undefined
  const recovery=active&&active.revision!==renewal.revision
   ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-paperwork-editor">Reload this renewal to review the current paperwork</a></p>`:''
  const submitted=(key:keyof RenewalPaperwork)=>active?.item===key?active:undefined
@@ -98,7 +100,7 @@ function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
 export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview?:RenewalPreview,selectedId?:string){
  const manage=canManage(state),selected=data.records.find(r=>r.id===selectedId)??data.records[0],mine=fields?.renewalId===selected?.id?fields:undefined
  let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/expansions">Expansion pipeline</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')
- body+=section('Renewal board',data.settings.stages.map(stage=>'<h3>'+escape(stage)+'</h3><ul class="journal">'+data.records.filter(r=>r.stage===stage).map(r=>'<li class="record"><h4><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a></h4><p>'+escape(r.quarter)+' · '+money(r.expectedArrMinor,r.currency)+' expected ARR, a yearly rate · '+escape(forecastName(r.forecast))+'</p><p>'+escape(termText(r))+'.</p><p>Last covered day '+date(r.renewalDate)+' · Notice '+(r.noticeDeadline?date(r.noticeDeadline):'not confirmed; the deadline may be earlier than the renewal date')+'</p><p>Owner '+escape(personName(state,r.ownerId))+' · '+escape(r.outcome??'Open')+'</p></li>').join('')+'</ul>').join(''),'renewal-board')
+ body+=section('Renewal board',data.settings.stages.map(stage=>'<h3>'+escape(stage)+'</h3><ul class="journal">'+data.records.filter(r=>r.stage===stage).map(r=>'<li class="record"><h4><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a></h4><p>'+escape(r.quarter)+' · '+money(r.expectedArrMinor,r.currency)+' expected ARR, a yearly rate · '+escape(forecastName(r.forecast))+'</p><p>'+escape(termText(r))+'.</p><p>'+(r.sourceKind==='stripe-test'?'Billing period ends ':'Last covered day ')+date(r.renewalDate)+' · Notice '+(r.noticeDeadline?date(r.noticeDeadline):'not confirmed; the deadline may be earlier than the renewal date')+'</p><p>Owner '+escape(personName(state,r.ownerId))+' · '+escape(r.outcome??'Open')+'</p></li>').join('')+'</ul>').join(''),'renewal-board')
  body+=section('Renewal list',data.records.length?'<ul class="journal">'+data.records.map(r=>'<li class="record"><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a><p>'+escape(r.quarter)+' · '+escape(r.stage)+' · '+money(r.expectedArrMinor,r.currency)+' a year · '+escape(r.outcome??'Open')+'</p></li>').join('')+'</ul>':'<p>No confirmed contract is inside the configured lead window. <a href="/app">Record recurring terms on an account</a>.</p>','renewal-list')
  if(selected){
   const base=hidden('renewalId',selected.id)+hidden('revision',valueOf(mine,'revision',selected.revision)),record=data.fields.records.find(r=>r.id===selected.id),v=(key:string,initial:unknown='')=>valueOf(mine,key,initial)
