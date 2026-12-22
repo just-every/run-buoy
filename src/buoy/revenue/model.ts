@@ -78,7 +78,7 @@ export function renewalOffer(value:unknown,source:unknown,currency:string){
  if(row.decision==='do-not-offer'){keys(row,['decision']);return {decision:row.decision,reference} as const}
  insist(row.decision==='offer','Choose to offer another term or not to offer one.')
  keys(row,['decision','amountMinor','frequency','months'])
- insist(row.frequency==='monthly'||row.frequency==='annual','Offered price must be per month or per year.')
+ insist(row.frequency==='monthly'||row.frequency==='annual'||row.frequency==='term','Offered price must be per month, per year or for the whole term.')
  const months=integer(row.months,'Offered term in months',1),amountMinor=integer(row.amountMinor,'Offered price in minor units')
  insist(months<=120,'Offered term must be at most 120 months.')
  insist(amountMinor<=Number.MAX_SAFE_INTEGER/120,'Offered price is too large.')
@@ -86,14 +86,23 @@ export function renewalOffer(value:unknown,source:unknown,currency:string){
 }
 export function offerWorth(offer:RenewalOffer){
  if(offer.decision!=='offer')return null
+ // A price for the whole term is exact. Its yearly rate is rounded half up to a minor unit.
+ if(offer.frequency==='term')return {arrMinor:Number((BigInt(offer.amountMinor)*24n+BigInt(offer.months))/(2n*BigInt(offer.months))),termMinor:offer.amountMinor}
  const arrMinor=offer.amountMinor*(offer.frequency==='monthly'?12:1)
  return {arrMinor,termMinor:termWorth(arrMinor,offer.months)}
 }
 /** The company's own decision, with what it would bring. Null until somebody has made it. */
 export function offerView(paperwork:RenewalPaperwork){
  if(!paperwork.offer)return null
- const {confirmedBy:decidedBy,confirmedAt:decidedAt,confirmedByName:_name,...offer}=paperwork.offer
- return {...offer,...offerWorth(offer),decidedBy,decidedAt}
+ const {confirmedBy:decidedBy,confirmedAt:decidedAt,confirmedByName:_name,sent,...offer}=paperwork.offer
+ return {...offer,...offerWorth(offer),decidedBy,decidedAt,sent:sent?{sentOn:sent.sentOn,reference:sent.reference,recordedBy:sent.confirmedBy,recordedAt:sent.confirmedAt}:null}
+}
+/** The saved offer with the day it was sent and the evidence. It says nothing about delivery or an answer. */
+export function offerSent(offer:RenewalPaperwork['offer'],sentOn:unknown,source:unknown,confirmation:PaperworkConfirmation):RenewalPaperwork {
+ insist(offer?.decision==='offer','Save the offer before recording that it was sent.',409)
+ const day=date(sentOn,'Sent date')
+ insist(day<=confirmation.confirmedAt.slice(0,10),'Sent date cannot be in the future.')
+ return {offer:{...offer,sent:{...confirmation,sentOn:day,reference:shortText(source,'Evidence that it was sent',1000)}}}
 }
 export function signedRenewalDocument(value:unknown,on:string){
  const row=object(value)

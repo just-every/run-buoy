@@ -1,4 +1,5 @@
 import {firstRenewalJourney} from './first-renewal-journey.mjs'
+import {renewedTermsJourney} from './renewed-terms-journey.mjs'
 import {forecastRestartJourney} from './forecast-restart.mjs'
 import {forecastEvidenceJourney,forecastBillingJourney} from './forecast-evidence.mjs'
 import {forecastPolicyJourney} from './forecast-policy.mjs'
@@ -714,6 +715,7 @@ test('RENEW-001 REPORT-001 verified renewal cash by settlement and refund date',
 test('RENEW-001 signed agent takes a new installation to a decided renewal',async()=>{
  await Promise.all(['autonomous','held'].map(firstRenewalJourney))
 })
+test('RENEW-001 REPORT-001 terms agreed ahead count from their first day',renewedTermsJourney)
 test('RENEW-001 signed pipeline update, replay, native history and independent retention',renewalPipelineJourney)
 test('RENEW-001 signed pipeline concurrent edits and company review',pipelineReviewJourney)
 test('RENEW-001 signed pipeline live sponsor and both assignments',pipelineAssignmentJourney)

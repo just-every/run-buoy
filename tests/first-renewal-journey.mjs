@@ -93,11 +93,11 @@ export async function firstRenewalJourney(policy){
   assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:unlinked.id,idempotency_key:key()})),'native_conflict')
   const stale=await prepare('acme',{outcome:'deferred',reason:'Budget review',evidence:'Email',renewalId:calm.renewalId,resultArrMinor:120000})
   const moved={accountId:'acme',accountRevision:calm.revision,renewalDate:day(61)}
-  await binding('account.save',moved,['renewalDate = "'+day(61)])
+  await binding('account.save',moved,['Renewal date: '+day(61)])
   assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:stale.id,idempotency_key:key()})),'revision_conflict')
 
   const won=await prepare('northwind',{outcome:'renewed',reason:'Export fixed',evidence:'Signed order R-9',renewalId:kept.renewalId,resultArrMinor:120000})
-  const [recorded,original]=await binding('renewal.record',{accountId:'northwind',proposalId:won.id},['renewed','120000 USD','Export fixed','Signed order R-9'])
+  const [recorded,original]=await binding('renewal.record',{accountId:'northwind',proposalId:won.id},['renewed','The yearly rate stays 1,200 USD','Export fixed','Signed order R-9','cannot be undone'])
   assert.deepEqual([recorded.outcome,recorded.renewalId],['renewed',kept.renewalId])
   assert.deepEqual(done(await call('renewal.record',original),held?'approval':'autonomous'),recorded)
   assert.equal(code(await call('renewal.record',{...original,idempotency_key:key()})),'native_conflict')
@@ -114,7 +114,7 @@ export async function firstRenewalJourney(policy){
    await refresh()
    assert.equal((await inspect('globex')).decisions.length,0)
   }
-  await binding('renewal.record',input,['churned','0 USD minor units, was 120000','Reports too slow'])
+  await binding('renewal.record',input,['Customer globex left','Loses a yearly rate of 1,200 USD','Reports too slow'])
 
   const report=done(await call('renewals.retention',{from:day(0),to:day(70)}))
   assert.deepEqual(['retained','lost','unresolved'].map(name=>report.counts[name].commitments),[1,1,2])
@@ -156,8 +156,29 @@ export async function firstRenewalJourney(policy){
   assert.deepEqual(await periods('reed'),[[reed.renewalId,late,null]])
 
   const terms={currency:'USD',contractStart:day(41),contractEnd:day(400),source:{reference:'Signed order R-9',confirmedOn:day(0)},lines:[{product:'Workspace',quantity:12,amountMinor:150000,frequency:'annual',entitlements:'Twelve seats'}]}
-  const [next]=await binding('account.contract',{accountId:'northwind',accountRevision:recorded.accountRevision,contract:terms},['150000 USD','Replaces'])
-  assert.deepEqual([next.arrMinor,next.renewalId],[150000,null])
+  const [next]=await binding('account.contract',{accountId:'northwind',accountRevision:recorded.accountRevision,contract:terms},['a yearly rate of 1,500 USD','The terms before them count through '+day(40)+'. These take over by themselves on '+day(41)])
+  assert.deepEqual([next.arrMinor,next.renewalId,next.status],[150000,null,'scheduled'])
+  const {arrMinor,contract:running,nextContracts}=await inspect('northwind')
+  assert.deepEqual([arrMinor,running.contractEnd,running.status,nextContracts.map(c=>[c.contractStart,c.arrMinor])],[120000,day(40),'active',[[day(41),150000]]])
+
+  // The customer took the saved offer: one yes records the answer, the next terms and the renewal date.
+  const start=late,months=new Date(start);months.setUTCMonth(months.getUTCMonth()+6)
+  const end=new Date(months-86400000).toISOString().slice(0,10)
+  const nextContract={...signed(end),contractStart:start,source:{reference:'Signed order F-2',confirmedOn:day(0)},lines:[{product:'Care plan',quantity:1,amountMinor:45000,frequency:'monthly',entitlements:'Care'}]}
+  const mistaken=await prepare('fern',{outcome:'churned',reason:'Misread the mail',evidence:'Mail',renewalId:short.renewalId,resultArrMinor:0})
+  const accepted=await prepare('fern',{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract})
+  // The agent's new draft withdrew its own mistaken one, and the notice asking for its approval.
+  assert.deepEqual((await api('/state')).proposals.filter(p=>p.accountId==='fern').map(p=>p.id),[accepted.id])
+  assert.deepEqual((await api('/notifications')).items.filter(n=>n.accountId==='fern'&&n.type==='approval').length,1)
+  assert.ok(code(await call('renewal.record',{accountId:'fern',proposalId:mistaken.id,idempotency_key:key()})))
+  assert.ok(accepted.approval.some(part=>/^Exactly the offer .+: 2,700 USD for 6 months/.test(part)),accepted.approval.join('\n'))
+  const narrow=await app.signed('renewal.record')
+  assert.equal(code(await call('renewal.record',{accountId:'fern',proposalId:accepted.id,idempotency_key:key()},narrow)),'insufficient_scope')
+  const [done1]=await binding('renewal.record',{accountId:'fern',proposalId:accepted.id},['renewed for more','Records the next terms: '+start+' through '+end+', 2,700 USD in all for 6 months','Moves the renewal date','Exactly the offer'])
+  assert.deepEqual([done1.renewalDate,done1.resultArrMinor],[end,540000])
+  const renewed=await inspect('fern')
+  assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
+  assert.equal(!!renewed.decisions[0].approvedBy,held)
   if(held){
    // Erasure clears the customer's words from reviews and approvals and closes a pending call.
    const pending=await call('account.save',{accountId:'northwind',accountRevision:next.revision,renewalDate:day(400),idempotency_key:key()})

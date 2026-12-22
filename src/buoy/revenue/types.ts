@@ -15,9 +15,11 @@ export interface RenewalTermValues {
 export interface PaperworkConfirmation {confirmedBy:string;confirmedByName:string;confirmedAt:string}
 export type RenewalPaperwork = {
  [K in keyof RenewalTermValues]?: PaperworkConfirmation & {value:RenewalTermValues[K];reference:string}
-} & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string};offer?:PaperworkConfirmation & RenewalOffer & {reference:string}}
-/** What the company decided to propose, before the customer answers. */
-export type RenewalOffer={decision:'do-not-offer'}|{decision:'offer';currency:string;amountMinor:number;frequency:'monthly'|'annual';months:number}
+} & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string};offer?:PaperworkConfirmation & RenewalOffer & {reference:string;sent?:OfferSent}}
+/** When this exact offer went to the customer, and what shows it. Saving another offer starts without it. */
+export type OfferSent=PaperworkConfirmation & {sentOn:string;reference:string}
+/** What the company decided to propose, before the customer answers. The price is per month, per year or for the whole term. */
+export type RenewalOffer={decision:'do-not-offer'}|{decision:'offer';currency:string;amountMinor:number;frequency:'monthly'|'annual'|'term';months:number}
 export type RevenueSourceKind='person-confirmed'|'agent-recorded'|'billing'|'crm'|'warehouse'|'file'
 export interface ContractVersion {
  id:string;accountId:string;revision:string;sourceKind:RevenueSourceKind;
@@ -38,6 +40,11 @@ export interface Revenue {
 export interface RevenueAccount {
  accountId:string;name:string;revision:string;versionId:string|null;contractRevision:string|null;
  sourceKind:RevenueSourceKind|null;contract:ConfirmedContract|null;recordedBy:string|null;recordedAt:string|null;
+ /** Agreed terms that begin after the measured day, the first one first. */
+ upcoming:UpcomingTerms[];
+ /** Who said yes before an agent recorded these terms, when somebody was asked. */
+ approvedBy?:{name:string;at:string}|null
  revenue:Revenue
 }
+export type UpcomingTerms={versionId:string}&Omit<ContractVersion,'id'|'accountId'|'revision'>
 export type RevenueValues=Record<string,string|number|null>

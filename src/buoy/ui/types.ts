@@ -25,6 +25,8 @@ export interface Proposal {
   id: string; accountId: string; kind: 'playbook' | 'renewal';
   payload: { delegatedTask?: boolean; riskId?: string; title?: string; dueDate?: string; priority?: string; type?: string; ownerId?: string; outcome?: string; reason?: string; evidence?: string; issueId?: string };
   accountRevision: string; status: 'prepared' | 'approved'; preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null;
+  /** What one yes to a prepared outcome does. Null when it is outdated and cannot be approved. */
+  approval?: string[] | null;
 }
 export interface Task {
   createdBy: string | null; completedBy: string | null;
@@ -34,7 +36,7 @@ export interface Task {
 }
 export interface Person { id: string; displayName: string; role: string; managerId: string | null; away: { coverId: string; startsOn: string; endsOn: string }[] }
 export interface Reminder { id: string; kind: 'due-soon' | 'due-today' | 'escalated'; onDate: string; email: string; emailLabel: string; taskId: string; title: string; dueDate: string; accountId: string; accountName: string }
-export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; billing?: import('../subscription').BillingConfirmation | null }
+export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; approvedBy?: { name: string; at: string } | null; billing?: import('../subscription').BillingConfirmation | null }
 export interface State {
   operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null } };
   accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};
@@ -43,5 +45,7 @@ export interface State {
 export type Api = (request: Request) => Promise<Response>;
 export type Fields = Record<string, string>;
 export interface Job { id: string; state: string; operationKey?: string; checkpoint?: number; total?: number; error?: string | null; [key: string]: unknown }
+/** A prepared draft somebody can still approve: neither the account nor its renewal changed since. */
+export const awaitsApproval = (proposal: Proposal, account: Pick<Account, 'revision'>) => proposal.status === 'prepared' && proposal.accountRevision === account.revision && proposal.approval !== null;
 export const canManage = (state: State) => ['owner', 'admin'].includes(state.operator.role);
 export const personName = (state: State, id: string | null) => state.people.find(person => person.id === id)?.displayName ?? (id ? 'A former team member' : 'No one');

@@ -1,6 +1,7 @@
 import {identity} from '../audit-records'
 import {guard,id,insist,now,stmt,text,type Actor} from '../core'
 import type {Renewal} from './index'
+import {preparedTerms,resultingArr} from './next-terms'
 export const RENEWAL_OUTCOMES=['renewed','renewed-with-expansion','renewed-with-contraction','churned','deferred']
 /** A decision needs a named authority: a person's approval, or an agent's own
  * record for its sponsor that company policy permitted. */
@@ -11,11 +12,14 @@ export async function linkedRenewal(db:D1Database,accountId:string,recordId:unkn
 }
 export async function renewalPreparation(db:D1Database,accountId:string,payload:Record<string,unknown>):Promise<Record<string,string>>{
  if(payload.renewalId===undefined){
-  insist(payload.resultArrMinor===undefined,'Outcome ARR requires a renewal opportunity.')
+  insist(payload.resultArrMinor===undefined&&payload.nextContract===undefined,'Outcome ARR and next terms require a renewal opportunity.')
   return {}
  }
- const current=await linkedRenewal(db,accountId,payload.renewalId),outcome=String(payload.outcome),value=payload.resultArrMinor
+ const current=await linkedRenewal(db,accountId,payload.renewalId),outcome=String(payload.outcome)
  insist(!current.document.outcome,'This renewal already has an approved outcome.',409)
+ const contract=payload.nextContract===undefined?null:await preparedTerms(db,accountId,current.document,outcome,payload.nextContract)
+ const value=payload.resultArrMinor??(contract?resultingArr(contract):undefined)
+ insist(!contract||value===resultingArr(contract),`resultArrMinor must be the yearly rate of the next terms, ${contract&&resultingArr(contract)}. Leave it out to take it from them.`)
  insist(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0,'Record expected outcome ARR in nonnegative native minor units.')
  const prior=current.document.expectedArrMinor
  if(outcome==='renewed')insist(value===prior,'A plain renewal keeps expected ARR; choose expansion or contraction for a change.')
@@ -23,7 +27,7 @@ export async function renewalPreparation(db:D1Database,accountId:string,payload:
  if(outcome==='renewed-with-contraction')insist(value<prior,'A contraction must be below the source expected ARR.')
  if(outcome==='churned')insist(value===0,'A churned renewal has zero expected outcome ARR.')
  if(outcome==='deferred')insist(value===prior,'A deferred renewal retains the source expected ARR pending a later decision.')
- return {renewalId:current.id,renewalRevision:current.revision,resultArrMinor:String(value),currency:current.document.currency}
+ return {renewalId:current.id,renewalRevision:current.revision,resultArrMinor:String(value),currency:current.document.currency,...(contract?{nextContract:JSON.stringify(contract)}:{})}
 }
 export async function renewalApproval(db:D1Database,actor:Actor,accountId:string,payload:Record<string,string>){
  if(!payload.renewalId)return []

@@ -74,8 +74,8 @@ export async function resolveRevenueReconciliation(db:D1Database,actor:Actor,acc
   resolvedBy:`person:${actor.id}`,resolvedAt:stamp,reason},nextRevision=id()
  await db.batch([authority(db,actor,true),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
-  guard(db,`EXISTS(SELECT 1 FROM buoy_recurring_contract_current c JOIN buoy_recurring_contract_versions v ON v.id=c.version_id
-   WHERE c.account_id=? AND v.account_id=c.account_id AND v.id=? AND v.revision=? AND v.source_kind='person-confirmed')`,accountId,contractVersionId,contractRevision),
+  guard(db,`EXISTS(SELECT 1 FROM buoy_recurring_contract_versions v
+   WHERE v.account_id=? AND v.id=? AND v.revision=? AND v.source_kind='person-confirmed')`,accountId,contractVersionId,contractRevision),
   guard(db,`EXISTS(SELECT 1 FROM buoy_billing_current p JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id AND s.account_id=p.account_id
    JOIN buoy_billing_bindings b ON b.id=s.binding_id AND b.account_id=s.account_id AND b.connection_id=s.connection_id AND b.customer_id=s.customer_id
    WHERE p.account_id=? AND s.id=?)`,accountId,billingSnapshotId),

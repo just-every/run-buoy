@@ -6,6 +6,7 @@ import {jsonBody} from '../access'
 import {auditRecord} from '../audit-records'
 import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
 import {annualTotals} from '../revenue/model'
+import {recordedTermsSql,standingTerms} from '../revenue/terms'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {JUDGED_SQL,NOT_JUDGED,readRenewal,type Forecast} from './judged'
 import type {Account} from '../health'
@@ -16,7 +17,7 @@ import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,save
 export {saveRenewal}
 export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:Forecast;riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
 export const SETTINGS_SQL='SELECT json_object(\'document\',document,\'revision\',revision) FROM buoy_renewal_settings WHERE singleton=1'
-export const GENERATION_SQL=`SELECT json_group_array(json_object('id',a.id,'document',a.document,'revision',a.revision,'ownerId',o.owner_id,'versionId',v.id,'contract',v.document)) FROM(SELECT * FROM buoy_accounts ORDER BY id) a JOIN buoy_recurring_contract_current c ON c.account_id=a.id JOIN buoy_recurring_contract_versions v ON v.id=c.version_id LEFT JOIN buoy_account_owners o ON o.account_id=a.id`
+export const GENERATION_SQL=`SELECT json_group_array(json_object('id',a.id,'document',a.document,'revision',a.revision,'ownerId',o.owner_id,'terms',json((SELECT json_group_array(json_object('id',t.id,'recordedAt',t.recorded_at,'last',t.last,'contract',json(t.document))) FROM (${recordedTermsSql('a.id')}) t)))) FROM(SELECT * FROM buoy_accounts ORDER BY id) a JOIN buoy_recurring_contract_current c ON c.account_id=a.id LEFT JOIN buoy_account_owners o ON o.account_id=a.id`
 export async function renewalSettings(db:D1Database){
  const row=await db.prepare('SELECT document,revision FROM buoy_renewal_settings WHERE singleton=1').first<{document:string;revision:string}>()
  insist(row,'Renewal configuration unavailable.',503)
@@ -32,17 +33,18 @@ export async function saveRenewalSettings(db:D1Database,actor:Actor,input:Record
 /** Declared hourly Cron and successful source writes use the same idempotent door. */
 export async function generateRenewals(db:D1Database,at=new Date()){
  const on=at.toISOString().slice(0,10),settings=await renewalSettings(db),source=await db.prepare('SELECT ('+GENERATION_SQL+') AS snapshot').first<{snapshot:string}>();insist(source,'Recurring source image unavailable.',503)
- const rows=JSON.parse(source.snapshot) as {id:string;document:string;revision:string;ownerId:string|null;versionId:string;contract:string}[]
+ const rows=JSON.parse(source.snapshot) as {id:string;document:string;revision:string;ownerId:string|null;terms:{id:string;recordedAt:string;last:number;contract:ConfirmedContract}[]}[]
  const existing=await renewalPeriods(db)
  const statements:D1PreparedStatement[]=[]
- for(const row of rows){
-  const account=JSON.parse(row.document) as Account,contract=JSON.parse(row.contract) as ConfirmedContract,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
+ for(const {row,versionId,contract,followed} of rows.flatMap(row=>standingTerms(row.terms).map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1})))){
+  const account=JSON.parse(row.document) as Account,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
   const periodKey=JSON.stringify([contract.contractStart,contract.contractEnd]),period=(key:string)=>existing.find(r=>r.accountId===row.id&&r.periodKey===key)
   // An end recorded as the day after the last covered day is corrected on the same open renewal, not beside it.
   const lateEnd=new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10),exact=period(periodKey)
   const prior=exact??period(JSON.stringify([contract.contractStart,lateEnd])),moved=!!prior&&!exact,previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
-  if(!prior&&on<opensOn)continue
-  const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:row.versionId,sourceReference:contract.source.reference}
+  // Terms already followed by the next ones open no renewal. One that is open keeps its own terms' corrections.
+  if(prior?followed&&previous?.sourceVersionId===versionId:followed||on<opensOn)continue
+  const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:versionId,sourceReference:contract.source.reference}
   // An answered renewal keeps its dates and gets no second renewal beside it. An answer recorded
   // from the account page is matched to its renewal by date.
   if(previous?.outcome||(moved&&!(await stmt(db,`SELECT ${UNANSWERED} AS open`,row.id,lateEnd).first<{open:number}>())!.open))continue

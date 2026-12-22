@@ -1,6 +1,8 @@
 import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {doorAuthority,runningDecision} from '../door/authority'
+import {offerSent} from '../revenue/model'
+import type {RenewalPaperwork} from '../revenue/types'
 import {assignedPipeline} from './pipeline-access'
 import type {Renewal} from './index'
 import {NOT_JUDGED} from './judged'
@@ -21,14 +23,17 @@ function pipeline(input:Input,stages:string[]){
 // Both entry points commit one native change. Only the staff path supplies
 // an owner. Advancing both revisions invalidates outstanding outcome drafts.
 async function commitPipeline(db:D1Database,actor:Actor,renewalId:string,prior:Renewal,
- changes:ReturnType<typeof pipeline>,guards:D1PreparedStatement[],ownerId=prior.ownerId){
+ changes:ReturnType<typeof pipeline>,guards:D1PreparedStatement[],ownerId=prior.ownerId,sent?:{before:RenewalPaperwork;after:RenewalPaperwork}){
  const renewalRevision=id(),accountRevision=id(),next=JSON.stringify({...prior,ownerId,...changes})
  const by=actor.door?`agent:${actor.door.agentId} for person:${actor.id}`:`person:${actor.id}`
  const source=actor.door?'Signed Business pipeline update, operation '+actor.door.operationId:'Human pipeline review'
+ const history=(field:string,before:string,after:string)=>stmt(db,`INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at)
+   VALUES(?,?,?,?,?,?,?,?)`,id(),renewalId,field,before,after,by,source,now())
  await db.batch([...guards,
   stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',next,renewalRevision,renewalId),
-  stmt(db,`INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at)
-   VALUES(?,?,?,?,?,?,?,?)`,id(),renewalId,'pipeline',JSON.stringify(prior),next,by,source,now()),
+  history('pipeline',JSON.stringify(prior),next),
+  ...(sent?[stmt(db,'UPDATE buoy_renewals SET paperwork=? WHERE id=?',JSON.stringify(sent.after),renewalId),
+   history('paperwork:offer',JSON.stringify(sent.before.offer),JSON.stringify(sent.after.offer)),...accountAudit(db,actor,prior.accountId,'renewal.offer-sent')]:[]),
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',accountRevision,prior.accountId),
   ...accountAudit(db,actor,prior.accountId,'renewal.pipeline-changed'),stmt(db,'DELETE FROM buoy_assertions')])
  return {renewalId,renewalRevision,accountRevision}
@@ -76,11 +81,15 @@ export async function checkPipelineUpdate(db:D1Database,actor:Actor,args:Input,r
  const changes=pipeline(input,row.stages)
  insist(changes.forecast!=='at-risk'||changes.riskReasons.length,'Supply an at-risk reason.')
  const target={kind:'renewal',id:renewalId}
+ // Where the offer stands. The offer itself stays the owner's decision, and a replay leaves it alone.
+ const note=args.offerSent===undefined||replayKey?undefined:object(args.offerSent)
+ const after=note&&{...row.paperwork,...offerSent(row.paperwork.offer,note.sentOn,note.reference,
+  {confirmedAt:now(),confirmedBy:`agent:${door.agentId} [person:${actor.id}]`,confirmedByName:door.label})}
  const save=()=>{
   insist(!replayKey,'A receipt cannot authorize a change.',403)
   return commitPipeline(db,actor,renewalId,row.prior,changes,[
    doorAuthority(db,actor,false,pipelineScope),runningDecision(db,door,pipelineScope,target.kind,target.id,1),row.fence(),
-  ])
+  ],undefined,after&&{before:row.paperwork,after})
  }
- return {target,changes,save}
+ return {target,changes,sent:after?.offer?.sent,save}
 }

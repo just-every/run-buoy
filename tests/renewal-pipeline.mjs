@@ -117,12 +117,28 @@ export async function renewalPipelineJourney(){
   const approved=await app.request('/api/buoy/proposals/'+pending.id+'/approve',{method:'POST',body:{},cookie:app.cookie})
   assert.equal(approved.status,409)
   const current=await api('/state')
-  for(const field of ['proposals','decisions','tasks','notifications'])assert.deepEqual(current[field],state[field])
+  for(const field of ['decisions','tasks','notifications'])assert.deepEqual(current[field],state[field])
+  // The draft itself is untouched. Only its words for the approver go, because it is outdated now.
+  const outdated=current.proposals.find(p=>p.id===pending.id)
+  assert.ok(state.proposals.find(p=>p.id===pending.id).approval.length&&outdated.approval===null)
+  assert.deepEqual(current.proposals,state.proposals.map(p=>p.id===pending.id?{...p,approval:null}:p))
   assert.deepEqual((await api('/renewals')).records.find(r=>r.accountId==='approved'),book.records.find(r=>r.accountId==='approved'))
   assert.deepEqual(await retentionRead(),{...initial,rows:initial.rows.map(r=>r.accountId===accountId?{...r,revision:after.revision}:r)})
   const forecast=await api('/renewals/forecast?period=month&start=2054-01-01')
   assert.equal(forecast.summary.atRiskUsdMinor,73000)
   assert.equal(forecast.records.find(r=>r.id===view.id).nativeArrMinor,73000)
+
+  // The agent records that the owner's offer went out. Everyone then reads that no answer has come yet.
+  const offerSent={sentOn:'2054-01-19',reference:'Message 81'}
+  assert.equal(code(await update(app,token,{...fromResource(reread),offerSent})),'native_conflict')
+  await api('/renewals/'+view.id+'/paperwork','PUT',{revision:reread.revision,item:'offer',value:{decision:'offer',amountMinor:73000,frequency:'annual',months:12},reference:'Price review'})
+  const offered=await read(app,token,uri)
+  assert.equal(offered.offer.sent,null)
+  assert.equal(code(await update(app,token,{...fromResource(offered),offerSent:{...offerSent,sentOn:'2054-01-21'}})),'invalid_arguments')
+  content(await update(app,token,{...fromResource(offered),offerSent}))
+  const waiting=(await read(app,token,uri)).offer
+  assert.deepEqual([waiting.sent.sentOn,waiting.sent.reference,waiting.termMinor,waiting.decidedAt],[offerSent.sentOn,offerSent.reference,73000,offered.offer.decidedAt])
+  assert.match(await (await app.request('/app/renewals?renewal='+view.id,{cookie:app.cookie})).text(),/Offer sent, no answer recorded yet/)
   assert.deepEqual(app.outbound,[])
  }finally{await app.close()}
 }

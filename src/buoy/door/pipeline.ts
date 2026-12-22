@@ -13,6 +13,7 @@ const changes={
 const receipt={renewalId:identifier,renewalRevision:string,accountRevision:string}
 const fields={...receipt,accountId:identifier,sourceVersionId:identifier,settingsRevision:string,
  pipeline:objectSchema(changes,Object.keys(changes))}
+const sent={sentOn:{...string,pattern:'^\\d{4}-\\d{2}-\\d{2}$'},reference:{...string,maxLength:1000,pattern:'\\S'}}
 
 export function pipelineTool(env:Bindings):ToolDefinition{
  const admit=(args:Record<string,unknown>,ctx:ToolContext,replay=false)=>nativeCall(async()=>{
@@ -22,20 +23,20 @@ export function pipelineTool(env:Bindings):ToolDefinition{
  })
  return {
   name:'buoy.'+pipelineScope,scope:pipelineScope,title:'Update an assigned renewal pipeline',
-  description:'Use renewals.list and read the renewal resource for pipelineUpdate, source and revisions. Replace the configured stage, forecast and risk reasons on one open renewal assigned with its account to the sponsoring owner or administrator. Keep not-judged until there is evidence for a forecast. At-risk requires a reason. No reassignment, outcome, terms, billing or contact.',
+  description:'Use renewals.list and read the renewal resource for pipelineUpdate, source and revisions. Replace the configured stage, forecast and risk reasons on one open renewal assigned with its account to the sponsoring owner or administrator. Keep not-judged until there is evidence for a forecast. At-risk requires a reason. Once the owner’s saved offer went to the customer, add offerSent with the day and what shows it, such as the message ID. It sends nothing, and until an answer is recorded everyone reads that there is none yet. No reassignment, outcome, terms, billing or contact.',
   readOnly:false,classes:['standard'],clauses:['RENEW-001','AGENT-003','SURFACE-002'],untrusted:true,
-  inputSchema:objectSchema(fields,Object.keys(fields)),outputSchema:objectSchema(receipt,Object.keys(receipt)),
+  inputSchema:objectSchema({...fields,offerSent:objectSchema(sent,Object.keys(sent))},Object.keys(fields)),outputSchema:objectSchema(receipt,Object.keys(receipt)),
   target:async(args,ctx)=>(await admit(args,ctx)).target,
   classify:async(args,ctx,completed)=>{
    await admit(args,ctx,!!completed)
    return [{class:'standard',facts:{measure:1}}]
   },
   summary:async(args,ctx)=>{
-   const {target,changes}=await admit(args,ctx)
+   const {target,changes,sent}=await admit(args,ctx)
    return {target:{id:target.id},items:['Internal renewal pipeline only','Account '+args.accountId,
     'Account revision '+args.accountRevision,'Renewal revision '+args.renewalRevision,
     'Source '+args.sourceVersionId,'Settings '+args.settingsRevision,'Stage '+changes.stage,'Forecast '+changes.forecast,
-    ...changes.riskReasons.map(reason=>'Risk reason '+reason)]}
+    ...changes.riskReasons.map(reason=>'Risk reason '+reason),...(sent?[`Offer sent to the customer on ${sent.sentOn}: ${sent.reference}`]:[])]}
   },
   run:(args,ctx)=>nativeCall(async()=>{
    const checked=await admit(args,ctx)

@@ -19,6 +19,7 @@ import { mutateTeam } from './team-actions';
 import type { TeamPreview } from './team';
 import { onboardingMessages } from './onboarding';
 import { accountBody } from './account-form';
+import {typedAmount} from '../currencies';
 import { RISK_TEAMS } from '../risk-evidence';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customRecordFormId,customRecordValues} from './custom-objects';
@@ -232,9 +233,15 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       if(item==='noticeDays'&&value?.trim())input.value=Number(value);
       if(item==='autoRenew'&&(value==='yes'||value==='no'))input.value=value==='yes';
       if(item==='signature'){input.value={documentUrl,signedOn};delete input.reference;}
+      if(item==='offerSent'){
+        await send(record+'/paperwork',{...input,value:fields.sentOn},'PUT');
+        return {redirect:target+'#renewal-offer',message:'Recorded that the offer was sent.'};
+      }
       if(item==='offer'){
         const whole=(text?:string)=>text?.trim()?Number(text):undefined;
-        input.value=fields.decision==='offer'?{decision:'offer',amountMinor:whole(fields.amountMinor),frequency:fields.frequency,months:whole(fields.months)}:{decision:fields.decision};
+        const amountMinor=typedAmount(fields.amount??'',fields.currency??'');
+        if(fields.decision==='offer'&&amountMinor===undefined)throw new ApiError('Enter the offered price as an amount, such as 420 or 1,260.50.');
+        input.value=fields.decision==='offer'?{decision:'offer',amountMinor,frequency:fields.frequency,months:whole(fields.months)}:{decision:fields.decision};
         await send(record+'/paperwork',input,'PUT');
         return {redirect:target+'#renewal-offer',message:'Offer decision saved.'};
       }

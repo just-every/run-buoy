@@ -1,13 +1,19 @@
 import {guard,stmt} from '../core'
+import {recordedAfterSql} from '../revenue/terms'
+import type {RenewalPaperwork} from '../revenue/types'
 import {localTime} from '../settings'
 import type {Renewal} from './index'
 
-// A retained opportunity can outlive its term or subscription. Check the
-// current pointer and the live binding, without refreshing any billing data.
+// A retained opportunity can outlive its term or subscription. Check that its own
+// version is still the last word on the customer's terms, with none corrected or agreed
+// after it, and the live binding, without refreshing any billing data.
 const source=`(
  (json_type(r.document,'$.sourceKind') IS NULL AND EXISTS(
-  SELECT 1 FROM buoy_recurring_contract_current c
-  WHERE c.account_id=a.id AND c.version_id=json_extract(r.document,'$.sourceVersionId')))
+  SELECT 1 FROM buoy_recurring_contract_versions c
+  WHERE c.account_id=a.id AND c.id=json_extract(r.document,'$.sourceVersionId') AND NOT EXISTS(
+   SELECT 1 FROM buoy_recurring_contract_versions n WHERE n.account_id=c.account_id
+   AND CASE WHEN ${recordedAfterSql('n','c')} THEN json_extract(n.document,'$.contractEnd')>=json_extract(c.document,'$.contractStart')
+    ELSE json_extract(n.document,'$.contractStart')>json_extract(c.document,'$.contractEnd') END)))
  OR (json_extract(r.document,'$.sourceKind')='stripe-test' AND EXISTS(
   SELECT 1 FROM buoy_billing_current p
   JOIN buoy_billing_snapshots v ON v.account_id=p.account_id AND v.id=p.snapshot_id
@@ -40,12 +46,12 @@ const assigned=`FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id
   AND json_extract(p.payload,'$.renewalId') IS NULL)
  AND ${source}`
 
-type Row={document:string;revision:string;accountRevision:string;settings:string;settingsRevision:string}
+type Row={document:string;paperwork:string|null;revision:string;accountRevision:string;settings:string;settingsRevision:string}
 export async function assignedPipeline(db:D1Database,sponsorId:string,renewalId:string){
  const timing=await db.prepare("SELECT value FROM buoy_settings WHERE key='tasks'").first<string>('value')
  const at=new Date(),day=localTime(timing?JSON.parse(timing).timeZone:null,at).date
  const params=[renewalId,sponsorId,day,at.toISOString().slice(0,10)]
- const row=await stmt(db,`SELECT r.document,r.revision,a.revision AS accountRevision,
+ const row=await stmt(db,`SELECT r.document,r.paperwork,r.revision,a.revision AS accountRevision,
   s.document AS settings,s.revision AS settingsRevision ${assigned}`,...params).first<Row>()
  if(!row)return null
  const {revision,accountRevision,settingsRevision}=row
@@ -56,5 +62,5 @@ export async function assignedPipeline(db:D1Database,sponsorId:string,renewalId:
   AND r.revision=? AND a.revision=? AND s.revision=?
   AND (SELECT value FROM buoy_settings WHERE key='tasks') IS ?)`,
   ...params,prior.accountId,prior.sourceVersionId,revision,accountRevision,settingsRevision,timing)
- return {prior,revision,accountRevision,settingsRevision,stages,fence}
+ return {prior,paperwork:(row.paperwork?JSON.parse(row.paperwork):{}) as RenewalPaperwork,revision,accountRevision,settingsRevision,stages,fence}
 }

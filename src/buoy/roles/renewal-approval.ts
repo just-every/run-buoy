@@ -32,6 +32,8 @@ export async function scopedRenewalApprovals(db:D1Database,actor:Actor,provided?
  for(const row of rows.results){
   if(!mayApproveScopedRenewal(image.value,actor,access,row.account_id))continue
   const payload=JSON.parse(row.payload) as Record<string,string>,account=JSON.parse(row.document) as {name:string}
+  // An outcome that also records the next terms is an owner's or administrator's to approve.
+  if(payload.nextContract)continue
   const hierarchy=await hierarchyApprovalImage(db,row.account_id)
   if(payload.hierarchyProof!==hierarchy.proof)continue
   const review:ScopedRenewalReview={id:row.id,accountId:row.account_id,accountName:account.name,revision:row.account_revision,sourceRevision:payload.renewalRevision??null,outcome:payload.outcome,reason:payload.reason,evidence:payload.evidence}

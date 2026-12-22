@@ -9,10 +9,10 @@ import type {LinkedIssue} from '../issues';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customObjectPanel} from './custom-objects';
 import { accountForm } from './account-form';
-import { actorName } from './band';
+import { actorName, approvalParts } from './band';
 import { button, date, day, details, disclosure, escape, field, form, hidden, money, pathId, personSelect, pill, section, textarea, titleLine, valueOf } from './html';
 import { runway } from './runway';
-import { canManage, personName, type Account, type Fields, type State, type Task } from './types';
+import { awaitsApproval, canManage, personName, type Account, type Fields, type State, type Task } from './types';
 import type { View } from './work';
 import type { MoveInRecord } from '../migrate/carried';
 import { RISK_TEAMS, type riskChecklist } from '../risk-evidence';
@@ -130,7 +130,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
     const item = account.health.evidence.find(entry => entry.kind === kind);
     return item && !item.missing ? `<dt>Source system</dt><dd>Manual snapshot</dd><dt>Freshness</dt><dd>${item.stale ? `<strong>Stale</strong>: older than ${escape(item.staleAfterDays)} days` : `Current (stale after ${escape(item.staleAfterDays)} days)`}</dd>` : '';
   };
-  const strong = billing ? [0] : [], facts = [billing ? `${money(billing.totalMinor, billing.currency)} invoiced` : 'No invoice recorded', `renews ${day(account.renewalDate)}`, account.noticeDate ? `notice ${day(account.noticeDate)}` : 'notice period not confirmed'];
+  const strong = billing ? [0] : [], facts = [billing ? `${money(billing.totalMinor, billing.currency)} invoiced` : 'No invoice recorded', `${account.renewalDate < today ? 'ended' : 'renews'} ${day(account.renewalDate)}`, account.noticeDate ? `notice ${day(account.noticeDate)}` : 'notice period not confirmed'];
   const head = titleLine(escape(account.name), facts, strong, pill(account.health.status), 'account-title');
   const view = runway(state, [account], today, open === undefined ? account.id : open, base);
 
@@ -147,10 +147,10 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const proposals = accountProposals.filter(proposal => !proposal.payload.delegatedTask && !proposal.payload.issueId && !proposal.payload.riskId && !journeyTasks.has(proposal.id));
   const riskProposalIds = new Set(state.proposals.filter(p => p.accountId === account.id && p.payload.riskId).map(p => p.id));
   const proposalList = proposals.length ? proposals.map(proposal => {
-    const stale = proposal.status === 'prepared' && proposal.accountRevision !== account.revision;
-    const action = proposal.approvedAt ? `<p>${proposal.approvedBy?.startsWith('agent:') ? 'Recorded under company policy by agent' : 'Approved by'} ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
-      : stale ? '<p>The account changed after this proposal was prepared. Prepare a new proposal below.</p>'
-      : canManage(state) ? form(`approve-${proposal.id}`, base, hidden('action', 'approve') + hidden('id', proposal.id) + '<p>Approval records this proposal against the current account evidence. A source refresh may require a newly prepared proposal.</p>' + button(proposal.kind === 'playbook' ? 'Approve and create task' : 'Approve renewal decision'))
+    const stale = proposal.status === 'prepared' && !awaitsApproval(proposal, account), yes = state.decisions.find(d => d.proposalId === proposal.id)?.approvedBy;
+    const action = proposal.approvedAt ? `<p>${yes ? `Approved by ${escape(yes.name)} on ${date(yes.at)}, recorded by agent` : proposal.approvedBy?.startsWith('agent:') ? 'Recorded under company policy by agent' : 'Approved by'} ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
+      : stale ? '<p>The account or its renewal changed after this proposal was prepared, so it can no longer be approved. Prepare a new proposal below.</p>'
+      : canManage(state) ? approvalParts(proposal) + form(`approve-${proposal.id}`, base, hidden('action', 'approve') + hidden('id', proposal.id) + '<p>Approval records this proposal against the current account evidence. A source refresh may require a newly prepared proposal.</p>' + button(proposal.kind === 'playbook' ? 'Approve and create task' : 'Approve renewal decision'))
       : '<p>Awaiting owner or administrator approval.</p>';
     return `<article class="record ${escape(proposal.status)}${stale ? ' stale' : ''}"><div class="record-head"><h3>${proposal.kind === 'playbook' ? escape(proposal.payload.title) : `Renewal decision: ${escape(proposal.payload.outcome)}`}</h3><span class="status ${escape(proposal.status)}">${escape(stale ? 'Stale' : capital(proposal.status))}</span></div><p class="record-meta">Prepared by ${actorName(proposal.preparedBy)}${proposal.kind === 'playbook' ? ` · Due ${date(proposal.payload.dueDate ?? null)}` : ''}</p>${proposal.kind === 'renewal' ? `<p>${escape(proposal.payload.reason)}</p><p>Evidence: ${escape(proposal.payload.evidence)}</p>` : ''}${action}${details(`proposal-${proposal.id}`, 'Proposal audit', proposal)}</article>`;
   }).join('') : '<p class="empty-line">No prepared proposals yet. Prepare a playbook or renewal decision below.</p>';
@@ -168,7 +168,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
     return `<article class="record ${task.completedAt ? 'completed' : 'open'}"><div class="record-head"><h3>${escape(task.title)}</h3><span class="status ${task.completedAt ? 'completed' : 'open'}">${task.completedAt ? 'Completed' : 'Open'}</span></div><p class="record-meta">Due ${date(task.dueDate)} · ${escape(capital(task.priority))} priority · ${escape(capital(task.type))} · Owner ${escape(personName(state, task.ownerId))}${handling(task)}${task.completedAt ? ` · Completed ${date(task.completedAt)}` : ''}</p>${issue}${attribution}${task.completedBy ? `<p>Completed by ${actorName(task.completedBy)}</p>` : ''}${journeyTasks.has(task.proposalId) ? '<p>Assigned by a published lifecycle journey.</p>' : ''}${completion(task)}${details(`task-${task.id}`, 'Task audit', task)}</article>`;
   }).join('') : '<p class="empty-line">No follow-up tasks yet. Approve a prepared playbook or delegate a private task through Business.</p>';
   const decisions = state.decisions.filter(d => d.accountId === account.id);
-  const decisionList = decisions.length ? decisions.map(decision => `<article class="record approved"><div class="record-head"><h3>${escape(capital(decision.outcome))}</h3><span class="status approved">Recorded</span></div><p>${escape(decision.reason)}</p><p>Evidence: ${escape(decision.evidence)}</p>${decision.billing ? `<p>Billing: ${escape(billingWords[decision.billing.status])}${decision.billing.reference ? ` (${escape(decision.billing.reference)}, observed ${date(decision.billing.observedAt!)})` : ''}</p>` : ''}<p class="record-meta">Renewal ${date(decision.renewalDate)} · Recorded by ${actorName(decision.recordedBy)} on ${date(decision.recordedAt)}</p>${details(`decision-${decision.id}`, 'Renewal decision audit', decision)}</article>`).join('') : '<p class="empty-line">No approved renewal decisions recorded.</p>';
+  const decisionList = decisions.length ? decisions.map(decision => `<article class="record approved"><div class="record-head"><h3>${escape(capital(decision.outcome))}</h3><span class="status approved">Recorded</span></div><p>${escape(decision.reason)}</p><p>Evidence: ${escape(decision.evidence)}</p>${decision.billing ? `<p>Billing: ${escape(billingWords[decision.billing.status])}${decision.billing.reference ? ` (${escape(decision.billing.reference)}, observed ${date(decision.billing.observedAt!)})` : ''}</p>` : ''}<p class="record-meta">Renewal ${date(decision.renewalDate)} · ${decision.approvedBy ? `Approved by ${escape(decision.approvedBy.name)} on ${date(decision.approvedBy.at)}, recorded` : 'Recorded'} by ${actorName(decision.recordedBy)} on ${date(decision.recordedAt)}</p>${details(`decision-${decision.id}`, 'Renewal decision audit', decision)}</article>`).join('') : '<p class="empty-line">No approved renewal decisions recorded.</p>';
 
   const handovers = account.handovers?.length ? section('Account handovers', `<ul class="journal">${account.handovers.map(h=>`<li class="record"><strong>${escape(personName(state,h.fromId))} → ${escape(personName(state,h.toId))}</strong><p>${escape(h.note)}</p><p class="record-meta">${escape(personName(state,h.actorId))} · ${date(h.recordedAt)}</p></li>`).join('')}</ul>`, 'handovers') : '';
   const actions = [

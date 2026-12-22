@@ -1,9 +1,10 @@
 import {APPROVER_SQL} from '../renewals/outcomes'
 import type {TermQuery} from './cohorts'
 import {awaitsBilling} from '../subscription'
+import {lastSql,termsOn} from '../revenue/terms'
 
 type Term={
- accountId:string;start:string;end:string;lossDay:string;confirmedOn:string
+ accountId:string;start:string;end:string;lossDay:string;confirmedOn:string;reference:string;versionId:string;recordedAt:string;last:number
  positive:number;outcome:string|null;forecast:number;subscription:string|null
 }
 
@@ -13,7 +14,8 @@ async function history(db:D1Database,asOf:string){
  const {results}=await db.prepare(`SELECT a.id AS accountId,
   json_extract(v.document,'$.contractStart') AS start,json_extract(v.document,'$.contractEnd') AS end,
   date(json_extract(v.document,'$.contractEnd'),'+1 day') AS lossDay,
-  json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,
+  json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,json_extract(v.document,'$.source.reference') AS reference,
+  v.id AS versionId,v.recorded_at AS recordedAt,${lastSql('v')} AS last,
   EXISTS(SELECT 1 FROM json_each(v.document,'$.lines') WHERE json_extract(value,'$.amountMinor')>0) AS positive,
   CASE WHEN json_extract(r.document,'$.approvedAt')<=? AND ${APPROVER_SQL}
    AND length(json_extract(r.document,'$.evidence'))>0 AND length(json_extract(r.document,'$.reason'))>0
@@ -73,8 +75,10 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
    }
    continue
   }
-  // REPORT-001 uses the last confirmation just before the opening boundary.
-  const opening=versions.find(term=>term.confirmedOn<from&&term.start<from)
+  // REPORT-001 uses the terms in force on the day before the opening boundary.
+  const dayBefore=new Date(Date.parse(from)-86400000).toISOString().slice(0,10)
+  const opening=termsOn(versions.map(term=>({id:term.versionId,recordedAt:term.recordedAt,last:term.last,term,
+   contract:{contractStart:term.start,contractEnd:term.end,source:{reference:term.reference,confirmedOn:term.confirmedOn}}})),dayBefore).current?.term
   if(!opening){missingAccounts++;continue}
   if(!opening.positive||opening.lossDay<from)continue
   denominator++

@@ -1,4 +1,5 @@
-import {accountAuthority} from './door/authority'
+import {NEXT_TERMS_SCOPES,accountAuthority,doorAuthority} from './door/authority'
+import {nextTerms,nextTermsWrites} from './renewals/next-terms'
 import {refusal} from './door/refusal'
 import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
@@ -51,6 +52,9 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
  await commit(db, actor, accountId, `${kind}.prepared`, [
   ...(image?[fence(db,image)]:[]),hierarchyApprovalFence(db,hierarchy),
   guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, current.revision),
+  // An agent's new draft withdraws its own earlier one for the same renewal, so nobody approves the outdated answer.
+  ...(actor.door&&kind==='renewal'?['DELETE FROM buoy_inbox WHERE account_id=? AND source IN (SELECT \'proposal:\'||id','DELETE FROM buoy_proposals WHERE account_id=? AND id IN (SELECT id'].map(remove=>stmt(db,remove+
+   " FROM buoy_proposals WHERE account_id=? AND kind='renewal' AND status='prepared' AND substr(prepared_by,1,length(?))=? AND json_extract(payload,'$.renewalId') IS ?)",accountId,accountId,`agent:${actor.door!.agentId}:`,`agent:${actor.door!.agentId}:`,normalized.renewalId??null)):[]),
   stmt(db, "INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at) VALUES(?,?,?,?,?,?,'prepared',?,?)", proposalId, accountId, kind, current.revision, JSON.stringify({...current,...(connectedBilling?{connectedBilling}: {})}), JSON.stringify(normalized), actor.door?`agent:${actor.door.agentId}:${actor.door.label} [person:${actor.id}]`:`${actor.kind}:${actor.id}:${actor.displayName}`, at),
   ...(actor.door?[stmt(db,"UPDATE buoy_inbox SET body=body||? WHERE source=?",` Prepared by ${actor.door.label}.`,'proposal:'+proposalId)]:[])])
  return {id: proposalId, accountId, kind, payload: normalized, status: 'prepared'}
@@ -119,7 +123,8 @@ export async function approveWithAuthorization(db:D1Database,actor:Actor,proposa
 export async function recordRenewal(db:D1Database,actor:Actor,proposalId:string,approvalBatch:ApprovalBatch){
  return applyApproval(db,actor,proposalId,async proposal=>{
   insist(proposal.kind==='renewal'&&proposal.status==='prepared','This renewal outcome is no longer awaiting a decision.',409)
-  return accountAuthority(db,actor,'renewal.record',proposal.account_id,proposal.account_revision)
+  const [authority,...fences]=accountAuthority(db,actor,'renewal.record',proposal.account_id,proposal.account_revision)
+  return [authority,...(nextTerms(JSON.parse(proposal.payload))?NEXT_TERMS_SCOPES.map(scope=>doorAuthority(db,actor,false,scope)):[]),...fences]
  },approvalBatch)
 }
 async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>,approvalBatch?:ApprovalBatch){
@@ -160,6 +165,8 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
   const decisionId=id(),variant=['renewed-with-expansion','renewed-with-contraction'].includes(payload.outcome)
   statements.push(stmt(db, 'INSERT INTO buoy_decisions(id,account_id,proposal_id,outcome,reason,evidence,renewal_date,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)', decisionId, current.id, proposalId, variant?'renewed':payload.outcome, payload.reason, payload.evidence, current.renewalDate, actorLabel, at))
   if(variant)statements.push(stmt(db,'INSERT INTO buoy_decision_outcomes(decision_id,outcome) VALUES(?,?)',decisionId,payload.outcome))
+  const contract=nextTerms(payload)
+  if(contract)statements.push(...await nextTermsWrites(db,actor,current,contract))
  }
  statements.push(stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), current.id))
  if(authorization)await commitPrivateTasks(db,approvalBatch,[...authorization,...statements,...accountAudit(db,actor,current.id,`${proposal.kind}.${actor.door?'recorded':'approved'}`),stmt(db,'DELETE FROM buoy_assertions')])

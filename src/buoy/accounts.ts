@@ -2,11 +2,13 @@ import {trustNotes} from './trust-notes'
 import {COMMUNICATION_SQL,type CommunicationImage} from './ai/communication-health'
 import {stripeEvidence} from './billing-evidence'
 import {currentScores} from './scorecards'
+import {outcomeWords} from './renewals/next-terms'
 import {consumerMeasurements} from './adoption/consumers'
 import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
 import { health, noticeDate, outlook, type Account } from './health'
 import {commitPrivateTasks,type ApprovalBatch} from './private-task'
+import {approvedBy} from './door/approved-by'
 import {accountAuthority} from './door/authority'
 import {accountAudit} from './audit-records'
 import { parseAccounts, notErasedSql } from './imports/index'
@@ -78,15 +80,19 @@ export async function state(db: D1Database, actor: Actor) {
  const classifications=(await db.prepare('SELECT account_id,tier,stage FROM buoy_classifications').all<{account_id:string;tier:string|null;stage:string|null}>()).results
  const memberships=(await db.prepare('SELECT e.account_id AS accountId,s.id,s.document,e.entered_at AS enteredAt FROM buoy_segment_entries e JOIN buoy_segments s ON s.id=e.segment_id WHERE e.exited_at IS NULL').all<{accountId:string;id:string;document:string;enteredAt:string}>()).results
  const communications=JSON.parse((await db.prepare(COMMUNICATION_SQL).first<{snapshot:string}>())?.snapshot??'null') as CommunicationImage
- const notes=await trustNotes(db)
+ const notes=await trustNotes(db),approvals=await approvedBy(db)
  const sentiments = await latestSentiments(db), limits = await staleness(db), on = today(), adoption = await consumerMeasurements(db,on), scores=await currentScores(db), stripe=new Map((await stripeEvidence(db)).map(r=>[r.accountId,r]))
  return {operator: {id: actor.id, displayName: actor.displayName, role: actor.role}, settings: {staleness: limits, tasks: await taskTiming(db)},
   accountPicklist: picklistRow && definition ? {key: definition.key, label: definition.label, options: definition.options ?? [],
    values: JSON.parse(String(picklistRow.values_json)) as Record<string, string>} : undefined,
   people: await people(db), notifications: await notifications(db, actor),
   accounts: accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; const judged = sentiments.get(a.id) ?? null; return {...a, tier:classifications.find(c=>c.account_id===a.id)?.tier??null,stage:classifications.find(c=>c.account_id===a.id)?.stage??null,segments:memberships.filter(m=>m.accountId===a.id).map(m=>({id:m.id,name:JSON.parse(m.document).name,enteredAt:m.enteredAt})), revision: row.revision, ownerId: row.ownerId ?? null, handovers: handovers.filter(h=>h.accountId===a.id), health: (()=>{const result=health(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications);return {...result,reasons:[...result.reasons,...notes.get(a.id)??[]]}})(), outlook: outlook(a, on, judged, limits, adoption.get(a.id)??[],scores.get(a.id),stripe.get(a.id),communications), stripeBilling:stripe.get(a.id)??null, noticeDate: noticeDate(a)}}),
-  proposals: proposals.results.map(row => ({...row, payload: JSON.parse(String(row.payload)), snapshot: JSON.parse(String(row.snapshot))})),
+  // A prepared outcome says what one yes would do. Null means it is outdated and nobody can approve it any more.
+  proposals: await Promise.all(proposals.results.map(async row => {
+   const payload = JSON.parse(String(row.payload)), source = row.kind === 'renewal' && row.status === 'prepared' ? accounts.results.find(a => (JSON.parse(String(a.document)) as Account).id === row.accountId) : undefined
+   return {...row, payload, snapshot: JSON.parse(String(row.snapshot)), ...(source ? {approval: await outcomeWords(db, {...JSON.parse(String(source.document)) as Account, revision: String(source.revision)}, {accountRevision: String(row.accountRevision), payload})} : {})}
+  })),
   // An approved renewal and what reported billing shows about it stay separate facts.
   // Billing is judged against the linked term, as in every report.
-  tasks: tasks.results, decisions: decisions.results.map(({termEnd, ...row}): Record<string, unknown> => ({...row, billing: billingConfirmation(String(row.outcome), String(termEnd ?? row.renewalDate), subscriptions.get(String(row.accountId)))}))}
+  tasks: tasks.results, decisions: decisions.results.map(({termEnd, ...row}): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(termEnd ?? row.renewalDate), subscriptions.get(String(row.accountId)))}))}
 }

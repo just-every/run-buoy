@@ -6,7 +6,7 @@ import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
 import {revenueInputs,revenueRateTable} from '../revenue/snapshot'
-import {TERM_MEANING} from '../revenue/model'
+import {TERM_MEANING,annualTotals} from '../revenue/model'
 import type {Renewal} from '../renewals'
 import {JUDGED_SQL,readRenewal} from '../renewals/judged'
 import {renewalUri} from './resources'
@@ -53,7 +53,8 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const left=new Map(departures.results.map(r=>[r.accountId,r.day])),revenue=new Map(inputs.accounts.map(r=>[r.accountId,r]))
  const rows=book.accounts.flatMap(account=>{
   const {id:accountId,name,revision}=account,all=terms.get(accountId)??[],current=revenue.get(accountId)
-  const contractEnd=current?.contract?.contractEnd??account.renewalDate
+  // The next answer is due at the end of the last terms agreed, not of the running ones.
+  const agreed=current?.upcoming.at(-1)?.contract,contractEnd=(agreed??current?.contract)?.contractEnd??account.renewalDate
   // A deferred term still needs an answer until a later contract replaces it.
   const open=all.filter(r=>!r.outcome||r.outcome==='deferred'&&contractEnd<=r.renewalDate)
   const decided=new Set(all.map(r=>r.renewalDate))
@@ -68,6 +69,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    const inWindow=dueOn!==null&&dueOn<to&&(dueOn>=from||dueOn<today)
    // Without recorded terms the reported subscription still gives the money at stake.
    const {currency,arrMinor}=term?{currency:term.currency,arrMinor:term.expectedArrMinor}:
+    agreed?{currency:agreed.currency,arrMinor:annualTotals(agreed).arrMinor}:
     current&&current.revenue.arrMinor!==null&&current.revenue.arrMinor!==undefined?{currency:current.revenue.currency??null,arrMinor:current.revenue.arrMinor}:
     {currency:account.subscription?.currency??null,arrMinor:account.subscription?.arrMinor??null}
    const signals=healthSignals(account,today)
@@ -85,6 +87,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
    // Said on every listed row without raising its priority: the date itself is still the recorded one.
    if(!held&&dueOn!==null&&account.noticeDays===null&&!term?.noticeDeadline&&!signals.some(s=>s.detail===NOTICE_UNCONFIRMED))signals.push({kind:'notice-not-confirmed',detail:NOTICE_UNCONFIRMED})
+   if(term?.offer?.sent&&!term.outcome&&!loose)signals.push({kind:'offer-sent',detail:`Offer sent on ${term.offer.sent.sentOn}, no answer recorded yet.`})
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
    return [{weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{

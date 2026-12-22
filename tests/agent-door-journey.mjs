@@ -281,10 +281,11 @@ export async function afterStep(context) {
  }
  if(step.tool==='buoy.account.contract'){
   const renewal=(await call('/renewals')).records.find(r=>r.accountId===args.accountId)
-  const {amounts,termMonths,termMinor,...recorded}=result
+  const {amounts,termMonths,termMinor,effect,...recorded}=result
   assert.match(amounts,/yearly rate/)
+  assert.equal(effect.length,step.id==='first-terms'?0:1,'Only changed terms have an effect to explain')
   assert.deepEqual([termMonths,termMinor],[renewal.termMonths,renewal.termMinor])
-  assert.deepEqual(recorded,{id:args.accountId,revision:state.accounts.find(a=>a.id===args.accountId).revision,arrMinor:step.id==='first-terms'?84000:96000,currency:'USD',renewalId:renewal.id})
+  assert.deepEqual(recorded,{id:args.accountId,revision:state.accounts.find(a=>a.id===args.accountId).revision,status:'active',arrMinor:step.id==='first-terms'?84000:96000,currency:'USD',renewalId:renewal.id})
  }
  if(step.tool==='buoy.renewal.record'){
   const [decision,...others]=state.decisions.filter(d=>!prior.decisions.some(p=>p.id===d.id))

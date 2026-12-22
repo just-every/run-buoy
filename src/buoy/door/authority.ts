@@ -4,6 +4,8 @@ import type {AgentCommand} from '../agent-policy/policy'
 // Business consent is required for these scopes. They are never local token defaults.
 export type ImportScope = 'import.plan'|'import.read'
 export type AccountScope = 'task.create'|'task.complete'|'account.inspect'|'sponsor.read'|'onboarding.start'|'onboarding.reschedule'|'onboarding.complete'|'recovery.plan'|'recovery.record'|'account.save'|'account.contract'|'renewal.record'
+/** What an agent also needs to record an outcome that carries the next terms and the new renewal date. */
+export const NEXT_TERMS_SCOPES = ['account.contract','account.save'] as const
 export type ExperimentScope = 'experiment.enroll'|'experiment.complete'
 export type PipelineScope = 'renewals.update'
 export type PlayScope = 'playbook.publish_private_waits'|'playbook.publish_private'|'playbook.list'|'playbook.progress'|'playbook.enroll'|'playbook.advance'|'playbook.send'|'playbook.stop'

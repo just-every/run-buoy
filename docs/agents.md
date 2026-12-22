@@ -121,6 +121,9 @@ whenever a new customer may have signed.
    the first day after it: three months from 1 October end on 31 December.
    Compare `termMinor` in the answer with the total the customer signed.
    `renewalId` is null until the term enters the company's renewal lead time.
+   Terms that start later leave the running ones in force: `effect` in the answer
+   says until when, and `buoy.account.inspect` shows `contract` for what the
+   customer has now and `nextContracts` for what starts when.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
 4. Before anybody asks the customer, the owner decides whether to offer another
@@ -135,8 +138,17 @@ whenever a new customer may have signed.
    or clear the invoice or its failed payment. A new call that sends `subscription`, `null` included, is refused and saves nothing.
 6. Once the customer answers, inspect the account. Call `buoy.renewal.prepare`
    with `renewalId`, `resultArrMinor`, the outcome, the reason and the evidence
-   of that answer. `resultArrMinor` is a yearly rate. Pass the returned proposal ID to `buoy.renewal.record`.
-   Preparation binds the account revision, so prepare again after any change.
+   of that answer. `resultArrMinor` is a yearly rate. The reason holds only what
+   the customer said. When they agreed the next terms too, add them as
+   `nextContract`, in the form `buoy.account.contract` takes, and leave
+   `resultArrMinor` out. One recorded decision then sets the outcome, the next
+   terms and the renewal date together, so do not send those separately.
+   `approval` in the answer lists each part in words, and whether the terms are
+   exactly the offer the owner saved. Pass the returned proposal ID to
+   `buoy.renewal.record`. With `nextContract` that call also needs the
+   `account.contract` and `account.save` consents. Preparation binds the account
+   revision, so prepare again after any change. A new draft for the same renewal
+   withdraws your earlier one.
 7. Read the outcome in `buoy.renewals.retention` for the window holding the
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
@@ -346,7 +358,8 @@ decision's `billing.status` in `buoy.account.inspect` then says what billing sho
 - `not-reported`: the account carries no subscription. Reports count the decision,
   with nothing from billing behind it.
 
-Move `renewalDate` to the next term after the decision. This is evidence you
+Move `renewalDate` to the next term after the decision, unless its `nextContract`
+already did. Billing is evidence you
 carried, not provider verification. It never sends a message, takes a payment or
 changes the other tool.
 
@@ -544,6 +557,10 @@ and the open renewal. Local credentials cannot perform this update.
    `likely` or `at-risk`. Keep `not-judged` while there is no evidence for one.
    Supply up to 20 nonblank `riskReasons` of at most
    1,000 characters each. At-risk requires at least one reason.
+   Once the owner's saved offer went to the customer, add `offerSent` with
+   `sentOn` and a `reference` to what shows it, such as the message. The renewal
+   and the working list then say that no answer is recorded yet. A newly saved
+   offer starts without it.
 3. Follow any approval instructions at `/agents`. After execution, reopen
    the returned link to verify the new revisions, stage, forecast and reasons.
    Retry a lost receipt with the identical call. For a conflict, reread the
