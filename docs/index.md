@@ -30,6 +30,6 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 
 All team members can read the installation’s accounts. Owners and admins create and refresh accounts, import records, approve proposals and record task completion. Members can read and prepare proposals. The owner alone erases accounts and creates or revokes agent credentials.
 
-Buoy stores human-supplied billing and support snapshots with references to the evidence in your existing systems. It does not fetch those references, send customer messages or move money. Health follows defined evidence rules; it is not a churn prediction.
+Buoy stores human-supplied billing and support snapshots with references to the evidence in your existing systems. It does not fetch those references or move money. It writes to a customer only by a route the owner has set up, with an approved renewal text or a message of a published playbook. An agent’s first renewal message by each route waits for the owner’s yes, unless company policy already names customer messages. Health follows defined evidence rules; it is not a churn prediction.
 
 Buoy is free and open source under the [MIT license](https://github.com/just-every/run-buoy/blob/main/LICENSE). The [repository](https://github.com/just-every/run-buoy) contains the source, command reference and operational details.
