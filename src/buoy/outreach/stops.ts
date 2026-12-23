@@ -77,7 +77,9 @@ async function stopBook(db:D1Database):Promise<Book>{
   const state=JSON.parse(setting[0]?.value??'{}') as {seq?:number;told?:number;relay?:string}
   const hashes=new Set(rows.map(row=>row.hash))
   // A stop from before Buoy kept these records, on a message without an address of its own.
-  const missing=old.map(({id,...rest})=>({key:deliveryKey(id),...rest})).filter(({key})=>!hashes.has(key))
+  const answered=old.map(({id,...rest})=>({key:deliveryKey(id),...rest})),missing=answered.filter(({key})=>!hashes.has(key))
+  // Its record can be older than the contact that 0107 found for the message.
+  const contactOf=new Map(answered.map(({key,contact})=>[key,contact]))
 
   const byHash=new Map<string,string>(),byCut=new Map<string,string>(),byPerson=new Map<string,string>()
   for(const {person,email:field} of held)for(const written of addresses(field)){
@@ -90,7 +92,8 @@ async function stopBook(db:D1Database):Promise<Book>{
   const nameHolds=new Set(rows.length?contacts.map(({account,name})=>nameKey(account,name)):[])
   const named:Named[]=[],untold:Book['untold']=[],unnamed=new Set<string>(),gone:number[]=[]
   for(const row of rows){
-   const {contact,name,...said}=kept(row),email=byHash.get(row.hash)??(said.from==='moved-in'?byCut.get(row.hash):undefined)??(contact&&row.contact?byPerson.get(row.contact):undefined)
+   const {contact,name,...said}=kept(row),person=row.contact??contactOf.get(row.hash)
+   const email=byHash.get(row.hash)??(said.from==='moved-in'?byCut.get(row.hash):undefined)??(contact&&person?byPerson.get(person):undefined)
    if(email)named.push({id:row.id,email,...said})
    else{
     // The same person by name on one account is held here, and is not one more address.
