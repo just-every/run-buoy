@@ -35,7 +35,7 @@ Each task has an owner, a due date, a priority (low, medium, high or urgent) and
 
 An owner or admin sets each account's owner under **Account owner**. Choosing a new owner moves the account's open tasks that the previous owner held; tasks someone else owns stay with them.
 
-Under **Task reminders and cover** on the Renewals page, an owner or admin sets:
+An owner or admin opens **Accounts**, then **Task reminders and cover**, and sets:
 
 - **Remind this many days before** (1 to 30, default 1). The person handling a task gets one reminder within that many days before the due date and one on the due date.
 - **Escalate this many days overdue** (1 to 30, default 1). Once a task is still open that many days after its due date, it escalates once to its owner's manager, or to the owner of this installation when no manager is named.
