@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/people.md": {
-      "sha256": "130665348e3b044c6fdb809da6b341c03f9c2be2ecde401bd7f8d82968e2fec0",
+      "sha256": "8b120ea9daeb0e39bdf930092509d058c4c62dc084782cbdbe404fa61bfd1bd5",
       "executable": false
     },
     "docs/play-history-checks.md": {
@@ -2844,15 +2844,19 @@
       "executable": false
     },
     "src/buoy/privacy.ts": {
-      "sha256": "49b0bd52fa6e91d61cf3a48664b672b6b03f151e87fbc5c24dc758ef1ef09ebe",
+      "sha256": "060adf4fcba5e7535cc884089f5c61f57e5b74c943f1fef56782fda082da0f5a",
       "executable": false
     },
     "src/buoy/privacy/discovery.ts": {
-      "sha256": "bda07eea12a2b810b8c8e8c9df54facbab0277da6a53c5c6769c1adc069e1508",
+      "sha256": "cc17b6343cd4353a6d8324b3e8038904eb586abe8ec454cbcd15a993320205eb",
+      "executable": false
+    },
+    "src/buoy/privacy/moved-in.ts": {
+      "sha256": "b3583d24cdd81d1628f6dcf5f824193fd16247544b1c3fa0a00b0871abb4febe",
       "executable": false
     },
     "src/buoy/privacy/native-text.ts": {
-      "sha256": "f7acad197169040fee7997de66ccc23ed2d28b5539cdfc0d7d925f20c6aa4fff",
+      "sha256": "3234d85e63bdbf4b65589a0bf7aced0d320b3539f1a85770993ea5313b351417",
       "executable": false
     },
     "src/buoy/privacy/replay.ts": {
@@ -3452,7 +3456,7 @@
       "executable": false
     },
     "src/buoy/ui/privacy.ts": {
-      "sha256": "d92676db04ab383c214b2560a8d5cd4991c34ab271c903623249755226850bf1",
+      "sha256": "94d026707e84363c8a2e6a13e1d0c0fb1fd7c83f7ae4fb78ac6bcb4f30c61f01",
       "executable": false
     },
     "src/buoy/ui/renewal-approvals.ts": {
@@ -6584,7 +6588,7 @@
       "executable": false
     },
     "tests/move-in-sheet-journey.mjs": {
-      "sha256": "1f90c33c9e079e05feb22d26cbeda274d5c08de1d8a8fe437be978cfe648a73e",
+      "sha256": "03ef108a9894fd8897a2206d9d4ed47a4425fa9dfa9ab604aae08eeda765a301",
       "executable": false
     },
     "tests/move-in-upgrade.mjs": {

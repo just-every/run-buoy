@@ -7,7 +7,7 @@ import {code,rpc} from './retention-fixture.mjs'
 const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats,Ours\n'
 const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks',ownerEmail:'Ours'}
 const sheet=heading+
- '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4,Owner@Example.test\n'+
+ '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Mira Holt asked for a call, twice",4,Owner@Example.test\n'+
  '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2,\n'+
  '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,\n'+
  '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,\n'+
@@ -45,7 +45,7 @@ export async function sheetJourney(){
   assert.deepEqual(totals.amounts.map(({currency,total})=>[currency,total]).sort(),[['EUR','2400.50'],['GBP','50']])
   const harbour=here.accounts.find(row=>row.name==='Harbour Vets'),{moveIn}=done(await call('account.inspect',{accountId:harbour.id}))
   assert.deepEqual(moveIn.contacts,[{id:'1',name:'Mira Holt',email:'mira@harbour.example',mail:'not-stopped'}])
-  assert.equal(moveIn.notes[0].text,'Asked for a call, twice')
+  assert.equal(moveIn.notes[0].text,'Mira Holt asked for a call, twice')
   // The colleague the sheet names looks after the customer, so their agent can work the renewal.
   assert.equal(totals.withoutOwner,3);assert.ok(harbour.ownerId)
   done(await call('account.contract',{accountId:harbour.id,accountRevision:harbour.revision,idempotency_key:randomUUID(),contract:{currency:'EUR',contractStart:'2026-04-01',contractEnd:'2027-03-31',
@@ -68,5 +68,18 @@ export async function sheetJourney(){
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
   // The yes covers the person as the sheet names them, not the address alone.
   assert.equal(await permit(),201)
+
+  // A person who asks to be erased leaves with the contact, and the words about them, that came from the sheet.
+  await app.api('/renewals/'+renewalId+'/permission','POST',{name:'Mira Holt',email:'mira@harbour.example',template:'check-in',source:'Phone call'})
+  await app.api('/proposals','POST',{accountId:harbour.id,kind:'renewal',payload:{outcome:'deferred',reason:'Call them back first',evidence:'Phone call'}})
+  const mira=(await app.api('/customer-people')).records.find(row=>row.name==='Mira Holt'),privacy='/customer-people/'+mira.id+'/privacy/',emails=[]
+  const {matches,counts,fingerprint}=await app.api(privacy+'preview','POST',{revision:mira.revision,emails})
+  assert.deepEqual([counts.movedInContacts,matches.map(m=>[m.recordKind,m.path,m.after])],[1,['proposal','account'].map(kind=>[kind+'-source','moveIn.notes.0.text','[redacted] asked for a call, twice'])])
+  const request={verificationMethod:'verified-offline',receivedDate:day(0),requesterReference:randomUUID()},yes={revision:mira.revision,confirmation:mira.name,request}
+  assert.deepEqual((await app.api(privacy+'export','POST',yes)).records.movedInContacts.map(row=>row.email),['mira@harbour.example'])
+  await app.api(privacy+'erase','POST',{...yes,fingerprint,emails,redactions:matches.map(m=>m.id)})
+  const left=done(await call('account.inspect',{accountId:harbour.id})).moveIn
+  assert.deepEqual([left.contacts,left.notes[0].text],[[],'[redacted] asked for a call, twice'])
+  assert.equal(await app.db.prepare("SELECT (SELECT count(*) FROM buoy_accounts WHERE document LIKE '%mira%')+(SELECT count(*) FROM buoy_proposals WHERE snapshot LIKE '%mira%') AS n").first('n'),0)
  }finally{await app.close()}
 }

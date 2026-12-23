@@ -5,7 +5,14 @@ import type {Match} from './discovery'
 // Only declared narrative fields are editable. Identity, money, dates, source
 // proofs and routing fields never participate in a text replacement.
 interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string;versioned?:boolean}
-const evidenceFields=['renewalEvidence','billing.reference','billing.failedPayment.reason','support.reference','subscription.reference']
+const evidenceFields=['renewalEvidence','billing.reference','billing.failedPayment.reason','support.reference','subscription.reference',
+ 'moveIn.contacts.*.name','moveIn.contacts.*.email','moveIn.notes.*.text','moveIn.openWork.*.title','moveIn.openWork.*.detail','moveIn.playbooks.*.done.*','moveIn.playbooks.*.remaining.*']
+/** Every text a declared field names, with its own path. `*` is each row of a list. */
+function texts(value:unknown,[key,...rest]:string[],at:string[]=[]):[path:string,text:string][]{
+ if(value===null||typeof value!=='object')return []
+ const row=value as Record<string,unknown>
+ return (key==='*'?Object.keys(row):[key]).flatMap(k=>rest.length?texts(row[k],rest,[...at,k]):typeof row[k]==='string'?[[[...at,k].join('.'),row[k]]]:[])
+}
 const stores:Store[]=[
  {kind:'trust-evidence',table:'buoy_trust_proposals',columns:['evidence'],jsonColumn:'evidence',fields:['evidence.preview.person.name','evidence.reference','evidence.undo.reason']},
  {kind:'trust-review',table:'buoy_trust_proposals',columns:['reason'],jsonColumn:null,fields:[]},
@@ -34,8 +41,7 @@ export async function nativeText(db:D1Database,key:CryptoKey,redact:(value:strin
  for(const store of stores)for(const row of records[store.kind]){
   const values=store.jsonColumn?JSON.parse(row.values[store.jsonColumn]!):row.values
   const changes:{id:string;field:string;after:string}[]=[]
-  for(const field of store.jsonColumn?store.fields:store.columns){
-   const before=field.split('.').reduce((value,key)=>value?.[key],values);if(typeof before!=='string')continue
+  for(const [field,before] of (store.jsonColumn?store.fields:store.columns).flatMap(name=>texts(values,name.split('.')))){
    const after=redact(before);if(after===before)continue
    const id=await privacyFingerprint(key,[store.kind,row.id,field,before])
    matches.push({id,recordId:row.id,recordKind:store.kind,path:field,before,after,held:!!row.held})
@@ -43,7 +49,8 @@ export async function nativeText(db:D1Database,key:CryptoKey,redact:(value:strin
   }
   if(changes.length)patches.push({row,store,changes})
  }
- return {raw,matches,statements(selected:string[]){
+ const holders=(kind:string,column:string)=>records[kind].map(row=>({id:row.id,accountId:row.accountId,document:row.values[column]!}))
+ return {raw,matches,accounts:holders('account-source','document'),proposals:holders('proposal-source','snapshot'),statements(selected:string[]){
   const statements:D1PreparedStatement[]=[],accounts=new Set<string>()
   for(const {row,store,changes} of patches){
    const chosen=changes.filter(c=>selected.includes(c.id));if(!chosen.length)continue

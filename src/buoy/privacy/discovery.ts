@@ -1,6 +1,7 @@
 import {guard,insist,stmt} from '../core'
 import {privacyFingerprint} from './replay'
 import {nativeText,NATIVE_TEXT_SQL} from './native-text'
+import {movedInContacts,type Subject} from './moved-in'
 export interface Match {id:string;recordId:string;recordKind:string;path:string;before:string;after:string;held:boolean}
 interface UsageRow {id:string;payload:string;held:number;linked:number}
 // These are free-text containers, not identity or routing fields. Structural IDs,
@@ -18,7 +19,7 @@ export const DISCOVERY_SQL=`SELECT json_group_array(json_object('id',e.id,'paylo
  'held',EXISTS(SELECT 1 FROM buoy_usage_mappings m JOIN buoy_privacy_holds h ON h.person_id=m.person_id WHERE m.source_id=e.source_id AND m.user_id=e.user_id),
  'linked',EXISTS(SELECT 1 FROM buoy_usage_mappings m WHERE m.person_id=? AND m.source_id=e.source_id AND m.user_id=e.user_id))) AS snapshot
  FROM (SELECT * FROM buoy_usage_events ORDER BY id) e`
-export async function discover(db:D1Database,key:CryptoKey,person:{id:string;name:string},emails:unknown){
+export async function discover(db:D1Database,key:CryptoKey,person:{id:string}&Subject,emails:unknown){
  insist(Array.isArray(emails)&&emails.length<=10&&emails.every(x=>typeof x==='string'&&x.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)),'List up to ten exact customer email addresses.')
  const terms=[...new Set([person.name,...emails as string[]])].sort((a,b)=>b.length-a.length||a.localeCompare(b))
  const row=await stmt(db,DISCOVERY_SQL,person.id).first<{snapshot:string}>()
@@ -41,8 +42,9 @@ export async function discover(db:D1Database,key:CryptoKey,person:{id:string;nam
   if(changes.length)patches.set(row.id,{payload:row.payload,changes})
  }
  const native=await nativeText(db,key,value=>redact(value,terms))
- matches.push(...native.matches)
- return {raw:JSON.stringify([raw,native.raw]),matches,terms,guard:()=>guard(db,`(${DISCOVERY_SQL.replace(' AS snapshot','')})=? AND (${NATIVE_TEXT_SQL})=?`,person.id,raw,native.raw),
+ const movedIn=movedInContacts(native,{...person,emails:[...emails as string[],...person.emails]})
+ matches.push(...native.matches.filter(match=>!movedIn.covers(match.recordKind,match.recordId,match.path)))
+ return {movedIn,raw:JSON.stringify([raw,native.raw]),matches,terms,guard:()=>guard(db,`(${DISCOVERY_SQL.replace(' AS snapshot','')})=? AND (${NATIVE_TEXT_SQL})=?`,person.id,raw,native.raw),
   statements(selected:string[]){
    insist(new Set(selected).size===selected.length&&selected.every(id=>matches.some(m=>m.id===id&&!m.held)),'Select only current, unheld preview matches.')
    const statements=native.statements(selected)

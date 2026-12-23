@@ -6,6 +6,7 @@ import {auditRecord} from './audit-records'
 import {erasedIdentity,privacyFingerprint,replayKey} from './privacy/replay'
 import {discover} from './privacy/discovery'
 import {DEPARTURE_HISTORY_JOIN} from './notify'
+import {addresses} from './migrate/addresses'
 
 export const owner=(db:D1Database,actor:Actor)=>{requirePerson(actor,true);return guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",actor.id)}
 const usageOwner = (event: string) => `COALESCE(
@@ -67,7 +68,8 @@ async function image(db:D1Database,personId:string){
  insist(person,'Customer person not found.',404)
  const declared=data.declaredHolders[0]?.document
  const holders=[...(declared?JSON.parse(String(declared)):[]) as {system:string;reference:string}[],...data.usageSources.map(s=>({system:String(s.name),reference:`Reviewed ${s.kind} source`}))]
- return {person,data,holders,subject:String(data.subject[0].subject),raw:row.snapshot,sql,params}
+ const accounts=data.memberships.map(row=>String(row.account_id)),emails=data.manualFields.flatMap(row=>addresses(JSON.parse(String(row.document)).email))
+ return {person:{...person,accounts,emails},data,holders,subject:String(data.subject[0].subject),raw:row.snapshot,sql,params}
 }
 export async function privacyState(db:D1Database,actor:Actor,personId:string){
  requirePerson(actor,true)
@@ -104,10 +106,11 @@ export async function privacyPreview(db:D1Database,actor:Actor,personId:string,i
  const current=await image(db,personId)
  insist(current.person.revision===input.revision,'Customer person changed. Reload before continuing.',409)
  const replay=await replayKey(db),discovery=await discover(db,replay.key,current.person,input.emails??[])
+ current.data.movedInContacts=discovery.movedIn.contacts
  await db.batch([owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),discovery.guard(),stmt(db,'DELETE FROM buoy_assertions')])
  return {fingerprint:await privacyFingerprint(replay.key,[current.raw,discovery.raw,discovery.terms]),matches:discovery.matches,
   held:current.data.hold.length>0||current.data.businessReviewHolds.length>0,counts:Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject','usageSources','declaredHolders'].includes(k)).map(([k,v])=>[k,v.length])),
-  notice:'Exact, case-sensitive name and email phrases only; longer words and identifiers remain unchanged. Review each selected replacement. Coverage: usage properties, traits and context; proposal titles, reasons and evidence; linked trust proposals and copied customer names; task titles, outcomes and evidence; onboarding project names; renewal decision reasons and evidence; sentiment reasons; handover notes; account renewal, billing and support evidence references, their retained proposal copies, and dated support observations. Native notes on an account containing held customer records are retained. Other source snapshots, other free text and external systems need separate review. A linked business review with held customer facts retains the affected customer until that hold is explicitly released.'}
+  notice:'Exact, case-sensitive name and email phrases only; longer words and identifiers remain unchanged. Review each selected replacement. Coverage: usage properties, traits and context; proposal titles, reasons and evidence; linked trust proposals and copied customer names; task titles, outcomes and evidence; onboarding project names; renewal decision reasons and evidence; sentiment reasons; handover notes; account renewal, billing and support evidence references, their retained proposal copies, and dated support observations; the contacts, notes, open work and playbook steps that came over from a previous product. The contact of this name that came over with the customer’s own accounts, or with an address given here, leaves with the customer and needs no choice. Native notes on an account containing held customer records are retained. Other source snapshots, other free text and external systems need separate review. A linked business review with held customer facts retains the affected customer until that hold is explicitly released.'}
 }
 export async function privacyHold(db:D1Database,actor:Actor,personId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
@@ -137,6 +140,7 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
  insist(input.confirmation===current.person.name,'Type the customer name to confirm this privacy request.')
  const verified=requestRecord(input.request),replay=await replayKey(db)
  const reviewed=await discover(db,replay.key,current.person,input.emails??[]),discovery=action==='erased'?reviewed:null
+ current.data.movedInContacts=reviewed.movedIn.contacts
  if(discovery)insist(input.fingerprint===await privacyFingerprint(replay.key,[current.raw,discovery.raw,discovery.terms]),'Privacy evidence changed. Preview and review again.',409)
  const held=!!(current.data.hold.length||current.data.businessReviewHolds.length)
  const selected=input.redactions??[]
@@ -148,14 +152,14 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
   retained:held?Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject'].includes(k)).map(([k,v])=>[k,v.length])):{},
   redacted:held?0:selected.length,unreviewedMatches:discovery?discovery.matches.length-selected.length:0,
   outcome:action==='exported'?'exported':held?'held':'erased',
-  scope:'Current linked Buoy customer records; selected exact usage, native work-note and retained support reference matches. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'}
+  scope:'Current linked Buoy customer records, with the contact of the same person that came over from a previous product; selected exact usage, native work-note and retained support reference matches. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'}
  const statements=[owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),replay.guard()]
  statements.push(reviewed.guard())
  if(discovery)statements.push(...discovery.statements(selected as string[]))
  if(action==='erased'&&!held){
   const identities=[...new Map(current.data.usageMappings.filter(m=>m.user_id).map(m=>[JSON.stringify([m.source_id,m.user_id]),m])).values()]
   for(const m of identities)statements.push(stmt(db,'INSERT OR IGNORE INTO buoy_erased_usage_identities(source_id,identity_hash) VALUES(?,?)',m.source_id,await erasedIdentity(replay.key,String(m.source_id),String(m.user_id))))
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_onboarding_projects WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=lower(hex(randomblob(16))) WHERE id IN(SELECT account_id FROM buoy_customer_memberships WHERE person_id=?)',personId),stmt(db,'DELETE FROM buoy_success_plans WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_onboarding_projects WHERE customer_owner_id=?',personId),stmt(db,'DELETE FROM buoy_customer_people WHERE id=?',personId),...reviewed.movedIn.statements(db))
  }
  statements.push(stmt(db,'INSERT INTO buoy_privacy_receipts(id,subject,action,actor,recorded_at,document) VALUES(?,?,?,?,?,?)',receipt.id,receipt.subject,action,receipt.actor,stamp,JSON.stringify(receipt)),
   stmt(db,'INSERT INTO buoy_privacy_requests(id,subject,verification_method,received_date,requester_reference) VALUES(?,?,?,?,?)',receipt.id,receipt.subject,verified.verificationMethod,verified.receivedDate,verified.requesterReference),
