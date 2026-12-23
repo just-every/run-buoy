@@ -92,7 +92,7 @@ or confirmation cannot change classification.
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
-| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any open renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
