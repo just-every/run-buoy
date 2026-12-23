@@ -236,7 +236,9 @@ export async function firstRenewalJourney(policy){
    assert.equal(code(await waiting()),'approval_required','Nothing changes until the owner allows it')
    assert.equal((await api('/renewals/as-offered','PUT',{enabled:true})).asOffered.by,operator.id)
    assert.equal(code(await waiting()),'approval_required','An answer prepared before keeps waiting')
-   const exact=await answered('juniper',10,{noticeDays:14}),fewer=await answered('kapok',3),longer=await answered('maple',10,{noticeDays:90})
+   const fewer=await answered('kapok',3),longer=await answered('maple',10,{noticeDays:90}),exact=await answered('juniper',10,{noticeDays:14})
+   const notice=async id=>(await api('/notifications')).items.find(n=>n.accountId===id&&n.type==='approval').email
+   assert.equal(await notice('juniper'),'pending','The owner is not mailed at once about papers that may need no yes')
    assert.equal(code(await fewer()),'approval_required')
    assert.equal(code(await longer()),'approval_required','A changed notice period is no part of the offer, so it is asked')
    await refresh(blocked)
@@ -244,6 +246,10 @@ export async function firstRenewalJourney(policy){
    await refresh(heldPolicy())
    assert.match(done(await exact()).effect.at(-1),/^Recorded without asking a person: it is exactly the saved offer/)
    assert.deepEqual((await api('/renewals')).recordedAsOffered.map(r=>[r.name,r.outcome,r.resultArrMinor]),[['Customer juniper renewal','renewed-with-expansion',150000]])
+   // The owner is mailed about the two that wait, and never about the one that is recorded already.
+   await app.scheduled()
+   assert.equal(await notice('juniper'),'decided')
+   for(const id of ['kapok','maple'])assert.ok(!['pending','decided'].includes(await notice(id)),id)
    const last=await answered('laurel')
    assert.equal((await api('/renewals/as-offered','PUT',{enabled:false})).asOffered,null)
    assert.equal(code(await last()),'approval_required')
