@@ -56,8 +56,10 @@ export async function outreachRoute(env:Bindings,purpose:Purpose){
    unchanged:()=>guard(env.DB,current+' IS ?',raw)}
  }
  const receiver=purpose==='renewals'?renewalDestination(env):playDestination(env)
+ // Without a working mail service the owner's switch cannot help, so say that first.
+ const problem=receiver?null:await mailProblem(env)
  return {route:receiver?'receiver' as const:'none' as const,ready:!!receiver,
-  reason:receiver?null:'No route is on. The owner can turn on sending through this installation’s mail service under Renewals, Customer messages, or configure a receiver.',
+  reason:receiver?null:problem?'No route is on, and the owner cannot turn on sending yet. '+problem:'No route is on. The owner can turn on sending through this installation’s mail service under Renewals, Customer messages, or configure a receiver.',
   templates:value.templates,unchanged:()=>guard(env.DB,current+' IS ?',raw)}
 }
 export const routeView=({route,ready,reason}:Route):Route=>({route,ready,reason})
