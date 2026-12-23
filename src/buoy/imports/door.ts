@@ -58,8 +58,7 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
   : selected
    ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
    : nativeSource)})
- if (!selected) return handler
- return selected === 'churnzero' ? keepingStops(env, authorize, named(env, handler)) : named(env, handler)
+ return selected ? keepingStops(env, authorize, named(env, handler)) : handler
 }
 type Handler = ReturnType<typeof createImportOperatorHandler>
 /** Every plan from another product names the customers it would bring. */

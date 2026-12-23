@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prepare a lossless migration bundle for the existing reviewed Imports screen.
 import {csvRows} from './csv.ts'
+import {sheetFields} from './carried.ts'
 import {timeZone} from './dates.ts'
 import {acquireTotango} from './totango-api.ts'
 import {acquireChurnzero} from './churnzero-api.ts'
@@ -75,8 +76,8 @@ if(csvSource&&!columns) {
  const terminal=createInterface({input:process.stdin,output:process.stdout}); columns={}
  try {
   console.log('Available source headers: '+JSON.stringify(header))
-  console.log('Enter exact source header names. Required fields cannot be left blank; optional invoice and support fields may be skipped.')
-  for(const field of ['id','name','renewalDate','noticeDays','renewalEvidence','invoiceTotal','invoiceCurrency','invoiceObservedAt','invoiceDueDate','supportObservedAt','supportReference','openTickets','urgentTickets',...(source==='churnzero'?['churnScore','churnScoreFactors']:[])]) {
+  console.log('Enter exact source header names. Required fields cannot be left blank; optional fields may be skipped. A contact needs askedForNoMail.')
+  for(const field of ['id','name','renewalDate','noticeDays','renewalEvidence','invoiceTotal','invoiceCurrency','invoiceObservedAt','invoiceDueDate','supportObservedAt','supportReference','openTickets','urgentTickets',...(source==='churnzero'?['churnScore','churnScoreFactors']:source==='csv'?sheetFields:[])]) {
    const answer=(await terminal.question(`${field}: `)).trim()
    if(answer)columns[field]=answer
    else if(['id','name','renewalDate'].includes(field))throw new Error(`A source header is required for ${field}.`)

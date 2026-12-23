@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {pairedWorker} from './cohort-journey.mjs'
+import {importClient} from './import-door-client.mjs'
+import {code,rpc} from './retention-fixture.mjs'
+
+const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats\n'
+const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks'}
+const sheet=heading+
+ '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4\n'+
+ '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2\n'+
+ '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1\n'+
+ '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1\n'+
+ '5,No Person,31/08/2027,0,,,false,50,GBP,,1\n'
+
+/** A company comes from a sheet. Its people, prices, remarks and every wish for no mail come along. */
+export async function sheetJourney(){
+ const app=await pairedWorker({clock:Date.now})
+ try{
+  const scope='import.plan import.read account.inspect'
+  const call=async(name,args)=>rpc(app,await app.signed(scope),'tools/call',{name:'buoy.'+name,arguments:args})
+  const done=answer=>{assert.equal(code(answer),undefined,JSON.stringify(answer.result?.content??answer.error));return answer.result.structuredContent}
+  const plan=(text,mapping=columns)=>call('import.plan',{source:'csv',format:'csv',export:text,columns:mapping,dateOrder:'day-first',idempotency_key:randomUUID()})
+  const owner=importClient((path,options)=>app.request(path,{...options,headers:{...options?.headers,'x-buoy-import-source':'csv'}}),app.cookie)
+
+  // A contact without the no-mail column could be written to against their wish.
+  const {askedForNoMail:_,...without}=columns
+  assert.match(JSON.stringify((await plan(sheet,without)).result.content),/Map askedForNoMail together with a contact/)
+  assert.match(JSON.stringify((await plan(sheet.replace(',TRUE,',',please not,'))).result.content),/No mail must be true or false/)
+
+  const planned=done(await plan(sheet))
+  assert.deepEqual([planned.customers.new,planned.rejected.count,planned.noticeNotConfirmed],[4,1,1])
+  assert.deepEqual(planned.carried.map(({collection,count,brought})=>[collection,count,brought]),[['Contact',4,3]])
+  assert.deepEqual(planned.notCarried,[{field:'Seats',records:4}])
+  const lift=async email=>(await app.request('/api/buoy/outreach/lift',{method:'POST',cookie:app.cookie,body:{email,confirmed:true}})).status
+  await owner.apply(await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload')))
+
+  const here=done(await call('import.read',{source:'csv'})),{totals}=here
+  assert.deepEqual([totals.accounts,totals.contacts,totals.askedForNoMail,totals.notes],[4,3,2,2])
+  assert.deepEqual(totals.amounts.map(({currency,total})=>[currency,total]).sort(),[['EUR','2400.50'],['GBP','50']])
+  const harbour=here.accounts.find(row=>row.name==='Harbour Vets'),{moveIn}=done(await call('account.inspect',{accountId:harbour.id}))
+  assert.deepEqual(moveIn.contacts,[{id:'1',name:'Mira Holt',email:'mira@harbour.example',mail:'not-stopped'}])
+  assert.equal(moveIn.notes[0].text,'Asked for a call, twice')
+  // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
+  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE reason='moved-in'").first('n'),4)
+  assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
+ }finally{await app.close()}
+}

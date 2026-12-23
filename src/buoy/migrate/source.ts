@@ -4,6 +4,8 @@ import {parseJson} from '../../modules/import-kit/src/readers/json.ts'
 import {churnzeroHealth,healthFields} from './churnzero-health'
 import {churnzeroRecords,stated} from './churnzero-records'
 import {planhatMigration} from './planhat-records'
+import {sheetFields} from './carried'
+import {sheetRecords} from './sheet-records'
 import {calendarDay,provenOrder,timeZone} from './dates'
 import { csvRows } from './csv'
 import {totangoApiRows} from './totango-api'
@@ -85,7 +87,7 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
     const factorColumns=source==='churnzero'&&key==='churnScoreFactors'&&column&&typeof column==='object'&&!Array.isArray(column)
     const journeyColumn=source==='churnzero'&&key==='journeyDefinitions'
     const selected=journeyColumn?[journeyColumns(column).column]:factorColumns?Object.values(column):[column]
-    if((!(fields as readonly string[]).includes(key)&&!(source==='churnzero'&&[...churnzeroFields,'journeyDefinitions'].includes(key)))||!selected.length||selected.some(value=>typeof value!=='string'||!header.includes(value)))throw new Error('Column mapping names an unsupported field or missing header.')
+    if((!(fields as readonly string[]).includes(key)&&!(source==='churnzero'&&[...churnzeroFields,'journeyDefinitions'].includes(key))&&!(source==='csv'&&(sheetFields as readonly string[]).includes(key)))||!selected.length||selected.some(value=>typeof value!=='string'||!header.includes(value)))throw new Error('Column mapping names an unsupported field or missing header.')
    }
    const selected = Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value])
    if (new Set(selected).size !== selected.length) throw new Error('Each selected column maps to only one destination field.')
@@ -112,6 +114,7 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
   const isExport=source==='churnzero'&&bundle.csv===undefined
   for (const field of dateFields) if(columns[field])provenOrder(rows.map(row=>(row as Record<string,unknown>|null)?.[String(columns[field])]),bundle.dateOrder)
   const carried=isExport&&exportData?churnzeroRecords(exportData,zone):null
+  const sheet=source==='csv'?sheetRecords(rows,columns):null
   for (const field of ['id','name','renewalDate']) if (!columns[field]) throw new Error(`Map the required ${field} column.`)
   const ids = rows.map(row => { try { return String(object(row)[String(columns.id)] ?? '').trim() } catch { return '' } })
   const counts = new Map<string,number>(); ids.forEach(id=>counts.set(id,(counts.get(id)??0)+1))
@@ -141,12 +144,15 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
      billing:hasInvoice ? {observedAt:dateValue('invoiceObservedAt'),reference:`${source} account ${id}`,currency,totalMinor:money(get('invoiceTotal'),currency),creditsMinor:0,allocatedMinor:0,dueDate:dateValue('invoiceDueDate')} : null})
     const migrationHealth=source==='churnzero'?churnzeroHealth(row,columns,id):undefined
     const migrationJourneys=source==='churnzero'?churnzeroJourneys(row,columns.journeyDefinitions,id):undefined
-    const moveIn=carried?.present?carried.carry(row,id,get('contractCurrency')):undefined
+    const moveIn=carried?.present?carried.carry(row,id,get('contractCurrency')):sheet?.carry(row,id)
     const nativeAccount={...account,...(moveIn?{moveIn}:{}),...(migrationHealth?{migrationHealth}:{}),...(migrationJourneys?{migrationJourneys}:{})}
-    const used = new Set(Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value]).map(String).concat(moveIn?['Id','UserAccountId','TotalContractAmount','PrimaryChurnScoreValue','StartDate','IsActive']:[])), unmapped = Object.keys(row).filter(key=>!used.has(key))
+    const used = new Set(Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value]).map(String).concat(moveIn&&!sheet?['Id','UserAccountId','TotalContractAmount','PrimaryChurnScoreValue','StartDate','IsActive']:[])), unmapped = Object.keys(row).filter(key=>!used.has(key))
+    if(moveIn)sheet?.arrived(moveIn)
     return {kind:KIND,sourceId:id,payload:{account:nativeAccount as unknown as Json,unmapped},pointer}
    } catch (error) { return rejection(`row-${i+1}`,error instanceof Error ? error.message : 'Invalid migration row.',pointer) }
   })
+  const people=sheet?.collection()
+  if(people){const {name,...entry}=people;records.unshift({kind:'migration-carried',sourceId:'collection-'+name,payload:{collection:name,...entry,...(sheet!.stops.length?{stops:sheet!.stops}:{})},pointer:'/csv'})}
   if (exportData) {
    const joined=carried?.present?carried.collections():[]
    // First, so the review opens with what comes along and who asked for no mail.
