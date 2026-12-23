@@ -8,8 +8,8 @@ import {button,escape,field} from '../ui/html'
 import {answerInvitation,findInvitation,invitationHash,localNps,npsPath} from './invitations'
 
 export async function document(title:string,body:string,status:number,method:string){
- const frame=await themeFrame({href:'/rer-theme.css',productName:'Buoy',accentColor:branding.primaryColor})
- const html=`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Buoy</title>${fontHead}${frame.head}</head><body><main>${frame.brand}<h1>${escape(title)}</h1>${body}</main></body></html>`
+ const frame=await themeFrame({href:'/rer-theme.css',productName:branding.name,accentColor:branding.primaryColor})
+ const html=`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · ${escape(branding.name)}</title>${fontHead}${frame.head}</head><body><main>${frame.brand}<h1>${escape(title)}</h1>${body}</main></body></html>`
  return new Response(method==='HEAD'?null:html,{status,headers:{
   'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin',
   'x-content-type-options':'nosniff','x-robots-tag':'noindex',
