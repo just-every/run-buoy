@@ -2,9 +2,9 @@ import type {Bindings} from '../../auth.server'
 import type {StandingGuard} from '../../modules/agent-door/index.ts'
 import {accountAudit} from '../audit-records'
 import type {RenewalPaperwork} from '../revenue/types'
-import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
+import {authority,guard,id,insist,now,Problem,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
-import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,shownMessage,type Outcome,type Recipient} from './mail'
+import {accountStop,mailChannel,outcomeName,outreachRoute,recipientCheck,recipientNow,routeView,shownMessage,type Outcome,type Recipient} from './mail'
 import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
@@ -51,11 +51,11 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
  const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
  const permissions=await Promise.all(rows.map(async row=>{
   const {template,contactRevision}=row
-  const {blocked:reason}=await recipientCheck(db,recipient(renewalId,template,row),route.route==='mail'?'mail':'receiver')
-  if(route.route!=='mail')return {template,contactRevision,...(reason?{blocked:blockedReasons[reason]}:{})}
+  const {reason}=await recipientCheck(db,recipient(renewalId,template,row),route.route==='mail'?'mail':'receiver')
+  if(route.route!=='mail')return {template,contactRevision,...(reason?{blocked:reason}:{})}
   const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):null
   return {template,contactRevision,templateRevision:approved?.revision??null,subject:text?.subject??null,body:text?.body??null,
-   blocked:!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason?blockedReasons[reason]:null}
+   blocked:!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason}
  }))
  return {route:routeView(route),delivery:prior?.delivery??null,permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
@@ -77,8 +77,9 @@ async function approvedText(env:Bindings,template:Template,revision:unknown){
 
 const permission=async(db:D1Database,params:unknown[])=>{
  const row=await stmt(db,eligible,...params).first<{accountId:string;contactId:string}>()
- insist(row,'Renewal changed, closed or lacks current permission.',409)
- return row
+ if(row)return row
+ const accountId=await stmt(db,'SELECT account_id AS id FROM buoy_renewals WHERE id=?',params[0]).first<string>('id'),said=accountId&&await accountStop(db,accountId)
+ throw new Problem(409,said?'This customer asked for no more messages. '+said:'Renewal changed, closed or lacks current permission.')
 }
 
 /** Every check a message must pass, and what would leave. Nothing is claimed or sent yet. */
@@ -88,8 +89,8 @@ async function ready(env:Bindings,renewalId:string,revision:string,contactRevisi
  insist(!prior||prior.open,'This renewal already has request '+prior?.delivery.deliveryId+' with status '+prior?.delivery.status+'. It is never repeated. Read the renewal resource.',409)
  const params=[renewalId,revision,stamp.slice(0,10),contactRevision,template]
  const row=await permission(db,params),route=mail?'mail':'receiver'
- const to=await recipientCheck(db,recipient(renewalId,template,row),route)
- insist(!to.blocked,blockedReasons[to.blocked??''],409)
+ const to=await recipientNow(env,recipient(renewalId,template,row),route)
+ insist(!to.blocked,to.reason??'',409)
  const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
  insist(!mail||content,NO_OFFER,409)
  const channel=content?await mailChannel(env,to.email!,deliveryId,content):await receiver(env)

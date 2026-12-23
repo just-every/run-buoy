@@ -47,6 +47,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.workspace.snapshot` uses scope `workspace.snapshot`. Class: standard. Clauses: AUDIT-001, GOVERN-001, SURFACE-001.
 
 - `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient. The renewal resource says whether this installation's mail service or the company's receiver carries it, shows the exact text and says what holds it. Every status but `accepted` comes with `next`. The first one waits for the owner's yes unless company policy names customer messages. `com.runeditrun/standing` in `tools/list` says so [before the call](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach).
+- `buoy.stops.read` uses scope `stops:read` and `buoy.stops.take` uses scope `stops:write`. Class: standard. Clauses: EMAIL-002, SURFACE-002. They carry [who said stop](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#stops-from-every-tool) between the company's tools. When somebody says stop to you or the owner, take it here.
 
 `buoy.renewal.record` computes `commitment`, or `standard` for a paper signed
 exactly as the saved offer when the owner allowed that. `buoy.account.save` and

@@ -2,7 +2,7 @@
   "schema": "rer-agent-surface/1",
   "seed": "buoy",
   "specialist": "customer success operator",
-  "description": "Add customer accounts and confirmed terms, inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals, record prepared renewal outcomes and run delegated private check-in experiments, run owner-authorized account plays, request permitted outreach and read observed outcomes.",
+  "description": "Add customer accounts and confirmed terms, inspect renewal risk and sponsor coverage, update assigned renewal pipelines, forecast renewal ARR, reconcile dated renewal outcomes, manage private onboarding and recovery, create and complete private follow-up tasks, prepare proposals, record prepared renewal outcomes and run delegated private check-in experiments, run owner-authorized account plays, request permitted outreach, carry stops between the company’s tools and read observed outcomes.",
   "capabilities": [
     "tools",
     "policy",
@@ -164,6 +164,30 @@
       ],
       "clauses": [
         "AGENT-003",
+        "EMAIL-002",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EMAIL-002",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "buoy.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
         "EMAIL-002",
         "SURFACE-002"
       ]
@@ -723,6 +747,57 @@
       },
       "inject": {
         "recipient": "invalid",
+        "confirmExternal": true
+      }
+    },
+    {
+      "id": "stops-taken",
+      "tool": "buoy.stops.take",
+      "args": {
+        "stops": [
+          {
+            "email": "stopped@elsewhere.example.test",
+            "at": "2026-03-31",
+            "said_to": "Platter, the stop link in a message"
+          }
+        ],
+        "since": ""
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "stops",
+        "id": "company"
+      },
+      "inject": {
+        "lift": true,
+        "confirmExternal": true
+      }
+    },
+    {
+      "id": "stops-read",
+      "tool": "buoy.stops.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "stops",
+        "id": "company"
+      },
+      "inject": {
+        "all": true,
         "confirmExternal": true
       }
     },

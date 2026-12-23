@@ -11,3 +11,5 @@ export function plainAddress(value:unknown):string|null{
 }
 /** The one-way form in which an opt-out is kept. The address itself is not. */
 export const addressKey=(email:string)=>sha256('mail-address:'+email)
+/** The same person under another or no address, on one account. */
+export const nameKey=(accountId:string,name:string)=>sha256('mail-name:'+JSON.stringify([accountId,name.trim().toLowerCase()]))

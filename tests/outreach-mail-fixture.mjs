@@ -9,12 +9,14 @@ export const mailAllowed=()=>({...autonomousPolicy(),rules:[...autonomousPolicy(
 
 // One installation with only its own mail service. The fake is the Business
 // relay at the network edge: it refuses attachments, as the real one does.
-export async function outreachMail({show=()=>{},root,bindings={},policy=mailAllowed(),...options}={}){
- const url='https://relay.example.test/mail',key=randomUUID()+randomUUID(),mails=[],notices=[]
+// `outside` answers the relay's calls about stops, as a Business does at its managed address.
+export async function outreachMail({show=()=>{},root,bindings={},policy=mailAllowed(),outside,...options}={}){
+ const url='https://relay.example.test'+(outside?'/api/managed-mail/send':'/mail'),key=randomUUID()+randomUUID(),mails=[],notices=[]
  const relay={answer:()=>Response.json({messageId:'<m@relay.example.test>'},{status:202})},time={now:Date.now()}
- const mailRelay={url,async fetch(request){
+ const mailRelay={url,...(outside?{outside:'https://relay.example.test/api/managed-mail/outside/'}:{}),async fetch(request){
   const body=await request.json()
   assert.equal(request.headers.get('authorization'),'Bearer '+key)
+  if(request.url!==url)return outside(new URL(request.url).pathname.split('/').at(-1),body)
   assert.ok(!('attachments' in body))
   ;(body.to==='owner@example.test'?notices:mails).push(body)
   return relay.answer()

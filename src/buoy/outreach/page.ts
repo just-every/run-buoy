@@ -41,7 +41,7 @@ export async function outreachReplyPage(request:Request,env:Bindings){
   let {response}=row
   if(method==='POST'){
    const chosen=await choice(request)
-   const result=await respond(env.DB,row.id,chosen,hash)
+   const result=await respond(env.DB,row.id,chosen,hash,'Buoy, the stop link in a message')
    if(result!=='conflict')response=chosen
    if(result==='recorded')await stmt(env.DB,`INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)
     SELECT ?,o.owner_id,o.account_id,'signal',?,?,?,? FROM buoy_account_owners o JOIN oa_operators p ON p.id=o.owner_id AND p.status='active' WHERE o.account_id=?`,

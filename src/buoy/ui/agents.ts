@@ -10,14 +10,14 @@ export interface AgentPage {
  entries:{id:string;tokenId:string;command:string;status:string;reason:string;spentMinor:number;occurredAt:string}[]
 }
 export interface AgentCredential { id:string;token:string;expiresAt:number }
-const scopes = [['scopeList','renewals.list','Read renewals'],['scopePlaybook','playbook.prepare','Prepare playbooks'],['scopeRenewal','renewal.prepare','Prepare renewal decisions']]
+const scopes = [['scopeList','renewals.list','Read renewals'],['scopePlaybook','playbook.prepare','Prepare playbooks'],['scopeRenewal','renewal.prepare','Prepare renewal decisions'],['scopeStopsRead','stops:read','Read who said stop'],['scopeStopsTake','stops:write','Take stops said elsewhere']]
 const classes = [['classAccount','account','Account terms'],['classBilling','billing','Billing snapshots'],['classSupport','support','Support snapshots'],['classSentiment','sentiment','CSM sentiment']]
 const usd = (minor:number) => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(minor/100)
 
 // GOVERN-001: use the existing audit page's panels, disclosures and native forms.
 export function agentsPage(data:AgentPage,values?:Fields,credential?:AgentCredential) {
  const mine=values?.action==='agent-issue'
- const checks=(choices:string[][])=>choices.map(([name,,label])=>`<label class="check"><input type="checkbox" name="${name}"${!mine||values?.[name]==='on'?' checked':''}>${escape(label)}</label>`).join('')
+ const checks=(choices:string[][])=>choices.map(([name,,label])=>`<label class="check"><input type="checkbox" name="${name}"${(mine?values?.[name]==='on':!name.startsWith('scopeStops'))?' checked':''}>${escape(label)}</label>`).join('')
  const v=(name:string,fallback:unknown)=>mine?valueOf(values,name,fallback):fallback
  const issued=credential?section('New agent credential',`<p>Copy this credential now. It is shown only in this response. Keep it private and give it only to the intended agent.</p><label>Agent credential<textarea id="agent-credential" readonly rows="3">${escape(credential.token)}</textarea></label><p>Expires ${date(new Date(credential.expiresAt).toISOString())}.</p>`,'agent-issued'):''
  const switchForm=form('agent-switch','/app/audit',hidden('action','agent-switch')+`<label class="check"><input type="checkbox" name="disabled"${data.disabled?' checked':''}>Pause all agents</label><p>Pausing stops local and Business agent calls. Resuming preserves scope and expiry limits.</p>`+button('Save agent switch'))

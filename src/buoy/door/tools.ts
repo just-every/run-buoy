@@ -8,8 +8,9 @@ import {taskCompletionTool} from './task-completion'
 import {accountTools} from './account'
 import type {Bindings} from '../../auth.server'
 import {outreachTool} from './outreach'
+import {stopTools} from './stops'
 import {readTools} from './reads'
 import {retentionTool} from './retention'
 import {preparationTools} from './preparations'
 import {experimentTools} from './experiments'
-export const buoyTools=(env:Bindings)=>[...playTools(env),...accountTools(env),...firstUseTools(env),offerSentTool(env),...importTools(env),...readTools(env),retentionTool(env),forecastTool(env),pipelineTool(env),...preparationTools(env),taskCompletionTool(env),...experimentTools(env),outreachTool(env)]
+export const buoyTools=(env:Bindings)=>[...playTools(env),...accountTools(env),...firstUseTools(env),offerSentTool(env),...importTools(env),...readTools(env),retentionTool(env),forecastTool(env),pipelineTool(env),...preparationTools(env),taskCompletionTool(env),...experimentTools(env),outreachTool(env),...stopTools(env)]

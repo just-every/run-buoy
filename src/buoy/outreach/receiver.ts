@@ -3,6 +3,7 @@ import {digest,jsonBody} from '../access'
 import {accountAudit} from '../audit-records'
 import {id,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {webhookEndpoint} from '../play/webhook'
+import {keepAnswer} from './stops'
 
 export const templates=['check-in','review'] as const
 export type Template=typeof templates[number]
@@ -52,7 +53,7 @@ export async function recordReply(env:Bindings,request:Request){
   return new Response(null,{status:204,headers:{'cache-control':'no-store'}})
  }
  insist(Object.keys(body).length===2&&typeof deliveryId==='string'&&typeof response==='string'&&['replied','cancelled','stop'].includes(response),'Invalid response.')
- const recorded=await respond(env.DB,deliveryId,response,hash)
+ const recorded=await respond(env.DB,deliveryId,response,hash,'Buoy, an answer through the company’s receiver')
  insist(recorded!=='conflict','Response already recorded.',409)
  return new Response(null,{status:204,headers:{'cache-control':'no-store'}})
 }
@@ -60,11 +61,12 @@ export async function recordReply(env:Bindings,request:Request){
 const ledger=(deliveryId:string)=>deliveryId.startsWith('play-')?{table:'buoy_delegated_plays',column:'delivery_id'}:{table:'buoy_outreach',column:'id'}
 // The first answer stands, and an opt-out replaces any of them. The hash is
 // absent only for a signed-in person recording an answer given elsewhere.
-export async function respond(db:D1Database,deliveryId:string,response:string,hash:string|null){
- const {table,column}=ledger(deliveryId),match=column+'=? AND (? IS NULL OR reply_hash=?)'
- const result=await stmt(db,`UPDATE ${table} SET response=?,responded_at=?
-  WHERE ${match} AND (response IS NULL OR (?='stop' AND response<>'stop'))`,response,now(),deliveryId,hash,hash,response).run()
- if(result.meta.changes)return 'recorded'
+export async function respond(db:D1Database,deliveryId:string,response:string,hash:string|null,said_to:string){
+ const {table,column}=ledger(deliveryId),match=column+'=? AND (? IS NULL OR reply_hash=?)',at=now()
+ // The day and the words are kept first: the trigger adds a stop only where none is.
+ const results=await db.batch([...response==='stop'?[keepAnswer(db,table,column,deliveryId,hash,at,said_to)]:[],stmt(db,`UPDATE ${table} SET response=?,responded_at=?
+  WHERE ${match} AND (response IS NULL OR (?='stop' AND response<>'stop'))`,response,at,deliveryId,hash,hash,response)])
+ if(results.at(-1)!.meta.changes)return 'recorded'
  const row=await stmt(db,`SELECT response FROM ${table} WHERE ${match}`,deliveryId,hash,hash).first<{response:string}>()
  insist(row,'Unknown delivery.',404)
  return row.response===response?'repeated':'conflict'
@@ -79,7 +81,7 @@ export async function recordAnswer(db:D1Database,actor:Actor,deliveryId:string,i
  const row=await stmt(db,table==='buoy_outreach'?'SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.id=?'
   :'SELECT r.account_id AS accountId FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id WHERE d.delivery_id=?',deliveryId).first<{accountId:string}>()
  insist(row,'Unknown delivery.',404)
- const result=await respond(db,deliveryId,response,null)
+ const result=await respond(db,deliveryId,response,null,'Buoy, an answer that staff recorded')
  insist(result!=='conflict','Response already recorded.',409)
  if(result==='recorded')await db.batch(accountAudit(db,actor,row.accountId,'outreach.answer-recorded',response))
  return {deliveryId,response}

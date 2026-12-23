@@ -62,6 +62,7 @@ import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
 import {recordAnswer,recordReply} from './outreach/receiver'
+import {tellStops} from './outreach/stops'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import {permitRenewalMessage} from './outreach/permission'
 import {liftCarriedStop} from './outreach/carried-stops'
@@ -86,6 +87,8 @@ buoyApi.use('/api/buoy/billing/:id/webhook',async(c,next)=>{await next();if(c.re
 buoyApi.route('/',integrationApi)
 buoyApi.route('/',billingIngest)
 buoyApi.route('/',playIngest)
+// The company's mail relay hears of a stop right after it is written down here.
+buoyApi.use('/api/buoy/outreach/*',async(c,next)=>{await next();if(c.req.method==='POST'&&c.res.ok)c.executionCtx.waitUntil(tellStops(runtimeBindings(c.env)))})
 buoyApi.post('/api/buoy/outreach/reply',c=>recordReply(c.env,c.req.raw))
 buoyApi.route('/',usageIngest)
 buoyApi.route('/',inappIngest)

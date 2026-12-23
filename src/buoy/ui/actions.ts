@@ -356,7 +356,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     if(action==='trust-review'){await send('/api/buoy/trust/'+encodeURIComponent(fields.id)+'/review',{decision:fields.decision,reason:fields.reason,...(fields.ownerId?{ownerId:fields.ownerId,dueDate:fields.dueDate}:{})});return {redirect:path+'?trust=review#data-trust',message:'Data trust decision recorded.',saved:'trust-review-'+fields.id};}
     if(action==='trust-undo'){await send('/api/buoy/trust/'+encodeURIComponent(fields.id)+'/undo',{reason:fields.reason});return {redirect:path+'?trust=review#trust-'+encodeURIComponent(fields.id),message:'Identity link undone.',saved:'trust-undo-'+fields.id};}
     if(action==='agent-issue') {
-      const scopes=[['scopeList','renewals.list'],['scopePlaybook','playbook.prepare'],['scopeRenewal','renewal.prepare']].filter(([name])=>fields[name]==='on').map(([,value])=>value);
+      const scopes=[['scopeList','renewals.list'],['scopePlaybook','playbook.prepare'],['scopeRenewal','renewal.prepare'],['scopeStopsRead','stops:read'],['scopeStopsTake','stops:write']].filter(([name])=>fields[name]==='on').map(([,value])=>value);
       const dataClasses=[['classAccount','account'],['classBilling','billing'],['classSupport','support'],['classSentiment','sentiment']].filter(([name])=>fields[name]==='on').map(([,value])=>value);
       return {agentCredential:await send<AgentCredential>('/api/buoy/agent-tokens',{label:fields.label,scopes,dataClasses,expiresDays:Number(fields.expiresDays),requestsPerMinute:Number(fields.requestsPerMinute),budgetMinor:Number(fields.budgetMinor)})};
     }

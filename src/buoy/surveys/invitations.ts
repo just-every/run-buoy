@@ -3,6 +3,7 @@ import {normalizeEmail} from '../../modules/operator-auth/index.mjs'
 import {digest} from '../access'
 import {accountAudit} from '../audit-records'
 import {guard,id,insist,Problem,requirePerson,stmt,text,type Actor} from '../core'
+import {stopKeys,stopWords} from '../outreach/stops'
 import {advance,surveyFollowupPlan} from '../play/engine'
 import {nativePerson} from '../roles/access'
 import {recalculateScorecards} from '../scorecards'
@@ -33,6 +34,8 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
  const issuer=await nativePerson(db,actor)
  const at=Date.now(),cutoff=at-sendInterval
  insist(await stmt(db,contactMembership,personId,accountId).first(),'Choose a contact currently linked to this account.',409)
+ const said=await stopWords(db,stopKeys(email),personId)
+ insist(!said,'This person asked for no more messages. '+said,409)
  insist(!await stmt(db,recentSend,personId,cutoff).first(),alreadyInvited,409)
  const enabledBook='SELECT revision FROM buoy_playbooks WHERE id=? AND enabled=1'
  const book=await stmt(db,enabledBook,playbookId).first<{revision:string}>()
