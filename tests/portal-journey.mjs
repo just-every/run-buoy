@@ -73,8 +73,14 @@ export async function portalJourney(){
   await f.save({id:plan.id,revision:plan.revision,name:'Revised business objectives'})
   assert.equal((await request()).status,403);assert.equal((await f.plans()).plans[0].objectives[1].status,'awaiting-customer-confirmation')
   const current=(await f.plans()).plans[0],again=await api('/accounts/'+accountId+'/portal-sharing','POST',{...f.shareBody(),planRevision:current.revision,taskIds:[]})
-  const access=(await api('/accounts/'+accountId+'/portal-sharing')).grants.find(g=>g.id===again.id)
-  await api('/accounts/'+accountId+'/portal-sharing/'+again.id,'DELETE',{revision:access.revision})
+  // The answer says "withdrawn" only when the customer can no longer read the plan, also from a page read before it was shared once more.
+  const withdraw=async(id,grant)=>(await app.request('/api/buoy/accounts/'+id+'/portal-sharing/'+grant,{cookie:app.cookie,method:'DELETE',body:{}})).status
+  assert.deepEqual([await withdraw(other,again.id),await withdraw(accountId,crypto.randomUUID())],[404,404])
+  assert.equal((await app.request('/api/buoy/portal/'+again.id,{cookie:recipient.cookie})).status,200)
+  const later=await api('/accounts/'+accountId+'/portal-sharing','POST',{...f.shareBody(),planRevision:current.revision,taskIds:[]})
+  assert.deepEqual([await withdraw(accountId,again.id),await withdraw(accountId,later.id)],[200,200])
+  assert.equal((await app.request('/api/buoy/portal/'+later.id,{cookie:recipient.cookie})).status,403)
+  assert.equal((await app.request('/api/buoy/agent-tokens/'+encodeURIComponent('synthetic-buoy-1995'),{cookie:app.cookie,method:'DELETE'})).status,404,'A label is not the credential')
   assert.equal((await app.request('/api/buoy/portal/'+again.id,{cookie:recipient.cookie})).status,403)
   assert.equal((await app.request('/api/buoy/state',{cookie:recipient.cookie})).status,403,'Revocation never converts a customer back to internal staff')
   console.log('PLAN-001 portal sharing, exact recipient boundaries, customer-only identity, customer task and comment timeline, revision-bound confirmation, goal health, revocation and inert outbound passed.')

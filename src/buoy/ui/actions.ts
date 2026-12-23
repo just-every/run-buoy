@@ -58,7 +58,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
    await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing',{planId:fields.planId,planRevision:fields.planRevision,email:fields.email,days:Number(fields.days),taskIds:Object.keys(fields).filter(k=>k.startsWith('customerTask:')&&fields[k]==='on').map(k=>k.slice(13)),riskIds:Object.keys(fields).filter(k=>k.startsWith('customerRisk:')&&fields[k]==='on').map(k=>k.slice(13))});return {redirect:path+'#success-plans',message:'Plan shared. Give the recipient their portal sign-in address.'}
   }
   if(accountId&&fields.action==='plan-revoke'){
-   await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing/'+encodeURIComponent(fields.grantId),{revision:fields.revision},'DELETE');return {redirect:path+'#success-plans',message:'Customer access revoked.'}
+   await send('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/portal-sharing/'+encodeURIComponent(fields.grantId),{},'DELETE');return {redirect:path+'#success-plans',message:'Customer access revoked.'}
   }
 
   const accountPath = `/api/buoy/accounts/${encodeURIComponent(accountId ?? '')}`;

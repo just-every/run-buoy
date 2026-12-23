@@ -1,5 +1,6 @@
 import { auditIfChanged, auditRecord } from '../audit-records'
 import { requirePerson, type Actor } from '../core'
+import { withdrawable } from '../withdrawal'
 import { adminWrite, digest, id, insist, now, only, source, sourceInput, stmt, text, TYPES } from './model'
 
 export async function saveSource(db:D1Database,actor:Actor,input:Record<string,unknown>,sourceId?:string){
@@ -23,6 +24,8 @@ export async function issueCredential(db:D1Database,actor:Actor,sourceId:string,
  return {credential:{id:key,sourceId,label,scope:scopes,creatorId:actor.id,createdAt:stamp,lastUsedAt:null,revokedAt:null},secret}
 }
 export async function revokeCredential(db:D1Database,actor:Actor,key:string){
+ requirePerson(actor)
+ await withdrawable(db,'usage',key)
  await adminWrite(db,actor,[stmt(db,'UPDATE buoy_usage_credentials SET revoked_at=? WHERE id=? AND revoked_at IS NULL',now(),key),auditIfChanged(db,actor,'usage.credential-revoked',`usage-credential:${key}`)])
  return {status:'revoked'}
 }
