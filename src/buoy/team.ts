@@ -1,5 +1,6 @@
 import { auditRecord } from './audit-records'
 import { authority, guard, id, insist, now, requirePerson, stmt, text, type Actor } from './core'
+import { STAFF_STATUS } from './staff'
 import { assignmentInput, plan, settingsInput, type AssignmentInput, type Snapshot, type TeamSettings } from './team-plan'
 import {HANDOVER_DRAFTS,handoverDrafts} from './plans/handover'
 
@@ -11,7 +12,7 @@ const SNAPSHOT = `SELECT json_object(
  'accounts',json((SELECT json_group_array(json_object('id',id,'document',document,'revision',revision,'ownerId',owner_id,'assignedAt',assigned_at)) FROM
   (SELECT a.id,a.document,a.revision,o.owner_id,o.assigned_at FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY a.id))),
  'territories',json((SELECT json_group_array(json_object('accountId',account_id,'territory',territory)) FROM (SELECT * FROM buoy_account_territories ORDER BY account_id))),
- 'people',json((SELECT json_group_array(json_object('id',id,'role',role,'status',status,'version',version)) FROM (SELECT id,role,status,version FROM oa_operators ORDER BY id))),
+ 'people',json((SELECT json_group_array(json_object('id',id,'role',role,'status',status,'version',version)) FROM (SELECT id,role,${STAFF_STATUS} AS status,version FROM oa_operators ORDER BY id))),
  'tasks',json((SELECT json_group_array(json_object('id',id,'accountId',account_id,'ownerId',owner_id,'completedAt',completed_at)) FROM (SELECT id,account_id,owner_id,completed_at FROM buoy_tasks ORDER BY id))),
  'drafts',json((${HANDOVER_DRAFTS}))
  ) AS snapshot`

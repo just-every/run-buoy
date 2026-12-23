@@ -1,5 +1,6 @@
 import {billingAccountSignals} from './billing/storage'
 import { authority, commit, guard, id, insist, now, stmt, text, type Actor } from './core'
+import { ACTIVE_COLLEAGUE } from './staff'
 import { notifications } from './reminders'
 import { accountHealth } from './sentiment'
 import type { Account } from './health'
@@ -139,7 +140,7 @@ export async function markRead(db: D1Database, actor: Actor, noticeId: string) {
 export async function mention(db: D1Database, actor: Actor, accountId: string, input: Record<string, unknown>) {
  personal(actor)
  const personId = text(input.personId, 'Person to mention', 100), note = text(input.note, 'Mention note', 1000), noticeId = id()
- await commit(db, actor, accountId, 'account.mentioned', [guard(db, "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')", personId), guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=?)', accountId),
+ await commit(db, actor, accountId, 'account.mentioned', [guard(db, ACTIVE_COLLEAGUE, personId), guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=?)', accountId),
   stmt(db, "INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) VALUES(?,?,?,'mention',?,?,?,?)", noticeId, personId, accountId, `mention:${noticeId}`, `${actor.displayName} mentioned you`, note, now())])
  return {id: noticeId}
 }

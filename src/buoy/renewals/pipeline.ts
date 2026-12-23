@@ -2,6 +2,7 @@ import {accountAudit} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {doorAuthority,runningDecision} from '../door/authority'
 import {offerSent} from '../revenue/model'
+import {ACTIVE_COLLEAGUE} from '../staff'
 import type {RenewalPaperwork} from '../revenue/types'
 import {assignedPipeline} from './pipeline-access'
 import type {Renewal} from './index'
@@ -55,7 +56,7 @@ export async function saveRenewal(db:D1Database,actor:Actor,recordId:string,inpu
   authority(db,actor,true),
   guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',recordId,row.revision),
   guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',row.settingsRevision),
-  ...(input.ownerId?[guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",input.ownerId)]:[]),
+  ...(input.ownerId?[guard(db,ACTIVE_COLLEAGUE,input.ownerId)]:[]),
  ],input.ownerId)
  return {id:recordId}
 }

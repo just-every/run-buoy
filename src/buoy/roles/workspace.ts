@@ -3,6 +3,7 @@ import {guard,insist,now,stmt,text,type Actor} from '../core'
 import {HANDLER,ISSUE_FOLLOW_UP_TITLE} from '../tasks'
 import {meetingsToday,supportsScopedMeetings,type HomeMeeting} from '../meetings'
 import {localTime,taskTiming} from '../settings'
+import {COLLEAGUE} from '../staff'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 import {projectState,type ProjectedAccount} from './projection'
 import {DEPARTURE_DISMISSAL_JOIN,DEPARTURE_HISTORY_JOIN} from '../notify'
@@ -41,7 +42,7 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   roleFence(db,actor,access),scopeFence(db,image),
   guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND version=?)",targetId,person.version),
   guard(db,"(SELECT value FROM buoy_settings WHERE key='tasks') IS ?",timingRow?.value??null),
-  db.prepare("SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' ORDER BY display_name,id"),
+  db.prepare(`SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' AND ${COLLEAGUE} ORDER BY display_name,id`),
   stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId,
    EXISTS(SELECT 1 FROM buoy_issue_links l WHERE l.id=t.proposal_id AND l.account_id=t.account_id) AS issueFollowUp
    FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),

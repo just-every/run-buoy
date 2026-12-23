@@ -2,6 +2,7 @@ import type {Bindings} from '../../auth.server'
 import {ToolRefusal} from '../../modules/agent-door/index.ts'
 import {sha256,type D1Sql,type Json} from '../../modules/import-kit/src/d1/index.ts'
 import {stmt} from '../core'
+import {COLLEAGUE} from '../staff'
 import {carriedTaskId} from '../carried-work'
 import type {MoveInRecord} from '../migrate/carried'
 import {migrationNamespace,parseMigration,type MigrationSource} from '../migrate/source'
@@ -76,7 +77,7 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
 /** What the owner needs to know before approving, read by the parser that applies it. */
 async function arrivals(db:D1Database,records:ReturnType<typeof parseMigration>){
  const accounts=records.flatMap(record=>record.kind==='customer-account'?[(record.payload as unknown as {account:ImportedAccount;unmapped:string[]})]:[])
- const staff=new Set((await stmt(db,"SELECT lower(email) AS email FROM oa_operators WHERE status='active'").all<{email:string}>()).results.map(row=>row.email))
+ const staff=new Set((await stmt(db,`SELECT lower(email) AS email FROM oa_operators WHERE status='active' AND ${COLLEAGUE}`).all<{email:string}>()).results.map(row=>row.email))
  const owners=tally(accounts.map(({account})=>account.moveIn?.owner?.email??'')).map(([email,count])=>({email:email||null,accounts:count,active:staff.has(email)}))
  return {
   noticeNotConfirmed:accounts.filter(({account})=>account.noticeDays===null).length,

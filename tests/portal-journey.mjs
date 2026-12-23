@@ -32,6 +32,14 @@ export async function portalJourney(){
   assert.equal((await app.request('/api/buoy/portal/'+shared.id,{token:agent.token})).status,403)
   assert.equal((await api('/audit?action=agent.refused')).entries.length,attempts+1,'Refused portal attempts retain the standard agent audit')
   assert.equal((await request('', 'GET',undefined,null)).status,401)
+  // A customer who can sign in is no colleague: nobody can hand them work or an internal note, and an account they were once given sends them nothing.
+  const customerId=(await (await app.request('/auth/operators',{cookie:app.cookie})).json()).find(p=>p.email==='plan-champion@example.test').id
+  const staffState=await api('/state');assert.ok(staffState.people.length&&!staffState.people.some(p=>p.id===customerId))
+  for(const [path,method,body] of [['/mentions','POST',{personId:customerId,note:'Internal note'}],['/owner','PUT',{ownerId:customerId}]])assert.equal((await app.request('/api/buoy/accounts/'+accountId+path,{cookie:app.cookie,method,body})).status,409,path)
+  const mailed=()=>app.mails.filter(mail=>mail.to.includes('plan-champion@example.test')).length,beforeNotice=mailed()
+  await app.db.prepare("INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) VALUES('earlier-notice',?,?,'mention','mention:earlier','Colleague mentioned you','Internal note',?)").bind(customerId,accountId,new Date().toISOString()).run()
+  await app.scheduled('0 * * * *')
+  assert.equal(mailed(),beforeNotice);assert.equal((await app.db.prepare("SELECT email FROM buoy_inbox WHERE id='earlier-notice'").first()).email,'no-recipient')
   const memberInternal=await app.request('/api/buoy/state',{cookie:recipient.cookie});assert.equal(memberInternal.status,403)
   for(const path of ['/api/buoy/accounts/'+other+'/plans','/api/buoy/accounts/'+accountId+'/activity','/api/buoy/tasks','/api/buoy/accounts/'+accountId+'/health','/api/buoy/reports','/api/buoy/search?q=plan'])assert.equal((await app.request(path,{cookie:recipient.cookie})).status,403,path)
   assert.equal((await app.request('/portal/'+crypto.randomUUID(),{cookie:recipient.cookie})).status,403)

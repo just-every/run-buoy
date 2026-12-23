@@ -9,6 +9,7 @@ import {signedTerm} from '../revenue/model'
 import type {Renewal} from './index'
 import {JUDGED_SQL,NOT_JUDGED,judgedForecast} from './judged'
 import type {Team} from '../team-plan'
+import {COLLEAGUE} from '../staff'
 import {heldByBilling,type Subscription} from '../subscription'
 
 // Current inputs, rate versions and source authority are fenced together. A
@@ -20,7 +21,7 @@ const IMAGE=`SELECT json_object(
  'rateDocument',(SELECT v.document FROM buoy_fx_current c JOIN buoy_fx_versions v ON v.id=c.version_id WHERE c.singleton=1),
  'rateVersionId',(SELECT version_id FROM buoy_fx_current WHERE singleton=1),
  'teams',(SELECT document FROM buoy_team_settings WHERE singleton=1),
- 'people',json((SELECT json_group_array(json_object('id',id,'name',display_name)) FROM(SELECT * FROM oa_operators WHERE status='active' ORDER BY id))),
+ 'people',json((SELECT json_group_array(json_object('id',id,'name',display_name)) FROM(SELECT * FROM oa_operators WHERE status='active' AND ${COLLEAGUE} ORDER BY id))),
  'segments',json((SELECT json_group_array(json_object('id',s.id,'name',json_extract(s.document,'$.name'),'accountId',e.account_id)) FROM buoy_segments s LEFT JOIN buoy_segment_entries e ON e.segment_id=s.id AND e.exited_at IS NULL)),
  'providers',json((SELECT json_group_array(json_object('accountId',p.account_id,'customerId',s.customer_id,'observedAt',s.observed_at,'disconnected',c.disconnected_at,'credential',k.connection_id,'error',b.last_error,'staleDays',b.stale_days)) FROM buoy_billing_current p JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id JOIN buoy_connections c ON c.id=s.connection_id JOIN buoy_billing_settings b ON b.connection_id=c.id LEFT JOIN buoy_connection_credentials k ON k.connection_id=c.id)))`
 interface Image {renewals:{id:string;revision:string;offer:'offer'|'do-not-offer'|null;document:Renewal&{approvedBy?:string;forecastOverride?:Override}}[];judged:Record<string,string>;subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}

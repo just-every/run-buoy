@@ -9,6 +9,7 @@ import {hierarchyApprovalImage,hierarchyApprovalFence} from '../hierarchy-approv
 import {hasAggregateHealth} from '../adoption/consumers'
 import {aggregateProof} from '../adoption/proof'
 import {authority,guard,id,insist,now,Problem,stmt,requirePerson,text,type Actor} from '../core'
+import {ACTIVE_COLLEAGUE,COLLEAGUE} from '../staff'
 import {accountAudit} from '../audit-records'
 import {snapshot,evaluated,fence} from '../segments/snapshot'
 import {matches} from '../segments/rules'
@@ -92,7 +93,7 @@ export async function enrollmentPlan(db:D1Database,actor:Actor|undefined,bookId:
  insist(!d.exit||!matches(d.exit,a.values,a.people),'Account already meets exit criteria.',409)
  const cutoff=reentryCutoff(at,d)
  const runId=id()
- const guards=[...(actor?.door?[doorAuthority(db,actor,false,'playbook.enroll')]:actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
+ const guards=[...(actor?.door?[doorAuthority(db,actor,false,'playbook.enroll')]:actor?[authority(db,actor,true)]:[]),fence(db,image),guard(db,"EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=? AND enabled=1)",bookId,book.revision),guard(db,ACTIVE_COLLEAGUE,d.ownerId),guard(db,`NOT EXISTS(${enrollmentBlocked})`,bookId,accountId,cutoff)]
  const statements=[...runWrites(db,actor,{runId,bookId,version:selected.id,accountId,key,ownerId:d.ownerId,
   accountRevision:a.account.revision,at:at.toISOString(),trigger:recordedTrigger??d.trigger.kind}),stmt(db,'DELETE FROM buoy_assertions')]
  return {id:runId,replayed:false,versionId:selected.id,guards,statements}
@@ -103,7 +104,7 @@ export async function surveyFollowupPlan(db:D1Database,bookId:string,versionId:s
  if(!book?.enabled||book.revision!==versionId)return null
  const d=JSON.parse(book.document) as Definition
  const {accountId}=response
- if(!await stmt(db,"SELECT 1 FROM oa_operators WHERE id=? AND status='active'",d.ownerId).first())return null
+ if(!await stmt(db,`SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND ${COLLEAGUE}`,d.ownerId).first())return null
  if(await stmt(db,enrollmentBlocked,bookId,accountId,reentryCutoff(at,d)).first())return null
 
  // Evaluate entry/exit rules with the new response and keep the database
@@ -226,7 +227,7 @@ export async function advance(env:Bindings,runId:string,clock=new Date(),signed?
    const link=await stmt(db,'SELECT p.id,p.status,p.account_revision FROM buoy_playbook_proposals x JOIN buoy_proposals p ON p.id=x.proposal_id WHERE x.run_id=? AND x.step_index=?',r.id,r.cursor).first<{id:string;status:string;account_revision:string}>()
    if(link?.status==='approved'){await finish({proposalId:link.id,taskCreated:true});continue}
    if(r.status==='approval')return
-   if(!await stmt(db,"SELECT id FROM oa_operators WHERE id=? AND status='active'",r.owner_id).first()){await move(r,'failed',at,{}, {step:s.id,error:'Run owner is inactive. Choose an active owner when retrying.'},attempt,[],r.cursor,null,'Run owner is inactive. Choose an active owner when retrying.');return}
+   if(!await stmt(db,`SELECT id FROM oa_operators WHERE id=? AND status='active' AND ${COLLEAGUE}`,r.owner_id).first()){await move(r,'failed',at,{}, {step:s.id,error:'Run owner is inactive. Choose an active owner when retrying.'},attempt,[],r.cursor,null,'Run owner is inactive. Choose an active owner when retrying.');return}
    const timingRow=await stmt(db,"SELECT value FROM buoy_settings WHERE key='tasks'").first<{value:string}>(),timing=timingRow?JSON.parse(timingRow.value):DEFAULT_TASK_TIMING,on=localTime(timing.timeZone??null,clock).date
    const hierarchy=await hierarchyApprovalImage(db,r.account_id),adoptionProof=await hasAggregateHealth(db)?await aggregateProof(image.value,r.account_id):undefined
    const proposalId=id(),payload={title:s.title,dueDate:new Date(Date.parse(on)+s.dueDays!*86400000).toISOString().slice(0,10),ownerId:r.owner_id,priority:'medium',type:'general',playRun:r.id,playStep:r.cursor,playTimeZone:timing.timeZone??'UTC',...(hierarchy.proof?{hierarchyProof:hierarchy.proof}:{}),...(adoptionProof?{adoptionProof}:{})}
@@ -272,7 +273,7 @@ export async function act(env:Bindings,actor:Actor,runId:string,input:Record<str
   }else{
    const ownerId=input.ownerId===undefined?r.owner_id:text(input.ownerId,'Run owner',100)
    const reference=last?.status==='webhook-result'?text(input.reference,'Receiver evidence confirming it is safe to retry',1000):undefined
-   await transition(db,r,'running',at,{}, {retriedBy:'person:'+actor.id,previousAttempt:attempt,reference},attempt+1,[...extra,guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",ownerId),stmt(db,'UPDATE buoy_playbook_runs SET owner_id=? WHERE id=?',ownerId,r.id)])
+   await transition(db,r,'running',at,{}, {retriedBy:'person:'+actor.id,previousAttempt:attempt,reference},attempt+1,[...extra,guard(db,ACTIVE_COLLEAGUE,ownerId),stmt(db,'UPDATE buoy_playbook_runs SET owner_id=? WHERE id=?',ownerId,r.id)])
   }
  }else{
   insist(s&&((input.action==='approve'&&(s.kind==='approval'||s.kind==='fields'||s.kind==='playbook')&&r.status==='approval')||(input.action==='receipt'&&s.kind==='external'&&r.status==='receipt')),'This step does not accept that action.',409)

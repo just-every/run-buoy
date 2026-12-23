@@ -8,6 +8,7 @@ import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
 import {commit,date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
+import {ACTIVE_COLLEAGUE,COLLEAGUE} from '../staff'
 import {outcomeState} from '../outcomes/report'
 import {inputImage} from '../scorecards/inputs'
 import {PLAN_SQL,planProjection,goalReadiness,type Milestone,type PlanDocument,type RecoveryAction,type PlanRow,type Objective} from './model'
@@ -22,7 +23,7 @@ export async function plansState(db:D1Database,actor:Actor,accountId:string){
   FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.account_id=? ORDER BY t.id`,accountId).all<{id:string;title:string;type:string;dueDate:string;completedAt:string|null;shareable:0|1}>()).results
  const outcomeChoices=(await stmt(db,"SELECT r.id,json_extract(r.document,'$.name') AS name FROM buoy_outcomes r JOIN buoy_outcome_accounts a ON a.report_id=r.id WHERE a.account_id=? AND a.cohort='enrolled' ORDER BY r.id",accountId).all<{id:string;name:string}>()).results
  const plans=projected.map(p=>({...p,taskIds:p.taskIds??[],milestones:p.milestones??[],linkedTasks:(p.taskIds??[]).map(id=>tasks.find(t=>t.id===id)).filter((t):t is typeof tasks[number]=>!!t),milestoneEvidence:(p.milestones??[]).map(m=>{const report=reports.find(r=>r.id===m.outcomeId),subject=report?.enrolled.find(a=>a.accountId===accountId);return {...m,status:subject?.status??'unavailable',kind:report?.kind??null,startedAt:report?.startedAt??null,deadline:report?.deadline??null,reachedAt:subject?.reachedAt??null,elapsedHours:subject?.elapsedHours??null,rate:report?.rate??null,comparisonRate:report?.comparisonRate??null,interpretation:report?.interpretation??'Outcome evidence unavailable'}})}))
- const owners=(await stmt(db,"SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' AND (?=0 OR id=? OR id=(SELECT owner_id FROM buoy_account_owners WHERE account_id=?)) ORDER BY id",access.role.restricted?1:0,actor.id,accountId).all<{id:string;displayName:string}>()).results
+ const owners=(await stmt(db,`SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' AND ${COLLEAGUE} AND (?=0 OR id=? OR id=(SELECT owner_id FROM buoy_account_owners WHERE account_id=?)) ORDER BY id`,access.role.restricted?1:0,actor.id,accountId).all<{id:string;displayName:string}>()).results
  const contacts=(await stmt(db,"SELECT p.id,p.name FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE m.account_id=? AND p.kind='contact' ORDER BY p.id",accountId).all<{id:string;name:string}>()).results
  const onboarding=await onboardingState(db,accountId,actor,access.canEdit)
  await db.batch([...access.fences(),stmt(db,'DELETE FROM buoy_assertions')])
@@ -84,7 +85,7 @@ export async function savePlan(db:D1Database,actor:Actor,accountId:string,input:
   ...(delegated?accountAuthority(db,effect,'recovery.plan',accountId,current.revision):[]),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,current.revision),
   guard(db,prior?'EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=? AND revision=?)':'NOT EXISTS(SELECT 1 FROM buoy_success_plans WHERE id=?)',planId,...(prior?[prior.revision]:[])),
-  guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",staffOwnerId),
+  guard(db,ACTIVE_COLLEAGUE,staffOwnerId),
   guard(db,"EXISTS(SELECT 1 FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE p.id=? AND p.kind='contact' AND m.account_id=?)",customerOwnerId,accountId),
   ...(onboarding?[guard(db,available,accountId,planId,tracked)]:[]),
   ...taskIds.map(taskId=>guard(db,'EXISTS(SELECT 1 FROM buoy_tasks WHERE id=? AND account_id=?)',taskId,accountId)),

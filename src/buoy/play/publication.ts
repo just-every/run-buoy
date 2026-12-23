@@ -1,5 +1,6 @@
 import {auditRecord} from '../audit-records'
 import {guard,stmt,type Actor} from '../core'
+import {ACTIVE_COLLEAGUE} from '../staff'
 import type {Definition} from './model'
 
 // Count other active definitions inside the write transaction. A revision
@@ -12,7 +13,7 @@ export function publicationWrites(db:D1Database,actor:Actor,bookId:string,previo
  const document=JSON.stringify(config)
  const publisher=actor.door?'agent:'+actor.door.agentId+' for person:'+actor.id:'person:'+actor.id
  return [
-  guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",config.ownerId),
+  guard(db,ACTIVE_COLLEAGUE,config.ownerId),
   previous===undefined?guard(db,'NOT EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=?)',bookId):
    guard(db,'EXISTS(SELECT 1 FROM buoy_playbooks WHERE id=? AND revision=?)',bookId,previous),
   ...(config.enabled?[activeCapacity(db,bookId)]:[]),
