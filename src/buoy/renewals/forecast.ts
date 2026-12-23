@@ -10,6 +10,7 @@ import type {Renewal} from './index'
 import {JUDGED_SQL,NOT_JUDGED,judgedForecast} from './judged'
 import type {Team} from '../team-plan'
 import {heldByBilling,type Subscription} from '../subscription'
+import {currencyTotals,rateGap} from './forecast-currencies'
 
 // Current inputs, rate versions and source authority are fenced together. A
 // retained weekly item owns its own rate and evidence, never a mutable total.
@@ -41,7 +42,7 @@ function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
  const table=rates(value),teams=(JSON.parse(value.teams) as {teams:Team[]}).teams
  return value.renewals.filter(row=>!visible||visible.has(row.document.accountId)).map(row=>{
   const r=row.document,rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
-  if(!rate)gaps.push('No '+r.currency+' reporting rate for '+r.renewalDate)
+  if(!rate)gaps.push(rateGap(r.currency,r.renewalDate))
   if(r.sourceKind==='stripe-test'){
    if(!provider||provider.disconnected||!provider.credential)gaps.push(billingGaps.disconnected)
    else if(provider.customerId!==r.sourceCustomerId)gaps.push(billingGaps.changed)
@@ -79,7 +80,7 @@ const sum=(values:(number|null)[])=>values.some(v=>v===null)?null:values.reduce<
 function totals(rows:ForecastRecord[]){
  const aside=(why:SetAside)=>{const found=rows.filter(r=>r.setAside===why);return {count:found.length,usdMinor:sum(found.map(r=>r.usdArrMinor))}}
  const notOffered=aside('not-offered'),ended=aside('ended')
- return {count:rows.length,notOfferedCount:notOffered.count,notOfferedUsdMinor:notOffered.usdMinor,endedCount:ended.count,endedUsdMinor:ended.usdMinor,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(r=>!r.outcome&&r.category==='at-risk').map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
+ return {count:rows.length,currencies:currencyTotals(rows),notOfferedCount:notOffered.count,notOfferedUsdMinor:notOffered.usdMinor,endedCount:ended.count,endedUsdMinor:ended.usdMinor,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(r=>!r.outcome&&r.category==='at-risk').map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
  // ARR totals are yearly rates. This is the money the same contracts bring over their own signed terms.
  signedTermUsdMinor:sum(rows.map(r=>r.usdTermMinor??null)),signedTermCount:rows.filter(r=>r.termMinor!=null).length,
  notJudgedCount:rows.filter(r=>!r.setAside&&(!r.outcome||r.outcome==='deferred')&&r.category===NOT_JUDGED).length}}

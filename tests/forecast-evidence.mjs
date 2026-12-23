@@ -31,6 +31,9 @@ export async function forecastEvidenceJourney(){
   const missing=await compare(app,token,nov)
   assert.equal(missing.summary.expectedUsdMinor,null)
   assert.deepEqual(missing.summary.gaps,['missing_fx'])
+  // Nobody needs an exchange rate to read what is due in the currency it is paid in.
+  assert.deepEqual(missing.summary.currencies,[{currency:'CAD',count:1,expectedMinor:500,worstMinor:0,atRiskMinor:0,
+   actualCount:0,actualMinor:null,signedTermCount:1,signedTermMinor:458,notOfferedMinor:0,endedMinor:0}])
   await api('/renewals/forecast/snapshots','POST',{})
   const baseline=(await staff(app,oct)).baseline
   await add('late','2053-12-31',1200)

@@ -10,17 +10,19 @@ const money={type:['integer','null'],minimum:0,maximum:Number.MAX_SAFE_INTEGER}
 const issues=['missing_fx','stale_billing','billing_unavailable','missing_actual','deferred'] as const
 const gaps={type:'array',uniqueItems:true,items:{enum:issues}}
 const basis={count,expectedUsdMinor:money,gaps}
+const currencies={type:'array',items:fields({currency:{type:'string'},count,expectedMinor:money,worstMinor:money,atRiskMinor:money,actualCount:count,actualMinor:money,
+ signedTermCount:count,signedTermMinor:money,notOfferedMinor:money,endedMinor:money})}
 export const forecastInput=fields({period,start:{...day,description:'First UTC day of the month or calendar quarter.'}})
 export const forecastOutput=fields({
  window:fields({period,start:day,end:day,on:day,closed:{type:'boolean'}}),
  definition:{type:'string'},
- summary:fields({...basis,worstUsdMinor:money,atRiskUsdMinor:money,actualCount:count,actualUsdMinor:money,signedTermCount:count,signedTermUsdMinor:money,notJudgedCount:count,notOfferedCount:count,notOfferedUsdMinor:money,endedCount:count,endedUsdMinor:money}),
+ summary:fields({...basis,currencies,worstUsdMinor:money,atRiskUsdMinor:money,actualCount:count,actualUsdMinor:money,signedTermCount:count,signedTermUsdMinor:money,notJudgedCount:count,notOfferedCount:count,notOfferedUsdMinor:money,endedCount:count,endedUsdMinor:money}),
  retained:{oneOf:[{type:'null'},fields({on:day,...basis})]},
  comparison:{enum:['open','empty','no_snapshot','cohort_changed','forecast_unavailable','incomplete_actuals','comparable']},
  accuracy:{oneOf:[{type:'null'},fields({errorUsdMinor:{type:'integer'},absoluteErrorUsdMinor:count})]},
 })
 
-const definition='USD cents. Expected, worst, at-risk, actual and error are ARR: yearly rates, so a three-month contract counts four times its worth. signedTermUsdMinor is what the same contracts bring over their own signed terms, and what renewing them all on the same terms would bring again. It is null unless signedTermCount equals count and every exchange rate it needs is recorded. notJudgedCount is open renewals nobody has given a forecast; they are in expected and not in worst. notOffered is unanswered renewals the owner decided not to offer another term, and ended is unanswered ones whose recorded term ended before window.on; a renewal read from billing never counts as ended, because a billing period is no signed term. Both are in count and in the signed terms, at zero in expected, worst and at-risk, with their yearly rate given apart, and still need the customer’s answer recorded.'
+const definition='The currencies list gives the same figures in minor units of each currency the customers pay in, and needs no exchange rate. Fields named Usd are USD cents. Expected, worst, at-risk, actual and error are ARR: yearly rates, so a three-month contract counts four times its worth. signedTermUsdMinor is what the same contracts bring over their own signed terms, and what renewing them all on the same terms would bring again. It is null unless signedTermCount equals count and every exchange rate it needs is recorded. notJudgedCount is open renewals nobody has given a forecast; they are in expected and not in worst. notOffered is unanswered renewals the owner decided not to offer another term, and ended is unanswered ones whose recorded term ended before window.on; a renewal read from billing never counts as ended, because a billing period is no signed term. Both are in count and in the signed terms, at zero in expected, worst and at-risk, with their yearly rate given apart, and still need the customer’s answer recorded.'
 function flags(rows:ForecastRecord[]){
  const found=new Set<typeof issues[number]>()
  for(const row of rows){
@@ -45,7 +47,7 @@ export function forecastSummary({book,sameCohort}:Awaited<ReturnType<typeof prep
   retained.expectedUsdMinor===null?'forecast_unavailable':!accuracy?'incomplete_actuals':'comparable'
  return {
   definition,window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
-  summary:{count,expectedUsdMinor:count?summary.expectedUsdMinor:null,worstUsdMinor:count?summary.worstUsdMinor:null,
+  summary:{count,currencies:summary.currencies,expectedUsdMinor:count?summary.expectedUsdMinor:null,worstUsdMinor:count?summary.worstUsdMinor:null,
    atRiskUsdMinor:count?summary.atRiskUsdMinor:null,actualCount,actualUsdMinor:count?summary.actualUsdMinor:null,
    signedTermCount:summary.signedTermCount,signedTermUsdMinor:count?summary.signedTermUsdMinor:null,notJudgedCount:summary.notJudgedCount,
    notOfferedCount:summary.notOfferedCount,notOfferedUsdMinor:summary.notOfferedUsdMinor,endedCount:summary.endedCount,endedUsdMinor:summary.endedUsdMinor,gaps:flags(records)},
