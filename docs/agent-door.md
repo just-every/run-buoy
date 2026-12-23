@@ -407,17 +407,17 @@ There are two kinds. A yes to one does not cover the other.
 - If the wording changes, the contact opts out or permission is withdrawn while
   a request waits, a yes sends nothing and says why. The request then no longer
   shows on Today. It can still be answered on `/agents`.
-- A request already waiting when this version is installed never reaches Today.
-  The owner finds it on `/agents`. A yes to a message, account details, recorded
-  terms or a recorded outcome held by the earlier version changes and sends
-  nothing, because this version words those approvals differently. The agent asks
-  again with a new key.
+- A request held by a version before 0.1.31 never reaches Today. The owner finds
+  it on `/agents`. When a request was held by another version that words the same
+  approval differently, a yes changes and sends nothing. The agent asks again with
+  a new key.
 
 Migration `0103_agent_standing_approvals.sql` must be applied before this
-version runs. Without its table these sends are refused. The previous version
-ignores the table: company policy alone decides there, and a lasting yes counts
-again after the next update. Turn both **Customer messages** boxes off before
-going back.
+version runs. Without its table these sends are refused. Version 0.1.31 keeps
+the first yes and a lasting yes as this one does, but it cannot fill the offer
+fields of a text and would send the word `undefined` in their place. Take those
+fields out of the saved texts, or turn both **Customer messages** boxes off,
+before going back.
 
 **Through this installation's own mail service.** This is off until the owner
 turns it on, including after an upgrade and in a copy restored at another
@@ -429,7 +429,10 @@ address. It uses the mail service that already sends sign-in links
    use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
    `{{offer.price}}`, `{{offer.start}}` and `{{offer.end}}` give the offer saved
    on that renewal: the price of the whole term, its first and its last day. One
-   text then serves every customer. Without a saved offer it is not sent.
+   text then serves every customer. Without a saved offer it is not sent, and
+   neither is one whose terms were corrected after the offer was saved: save the
+   offer again first. Once such a text is accepted, `next` asks the agent to record
+   with `buoy.renewal.offer_sent` that the offer went out.
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
 2. An owner or admin opens the renewal and uses **Let Buoy write to someone about
