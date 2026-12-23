@@ -68,14 +68,6 @@ function lab(request,refresh){
   const body={revision:approval.revision,summary_sha256:approval.summary_sha256,...(yes?{yes}:{})}
   return ()=>request(path+'/approve',{method:'POST',cookie,body})
  }
- // The two builds word a message and an account change differently, so a yes to the other build's view does nothing. The agent asks again.
- const again=async({name,args,id})=>{
-  const count=received.length,accounts=async()=>(await api('/state')).accounts.map(a=>a.id).sort(),before=await accounts()
-  assert.equal((await (await (await press(id))()).json()).approval.state,'refused')
-  assert.equal(code(await call(name,args)),'approval_evidence_changed')
-  assert.deepEqual([received.length,await accounts()],[count,before])
-  return hold(name,{...args,idempotency_key:randomUUID()})
- }
  const approve=async({name,args,id},yes)=>{
   const path='/agents/api/approvals/'+id,tap=await press(id,yes)
   assert.equal((await (await tap()).json()).approval.state,'executed')
@@ -117,11 +109,11 @@ function lab(request,refresh){
  const replay=async({name,args,receipt})=>assert.deepEqual(result(await call(name,args)),receipt)
  const pending=async suffix=>({review:await review('review-'+suffix),
   ...(await refresh(held),{account:await hold(...save('held-'+suffix)),message:await hold(...await send('message-'+suffix)),token:await credential()})})
- return {api,call,autonomous:()=>refresh(autonomousPolicy()),hold,approve,again,decide,list,send,reply,outreach,replay,pending,refresh}
+ return {api,call,autonomous:()=>refresh(autonomousPolicy()),hold,approve,decide,list,send,reply,outreach,replay,pending,refresh}
 }
-// Work left waiting by one build is finished by the other.
+// Work left waiting by one build is finished by the other. Both word a message and an account change the same.
 async function finish(l,work,stopped){
- const sent=received.length,account=await l.approve(await l.again(work.account)),message=await l.approve(await l.again(work.message))
+ const sent=received.length,account=await l.approve(work.account),message=await l.approve(work.message)
  assert.equal(account.status,'created')
  assert.equal((await l.api('/state')).accounts.filter(a=>a.id===account.id).length,1)
  assert.equal(message.status,'accepted')
@@ -143,7 +135,7 @@ try{
  let stopped,before,after
  try{
   const l=lab(app.request,app.refresh),[name,args]=await l.send('stopped')
-  stopped={name,args,receipt:result(await l.call(name,args))}
+  stopped={name,args,receipt:await l.approve(await l.hold(name,args),'once')}
   await l.reply(received[0],'stop')
   before=await l.pending('before')
   // Both builds refuse an argument the tool does not declare.
@@ -170,9 +162,10 @@ try{
   await l.replay(before.review)
   assert.ok((await l.list(before.token)).includes('held-after'))
   await moved.previous(l)
-  // The previous build knows no lasting yes: company policy alone decides, as before.
+  // The previous build knows the owner's lasting yes too.
   await l.autonomous()
-  assert.equal(result(await l.call(...await l.send('between'))).status,'accepted')
+  const between=await l.call(...await l.send('between'))
+  assert.deepEqual([result(between).status,between.result._meta['com.runeditrun/receipt'].yes],['accepted','standing'])
  })
  await open(current,async l=>{
   await l.replay(after.review)
@@ -186,5 +179,5 @@ try{
   assert.equal(later.result._meta['com.runeditrun/receipt'].yes,'standing')
  })
  assert.deepEqual(stray,[],'No mail left the installation in either direction')
- console.log('Previous release → current with '+added.join(', ')+' → previous → current passed, with a moved company')
+ console.log('Previous release → current with '+(added.join(', ')||'no migration')+' → previous → current passed, with a moved company')
 }finally{await rm(directory,{recursive:true,force:true})}
