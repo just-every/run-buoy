@@ -15,6 +15,18 @@ Let your agent prepare it, as described under [Move a company from another produ
 
 Before you approve, settle the rows that need a person: a missing or impossible date, a customer listed twice, a notice period nobody wrote down. A blank notice period stays not confirmed.
 
+Keep the old sheet. Buoy never changes it.
+
+### Go back to a spreadsheet
+
+Try this once before you need it. It changes nothing in Buoy.
+
+1. Choose a day. From then on nobody changes records in Buoy.
+2. As the owner, open **Backups** and download the [seven company files](/docs/backups#take-your-records-to-another-product). Any spreadsheet program opens them.
+3. Start with `people`. **Asked for no mail** has to hold in the new sheet too.
+4. Compare the number of customers, and the yearly total for each currency, with Buoy.
+5. Save an installation archive too. It holds the history and the approvals, and only another Buoy can open it.
+
 ## Gainsight CS Company CSV
 
 In Gainsight NXT Data Designer, create a dataset from the **Company** object. In **Explore**, select **GS ID** (also accepted as **GSID**), **Name** and **Renewal Date** without grouping, then choose **Download → Download Data** and save the UTF-8 CSV. Buoy accepts ISO dates and US month-first dates such as `12/31/2026` or `12-31-2026`. If Gainsight displays localized dates, choose US English before exporting. [Gainsight Company fields](https://support.gainsight.com/v1/docs/gainsight-company-object) · [Gainsight Data Designer download](https://support.gainsight.com/v1/docs/explore-details-in-data-designer)
