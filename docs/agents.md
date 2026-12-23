@@ -154,6 +154,8 @@ whenever a new customer may have signed.
    `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day
    as `sentOn` and as `reference` what shows it, such as the message ID. It needs
    the `renewal.record` consent and no assigned owner. It proves no delivery.
+   `buoy.outreach.send` writes to one person once for each renewal. Any later
+   mail about it, also to somebody else there, a colleague sends themselves.
 5. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts
    [carried in](#carry-billing-evidence) by the integration API stay unless you replace
@@ -174,6 +176,10 @@ whenever a new customer may have signed.
    `account.contract` and `account.save` consents. Preparation binds the account
    revision, so prepare again after any change. A new draft for the same renewal
    withdraws your earlier one.
+   An order that renews by itself is no exception. Buoy adds no next term when
+   the last notice day passes, also where staff confirmed the automatic renewal.
+   Prepare it the day after as renewed, with the next term, and name the clause
+   and that no notice came.
 7. Read the outcome in `buoy.renewals.retention` for the window holding the
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
