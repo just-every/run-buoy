@@ -6,11 +6,16 @@ import { identity } from '../../identity';
 
 export interface View { head: string; body: string; style?: string }
 
-/** "$1,037,500": the invoices on the runway, one total per currency. */
+/** "$1,037,500 invoiced, $12,000 unpaid": the recorded invoices on the runway, one total per currency. */
 function totals(accounts: Account[]): string[] {
-  const sums = new Map<string, number>();
-  for (const account of accounts) if (account.billing) sums.set(account.billing.currency, (sums.get(account.billing.currency) ?? 0) + account.billing.totalMinor);
-  return [...sums].map(([currency, minor]) => money(minor, currency));
+  const sums = new Map<string, { total: number; unpaid: number }>();
+  for (const { billing } of accounts) if (billing) {
+    const sum = sums.get(billing.currency) ?? { total: 0, unpaid: 0 };
+    sum.total += billing.totalMinor;
+    sum.unpaid += Math.max(0, billing.totalMinor - billing.creditsMinor - billing.allocatedMinor);
+    sums.set(billing.currency, sum);
+  }
+  return [...sums].map(([currency, { total, unpaid }]) => `${money(total, currency)} invoiced, ${unpaid ? money(unpaid, currency) : 'none'} unpaid`);
 }
 
 export function runwayHead(title: string, accounts: Account[], today: string): string {
