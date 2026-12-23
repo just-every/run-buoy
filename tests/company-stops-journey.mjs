@@ -72,6 +72,13 @@ export async function companyStopsJourney(){
   assert.match(why(await sendAs(prepared)),/no more messages.*2026-03-31.*Platter, the stop link in a message.*Nothing was sent/)
   assert.equal(mails.length,count)
   assert.deepEqual(await take([{email:'held@customer.example.test',...said}]),{taken:0,already:1,newer_yes:[],unreadable:[]})
+  // A stop from elsewhere is one person's. Somebody else at the same customer still gets theirs.
+  const {id:bo}=await api('/customer-people','POST',{kind:'contact',name:'Bo held',accountIds:['held'],source:'Signed order'})
+  await values(bo,'held',{email:'bo@customer.example.test',renewal_outreach:held.id+':check-in'})
+  const {permissions}=await lab.read(held.id),open=permissions.filter(row=>!row.blocked)
+  assert.deepEqual([permissions.length,open.length],[2,1])
+  assert.equal(code(await sendAs({...await plan(held),contactRevision:open[0].contactRevision})),undefined)
+  assert.deepEqual([mails.length,mails.at(-1).to],[count+1,'bo@customer.example.test'])
   const audit=await api('/audit?action=outreach.stops-taken')
   assert.equal(audit.entries.length,1)
   assert.match(audit.entries[0].actor,/^agent:\S+ for person:/)
@@ -121,19 +128,23 @@ export async function companyStopsJourney(){
   assert.equal((await readStops()).stops.at(-1).email,apostrophe)
   assert.match(why(await sendAs(pat)),/no more messages.*2026-03-31.*Nothing was sent/)
   assert.equal(mails.length,letterCount)
+  // The person whose address is what follows the apostrophe is somebody else.
+  assert.equal((await take([{email:'brien@customer.example.test',...said}])).taken,1)
+  assert.equal((await attempt(await customer('lee',"lee.o'brien@customer.example.test"))).result.status,'accepted')
+  assert.equal(mails.length,letterCount+1)
   // An older Buoy kept a moved-in stop under what it read behind the apostrophe. It still holds.
   const kim=await plan(await customer('kim',"kim.o'neil@customer.example.test"))
   await app.db.prepare("INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at) VALUES(?,NULL,'moved-in','2026-01-02T03:04:05.000Z')")
    .bind(createHash('sha256').update('mail-address:neil@customer.example.test').digest('hex')).run()
   assert.equal((await readStops()).stops.at(-1).email,"kim.o'neil@customer.example.test")
   assert.match(why(await sendAs(kim)),/no more messages.*2026-01-02: The product used before Buoy.*Nothing was sent/)
-  assert.equal(mails.length,letterCount)
+  assert.equal(mails.length,letterCount+1)
 
   // An erased person stays stopped, by a one-way mark alone.
   await erase(held.contactId,'Ada held')
   const gone=await readStops('')
   assert.ok(!gone.stops.some(row=>row.email.startsWith('held@')))
-  assert.equal(gone.address_unknown,1)
+  assert.equal(gone.address_unknown,2,'The erased person and brien@, whom Buoy never knew')
   assert.equal((await take([{email:'held@customer.example.test',...said}])).already,1)
   assert.ok(!(await kept()).includes('@'))
 
@@ -142,15 +153,23 @@ export async function companyStopsJourney(){
   await api('/settings/tasks','PUT',{remindDaysBefore:1,escalateAfterDays:2,timeZone:offset?`Etc/GMT${offset>0?'-':'+'}${Math.abs(offset)}`:'UTC'})
   await api('/accounts','POST',{id:'work',name:'Lab work',renewalDate:dueDate,noticeDays:0,renewalEvidence:'Signed order',billing:null,
    support:{observedAt:today(),reference:'Lab incident',openTickets:2,urgentTickets:1}})
-  const remind=async title=>{
+  const assign=async title=>{
    const {id}=await api('/proposals','POST',{accountId:'work',kind:'playbook',payload:{title,dueDate}},201)
    await api('/proposals/'+id+'/approve','POST',{})
+  }
+  const remind=async title=>{
    await app.scheduled()
    return [notices.filter(mail=>mail.subject==='Due today: '+title).length,(await api('/state')).notifications.find(row=>row.title===title)?.emailLabel]
   }
+  await assign('Call the lead')
   assert.deepEqual(await remind('Call the lead'),[1,'Email accepted by the mail provider'])
+  // The next task and the daily digest are both waiting when the stop arrives.
+  await assign('Write the recap')
+  await api('/notifications/preferences','PUT',{frequency:'daily',modes:{mention:'digest',assignment:'digest',signal:'digest',approval:'digest'}})
   assert.equal((await take([{email:'owner@example.test',...said}])).taken,1)
   assert.deepEqual(await remind('Write the recap'),[0,'Email not sent: the person is no longer active or asked for no more mail'])
+  assert.deepEqual((await api('/notifications')).digests.map(({email})=>email),['no-recipient'])
+  assert.ok(!notices.some(mail=>mail.subject.includes('digest')))
   const letters=notices.length
   assert.equal((await app.request('/auth/magic-link',{method:'POST',body:{email:'owner@example.test'}})).status,202)
   assert.equal(notices.length,letters+1)
@@ -241,7 +260,7 @@ export async function relayStopsJourney(){
   const stopped=body.emails.filter(email=>known.has(email))
   return Response.json({outside:'on',opted_out:stopped,opt_outs:stopped.map(email=>({email,at:known.get(email)})),sends:[]})
  }
- const lab=await stopsLab({outside}),{app,mails,relay,customer,attempt,plan,press,settings,readStops,take,sendAs,lift,kept}=lab
+ const lab=await stopsLab({outside}),{app,api,mails,relay,customer,attempt,plan,press,settings,readStops,take,sendAs,lift,kept}=lab
  const until=async(check,label)=>{for(let n=0;n<100;n++){if(check())return;await wait(50)}assert.fail(label)}
  try{
   await settings()
@@ -276,6 +295,13 @@ export async function relayStopsJourney(){
   await app.scheduled()
   assert.deepEqual(told.slice(3),[{email:'stranger@elsewhere.example.test',at:'2026-04-02T08:00:00.000Z'}])
   assert.ok(!(await kept()).includes('@'))
+  // From before the relay was connected only a mark is left. Given once more, the relay hears it with the first day, and only once.
+  const early={email:'early@elsewhere.example.test',at:'2026-04-05',said_to:'By phone'}
+  await app.db.prepare("INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at) VALUES(?,NULL,json_object('from','taken','at','2026-01-02T23:59:59.999Z','said_to','Platter'),'2026-01-03T00:00:00.000Z')")
+   .bind(createHash('sha256').update('mail-address:'+early.email).digest('hex')).run()
+  for(let turn=0;turn<2;turn++)assert.equal((await take([early])).already,1)
+  assert.deepEqual(told.splice(4),[{email:early.email,at:'2026-01-02T23:59:59.999Z'}])
+  assert.ok(!(await kept()).includes('@'))
 
   // Somebody who stopped another tool gets no letter. Buoy keeps the relay's time and does not tell it back.
   known.set('fourth@customer.example.test','2026-02-03T04:05:06.000Z')
@@ -306,8 +332,8 @@ export async function relayStopsJourney(){
   await app.scheduled()
   assert.equal(told.length,total)
 
-  // The relay refuses a letter to somebody who stopped, and only mail marked as sign-in passes. So a colleague who stopped still gets in.
-  const team=['colleague@example.test','owner@example.test'],passed=[]
+  // The relay refuses a letter to somebody who stopped, and only mail marked as sign-in passes. So a colleague or a customer who stopped still gets in.
+  const team=['colleague@example.test','champion@lab.example.test','owner@example.test'],passed=[]
   relay.answer=mail=>{
    if(team.includes(mail.to)&&mail.kind!=='auth')return Response.json({code:'business_mail_recipient_opted_out'},{status:403})
    passed.push([mail.to,mail.kind])
@@ -316,8 +342,9 @@ export async function relayStopsJourney(){
   await take(team.map(email=>({email,at:'2026-04-03',said_to:'By phone'})))
   const invited=await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email:team[0],displayName:'A colleague',role:'member'}})
   assert.ok(invited.ok,await invited.text())
-  assert.equal((await app.request('/auth/magic-link',{method:'POST',body:{email:team[1]}})).status,202)
-  await until(()=>passed.length===2,'The invitation and the sign-in link pass the relay')
+  await api('/portal-invitations','POST',{email:team[1],displayName:'Customer champion'})
+  assert.equal((await app.request('/auth/magic-link',{method:'POST',body:{email:team[2]}})).status,202)
+  await until(()=>passed.length===3,'The invitations and the sign-in link pass the relay')
   assert.deepEqual(passed,team.map(email=>[email,'auth']))
   // A customer letter never carries that mark.
   assert.equal((await attempt(await customer('seventh'))).result.status,'accepted')

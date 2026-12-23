@@ -12,12 +12,13 @@ const sheet=heading+
  '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,\n'+
  '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,\n'+
  '5,No Person,31/08/2027,0,,,false,50,GBP,,1,\n'
+const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10)
 
 /** A company comes from a sheet. Its people, prices, remarks and every wish for no mail come along. */
 export async function sheetJourney(){
  const app=await pairedWorker({clock:Date.now})
  try{
-  const scope='import.plan import.read account.inspect account.contract renewals.list renewals.update'
+  const scope='import.plan import.read account.inspect account.contract renewals.list renewals.update stops:read'
   const call=async(name,args)=>rpc(app,await app.signed(scope),'tools/call',{name:'buoy.'+name,arguments:args})
   const done=answer=>{assert.equal(code(answer),undefined,JSON.stringify(answer.result?.content??answer.error));return answer.result.structuredContent}
   const plan=(text,mapping=columns)=>call('import.plan',{source:'csv',format:'csv',export:text,columns:mapping,dateOrder:'day-first',idempotency_key:randomUUID()})
@@ -54,7 +55,18 @@ export async function sheetJourney(){
   done(await call('renewals.update',{accountId:harbour.id,accountRevision:view.pipelineUpdate.accountRevision,renewalId,renewalRevision:view.revision,sourceVersionId:view.sourceVersionId,settingsRevision:view.pipelineUpdate.settingsRevision,
    pipeline:{stage:view.stage,forecast:'at-risk',riskReasons:['Asked for a call twice and got none']},idempotency_key:randomUUID()}))
   // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
-  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE reason='moved-in'").first('n'),4)
+  assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE iif(json_valid(reason),json_extract(reason,'$.from'),reason)='moved-in'").first('n'),4)
+  // The company's other tools hear of it from the agent: the address Buoy holds by its own name, the others by their number.
+  const heard=done(await call('stops.read',{}))
+  assert.deepEqual([heard.stops.map(({email,said_to})=>[email,said_to]),heard.address_unknown],[[['oren@stone.example','The product used before Buoy']],1])
+  const stone=here.accounts.find(row=>row.name==='Stone Dental')
+  await app.api('/accounts/'+stone.id+'/contract','POST',{revision:stone.revision,contract:{currency:'EUR',contractStart:day(-335),contractEnd:day(30),
+   lines:[{product:'Reminders',quantity:2,amountMinor:90000,frequency:'annual',entitlements:'Two seats'}],source:{reference:'Signed order in the drawer',confirmedOn:day(-335)}}})
+  const term=(await app.api('/renewals')).records.find(row=>row.accountId===stone.id)
+  const permit=async()=>(await app.request('/api/buoy/renewals/'+term.id+'/permission',{method:'POST',cookie:app.cookie,body:{name:'Oren Pike',email:'oren@stone.example',template:'check-in',source:'Phone call'}})).status
+  assert.equal(await permit(),409)
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
+  // The yes covers the person as the sheet names them, not the address alone.
+  assert.equal(await permit(),201)
  }finally{await app.close()}
 }

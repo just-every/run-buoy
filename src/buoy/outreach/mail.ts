@@ -11,7 +11,7 @@ import {addresses,addressKey,nameKey} from '../migrate/addresses'
 import {offerFields} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
-import {askRelay,stopKeys,stopWords} from './stops'
+import {askRelay,stopKeys,STOPS_HELD,stopWords} from './stops'
 
 export type Purpose='renewals'|'playbooks'
 export type Approved=EmailTemplate & {revision:string}
@@ -77,7 +77,7 @@ const address=`SELECT iif(instr(${plain},'<'),NULL,nullif(${plain},'')) FROM buo
 // moved in from the previous product also holds by name on its account.
 const optedOut=`EXISTS(SELECT 1 FROM (${answers}) a LEFT JOIN buoy_customer_values v ON v.person_id=a.contactId
   WHERE a.response='stop' AND (a.accountId=? OR a.contactId=? OR ${plain}=?))
- OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.address_hash IN (SELECT value FROM json_each(?)))`
+ OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.rowid IN (${STOPS_HELD}))`
 // A reply uses up the permission it followed: a person records it again.
 const blocked=`CASE WHEN ${optedOut} THEN 'opted-out'
  WHEN ? IS NULL THEN 'no-address'

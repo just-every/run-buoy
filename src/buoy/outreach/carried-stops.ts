@@ -5,7 +5,7 @@ import {authority,guard,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {nameKey,plainAddress} from '../migrate/addresses'
 import {reviewedRecords} from '../imports/reviewed'
 import type {ImportedAccount} from '../imports/validation'
-import {ownKeys,recordYes,STOP_KIND,stopKeys} from './stops'
+import {ownKeys,recordYes,STOP_KIND,stopKeys,STOPS_HELD} from './stops'
 
 // A no-mail request from the previous product joins the installation's own
 // opt-outs, as the same one-way hash. It has no contact here, so it outlives
@@ -23,7 +23,7 @@ export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string
  const named=records.flatMap(({kind,payload})=>{
   if(kind!=='customer-account')return []
   const {account}=payload as unknown as {account:ImportedAccount}
-  return (account.moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped'||stopKeys(contact.email).some(key=>stopped.has(key)))
+  return (account.moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped'||ownKeys(contact.email).some(key=>stopped.has(key)))
    .map(contact=>nameKey(account.id,contact.name))
  })
  const keys=[...stopped,...named]
@@ -42,7 +42,8 @@ export async function liftCarriedStop(env:Bindings,actor:Actor,input:Record<stri
  const db=env.DB,email=plainAddress(input.email)
  insist(email,'Enter one email address, with nothing else.')
  const people=(await stmt(db,`SELECT p.name,m.account_id AS accountId FROM buoy_customer_values v JOIN buoy_customer_people p ON p.id=v.person_id
-  JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE lower(trim(json_extract(v.document,'$.email')))=?`,email).all<{name:string;accountId:string}>()).results
+  JOIN buoy_customer_memberships m ON m.person_id=p.id WHERE lower(trim(json_extract(v.document,'$.email')))=?1
+  UNION SELECT json_extract(c.value,'$.name'),a.id FROM buoy_accounts a,json_each(a.document,'$.moveIn.contacts') c WHERE lower(trim(json_extract(c.value,'$.email')))=?1`,email).all<{name:string;accountId:string}>()).results
  // A cut address may be somebody else's own. Such a stop is lifted under the address it was kept for.
  const keys=JSON.stringify([...ownKeys(email),...people.map(row=>nameKey(row.accountId,row.name))])
  const held=`FROM buoy_mail_optouts WHERE ${STOP_KIND} IN ('${reason}','taken') AND address_hash IN (SELECT value FROM json_each(?))`
@@ -52,5 +53,5 @@ export async function liftCarriedStop(env:Bindings,actor:Actor,input:Record<stri
   stmt(db,'DELETE '+held,keys),recordYes(db,actor,email),
   auditRecord(db,actor,'outreach.moved-in-stop-lifted','installation:outreach','The owner confirmed that this person asked to receive mail again.'),
   stmt(db,'DELETE FROM buoy_assertions')])
- return {lifted:true,optedOutHere:!!await stmt(db,'SELECT 1 FROM buoy_mail_optouts WHERE address_hash IN (SELECT value FROM json_each(?))',JSON.stringify(stopKeys(email))).first()}
+ return {lifted:true,optedOutHere:!!await stmt(db,STOPS_HELD,JSON.stringify(stopKeys(email))).first()}
 }

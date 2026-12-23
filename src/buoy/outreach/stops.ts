@@ -9,7 +9,7 @@ import {readStops,relayStops,RELAY_STOPS,stopAddress,STOPS_AT_ONCE,type Stop} fr
 // the day and the words. `seq` counts the stops whose address Buoy still holds,
 // in the order it could first name them. Readers and the relay follow that count.
 // `tell` is the address of a stop for somebody Buoy does not know, only until the
-// company's relay has heard of it.
+// company's relay has heard of it. `told` marks it from then on.
 const SETTING='mail-stops',YES='mail-yes:',RELAY='The company’s mail relay'
 const document=`iif(json_valid(reason),reason,json_object('from',reason))`
 /** The kind of a stop: a customer's own, taken from elsewhere, moved in, or the relay's. */
@@ -28,12 +28,14 @@ function kept({reason,recorded}:Pick<Row,'reason'|'recorded'>):Kept{
 
 /** Both one-way forms of every address in a field: as SQLite lowers it, and in the one spelling all tools share. */
 export const ownKeys=(field:unknown)=>addresses(field).flatMap(email=>[addressKey(email),addressKey(stopAddress(email)??email)])
-/** Everything that holds a letter to this field, also a stop once kept under a cut address. */
-export const stopKeys=(field:unknown)=>[...ownKeys(field),...cutAddresses(field).map(addressKey)]
+/** Everything that holds a letter to this field. A cut address counts for a moved-in stop alone: nothing else was ever kept under one. */
+export const stopKeys=(field:unknown)=>[...ownKeys(field),...cutAddresses(field).map(email=>'cut:'+addressKey(email))]
+/** The records that hold one of these keys, given as a JSON list. */
+export const STOPS_HELD=`SELECT y.rowid FROM json_each(?) k JOIN buoy_mail_optouts y ON y.address_hash=substr(k.value,-64) WHERE k.value=y.address_hash OR ${STOP_KIND}='moved-in'`
 const told=(said:{at:string;said_to:string})=>'They said so on '+said.at.slice(0,10)+': '+said.said_to+'. Nothing was sent.'
 /** When and where this person said stop. The first record keeps its day and words. */
 export async function stopWords(db:D1Database,keys:string[],contactId:string|null=null){
- const row=await stmt(db,`SELECT reason,recorded_at AS recorded FROM buoy_mail_optouts WHERE contact_id=? OR address_hash IN (SELECT value FROM json_each(?)) ORDER BY rowid LIMIT 1`,
+ const row=await stmt(db,`SELECT reason,recorded_at AS recorded FROM buoy_mail_optouts WHERE contact_id=? OR rowid IN (${STOPS_HELD}) ORDER BY rowid LIMIT 1`,
   contactId,JSON.stringify(keys)).first<Pick<Row,'reason'|'recorded'>>()
  return row&&told(kept(row))
 }
@@ -110,7 +112,7 @@ async function stopBook(db:D1Database):Promise<Book>{
   ])
  }
 }
-const forgetAddress=(db:D1Database,ids:number[])=>stmt(db,`UPDATE buoy_mail_optouts SET reason=json_remove(reason,'$.tell')
+const forgetAddress=(db:D1Database,ids:number[],told=false)=>stmt(db,`UPDATE buoy_mail_optouts SET reason=${told?"json_set(json_remove(reason,'$.tell'),'$.told',1)":"json_remove(reason,'$.tell')"}
   WHERE json_valid(reason) AND rowid IN (SELECT value FROM json_each(?))`,JSON.stringify(ids))
 const saveState=(db:D1Database,value:string,...params:unknown[])=>stmt(db,`INSERT INTO buoy_settings(key,value,updated_by,updated_at)
   SELECT '${SETTING}',${value},'system:stops',? FROM (SELECT coalesce((SELECT value FROM buoy_settings WHERE key='${SETTING}'),'{}') AS value) WHERE true
@@ -144,6 +146,10 @@ export async function takeStops(env:Bindings,actor:Actor,input:{stops:unknown[];
   stmt(db,`SELECT json_extract(j.value,'$.key') AS hash,json_extract(y.value,'$') AS at ${later}
    WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=json_extract(j.value,'$.key'))`,rows),
   stmt(db,'DELETE FROM buoy_assertions'),
+  // A stop for somebody Buoy does not know, kept before a relay was connected, is only a mark. Given once more, it can be told.
+  ...relay?[stmt(db,`UPDATE buoy_mail_optouts SET reason=json_set(${document},'$.tell',g.email)
+   FROM (SELECT json_extract(value,'$.key') AS hash,json_extract(value,'$.reason.tell') AS email FROM json_each(?)) g
+   WHERE address_hash=g.hash AND ${STOP_KIND} IN ('taken','moved-in') AND json_extract(${document},'$.seq') IS NULL AND json_extract(${document},'$.told') IS NULL`,rows)]:[],
  ])
  await tellStops(env)
  const yesAt=new Map(yes.results.map(row=>[row.hash,row.at])),taken=added.results.length
@@ -171,7 +177,7 @@ export async function tellStops(env:Bindings){
   for(let start=0;start<untold.length;start+=STOPS_AT_ONCE){
    const batch=untold.slice(start,start+STOPS_AT_ONCE),answer=await relay.tell(batch)
    if('problem' in answer){console.error('Stops not told to the mail relay yet',answer.problem);return}
-   await forgetAddress(db,batch.map(({id})=>id)).run()
+   await forgetAddress(db,batch.map(({id})=>id),true).run()
   }
  }catch(error){console.error('Stops not told to the mail relay yet',error instanceof Error?error.name:'Error')}
 }
