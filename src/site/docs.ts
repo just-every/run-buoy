@@ -14,6 +14,7 @@ import renewals from '../../docs/renewals.md?raw'
 import agents from '../../docs/agents.md?raw'
 import moveIn from '../../docs/move-in.md?raw'
 import backups from '../../docs/backups.md?raw'
+import updating from '../../docs/updating.md?raw'
 import usage from '../../docs/usage.md?raw'
 import providers from '../../docs/providers.md?raw'
 
@@ -26,6 +27,7 @@ const guides = [
   { slug: 'agents', title: 'Agents', description: 'Inspect renewals, manage onboarding and record recovery with scoped agents under company policy.', source: agents, file: 'agents.md' },
   { slug: 'move-in', title: 'Move in', description: 'Preview, apply and undo your account JSON imports in Buoy.', source: moveIn, file: 'move-in.md' },
   { slug: 'backups', title: 'Backup, restore and upgrade', description: 'Back up Buoy records and rehearse a restore or upgrade in a separate checkout.', source: backups, file: 'backups.md' },
+  { slug: 'updating', title: 'Update Buoy', description: 'What to do before an update over one or many releases, what changes by itself, and what going back costs.', source: updating, file: 'updating.md' },
   { slug: 'usage', title: 'Product usage intake', description: 'Configure server credentials, authenticated product relays and reviewed customer attribution.', source: usage, file: 'usage.md' },
   { slug: 'providers', title: 'Providers and data flows', description: 'Every provider a Buoy installation talks to, the data each receives and the terms that govern it.', source: providers, file: 'providers.md' },
 ]

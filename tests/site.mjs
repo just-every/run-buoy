@@ -26,6 +26,7 @@ function guideContent(source) {
       if (token.type === 'link') content.links.push({ text: normalize(textOf(token.tokens)), href: token.href })
       if (token.tokens) walk(token.tokens)
       if (token.items) walk(token.items)
+      if (token.type === 'table') for (const cell of [...token.header, ...token.rows.flat()]) walk(cell.tokens)
     }
   }
   walk(Lexer.lex(source))
