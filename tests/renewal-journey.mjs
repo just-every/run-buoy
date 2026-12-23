@@ -572,6 +572,13 @@ async function readinessJourney(){
   assert.deepEqual(matched.timeline,readiness.timeline)
   assert.match(await page(),/Stripe ARR matches expected ARR/)
   assert.doesNotMatch(await page(),/Stripe ARR mismatch/)
+  // Half a year of notice ends long before the lead time. The renewal opens a month ahead of that day, and not sooner.
+  for(const [id,contractEnd] of [['far-soon','2027-06-29'],['far-later','2027-07-15']]){
+   await api('/accounts','POST',{id,name:'Customer '+id,renewalDate:contractEnd,noticeDays:183,renewalEvidence:'Signed order',billing:null,support:null})
+   await api('/accounts/'+id+'/contract','POST',{revision:await revision(id),contract:{...contract,contractEnd}})
+  }
+  const far=(await api('/renewals')).records.filter(r=>r.accountId.startsWith('far-'))
+  assert.deepEqual(far.map(r=>[r.accountId,r.noticeDeadline]),[['far-soon','2026-12-28']])
   const saved={revision:early.settings.revision,leadDays:90,stages:early.settings.stages}
   await api('/renewals/settings','PUT',saved)
   assert.equal((await api('/renewals')).settings.leadDays,90,'An explicitly saved legacy lead time takes precedence over the new default')
