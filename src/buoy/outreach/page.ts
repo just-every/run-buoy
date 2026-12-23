@@ -4,6 +4,7 @@ import {digest} from '../access'
 import {id,insist,now,Problem,stmt} from '../core'
 import {document} from '../surveys/page'
 import {escape} from '../ui/html'
+import {messageOf} from './joined'
 import {respond} from './receiver'
 
 const path=/^\/outreach\/([a-f0-9-]{72})$/
@@ -34,7 +35,7 @@ export async function outreachReplyPage(request:Request,env:Bindings){
   insist(match&&url.origin===env.AUTH_ORIGIN,gone,404)
   insist(['GET','HEAD','POST'].includes(method),'Choose an allowed request method.',405)
   const hash=await digest(match[1])
-  const row=await stmt(env.DB,`SELECT o.id,r.account_id AS accountId,o.response FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.reply_hash=?
+  const row=await stmt(env.DB,`SELECT o.id,r.account_id AS accountId,o.response FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.reply_hash=?
    UNION ALL SELECT d.delivery_id,p.account_id,d.response FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.reply_hash=?`,hash,hash)
    .first<{id:string;accountId:string;response:string|null}>()
   insist(row,gone,404)

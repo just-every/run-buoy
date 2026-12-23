@@ -1,6 +1,7 @@
 import {APPROVER_SQL} from '../renewals/outcomes'
 import {date,insist,now,stmt,type Actor} from '../core'
 import {commercialFor,readableIds,scopeImage,type RoleAccess} from '../roles/access'
+import {messageOf} from './joined'
 import {templates,type Template} from './receiver'
 
 export async function reportAccounts(db:D1Database,person:Actor,access:RoleAccess){
@@ -15,16 +16,18 @@ export async function outreachReport(db:D1Database,accounts:string[],query:Outre
  const {template,from,to,asOf}=query
  insist(templates.includes(template)&&date(from,'From')<date(to,'To'),'Choose a template and nonempty UTC window.')
  const report={...query,timezone:'UTC',source:'Renewal messages by receiver or mail service, recorded replies and approved renewal decisions',
-  definition:'Approved renewals over distinct accepted messages requested in [from,to) UTC for this template. Replies also confirm handoff. A mail refusal sent nothing and can be requested again, so each renewal counts once at its latest request. Acceptance does not establish delivery or causation.'}
- // Admission is unique per opportunity. Decisions may arrive after the
- // outreach window, but must belong to this exact opportunity.
- const counts=await stmt(db,`WITH exposure AS (
+  definition:'Approved renewals over distinct renewals with an accepted message requested in [from,to) UTC for this template. Replies also confirm handoff. Each renewal counts once, also when a second person there got a message: with an accepted message before one that was not, with an opt-out or another answer before none, and otherwise at its latest request. Acceptance does not establish delivery or causation.'}
+ // A renewal has at most two messages and is one opportunity. Decisions may arrive
+ // after the outreach window, but must belong to this exact opportunity.
+ const counts=await stmt(db,`WITH messages AS (
   SELECT o.status,o.response,o.route,o.reason,(o.status='accepted' OR o.response IS NOT NULL) AS accepted,
+   row_number() OVER(PARTITION BY r.id ORDER BY o.status='accepted' OR o.response IS NOT NULL DESC,coalesce(o.response='stop',0) DESC,o.response IS NOT NULL DESC,o.requested_at DESC) AS place,
    CASE WHEN json_extract(r.document,'$.approvedAt') BETWEEN o.requested_at AND ?
     AND ${APPROVER_SQL} THEN json_extract(r.document,'$.outcome') END AS outcome
-  FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
+  FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
   WHERE o.template=? AND o.requested_at>=? AND o.requested_at<? AND o.requested_at<=?
-   AND r.account_id IN (SELECT value FROM json_each(?)))
+   AND r.account_id IN (SELECT value FROM json_each(?))),
+ exposure AS (SELECT * FROM messages WHERE place=1)
  SELECT count(*) AS requested,count(*) FILTER(WHERE accepted) AS denominator,
   count(*) FILTER(WHERE accepted AND outcome IN ('renewed','renewed-with-expansion','renewed-with-contraction')) AS numerator,
   count(*) FILTER(WHERE accepted AND outcome='churned') AS churned,

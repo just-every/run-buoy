@@ -9,6 +9,7 @@ import {emailTemplate,type EmailTemplate} from '../play/email-drafts'
 import {escape} from '../ui/html'
 import {addressKey} from '../migrate/addresses'
 import {nameKey} from './carried-stops'
+import {messageOf} from './joined'
 import {offerFields} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
@@ -66,7 +67,7 @@ export const routeView=({route,ready,reason}:Route):Route=>({route,ready,reason}
 
 // Every recorded customer answer, whichever route or message it came from.
 const answers=`SELECT r.account_id AS accountId,o.contact_id AS contactId,o.response,o.responded_at AS at
-  FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.response IS NOT NULL
+  FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.response IS NOT NULL
  UNION ALL SELECT p.account_id,d.contact_id,d.response,d.responded_at
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.response IS NOT NULL`
 const plain="lower(trim(json_extract(v.document,'$.email')))"
@@ -142,7 +143,7 @@ export async function outreachSettings(env:Bindings,actor:Actor){
  const routes={renewals:routeView(await outreachRoute(env,'renewals')),playbooks:routeView(await outreachRoute(env,'playbooks'))}
  const deliveries=(await env.DB.prepare(`SELECT * FROM (
    SELECT o.id AS deliveryId,r.account_id AS accountId,'Renewal '||o.template AS message,o.route,o.status,o.reason,o.requested_at AS requestedAt,o.response,o.responded_at AS respondedAt
-    FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
+    FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
    UNION ALL SELECT d.delivery_id,p.account_id,'Playbook message',d.route,d.status,d.reason,d.requested_at,d.response,d.responded_at
     FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.delivery_id IS NOT NULL)
   ORDER BY requestedAt DESC,deliveryId LIMIT 50`).all<Delivery>()).results

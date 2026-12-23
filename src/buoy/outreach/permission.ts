@@ -5,14 +5,15 @@ import {savePersonField,savePersonValues} from '../people/fields'
 import {peopleImage} from '../people/snapshot'
 import {nameKey} from './carried-stops'
 import {templates,type Template} from './receiver'
-import {reopened} from './send'
+import {messagesAbout,samePerson} from './turns'
 
 const fields=[['email','Email address'],['renewal_outreach','Permitted renewal and template']] as const
 const contactOf=async(db:D1Database,accountId:string,name:string,email:string)=>(await peopleImage(db)).value.records
  .find(person=>person.kind==='contact'&&person.accountIds.includes(accountId)&&(person.manual?.email===email||person.name===name&&!person.manual?.email))
 
-/** One named customer contact may get one renewal text. It records the same contact,
- * address and permission values as Customer contacts and users, and sends nothing. */
+/** One named customer contact may get one renewal text, and after it one other person may get
+ * the second. It records the same contact, address and permission values as Customer contacts
+ * and users, and sends nothing. */
 export async function permitRenewalMessage(db:D1Database,actor:Actor,renewalId:string,input:Record<string,unknown>){
  requirePerson(actor)
  insist(Object.keys(input).every(key=>['name','email','template','source'].includes(key)),'Give the name, the address, the text and how you know.')
@@ -23,19 +24,31 @@ export async function permitRenewalMessage(db:D1Database,actor:Actor,renewalId:s
  const renewal=await stmt(db,"SELECT account_id AS accountId,json_extract(document,'$.outcome') AS outcome FROM buoy_renewals WHERE id=?",renewalId).first<{accountId:string;outcome:string|null}>()
  insist(renewal,'Renewal not found.',404)
  insist(!renewal.outcome,'The customer’s answer is already recorded.',409)
- const used=await stmt(db,`SELECT substr(requested_at,1,10) AS day,(SELECT p.name FROM buoy_customer_people p WHERE p.id=contact_id) AS name FROM buoy_outreach WHERE renewal_id=? AND NOT (${reopened})`,renewalId).first<{day:string;name:string|null}>()
- insist(!used,`The one message about this renewal went out on ${used?.day}${used?.name?' to '+used.name:''}. Buoy sends no second one, to anybody. Phone ${name} or write to them yourself.`,409)
- const {accountId}=renewal
+ const {accountId}=renewal,{turn,other,used}=await messagesAbout(db,renewalId),instead=`Phone ${name} or write to them yourself.`
+ const went=used.map(message=>message.requestedAt.slice(0,10)+(message.contact?' to '+message.contact:'')).join(' and on ')
+ insist(turn,`Two messages about this renewal went out, on ${went}. Buoy sends no third. ${instead}`,409)
+ if(other){
+  insist(other.contactId,`A message about this renewal went out on ${went}, and the record of the person who had it is gone. Buoy cannot tell whether that was ${name}. ${instead}`,409)
+  insist(!samePerson(accountId,other,{contactId:(await contactOf(db,accountId,name,email))?.id,name,addressHash:addressKey(email)}),
+   `The message about this renewal went out on ${went}. Nobody gets two: a second one can only go to another person there. ${instead}`,409)
+ }
  insist(!await stmt(db,'SELECT 1 FROM buoy_mail_optouts WHERE address_hash IN (?,?)',addressKey(email),nameKey(accountId,name)).first(),
   name+' asked for no mail. Phone them or meet them instead.',409)
  // Each step can be repeated: a definition or contact that is there already is kept.
  const {definitions}=(await peopleImage(db)).value
  for(const [key,label] of fields)if(!definitions.some(field=>field.key===key))await savePersonField(db,actor,{key,label,type:'text'})
  if(!await contactOf(db,accountId,name,email))await savePerson(db,actor,{kind:'contact',name,accountIds:[accountId],source})
- const person=(await contactOf(db,accountId,name,email))!
+ let person=(await contactOf(db,accountId,name,email))!
  // Saving values names one account as the source of all of them.
  insist(person.accountIds.length===1,'This person belongs to several customers. Record the permission under Customer contacts and users.',409)
+ const permission=renewalId+':'+template
+ // A permission from before the first message does not cover a second one. Saying it again has to leave its own mark.
+ if(other&&person.manual?.renewal_outreach===permission){
+  const {renewal_outreach:_older,...rest}=person.manual
+  await savePersonValues(db,actor,person.id,{revision:person.revision,sourceAccountId:accountId,source,values:{...rest,email}})
+  person=(await contactOf(db,accountId,name,email))!
+ }
  await savePersonValues(db,actor,person.id,{revision:person.revision,sourceAccountId:accountId,source,
-  values:{...person.manual,email,renewal_outreach:renewalId+':'+template}})
+  values:{...person.manual,email,renewal_outreach:permission}})
  return {contactId:person.id,name:person.name,email,template}
 }

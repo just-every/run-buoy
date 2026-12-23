@@ -91,7 +91,7 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  }else if(payload.outcome==='churned')words.push(`Loses a yearly rate of ${spokenAmount(before,currency)}.`)
  else words.push((after===before?`The yearly rate stays ${spokenAmount(after,currency)}.`:`The yearly rate goes from ${spokenAmount(before,currency)} to ${spokenAmount(after,currency)}${length===null?'':`, which is ${spokenAmount(signedTerm({...renewal,expectedArrMinor:after}).termMinor!,currency)} for another ${months(length)}`}.`)+
   (payload.outcome==='deferred'?'':' This records the answer only, not the next terms or the new renewal date.'))
- const wrote=await stmt(db,"SELECT requested_at AS at FROM buoy_outreach WHERE renewal_id=? AND status='accepted'",payload.renewalId).first<string>('at')
+ const wrote=await stmt(db,"SELECT max(requested_at) AS at FROM buoy_outreach WHERE ? IN (renewal_id,joined_id) AND status='accepted'",payload.renewalId).first<string>('at')
  return [...words,...offerWords(renewal,paperwork,payload.outcome,after,contract,wrote),...last]
 }
 export const resultingArr=(contract:ConfirmedContract)=>annualTotals(contract).arrMinor

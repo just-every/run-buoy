@@ -5,9 +5,11 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,shownMessage,type Outcome,type Recipient} from './mail'
+import {messageOf} from './joined'
 import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
+import {giveBack,makeRoom,messagesAbout,noneSent,secondCheck} from './turns'
 
 // Consent is manual, source-backed and held on the exact opportunity. Old
 // opportunities stay readable after a new contract replaces the active one.
@@ -24,43 +26,44 @@ const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision A
  AND NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
    WHERE d.account_id=r.account_id AND d.outcome IN ('renewed','churned')
    AND d.renewal_date=json_extract(r.document,'$.renewalDate') AND json_extract(p.payload,'$.renewalId') IS NULL)
- AND NOT EXISTS(SELECT 1 FROM buoy_outreach o JOIN buoy_renewals past ON past.id=o.renewal_id
+ AND NOT EXISTS(SELECT 1 FROM buoy_outreach o JOIN buoy_renewals past ON ${messageOf('past.id')}
    WHERE past.account_id=r.account_id AND o.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id
    WHERE p.account_id=r.account_id AND d.response='stop')`
 
 const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND template=?`
 
-// The mail service's own refusal proves nothing was sent. Only that leaves
-// the opportunity open to a fresh request. Every other outcome is final.
-export const reopened=`route='mail' AND status='http-error' AND response IS NULL`
-type Sent={deliveryId:string;template:Template;route:string;status:string;reason:string|null;requestedAt:string;response:string|null;respondedAt:string|null;open:number}
-const sent=async(db:D1Database,renewalId:string)=>{
- const row=await stmt(db,`SELECT id AS deliveryId,template,route,status,reason,requested_at AS requestedAt,response,responded_at AS respondedAt,${reopened} AS open
-  FROM buoy_outreach WHERE renewal_id=?`,renewalId).first<Sent>()
- if(!row)return null
- const {open,...delivery}=row
- const status=outcomeName(row.status,row.route)
- return {open:!!open,delivery:{...delivery,status,next:nextStepFor(status,row.route,row.reason)}}
-}
 const recipient=(renewalId:string,template:string,row:{accountId:string;contactId:string}):Recipient=>
  ({accountId:row.accountId,contactId:row.contactId,field:'renewal_outreach',permission:renewalId+':'+template})
 
+/** The kind of send this renewal's next message is. A second one is a kind of its own, so a yes to first ones never covers it. */
+export const kinds={
+ mail:{first:'buoy.outreach.mail',second:'buoy.outreach.mail-second'},
+ receiver:{first:'buoy.outreach.receiver',second:'buoy.outreach.receiver-second'},
+} as const
+const kind=(route:keyof typeof kinds,other:unknown)=>kinds[route][other?'second':'first']
+export async function outreachKind(env:Bindings,renewalId:string){
+ const {route}=await outreachRoute(env,'renewals')
+ return route==='none'?null:kind(route,(await messagesAbout(env.DB,renewalId)).other)
+}
+
 export async function outreachEvidence(env:Bindings,renewalId:string,revision:string){
- const db=env.DB,prior=await sent(db,renewalId),route=await outreachRoute(env,'renewals')
- const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
+ const db=env.DB,{turn,other,delivery,earlier}=await messagesAbout(db,renewalId),route=await outreachRoute(env,'renewals')
+ const rows=!turn?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
  const permissions=await Promise.all(rows.map(async row=>{
-  const {template,contactRevision}=row
-  const {blocked:reason}=await recipientCheck(db,recipient(renewalId,template,row),route.route==='mail'?'mail':'receiver')
-  if(route.route!=='mail')return {template,contactRevision,...(reason?{blocked:blockedReasons[reason]}:{})}
+  const {template,contactRevision}=row,to=recipient(renewalId,template,row)
+  const {blocked:reason,addressHash}=await recipientCheck(db,to,route.route==='mail'?'mail':'receiver')
+  // What holds this person for good comes before what a saved offer or text would mend.
+  const held=(other&&(await secondCheck(db,other,{...to,addressHash})).blocked)??null,blocked=reason?blockedReasons[reason]:null
+  if(route.route!=='mail')return {template,contactRevision,...(held??blocked?{blocked:held??blocked}:{})}
   const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):null
   return {template,contactRevision,templateRevision:approved?.revision??null,subject:text?.subject??null,body:text?.body??null,
-   blocked:!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason?blockedReasons[reason]:null}
+   blocked:held??(!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:blocked)}
  }))
- return {route:routeView(route),delivery:prior?.delivery??null,permissions,
+ return {route:routeView(route),delivery,earlier,permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
    page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-permission',
-   by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term.'}}
+   by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term. After the first message a second one can go to another person there, with permission recorded since. Nobody gets two, and there is no third.'}}
 }
 
 async function approvedText(env:Bindings,template:Template,revision:unknown){
@@ -85,34 +88,37 @@ const permission=async(db:D1Database,params:unknown[])=>{
 /** Every check a message must pass, and what would leave. Nothing is claimed or sent yet. */
 async function ready(env:Bindings,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown){
  const db=env.DB,stamp=now(),deliveryId=id(),mail=await approvedText(env,template,templateRevision)
- const prior=await sent(db,renewalId)
- insist(!prior||prior.open,'This renewal already has request '+prior?.delivery.deliveryId+' with status '+prior?.delivery.status+'. It is never repeated. Read the renewal resource.',409)
+ const {turn,other,delivery}=await messagesAbout(db,renewalId),already='This renewal already has request '+delivery?.deliveryId+' with status '+delivery?.status+'. It is never repeated. '
+ insist(turn,already+'It was the second message, and there is no third. Read the renewal resource.',409)
  const params=[renewalId,revision,stamp.slice(0,10),contactRevision,template]
- const row=await permission(db,params),route=mail?'mail':'receiver'
- const to=await recipientCheck(db,recipient(renewalId,template,row),route)
+ const row=await permission(db,params),route=mail?'mail' as const:'receiver' as const,person=recipient(renewalId,template,row)
+ const to=await recipientCheck(db,person,route),second=other&&await secondCheck(db,other,{...person,addressHash:to.addressHash})
+ insist(!second?.blocked,already+second?.blocked+' Read the renewal resource.',409)
  insist(!to.blocked,blockedReasons[to.blocked??''],409)
  const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
  insist(!mail||content,NO_OFFER,409)
  const channel=content?await mailChannel(env,to.email!,deliveryId,content):await receiver(env)
- return {stamp,deliveryId,mail,params,row,route,to,names,content,channel}
+ return {stamp,deliveryId,mail,params,row,route,to,names,content,channel,other,second}
 }
 
 /** What a person reads before a yes. A message that cannot go is refused here, before anybody is asked. */
 export async function outreachPreview(...input:Parameters<typeof ready>){
- const {row,names,content,to}=await ready(...input)
+ const {row,names,content,to,other}=await ready(...input)
  return {contactId:row.contactId,account:names.account,contact:names.contact,
+  first:other&&{contactId:other.contactId,contact:other.contact,day:other.requestedAt.slice(0,10),status:outcomeName(other.status,other.route)},
   mail:content?{to:to.email!,text:shownMessage(content,true)}:null}
 }
 
-export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown,standing?:Pick<StandingGuard,'sql'|'values'>){
- const db=env.DB,{stamp,deliveryId,mail,params,row,route,to,channel}=await ready(env,renewalId,revision,contactRevision,template,templateRevision)
+export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,revision:string,contactRevision:string,template:Template,templateRevision?:unknown,standing?:StandingGuard){
+ const db=env.DB,{stamp,deliveryId,mail,params,row,route,to,channel,other,second}=await ready(env,renewalId,revision,contactRevision,template,templateRevision)
  // The unique term claim survives a crash or a different operation key.
  // Never automatically repeat an ambiguous external effect.
  await db.batch([
   authority(db,actor,false,'outreach.send'),guard(db,`EXISTS(${eligible})`,...params),
-  // A lasting yes taken back, or a Stop, that lands first ends this send here.
-  ...(standing?[guard(db,standing.sql,...standing.values)]:[]),
+  // A lasting yes taken back, or a Stop, that lands first ends this send here. So does a yes to the other kind.
+  ...(standing?[guard(db,standing.sql,...standing.values),guard(db,'EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND surface=?)',standing.standing,kind(route,other))]:[]),
   ...(mail?[mail.unchanged()]:[]),to.clear(),
+  ...(second?[second.clear()]:[]),noneSent(db,renewalId,other),...makeRoom(db,renewalId,other),
   stmt(db,`INSERT INTO buoy_outreach(id,renewal_id,renewal_revision,template,requested_at,reply_hash,status,route,contact_id,address_hash)
     VALUES(?,?,?,?,?,?,'unconfirmed',?,?,?) ON CONFLICT(renewal_id) DO UPDATE SET id=excluded.id,renewal_revision=excluded.renewal_revision,
     template=excluded.template,requested_at=excluded.requested_at,reply_hash=excluded.reply_hash,status=excluded.status,route=excluded.route,
@@ -122,7 +128,7 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
   ...accountAudit(db,actor,row.accountId,'outreach.requested',mail?'By mail, '+template+' text '+mail.approved.revision:''),stmt(db,'DELETE FROM buoy_assertions'),
  ])
  const {status,reason,later}:Outcome=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
- await stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId).run()
+ await db.batch([stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId),...giveBack(db,deliveryId,other)])
  // The message is the evidence that the offer went out. Until somebody records it, the renewal reads as never offered.
  const outcome=outcomeName(status,route),next=outcome==='accepted'&&mail&&namesOffer(mail.approved)?OFFER_LEFT:nextStepFor(outcome,route,reason)
  // A sending limit ends by itself. Any other refusal needs somebody to act.

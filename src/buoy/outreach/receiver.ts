@@ -3,6 +3,7 @@ import {digest,jsonBody} from '../access'
 import {accountAudit} from '../audit-records'
 import {id,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {webhookEndpoint} from '../play/webhook'
+import {messageOf} from './joined'
 
 export const templates=['check-in','review'] as const
 export type Template=typeof templates[number]
@@ -76,7 +77,7 @@ export async function recordAnswer(db:D1Database,actor:Actor,deliveryId:string,i
  const {response}=input
  insist(Object.keys(input).length===1&&typeof response==='string'&&['replied','cancelled','stop'].includes(response),'Choose replied, cancelled or stop.')
  const {table}=ledger(deliveryId)
- const row=await stmt(db,table==='buoy_outreach'?'SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id WHERE o.id=?'
+ const row=await stmt(db,table==='buoy_outreach'?`SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.id=?`
   :'SELECT r.account_id AS accountId FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id WHERE d.delivery_id=?',deliveryId).first<{accountId:string}>()
  insist(row,'Unknown delivery.',404)
  const result=await respond(db,deliveryId,response,null)

@@ -35,11 +35,11 @@ const worked=async(db:D1Database,renewal:RenewalPeriod)=>!renewal.open||!!renewa
  * The replacing terms can already have a renewal of their own. Two for one term
  * would count it twice, so they become one: the one somebody worked on stays,
  * and takes the paperwork it lacks, the tasks, the message evidence and the
- * history of the other. Null when each carries its own message to the customer,
+ * history of the other. Null when each carries messages to the customer,
  * because an answer to either must still find its renewal.
  */
 export async function joinRenewals(db:D1Database,accountId:string,own:RenewalPeriod,left:RenewalPeriod):Promise<D1PreparedStatement[]|null>{
- const mailed=await stmt(db,'SELECT count(*) AS count FROM buoy_outreach WHERE renewal_id IN (?,?)',own.id,left.id).first<{count:number}>()
+ const mailed=await stmt(db,'SELECT count(DISTINCT coalesce(renewal_id,joined_id)) AS count FROM buoy_outreach WHERE coalesce(renewal_id,joined_id) IN (?,?)',own.id,left.id).first<{count:number}>()
  if(mailed!.count===2)return null
  const [keep,gone]=await worked(db,own)||!await worked(db,left)?[own,left]:[left,own],stamp=now()
  const had=JSON.parse(keep.paperwork??'{}') as RenewalPaperwork,adds=JSON.parse(gone.paperwork??'{}') as RenewalPaperwork
@@ -48,11 +48,11 @@ export async function joinRenewals(db:D1Database,accountId:string,own:RenewalPer
  const follow=(table:string,column:string)=>stmt(db,`UPDATE OR IGNORE ${table} SET ${column}=? WHERE ${column}=?`,keep.id,gone.id)
  return [
   ...[keep,gone].map(r=>guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',r.id,r.revision)),
-  guard(db,'(SELECT count(*) FROM buoy_outreach WHERE renewal_id IN (?,?))<2',keep.id,gone.id),
+  guard(db,'(SELECT count(DISTINCT coalesce(renewal_id,joined_id)) FROM buoy_outreach WHERE coalesce(renewal_id,joined_id) IN (?,?))<2',keep.id,gone.id),
   guard(db,UNANSWERED,accountId,stored(left).renewalDate),
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),accountId),
   stmt(db,'UPDATE buoy_renewals SET paperwork=?,revision=? WHERE id=?',paperwork,id(),keep.id),
-  follow('buoy_tasks','renewal_id'),follow('buoy_outreach','renewal_id'),follow('buoy_renewal_values','record_id'),
+  follow('buoy_tasks','renewal_id'),follow('buoy_outreach','renewal_id'),follow('buoy_outreach','joined_id'),follow('buoy_renewal_values','record_id'),
   follow('buoy_forecast_snapshot_items','renewal_id'),follow('buoy_renewal_history','record_id'),
   stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,'joined',?,?,'system:renewals','Two renewals for one corrected term became one',?)",
    id(),keep.id,JSON.stringify({id:gone.id,...stored(gone),paperwork:adds}),JSON.stringify({id:keep.id,...stored(keep),paperwork:JSON.parse(paperwork??'{}')}),stamp),

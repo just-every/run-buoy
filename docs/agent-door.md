@@ -382,12 +382,23 @@ renewal message by each route waits for the owner. The call answers
 | Yes to this one only | It goes once. The next one waits again. |
 | No, with a reason if they give one | Nothing goes. The agent reads the reason when it repeats the call. |
 
-There are two kinds. A yes to one does not cover the other.
+There are four kinds. A yes to one does not cover another.
 
 | Kind | What a lasting yes allows |
 | --- | --- |
 | `buoy.outreach.mail` | The renewal check-in and review texts the owner approved, by this installation's mail service, to contacts with recorded permission. |
 | `buoy.outreach.receiver` | The same two templates handed to the company's receiver. It holds the words and the address, so Buoy cannot show them and says so. |
+| `buoy.outreach.mail-second`, `buoy.outreach.receiver-second` | A second message about a renewal by that route, to another person at that customer whom staff permitted after the first. |
+
+**When the person leaves.** A renewal gets at most two messages. The second goes
+only to somebody else: another contact, address and name than the first. It needs
+a permission recorded after the first message was requested, and after any answer
+to it. One from before does not count until staff record it again. The approval
+says that it is the second message, who had the first and when. In the renewal
+resource `delivery` is the latest message, `earlier` the one before it, and
+`blocked` in `permissions` says why a person cannot be written to. A stop from
+either person holds the whole customer. Once the first person's record is erased,
+Buoy cannot tell who is somebody else, and a colleague writes instead.
 
 - Before calling, read `_meta["com.runeditrun/standing"]` on the tool in
   `tools/list`. `yes` is `needed`, `standing`, `not_needed`, `each_time` or
@@ -420,6 +431,15 @@ first yes, a lasting yes and the offer fields of a text as this one does. Versio
 0.1.31 keeps the first yes and a lasting yes too, but it cannot fill the offer
 fields of a text and would send the word `undefined` in their place. Take those
 fields out of the saved texts, or turn both **Customer messages** boxes off,
+before going back.
+
+Migrations `0105_buoy_outreach_beside.sql` and
+`0106_buoy_outreach_second_person.sql` must be applied too. An earlier version on
+the same store sends the first message about a renewal as before and never a
+second one. Where two went out, it knows only the later. The answer link in the
+earlier one does not work until this version runs again. If the earlier one was
+answered with stop, that person still gets no mail, but the earlier version does
+not hold messages to other people at that customer. Clear their permissions
 before going back.
 
 **Through this installation's own mail service.** This is off until the owner
@@ -516,8 +536,8 @@ The receiver gets a JSON POST with `deliveryId`, `renewalId`, `accountId`,
 A 2xx means accepted. Redirects and other HTTP errors produce `http-error`.
 An interrupted or uncertain request remains `unconfirmed`. Inspect the
 delivery with the receiver if uncertain. Retry the original operation key to
-retrieve the saved result. The unique renewal claim prevents another send
-even under a fresh key.
+retrieve the saved result. The unique claim of each of a renewal's
+two messages prevents another send even under a fresh key.
 
 When a response arrives, POST `{"deliveryId":"<id>","response":"replied"}`
 to `/api/buoy/outreach/reply` using the reply key as bearer. Send only

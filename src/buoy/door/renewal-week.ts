@@ -9,6 +9,7 @@ import {convertMinor,selectedRate} from '../revenue/fx'
 import {revenueRateTable} from '../revenue/snapshot'
 import {TERM_MEANING} from '../revenue/model'
 import type {Renewal} from '../renewals'
+import {messageOf} from '../outreach/joined'
 import {SOON} from './notice-signals'
 import {renewalUri} from './resources'
 import {identifier,objectSchema} from './schema'
@@ -45,12 +46,13 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    AND NOT EXISTS(SELECT 1 FROM buoy_stakeholder_roles s WHERE s.account_id=h.account_id AND s.role='champion') GROUP BY h.account_id`,ids),
   stmt(db,`SELECT e.account_id AS accountId,e.stage,n.title FROM buoy_expansions e JOIN buoy_inbox n ON n.id=e.notice_id
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
-  stmt(db,`SELECT o.renewal_id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
-   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?))`,ids),
+  stmt(db,`SELECT coalesce(o.renewal_id,o.joined_id) AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
+   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.response='stop',o.responded_at`,ids),
  ])
  const open=await openTerms(db,book.accounts,book.decisions,today),rates=revenueRateTable(open.rates)
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
  const left=new Map(departures.results.map(r=>[r.accountId,r.day]))
+ // Two people can have answered about one renewal. An opt-out stands, or else the latest answer.
  const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
  const rows=open.rows.flatMap(({account,term,dueOn,daysLeft,held,loose,termless,currency,arrMinor,notice})=>{

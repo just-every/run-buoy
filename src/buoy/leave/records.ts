@@ -1,6 +1,7 @@
 import type {Account} from '../health'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {ANY_CONFIRMATION,lastSql,standingTerms,termsOn} from '../revenue/terms'
+import {messageOf} from '../outreach/joined'
 import {STOPS_SQL} from '../outreach/recorded-stops'
 import {today} from '../sentiment'
 
@@ -31,7 +32,7 @@ const reads={
  judgements:list(`SELECT account_id AS accountId,recorded_at AS at,rating,reason,recorded_by AS by FROM buoy_sentiments ORDER BY recorded_at,id`),
  handovers:list(`SELECT account_id AS accountId,recorded_at AS at,note,${person('from_id')} AS giver,${person('to_id')} AS taker FROM buoy_handovers ORDER BY recorded_at,id`),
  messages:list(`SELECT r.account_id AS accountId,o.requested_at AS requestedAt,'Renewal '||o.template AS message,p.name AS person,o.route,o.status,o.reason,o.response,o.responded_at AS respondedAt
-  FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id LEFT JOIN buoy_customer_people p ON p.id=o.contact_id
+  FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} LEFT JOIN buoy_customer_people p ON p.id=o.contact_id
   UNION ALL SELECT r.account_id,d.requested_at,'Playbook message',p.name,d.route,d.status,d.reason,d.response,d.responded_at
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id LEFT JOIN buoy_customer_people p ON p.id=d.contact_id WHERE d.delivery_id IS NOT NULL ORDER BY 2`),
 }
