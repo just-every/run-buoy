@@ -274,7 +274,7 @@ Agree one moment for the change:
    product's plays, mail and synchronisation.
 4. Only then start work here. For each `moveIn.openWork` item without a
    `taskId`, call `buoy.task.create` with its `openWorkId`, title and due date.
-   It can be brought once, and goes to the colleague who had it. Mail stays off
+   It can be brought once, goes to the colleague who had it, and reminds them. Mail stays off
    until the owner turns it on.
 
 Someone who asked the old product for no mail stays stopped here on every

@@ -126,6 +126,9 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   for(const row of listed)assert.equal(row.noticeDeadline,plus(row.dueOn,-final.accounts.find(item=>item.id===row.accountId).noticeDays))
   const people=new Map((await api('/state')).people.map(row=>[row.id,row.displayName])),call1=(await api('/state')).tasks.find(row=>row.title==='Call Maja, do not write')
   assert.equal(people.get(call1.ownerId),'Tomás Reyes');assert.equal(call1.dueDate,plus(today,2))
+  // The old product reminded the colleague of this call. Someone still has to.
+  await app.scheduled('0 * * * *',Date.parse(plus(today,1)+'T12:00:00Z'))
+  assert.ok(mails.some(mail=>mail.to.includes('tomas@nordlicht.example')&&/^Due .*: Call Maja, do not write$/.test(mail.subject)),'The colleague who has the work is reminded')
 
   // She asked the old product for no mail. A permission recorded here does not undo that.
   for(const [key,label] of [['email','Email address'],['renewal_outreach','Permitted renewal and template']])await api('/customer-fields','POST',{key,label,type:'text'})

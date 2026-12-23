@@ -326,8 +326,9 @@ prose out of operation keys and observe the door custody limits below.
 Completing the task leaves playbook steps and sends alone. It grants no
 proposal approval, customer contact, risk resolution, renewal outcome or
 ARR credit. The task remains private even when linked to a shared plan.
-It receives no reminders or escalation and cannot enter an approved-task
-outcome cohort. Internal workload counts still reflect the completion.
+It receives no reminders or escalation, unless it is open work brought over
+from a previous product or a step of an open renewal. It cannot enter an
+approved-task outcome cohort. Internal workload counts still reflect the completion.
 
 ### Local proof and retained-store rollback
 

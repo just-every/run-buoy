@@ -12,6 +12,8 @@ import { localTime, taskTiming } from './settings'
 // a day's reminders are recorded by the first run at or after 08:00 there that day.
 // Each task gets at most one of each kind, in-app and by email to the one person it
 // goes to. Escalation goes to the owner's named manager, or the installation owner.
+// An agent's private task stays silent. Work brought over from the previous product
+// and steps of a renewal are a colleague's own work, so they remind like any other.
 export const REMINDER_HOUR = 8
 const DAY = 86400000
 const shift = (value: string, days: number) => new Date(Date.parse(value) + days * DAY).toISOString().slice(0, 10)
@@ -23,7 +25,8 @@ export async function runReminders(env: Bindings, at = new Date()) {
   (SELECT display_name FROM oa_operators WHERE id=t.owner_id) AS ownerName,${HANDLER} AS handlerId,
   COALESCE((SELECT m.id FROM buoy_people p JOIN oa_operators m ON m.id=p.manager_id AND m.status='active' WHERE p.person_id=t.owner_id),(SELECT id FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at LIMIT 1)) AS managerId
   FROM buoy_tasks t JOIN buoy_accounts a ON a.id=t.account_id WHERE t.completed_at IS NULL AND t.owner_id IS NOT NULL
-   AND NOT EXISTS(SELECT 1 FROM buoy_proposals source WHERE source.id=t.proposal_id AND json_extract(source.payload,'$.delegatedTask')=1)
+   AND NOT EXISTS(SELECT 1 FROM buoy_proposals source WHERE source.id=t.proposal_id AND json_extract(source.payload,'$.delegatedTask')=1
+    AND json_type(source.payload,'$.openWorkId') IS NULL AND json_type(source.payload,'$.renewalId') IS NULL)
    AND NOT EXISTS(
    SELECT 1 FROM buoy_success_plans p JOIN json_each(p.document,'$.onboarding.tasks') j
    WHERE p.account_id=t.account_id AND t.type='onboarding' AND json_extract(j.value,'$.taskId')=t.id
