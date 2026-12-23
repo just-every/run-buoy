@@ -132,8 +132,9 @@ mail with nothing in it. No agent is needed for this.
   colleague who has not signed in yet, and those a colleague may not open.
 - A customer comes back in the next weekly mail until the answer is recorded.
 - A day that becomes known only during the week, and would pass before the next
-  mail could help, is mailed the next morning, once.
+  mail could help, is mailed at the next hourly check from 8 am, once.
 - A day that had already gone by when Buoy first knew of it is named once.
+- One mail names up to 100 days. What is left comes with a later mail.
 - A notice period longer than the renewal lead time makes no difference.
 
 A notice period that nobody recorded gives no day, so Buoy cannot name it. The

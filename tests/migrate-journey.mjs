@@ -574,7 +574,9 @@ test('MIGRATE-002 paused journey drafts retain every definition element without 
  try{
   const door=client(app,'churnzero'),csv=await readFile('fixtures/move-in/churnzero/accounts.csv','utf8')
   const input=journeyBundle({format:'buoy-migration-v1',source:'churnzero',dateOrder:'iso',columns:{...churnzeroColumns,...churnzeroHealthColumns},csv})
-  const automation=async()=>{const snapshot=await (await app.request('/api/buoy/state',{cookie:app.cookie})).json(),books=await (await app.request('/api/buoy/playbooks',{cookie:app.cookie})).json();return {tasks:snapshot.tasks,proposals:snapshot.proposals,definitions:books.definitions,runs:books.runs,outbound:app.outbound.length}}
+  const automation=async()=>{const snapshot=await (await app.request('/api/buoy/state',{cookie:app.cookie})).json(),books=await (await app.request('/api/buoy/playbooks',{cookie:app.cookie})).json();return {tasks:snapshot.tasks,proposals:snapshot.proposals,definitions:books.definitions,runs:books.runs,outbound:app.outbound.length-ownNotices()}}
+  // Buoy's own weekly mail tells the owner about last days to give notice. Anything else that leaves still counts.
+  const ownNotices=()=>app.mails.filter(mail=>/^\d+ last days? to give notice (by|went by) /.test(mail.subject)&&JSON.stringify(mail.to)===JSON.stringify(['owner@example.test'])).length
   const before=await state(app),inert=await automation(),plan=await door.plan(input)
   assert.equal(plan.counts.mapped,20);assert.equal(plan.counts.rejected,0)
   assert.deepEqual(await state(app),before,'Review has no native effect')
