@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {csvRows} from '../src/buoy/migrate/csv.ts'
 import {pairedWorker} from './cohort-journey.mjs'
 import {importClient} from './import-door-client.mjs'
 import {code,rpc} from './retention-fixture.mjs'
@@ -88,6 +89,10 @@ export async function sheetJourney(){
   // A column more in the sheet is no difference for the two customers worked on here.
   const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
   assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[]])
+  // Back to a sheet: the price that only the sheet had leaves with the customer.
+  const [head,...customers]=csvRows(await (await app.request('/api/buoy/company-files/customers.csv',{cookie:app.cookie})).text())
+  assert.deepEqual(customers.map(row=>['Customer','Contract amount there','Currency there'].map(name=>row[head.indexOf(name)])).filter(row=>row[1]).sort(),
+   [['Harbour Vets','1200.50','EUR'],['No Person','50','GBP'],['Phone Only','300','EUR'],['Stone Dental','900','EUR']])
   // Mira says it on the phone, before any message. The colleague who hears it records it, and the owner cannot permit a mail any more.
   const told=(name,email,cookie=tessCookie)=>app.request('/api/buoy/accounts/'+harbour.id+'/no-mail',{method:'POST',cookie,body:{name,email}})
   assert.equal((await told('Mira Holt','two@x.example, three@x.example')).status,400)

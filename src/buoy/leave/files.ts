@@ -15,11 +15,12 @@ const first=['Customer ID','Customer']
 
 const customers:Table=({accounts,contracts})=>[
  [...first,'Contract','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
-  'Open support tickets','Urgent tickets','Support seen on'],
+  'Open support tickets','Urgent tickets','Support seen on','Contract amount there','Currency there'],
  ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
   (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
   billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,
-  support?.openTickets,support?.urgentTickets,support?.observedAt])]
+  // Until signed terms are recorded, this is the only price Buoy holds for a customer.
+  support?.openTickets,support?.urgentTickets,support?.observedAt,moveIn?.contract?.amount,moveIn?.contract?.currency])]
 
 // A no-mail request must survive the way out as it survived the way in.
 const people:Table=records=>{
