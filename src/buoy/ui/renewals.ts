@@ -44,7 +44,7 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  let body=`<p>Whether to offer this customer another term, and at what price, is the company’s own decision. It sends nothing and is not the customer’s answer.</p><dl><dt>Decision</dt><dd>${decided}${by}</dd>${reached}<dt>For comparison</dt><dd>${escape(same)}.</dd></dl>`
  if(manage&&open){
   const draft=fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,prior=offer?.decision==='offer'?offer:undefined
-  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'monthly')
+  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??(termMinor===null?'monthly':'term'))
   const recovery=draft&&draft.revision!==renewal.revision
    ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-offer">Reload this renewal to review the current offer decision</a></p>`:''
   body+=disclosure(offer?'Change the decision':'Decide the offer','Offer another term with its price, or decide not to offer one.',
