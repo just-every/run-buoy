@@ -5,7 +5,7 @@ const storageKey = 'buoy:import:plan'
 let plan, busy = false, settingsLoaded = false
 let migrationSource = ''
 try { migrationSource = sessionStorage.getItem(storageKey + ':source') || '' } catch {}
-const bundledSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero']
+const bundledSources = ['planhat', 'vitally', 'velaris', 'csv', 'totango', 'churnzero']
 const sourceNames = new Map([['gainsight', 'Gainsight'], ['planhat', 'Planhat'], ['churnzero', 'ChurnZero'], ['totango', 'Totango'], ['vitally', 'Vitally'], ['velaris', 'Velaris'], ['csv', 'CSV']])
 const sourceForNamespace = namespace => {
   const source = /^buoy-migrate-([a-z]+)-v1$/.exec(namespace)?.[1]

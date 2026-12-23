@@ -87,6 +87,14 @@ Owner [account erasure](/docs/accounts#delete-an-account) is separate. It remove
 
 ## Planhat Company workbook
 
+The workbook brings each company's name and renewal date, and nothing else. To keep people, notes, open work, owners and the requests for no mail, bring the lists of Planhat's API instead: an agent can [prepare them](/docs/agents#from-planhat), or prepare the same JSON object in a terminal and upload `reviewed.json` in **Imports**:
+
+```sh
+node src/buoy/migrate/cli.mjs --source planhat --input planhat.json --time-zone Europe/Amsterdam --output reviewed.json --columns '{"id":"_id","name":"name","renewalDate":"customerTo","mailOptOut":"custom.Marketing opt-out"}'
+```
+
+Both ways give a customer the same identity, so the lists can later update what a workbook brought. The workbook keeps Planhat's Renewal day as it is, which is usually the first day of the next term.
+
 In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The workbook must contain one worksheet with the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
 
 Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2,000 rows and 256 columns. The installation limit is 500 accounts. Review the field diagnostics and rejected rows, apply the reviewed plan, then select **Reconcile native records**. Use **Update an earlier import from the same source** when reviewing a changed workbook and **Undo import** to reverse unchanged accounts.

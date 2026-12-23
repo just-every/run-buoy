@@ -8,7 +8,7 @@ import {migrationNamespace,parseMigration,type MigrationSource} from '../migrate
 import type {ImportedAccount} from './validation'
 import {DOOR_KEY,importSource} from './door'
 
-export const agentSources=['churnzero','totango','vitally','velaris','csv'] as const satisfies readonly MigrationSource[]
+export const agentSources=['churnzero','planhat','totango','vitally','velaris','csv'] as const satisfies readonly MigrationSource[]
 export type AgentSource=typeof agentSources[number]
 type Answer=Record<string,unknown>
 const chunk=65536,shown=100
@@ -19,6 +19,7 @@ const reasons:Record<string,[string,string]>={
  namespace_has_pending_import:['Another import from this product already waits for the owner.','Read it with buoy.import.read. To put this export in its place, send it again with replacePlanId set to that plan.'],
  plan_cancel_refused:['The owner has already approved that plan.','Read it with buoy.import.read. A newer export of the same product then updates it.'],
  plan_not_found:['That plan is not waiting for this product.','Read the current one with buoy.import.read.'],
+ source_credential:['This export holds something that reads like a password or key, so nothing was planned.','Take it out of the export, notes included, and send it again.'],
  source_erased:['This export holds a customer who was erased here.','Leave that customer out of the export.'],
  earlier_import_holds_records:['A customer of the earlier import was erased here, so a later export can no longer be compared with it.','The other customers stay as they are. Carry later changes over one by one, or ask the owner to undo the earlier import and then send this export again.'],
  request_too_large:['This export is too large.','Send at most 900,000 characters. Leave out closed tasks and old notes.'],

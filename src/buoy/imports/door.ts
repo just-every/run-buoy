@@ -49,7 +49,7 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
  const operator = {...runtimeFor(env), installationId:DOOR_KEY, appOrigin:env.AUTH_ORIGIN, ownerEmail:env.OWNER_EMAIL, authorize}
  if (selected === 'planhat') {
   const { planhatSource } = await import('../migrate/planhat-workbook')
-  return createImportOperatorHandler({...operator,...planhatSource(env.DB)})
+  return keepingStops(env, authorize, createImportOperatorHandler({...operator,...planhatSource(env.DB)}))
  }
  const migration = {mapping:migrationMapping,limits:{maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}}
  const handler = createImportOperatorHandler({...operator,...(selected === 'gainsight'
@@ -57,8 +57,10 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
   : selected
    ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
    : nativeSource)})
- if (selected !== 'churnzero') return handler
- // The no-mail requests are kept first. If that fails, no customer arrives.
+ return selected === 'churnzero' ? keepingStops(env, authorize, handler) : handler
+}
+/** The no-mail requests are kept first. If that fails, no customer arrives. */
+function keepingStops(env: Bindings, authorize: (request: Request) => Promise<D1Sql | null>, handler: ReturnType<typeof createImportOperatorHandler>) {
  return async (request: Request) => {
   if (new URL(request.url).pathname === '/api/operator/import/apply') {
    const [owner,input] = await Promise.all([authorize(request),request.clone().json().catch(() => null) as Promise<{planId?:unknown;reviewedFingerprint?:unknown}|null>])

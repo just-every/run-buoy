@@ -9,7 +9,7 @@ import type { ImportDoorRawSource, ImportDoorRawUpload } from '../../modules/imp
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
 import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
-import { migrationMapping, migrationNamespace, migrationTarget } from './source'
+import { migrationMapping, migrationNamespace, migrationTarget, parseMigration } from './source'
 
 const maxRows = 2000
 const maxColumns = 256
@@ -82,7 +82,17 @@ function renewalDate(value: Json): string {
 
 const cellValue = (cell: CellValue | null): Json => cell instanceof Date ? cell.toISOString() : cell
 
+/** An agent's export of the API arrives as a JSON bundle, never as a zip package. */
+function readBundle(bytes: Uint8Array): ParsedRecord[] {
+  const bundle = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { exportText?: unknown }
+  // The kept original would hold a credential of any list, also one that is not mapped.
+  const kept = typeof bundle.exportText === 'string' ? { ...bundle, exportText: JSON.parse(bundle.exportText.replace(/^\uFEFF/, '')) } : bundle
+  if (removeCredentials(kept as unknown as Json).secrets.length) throw new DoorError('source_credential', 422)
+  return parseMigration(bundle as unknown as Json, 'planhat')
+}
+
 async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Promise<ParsedRecord[]> {
+  if (bytes[0] === 0x7b) return readBundle(bytes)
   const { stored, links } = workbookParts(bytes)
   const workbook = await readWorkbook(stored, { trim: false })
   if (workbook.length !== 1) throw new Error('Export one Planhat Company worksheet.')

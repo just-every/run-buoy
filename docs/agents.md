@@ -194,8 +194,10 @@ None of these calls bills, messages or proves payment by the customer.
 
 The owner can sponsor an agent with `import.plan` and `import.read`. The agent
 does everything except the one decision that is the owner's: approving the exact
-plan. ChurnZero, Totango, Vitally, Velaris and a mapped CSV go through these
-tools. Gainsight and Planhat files are uploaded by the owner on the same screen.
+plan. ChurnZero, Planhat, Totango, Vitally, Velaris and a mapped CSV go through
+these tools. Gainsight files and Planhat's Excel export are uploaded by the owner
+on the same screen. From Planhat, take [the API lists](#from-planhat): the Excel
+export has no people, notes, open work or no-mail requests.
 
 1. Export. For ChurnZero read every page of `Account`, `Contact`,
    `UserAccount`, `Task`, `Note`, `Journey`, `JourneyMilestone`,
@@ -227,6 +229,38 @@ cannot be read rejects its customer by name. Two accounts with one ChurnZero `Id
 are both rejected. Export `MarketingEmailUnsubscribed` with every contact;
 without it the plan is refused. Stated contract amounts stay beside the account and count as no ARR until
 someone records the terms from the signed order with `buoy.account.contract`.
+
+### From Planhat
+
+Read these lists of the [Planhat API](https://docs.planhat.com/) to their last
+page and join them into one JSON object under the same names: `companies`,
+`users`, `endusers`, `licenses`, `conversations`, `tasks` and `workflows`. Send it
+with `source` `planhat`, `format` `json` and these columns:
+
+```json
+{"id":"_id","name":"name","renewalDate":"customerTo","mailOptOut":"custom.Marketing opt-out"}
+```
+
+- **No-mail requests.** `mailOptOut` is the company's own End User field. Ask which
+  one it is. A name that no End User carries is refused. Send `null` only when the
+  company says it kept no such list in Planhat.
+- **Dates.** The running licence that ends first sets the renewal date. Planhat's
+  `toDate` is the first day of the next term, so the day before arrives, unless
+  `toDateIncluded` is true. Without licences the same rule applies to the company's
+  own date.
+- **Notice.** The licence's notice period arrives in days when it renews by itself.
+  Otherwise it is not confirmed.
+- **Left out, with the reason:** companies marked lost, prospect or coming, a
+  licence without an end date, earlier licences, done tasks and synced messages.
+  Add a customer without an end date by hand once the owner has named the day of
+  the next decision.
+- **Not read:** invoices, churn, NPS answers, usage, playbook templates and the
+  recipe of the health score. Keep those files. `npsUnsubscribed` is counted in
+  the answer and not carried.
+
+Each licence, with its amount and term, is named in the account's renewal evidence.
+Record it from there with `buoy.account.contract` once the owner has confirmed that
+the licences are what was signed.
 
 Agree one moment for the change:
 

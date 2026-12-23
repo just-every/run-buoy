@@ -9,8 +9,8 @@ export const churnzeroEntities=['Contact','UserAccount','Task','Note','Journey',
 type Entity=typeof churnzeroEntities[number]
 const most=200,longest=2000
 
-const key=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)||typeof value==='string'&&value.trim()?String(value).trim():null
-const words=(value:unknown,limit=500)=>{
+export const key=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)||typeof value==='string'&&value.trim()?String(value).trim():null
+export const words=(value:unknown,limit=500)=>{
  if(typeof value!=='string')return null
  const plain=value.replace(/<(?:br|\/p|\/div|\/li)[^>]*>/gi,' ').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&')
   .replace(/[\u0000-\u001f\s]+/g,' ').trim()
