@@ -190,7 +190,10 @@ export async function renewalRetentionJourney(){
   denied(await report(app,token,{...window,ownerId:rep}),'resource_unavailable')
   await assign()
   await api('/accounts/grow/owner','PUT',{ownerId:(await api('/state')).operator.id})
-  assert.doesNotMatch(JSON.stringify(content(await report(app,token))),/grow|2600/)
+  // Every figure is read as a number: a random ID may hold the same digits.
+  const figures=[],without=JSON.stringify(content(await report(app,token)),(_,value)=>{if(typeof value==='number')figures.push(value);return value})
+  assert.doesNotMatch(without,/grow/)
+  assert.ok(figures.length&&!figures.includes(2600))
   await checkPolicy(app,token)
  }finally{await app.close()}
  await retentionBilling()
