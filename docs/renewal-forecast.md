@@ -36,7 +36,8 @@ and approval receipts.
 
 `summary.currencies` has one entry for each currency the customers pay in, in
 its own minor units. It needs no exchange rate, so a company that keeps none
-reads its forecast there. The entries are never added up. Fields named `Usd` are
+reads its forecast there. The entries are never added up. An offer the owner saved
+changes no amount until its answer is recorded, so a sum at the new prices differs. Fields named `Usd` are
 USD cents, converted per renewal with its renewal-date rate
 and native half-up rounding, and null while a rate is missing. Counts are renewals. The report covers
 generated opportunities and makes no inference about cash or collections.
