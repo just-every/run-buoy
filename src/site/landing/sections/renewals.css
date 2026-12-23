@@ -36,6 +36,8 @@
 .match .dot, .drill .dot { width: calc(15 * var(--u)); height: calc(15 * var(--u)); translate: 0 calc(1 * var(--u)); }
 .drill b { font-weight: 650; } .drill .u { color: var(--buoy-plum-ink); text-decoration: underline; text-underline-offset: 3px; }
 .board-sticky { font-size: calc(27 * var(--u)); }
+/* Two lines of lede, clear of the two cards under it. */
+@media (min-width: 1180px) { .copy.wide-lede .lede { max-width: calc(1320 * var(--u)); } }
 @media (max-width: 1179px) {
   .doc { padding: 18px 16px; }
   .doc .card-title { font-size: 19px; }

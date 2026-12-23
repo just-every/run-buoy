@@ -6,20 +6,20 @@ import { demo } from '../records'
 const y = (deskY: number) => deskY - 96
 
 const left = [
-  `<article class="card hero-card risk place" style="${at(95, y(507), 368, -3.4)}"><p class="card-line">${dot('red')}<b>Cascade Freight ${sep} $148,000 ARR ${sep} health 82 → 54</b></p><ul class="hero-reasons"><li>Weekly active users −38% ${sep} Segment</li><li>3 urgent tickets ${sep} Zendesk</li><li>Champion left ${sep} Salesforce</li></ul></article>`,
-  `<article class="card hero-card risk place" style="${at(124, y(668), 414, -3.2)}"><p class="card-line">${dot('red')}<span><b>Slack #cs-alerts</b> ${sep} Cascade Freight dropped to 54 ${sep} champion Dana Ruiz left ${sep} <span class="nowrap">Mon Oct 5</span> ${sep} acknowledged by Jordan</span></p></article>`,
-  `<article class="card hero-card exception place" style="${at(218, y(797), 352, -4)}"><span class="pill red solid">exception</span><p>Ticket #48213 marked solved ${sep} route exports still 0 → Reopened ${sep} linked to <span class="nowrap">ENG-912</span> ${sep} fix shipped <span class="nowrap">Tue Oct 13</span></p></article>`,
+  `<article class="card hero-card risk place" style="${at(95, y(507), 368, -3.4)}"><p class="card-line">${dot('red')}<b>Cascade Freight ${sep} $148,000 ARR ${sep} health 82 → 54</b></p><ul class="hero-reasons"><li>Weekly active users −38% ${sep} Segment</li><li>3 urgent tickets ${sep} Support</li><li>Champion left ${sep} recorded <span class="nowrap">Oct 5</span></li></ul></article>`,
+  `<article class="card hero-card risk place" style="${at(124, y(668), 414, -3.2)}"><p class="card-line">${dot('red')}<span><b>Jordan's inbox</b> ${sep} Cascade Freight dropped to 54 ${sep} champion Dana Ruiz left ${sep} <span class="nowrap">Mon Oct 5</span></span></p></article>`,
+  `<article class="card hero-card exception place" style="${at(218, y(797), 352, -4)}"><span class="pill red solid">exception</span><p>Ticket #48213 marked solved ${sep} route exports still 0 → risk stays open ${sep} linked to <span class="nowrap">ENG-912</span> ${sep} shipped <span class="nowrap">Tue Oct 13</span></p></article>`,
 ]
 const right = [
   `<article class="card hero-card place" style="${at(1012, y(536), 410)}"><p class="card-line">${dot('green')}<span>Usage back: 212 exports <span class="nowrap">Wed Oct 14</span> ${check} ${sep} risk resolved</span></p></article>`,
   `<article class="card hero-card place" style="${at(993, y(664), 393)}"><p class="card-line">${dot('green')}<span><b>Renewal</b> ${sep} Cascade Freight ${sep} $148,000 ${sep} <span class="nowrap">Thu Dec 31</span> ${sep} Commit</span></p></article>`,
-  `<article class="card hero-card place" style="${at(993, y(801), 368)}"><p class="card-line">${dot('green')}<span>Q3 NRR 112% ${sep} GRR 94% ${sep} reconciles to Stripe to the cent ${check}</span></p></article>`,
+  `<article class="card hero-card place" style="${at(993, y(801), 368)}"><p class="card-line">${dot('green')}<span>Q3 NRR 112% ${sep} GRR 94% ${sep} from confirmed terms ${check}</span></p></article>`,
 ]
 
 export function hero(): string {
   const body = `<div class="hero-copy place" style="${at(0, y(104), 1536)}">`
     + `<h1><span class="l1">Spot the risk.</span> <span class="l2">Save the renewal.</span></h1>`
-    + `<p class="hero-sub">Buoy joins CRM, billing, support and usage data for every account, explains its health, runs your playbooks and reconciles renewals to billing.</p>`
+    + `<p class="hero-sub">Buoy keeps billing, support and usage evidence beside every renewal, explains each account’s health, runs your playbooks and records the renewal decision.</p>`
     + `<p class="hero-alt">100% free, open source alternative to <b>Gainsight</b>, <b>ChurnZero</b> and <b>Totango</b></p>`
     + `<div class="actions"><a class="run-pill" href="/run">Run Buoy <span aria-hidden="true">→</span></a><a class="text-link" href="${demo}">Try the demo</a><a class="text-link" href="/docs">Read the docs</a></div></div>`
     + `<div class="hero-collage" role="group" aria-label="Cascade Freight, from at risk to renewed">`

@@ -2,7 +2,7 @@
 .hero-copy { text-align: center; }
 .hero h1 { font-size: calc(115 * var(--u)); line-height: 0.81; }
 .hero h1 .l2 { padding-bottom: 0.1em; }
-.hero-sub { max-width: calc(870 * var(--u)); margin: calc(22 * var(--u)) auto 0; color: var(--buoy-body); font: 400 calc(25 * var(--u))/1.36 var(--buoy-font); text-wrap: balance; }
+.hero-sub { max-width: calc(1100 * var(--u)); margin: calc(22 * var(--u)) auto 0; color: var(--buoy-body); font: 400 calc(25 * var(--u))/1.36 var(--buoy-font); text-wrap: balance; }
 .hero-alt { margin-top: calc(12 * var(--u)); color: #2b2c38; font: 400 calc(21.5 * var(--u))/1.35 var(--buoy-font); }
 .hero-alt b { color: var(--buoy-ink); font-weight: 650; }
 .hero .actions { margin-top: calc(22 * var(--u)); }

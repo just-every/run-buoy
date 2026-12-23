@@ -1,44 +1,36 @@
-/* 04 One alert across Slack, Salesforce and Zendesk (page-04). */
+/* 04 One alert, in the account owner's inbox (page-04). */
 #alert .lede { max-width: calc(900 * var(--u)); }
 .alert-chip { font-size: calc(23 * var(--u)); padding: calc(10 * var(--u)) calc(24 * var(--u)); font-weight: 500; z-index: 2; box-shadow: 0 0 0 calc(6 * var(--u)) rgba(255, 255, 255, 0.9); }
 .alert-chip .dot { width: calc(19 * var(--u)); height: calc(19 * var(--u)); }
-.surface { padding: calc(26 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u)); z-index: 2; }
-.surface .card-title { font-size: calc(20 * var(--u)); }
-.surface .card-sub { margin-top: calc(4 * var(--u)); }
-.buoy-panel { margin-top: calc(16 * var(--u)); padding: calc(12 * var(--u)) calc(20 * var(--u)) calc(8 * var(--u)); border: 1px solid var(--buoy-line); border-radius: calc(12 * var(--u)); font-size: calc(16 * var(--u)); }
-.panel-name { padding: calc(6 * var(--u)) 0 calc(10 * var(--u)); border-bottom: 1px solid var(--buoy-line); font-weight: 750; font-size: calc(19 * var(--u)); }
-.buoy-panel dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: calc(8 * var(--u)) 0; border-bottom: 1px solid #f0f1f5; }
-.buoy-panel dl div:last-child { border-bottom: 0; }
-.buoy-panel dt { color: #2b2c38; }
-.buoy-panel dd { color: #2b2c38; text-align: right; white-space: nowrap; }
-.buoy-panel dd .dot { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-right: calc(10 * var(--u)); }
-.slack { padding: calc(22 * var(--u)) calc(26 * var(--u)) calc(24 * var(--u)); font-size: calc(16.5 * var(--u)); line-height: 1.45; z-index: 3; }
-.channel { padding-bottom: calc(14 * var(--u)); border-bottom: 1px solid var(--buoy-line); font: 750 calc(26 * var(--u))/1.2 var(--buoy-font); letter-spacing: -0.01em; }
-.msg { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr; gap: calc(14 * var(--u)); padding-top: calc(18 * var(--u)); color: #2b2c38; }
-.msg + .msg { margin-top: calc(14 * var(--u)); border-top: 1px solid var(--buoy-line); }
-.msg + .msg.tight { border-top: 0; margin-top: 0; padding-top: calc(10 * var(--u)); }
-.msg-avatar { width: calc(44 * var(--u)); height: calc(44 * var(--u)); padding: calc(3 * var(--u)); border: 1px solid var(--buoy-line); border-radius: calc(10 * var(--u)); background: #fff; }
-.msg .avatar { width: calc(44 * var(--u)); height: calc(44 * var(--u)); font-size: calc(16 * var(--u)); }
-.msg-head { display: flex; align-items: center; gap: calc(10 * var(--u)); }
-.msg-head b { font-size: calc(18.5 * var(--u)); color: var(--buoy-ink); }
-.app { padding: calc(1 * var(--u)) calc(8 * var(--u)); border-radius: calc(5 * var(--u)); background: #eceef3; color: #5c5f6c; font-size: calc(14.5 * var(--u)); font-weight: 650; letter-spacing: 0.04em; }
-.time { color: #6b6e7c; font-size: calc(15 * var(--u)); }
-.msg-actions { display: flex; gap: calc(12 * var(--u)); margin-top: calc(12 * var(--u)); }
-.msg-actions span { padding: calc(7 * var(--u)) calc(17 * var(--u)); border: 1px solid #c9ccd6; border-radius: calc(8 * var(--u)); background: #fff; color: var(--buoy-ink); font-weight: 600; font-size: calc(16 * var(--u)); white-space: nowrap; }
-.acked { display: flex; align-items: center; gap: calc(8 * var(--u)); margin-top: calc(40 * var(--u)); color: var(--buoy-green-ink); font-size: calc(16 * var(--u)); }
-.acked .tick { color: inherit; }
-.lookup { margin-top: calc(2 * var(--u)); font-size: calc(17 * var(--u)); color: #2b2c38; }
+.inbox { padding: calc(28 * var(--u)) calc(34 * var(--u)) calc(26 * var(--u)); z-index: 2; }
+.inbox-head { display: flex; align-items: center; gap: calc(16 * var(--u)); padding-bottom: calc(18 * var(--u)); border-bottom: 1px solid var(--buoy-line); }
+.inbox-title { font: 800 calc(32 * var(--u))/1.1 var(--buoy-font); letter-spacing: -0.03em; word-spacing: 0.14em; }
+.unread { margin-left: auto; font-size: calc(15 * var(--u)); }
+.notice { display: grid; grid-template-columns: calc(54 * var(--u)) 1fr; gap: calc(18 * var(--u)); padding-top: calc(24 * var(--u)); }
+.notice-mark { width: calc(54 * var(--u)); height: calc(54 * var(--u)); padding: calc(4 * var(--u)); border: 1px solid var(--buoy-line); border-radius: calc(12 * var(--u)); background: #fff; }
+.notice-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; font-size: calc(23 * var(--u)); }
+.notice-head b { font-weight: 700; }
+.time { color: #6b6e7c; font-size: calc(16 * var(--u)); }
+.notice-reasons { display: grid; gap: calc(8 * var(--u)); margin-top: calc(16 * var(--u)); }
+.notice-reasons li { display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(12 * var(--u)) calc(18 * var(--u)); border-radius: calc(10 * var(--u)); background: var(--buoy-red-soft); color: #2b2c38; font-size: calc(19 * var(--u)); }
+.notice-reasons .dot { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+.notice-account { margin-top: calc(18 * var(--u)); color: var(--buoy-plum-ink); font-size: calc(19 * var(--u)); font-weight: 650; }
+.notice-account > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.inbox-foot { margin-top: calc(22 * var(--u)); padding-top: calc(16 * var(--u)); border-top: 1px solid var(--buoy-line); color: #4b4e5b; font-size: calc(17 * var(--u)); }
+.alert-note { color: #7c2fd0; font-size: calc(30 * var(--u)); line-height: 1.05; text-align: center; rotate: -5deg; }
+.alert-note.right { rotate: 4deg; }
 @media (max-width: 1179px) {
-  .alert-chip { align-self: flex-start; font-size: 18px; box-shadow: none; }
-  .surface, .slack { padding: 18px 16px; }
-  .surface .card-title { font-size: 18px; }
-  .buoy-panel { font-size: 15.5px; padding: 8px 14px 4px; }
-  .buoy-panel dd { white-space: normal; }
-  .slack { font-size: 15.5px; order: -1; }
-  .alert-chip { order: -2; }
+  .alert-chip { align-self: flex-start; font-size: 18px; box-shadow: none; order: -2; }
   #alert .copy { order: -3; }
-  .msg-actions { flex-wrap: wrap; gap: 8px; }
-  .msg-actions span { font-size: 15px; padding: 6px 12px; }
-  .acked { font-size: 15px; align-items: flex-start; margin-top: 14px; }
-  .lookup { font-size: 15px; }
+  .inbox { padding: 18px 16px; }
+  .inbox-title { font-size: 22px; }
+  .unread { font-size: 13.5px; }
+  .notice { grid-template-columns: 1fr; gap: 12px; padding-top: 16px; }
+  .notice-mark { width: 44px; height: 44px; }
+  .notice-head { font-size: 17px; }
+  .time { font-size: 14px; }
+  .notice-reasons li { font-size: 15px; padding: 10px 12px; }
+  .notice-reasons .dot { width: 10px; height: 10px; }
+  .notice-account { font-size: 15.5px; }
+  .inbox-foot { font-size: 14.5px; }
 }
