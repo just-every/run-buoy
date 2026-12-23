@@ -1,10 +1,10 @@
 import {ToolRefusal} from '../../modules/agent-door/index.ts'
 import {accountAudit,identity} from '../audit-records'
-import {guard,id,now,stmt,type Actor} from '../core'
+import {stmt,type Actor} from '../core'
+import {renewalOwner,type Unowned} from '../renewals/owner'
 import {ownerRoom,ownerWrites} from '../tasks'
 
 export const SPONSOR='sponsor'
-type Unowned={id:string;document:string;revision:string}
 
 /** What naming the sponsor as owner would change. Another person's account is never taken over. */
 export async function sponsorOwnership(db:D1Database,person:Actor,accountId:string){
@@ -29,12 +29,6 @@ export function ownershipWrites(db:D1Database,actor:Actor,{accountId,assign,rene
  return [
   ...(assign?[...ownerWrites(db,accountId,null,actor.id,'Assigned by an agent working for this person.',actor.id),
    ...accountAudit(db,actor,accountId,'account.reassigned')]:[]),
-  ...renewals.flatMap(({id:renewalId,document,revision})=>{
-   const next=JSON.stringify({...JSON.parse(document),ownerId:actor.id})
-   return [guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',renewalId,revision),
-    stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',next,id(),renewalId),
-    stmt(db,`INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at)
-     VALUES(?,?,'pipeline',?,?,?,?,?)`,id(),renewalId,document,next,by,source,now())]
-  }),
+  ...renewalOwner(db,renewals,actor.id,by,source),
  ]
 }

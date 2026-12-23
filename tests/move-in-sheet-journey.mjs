@@ -11,12 +11,12 @@ const sheet=heading+
  '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2,,\n'+
  '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,,\n'+
  '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,,\n'+
- '5,No Person,31/08/2027,0,,,false,50,GBP,,1,,\n'
+ '5,No Person,31/08/2027,0,,,false,50,GBP,,1,Tess@Example.test,\n'
 const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10)
 
 /** A company comes from a sheet. Its people, prices, remarks and every wish for no mail come along. */
 export async function sheetJourney(){
- const app=await pairedWorker({clock:Date.now})
+ const app=await pairedWorker({clock:Date.now,mailSink:true})
  try{
   const scope='import.plan import.read account.inspect account.contract renewals.list renewals.update stops:read'
   const call=async(name,args)=>rpc(app,await app.signed(scope),'tools/call',{name:'buoy.'+name,arguments:args})
@@ -56,6 +56,23 @@ export async function sheetJourney(){
   const view=JSON.parse((await rpc(app,await app.signed(scope),'resources/read',{uri:'buoy://renewals/'+renewalId})).result.contents[0].text)
   done(await call('renewals.update',{accountId:harbour.id,accountRevision:view.pipelineUpdate.accountRevision,renewalId,renewalRevision:view.revision,sourceVersionId:view.sourceVersionId,settingsRevision:view.pipelineUpdate.settingsRevision,
    pipeline:{stage:view.stage,forecast:'at-risk',riskReasons:['Asked for a call twice and got none']},idempotency_key:randomUUID()}))
+  // The sheet named a colleague who signs in only now. Within the hour the customers are theirs, and stay so until a person says otherwise.
+  const theirs=async()=>(await app.api('/state')).accounts.find(row=>row.name==='No Person')
+  const {settings}=await app.api('/renewals'),waiting=await theirs()
+  assert.equal(waiting.ownerId,null)
+  await app.api('/renewals/settings','PUT',{revision:settings.revision,stages:settings.stages,leadDays:365})
+  await app.api('/accounts/'+waiting.id+'/contract','POST',{revision:waiting.revision,contract:{currency:'GBP',contractStart:'2026-09-01',contractEnd:'2027-08-31',
+   lines:[{product:'Reminders',quantity:1,amountMinor:5000,frequency:'annual',entitlements:'One seat'}],source:{reference:'Signed order',confirmedOn:'2026-09-01'}}})
+  await app.setTeam([{id:'tess',role:'member',name:'Tess Nolan',email:'tess@example.test',invite:1}])
+  await app.scheduled('0 * * * *',Date.now())
+  assert.equal((await theirs()).ownerId,null,'An invitation alone gives nobody a customer')
+  await app.signIn('tess@example.test')
+  await app.scheduled('0 * * * *',Date.now())
+  const {ownerId:tess}=await theirs(),owned=async()=>(await app.api('/renewals')).records.find(row=>row.accountId===waiting.id).ownerId
+  assert.ok(tess);assert.equal(await owned(),tess)
+  await app.api('/accounts/'+waiting.id+'/owner','PUT',{ownerId:harbour.ownerId})
+  await app.scheduled('0 * * * *',Date.now())
+  assert.equal((await theirs()).ownerId,harbour.ownerId)
   // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
   assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE iif(json_valid(reason),json_extract(reason,'$.from'),reason)='moved-in'").first('n'),4)
   // The company's other tools hear of it from the agent: the address Buoy holds by its own name, the others by their number.
