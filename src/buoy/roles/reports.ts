@@ -1,5 +1,6 @@
 import {guard,id,insist,stmt,type Actor} from '../core'
 import {auditRecord} from '../audit-records'
+import {csvText} from '../csv'
 import {retentionReport,reportingWindow} from '../revenue/retention'
 import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './access'
 
@@ -76,12 +77,11 @@ export async function scopedRetentionReport(db:D1Database,actor:Actor,query:URLS
  await db.batch([roleFence(db,actor,access),scopeFence(db,image),catalogFence(db,catalog),stmt(db,'DELETE FROM buoy_assertions')])
  return {...report,filterOptions}
 }
-const csvCell=(value:unknown)=>{const text=String(value??'');return '"'+(/^[=+\-@\t\r]/.test(text)?"'":'')+text.replaceAll('"','""')+'"'}
 export function scopedRetentionCsv(report:ScopedRetentionReport){
  const header=['account_id','account_name','currency','movement','starting_arr_minor','ending_arr_minor','usd_starting_arr_minor','usd_ending_constant_arr_minor','usd_ending_arr_minor','in_starting_cohort','start_source_id','end_source_id','exception','period_start','period_end','interpretation']
  const rows:unknown[][]=report.rows.map(row=>[row.accountId,row.name,row.currency,row.movement,row.startMinor,row.endMinor,row.usdStartMinor,row.usdEndConstantMinor,row.usdEndMinor,row.inCohort,row.startSource?.id??'',row.endSource.id,'',report.window.start,report.window.end,report.interpretation])
  rows.push(...report.exceptions.map(exception=>[exception.accountId,exception.name,'','','','','','','','','','',exception.reason,report.window.start,report.window.end,report.interpretation]))
- return [header,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'
+ return csvText([header,...rows])
 }
 export async function scopedRetentionExport(db:D1Database,actor:Actor,query:URLSearchParams):Promise<string>{
  const context=await reportContext(db,actor,query),{access,image,allowed}=context
