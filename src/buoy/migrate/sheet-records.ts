@@ -1,4 +1,4 @@
-import {addresses,addressKey} from './addresses'
+import {addresses,addressKey,plainAddress} from './addresses'
 import {sheetFields,type CarriedContact,type MoveInRecord} from './carried'
 import {stated} from './churnzero-records'
 
@@ -30,7 +30,9 @@ export function sheetRecords(rows:Row[],columns:Record<string,unknown>){
    const mail=stopped(row)?'stopped' as const:'not-stopped' as const
    if(mail==='stopped'&&!name&&!written)throw new Error('This row asks for no mail but names no person or address.')
    const contacts:CarriedContact[]=name||written?[{id:sourceId,name:name??found[0],email:found.join(', ')||null,mail}]:[]
-   return {source:'csv',sourceId,owner:null,healthScore:null,contract:{amount:cell(row,'contractAmount',100),currency:cell(row,'contractCurrency',40)?.toUpperCase()??null,startDate:null},
+   const owner=cell(row,'ownerEmail'),email=owner&&plainAddress(owner)
+   if(owner&&!email)throw new Error('ownerEmail must be the one email address your colleague signs in with.')
+   return {source:'csv',sourceId,owner:email?{name:email,email}:null,healthScore:null,contract:{amount:cell(row,'contractAmount',100),currency:cell(row,'contractCurrency',40)?.toUpperCase()??null,startDate:null},
     contacts,openWork:[],notes:note?[{id:sourceId,on:null,text:note,sentiment:null}]:[],playbooks:[]}
   },
   /** Counted only once nothing can refuse the customer any more. */

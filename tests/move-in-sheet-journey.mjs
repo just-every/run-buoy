@@ -4,20 +4,20 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {importClient} from './import-door-client.mjs'
 import {code,rpc} from './retention-fixture.mjs'
 
-const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats\n'
-const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks'}
+const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats,Ours\n'
+const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks',ownerEmail:'Ours'}
 const sheet=heading+
- '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4\n'+
- '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2\n'+
- '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1\n'+
- '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1\n'+
- '5,No Person,31/08/2027,0,,,false,50,GBP,,1\n'
+ '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4,Owner@Example.test\n'+
+ '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2,\n'+
+ '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,\n'+
+ '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,\n'+
+ '5,No Person,31/08/2027,0,,,false,50,GBP,,1,\n'
 
 /** A company comes from a sheet. Its people, prices, remarks and every wish for no mail come along. */
 export async function sheetJourney(){
  const app=await pairedWorker({clock:Date.now})
  try{
-  const scope='import.plan import.read account.inspect'
+  const scope='import.plan import.read account.inspect account.contract renewals.list renewals.update'
   const call=async(name,args)=>rpc(app,await app.signed(scope),'tools/call',{name:'buoy.'+name,arguments:args})
   const done=answer=>{assert.equal(code(answer),undefined,JSON.stringify(answer.result?.content??answer.error));return answer.result.structuredContent}
   const plan=(text,mapping=columns)=>call('import.plan',{source:'csv',format:'csv',export:text,columns:mapping,dateOrder:'day-first',idempotency_key:randomUUID()})
@@ -41,6 +41,14 @@ export async function sheetJourney(){
   const harbour=here.accounts.find(row=>row.name==='Harbour Vets'),{moveIn}=done(await call('account.inspect',{accountId:harbour.id}))
   assert.deepEqual(moveIn.contacts,[{id:'1',name:'Mira Holt',email:'mira@harbour.example',mail:'not-stopped'}])
   assert.equal(moveIn.notes[0].text,'Asked for a call, twice')
+  // The colleague the sheet names looks after the customer, so their agent can work the renewal.
+  assert.equal(totals.withoutOwner,3);assert.ok(harbour.ownerId)
+  done(await call('account.contract',{accountId:harbour.id,accountRevision:harbour.revision,idempotency_key:randomUUID(),contract:{currency:'EUR',contractStart:'2026-04-01',contractEnd:'2027-03-31',
+   lines:[{product:'Reminders',quantity:4,amountMinor:120050,frequency:'annual',entitlements:'Four seats'}],source:{reference:'Signed order in the drawer',confirmedOn:'2026-04-01'}}}))
+  const {id:renewalId}=(await app.api('/renewals')).records.find(row=>row.accountId===harbour.id)
+  const view=JSON.parse((await rpc(app,await app.signed(scope),'resources/read',{uri:'buoy://renewals/'+renewalId})).result.contents[0].text)
+  done(await call('renewals.update',{accountId:harbour.id,accountRevision:view.pipelineUpdate.accountRevision,renewalId,renewalRevision:view.revision,sourceVersionId:view.sourceVersionId,settingsRevision:view.pipelineUpdate.settingsRevision,
+   pipeline:{stage:view.stage,forecast:'at-risk',riskReasons:['Asked for a call twice and got none']},idempotency_key:randomUUID()}))
   // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
   assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE reason='moved-in'").first('n'),4)
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])

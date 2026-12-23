@@ -243,7 +243,9 @@ export has no people, notes, open work or no-mail requests.
 A spreadsheet goes as source `csv`: one line of column names, then one row for
 each customer. Leave out title lines, totals and repeated customers. `renewalDate` is the last
 covered day, so take one day off a column that holds the first day of the new
-year. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
+year. Map `ownerEmail` to the address with which the colleague who looks after the
+customer signs in here. Without it no agent can update that renewal until the
+owner names someone for it. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
 `contractCurrency` and `note` too, where the sheet has them. A contact needs
 `askedForNoMail`, `true` for everyone who asked for no mail; those stay stopped
 here once the owner applies the plan. `buoy.account.inspect` returns the carried
