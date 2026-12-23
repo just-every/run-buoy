@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
 import {setTimeout as wait} from 'node:timers/promises'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {publishPlay} from './signed-play-publication.mjs'
@@ -111,6 +112,17 @@ export async function companyStopsJourney(){
   assert.ok(code(refused))
   assert.match((await next()).delivery.reason,/2026-05-01: Nectar, a reply/)
   assert.equal(mails.length,before)
+
+  // A message from before 0101 names no contact, and one release filed its stop without the person. The update finds who it was.
+  const long=await customer('long'),{result:past}=await attempt(long)
+  await app.db.prepare("UPDATE buoy_outreach SET contact_id=NULL,address_hash=NULL,route='receiver',response='stop',responded_at='2026-02-03T04:05:06.000Z' WHERE id=?").bind(past.deliveryId).run()
+  const nameless=await readStops()
+  assert.equal(nameless.address_unknown,1)
+  assert.equal((await attempt(await customer('sister','long@customer.example.test'))).result.status,'accepted','Without the person the stop reaches one account')
+  await app.db.prepare(await readFile('migrations/core/0104_buoy_outreach_contacts.sql','utf8')).run()
+  const found=await readStops(nameless.mark)
+  assert.deepEqual([found.address_unknown,found.stops.map(row=>[row.email,row.at.slice(0,10)])],[0,[['long@customer.example.test','2026-02-03']]])
+  assert.match(why(await sendAs(await plan(await customer('cousin','long@customer.example.test')))),/no more messages.*Nothing was sent/)
 
   // An answer that staff write down counts the same. A stop for an address nobody has recorded yet is read once it is.
   const phoned=await customer('phoned'),{result}=await attempt(phoned)
