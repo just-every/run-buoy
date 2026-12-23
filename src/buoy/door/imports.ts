@@ -1,6 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import type {ToolContext,ToolDefinition} from '../../modules/agent-door/index.ts'
 import {agentSources,planImport,readImport,type AgentSource,type PlanInput} from '../imports/agent'
+import {sheetFields} from '../migrate/carried'
 import {fields} from '../migrate/source'
 import {doorPredicate,type ImportScope} from './authority'
 import {nativeActor,nativeCall} from './native'
@@ -17,7 +18,7 @@ async function admitted(env:Bindings,ctx:ToolContext,scope:ImportScope){
 }
 
 // The names a mapping may hold, so a misspelt one is refused by the door.
-const columns=objectSchema({...Object.fromEntries([...fields,'contractCurrency','churnScore'].map(field=>[field,string])),
+const columns=objectSchema({...Object.fromEntries([...fields,...sheetFields,'churnScore'].map(field=>[field,string])),
  churnScoreFactors:{type:['string','object']},journeyDefinitions:{type:'object'}},['id','name','renewalDate'])
 
 /** Everything before and after the owner's one decision, the exact plan. */
@@ -27,7 +28,7 @@ export function importTools(env:Bindings):ToolDefinition[]{
   classify:(_args:Args,ctx:ToolContext)=>nativeCall(async()=>{await admitted(env,ctx,scope);return [{class:'standard' as const,facts:{measure:1}}]})})
  return [{
   ...common('import.plan'),readOnly:false,title:'Prepare a move from another product',
-  description:'Turn an export into an import plan for the owner to approve. Nothing changes until they do. Send the export text unchanged, with columns naming the source field for id, name, renewalDate and, where the source has them, noticeDays, renewalEvidence and contractCurrency (ChurnZero). For ChurnZero send JSON: accounts with every Account record, plus Contact, UserAccount, Task, Note, Journey, JourneyMilestone, JourneyProgress and JourneyMilestoneStepProgress as exported, all pages joined. They arrive on their customer: owner, contacts, open work, notes, halfway playbooks, health score and stated amounts. timeZone is where dates were typed, such as Europe/Berlin; without it a UTC moment is refused, never guessed. A missing notice period arrives as not confirmed. Every Contact needs its MarketingEmailUnsubscribed field: once the owner applies the plan, those addresses stay stopped here on every account, and only the owner can lift that. An export or mapping that cannot be read is refused and not stored. The answer counts what arrives, what is rejected and why, and which owners are not staff here yet. Give the owner reviewUrl. A later export of the same product updates the earlier import, except customers edited or worked on here since. Keep the same id field.',
+  description:'Turn an export into an import plan for the owner to approve. Nothing changes until they do. Send the export text unchanged, with columns naming the source field for id, name, renewalDate and, where the source has them, noticeDays, renewalEvidence and contractCurrency (ChurnZero, csv). renewalDate is the last covered day. A spreadsheet goes as source csv, one line of column names first and one row for each customer; its columns can also name contactName, contactEmail, askedForNoMail (true, false or empty; needed with a contact), contractAmount and note. For ChurnZero send JSON: accounts with every Account record, plus Contact, UserAccount, Task, Note, Journey, JourneyMilestone, JourneyProgress and JourneyMilestoneStepProgress as exported, all pages joined. They arrive on their customer: owner, contacts, open work, notes, halfway playbooks, health score and stated amounts. timeZone is where dates were typed, such as Europe/Berlin; without it a UTC moment is refused, never guessed. A missing notice period arrives as not confirmed. Every ChurnZero Contact needs its MarketingEmailUnsubscribed field: once the owner applies the plan, addresses that asked for no mail stay stopped here on every account, and only the owner can lift that. An export or mapping that cannot be read is refused and not stored. The answer counts what arrives, what is rejected and why, and which owners are not staff here yet. Give the owner reviewUrl. A later export of the same product updates the earlier import, except customers edited or worked on here since. Keep the same id field.',
   inputSchema:objectSchema({source,export:{type:'string',minLength:1,maxLength:900000},format:{enum:['json','csv']},columns,
    dateOrder:{enum:['iso','day-first','month-first']},timeZone:{...string,maxLength:100},replacePlanId:identifier},['source','export','format','columns']),
   outputSchema:{type:'object',required:['source','planId','uploadId','fingerprint','state','reviewUrl','customers','rejected'],properties:{source,planId:identifier,uploadId:identifier,fingerprint:string,state:{const:'waiting-for-owner'},reviewUrl:string,customers:{type:'object'},rejected:{type:'object'}}},

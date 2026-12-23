@@ -219,6 +219,15 @@ tools. Gainsight and Planhat files are uploaded by the owner on the same screen.
    `unchangedSinceImport` is the installation's own check of the same records.
    `askedForNoMail` counts what the export said and does not change later.
 
+A spreadsheet goes as source `csv`: one line of column names, then one row for
+each customer. Leave out title lines, totals and repeated customers. `renewalDate` is the last
+covered day, so take one day off a column that holds the first day of the new
+year. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
+`contractCurrency` and `note` too, where the sheet has them. A contact needs
+`askedForNoMail`, `true` for everyone who asked for no mail; those stay stopped
+here once the owner applies the plan. `buoy.account.inspect` returns the carried
+contact, amount and note under `moveIn`.
+
 A renewal date at exactly midnight keeps its calendar day. Any other moment is
 read in the `timeZone`, and refused without one. A notice period that the export
 does not state stays unconfirmed and gives no notice deadline. It is never

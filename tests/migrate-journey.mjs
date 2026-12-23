@@ -16,6 +16,7 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {startWorker} from './worker.mjs'
 import {importClient} from './import-door-client.mjs'
+import {sheetJourney} from './move-in-sheet-journey.mjs'
 import {loadPlans} from '../src/modules/import-kit/src/d1/plans.ts'
 import {scan,failures,manual} from './a11y-checks.mjs'
 const target=(source,id)=>'migration_'+createHash('sha256').update(JSON.stringify([source,id])).digest('hex').slice(0,40)
@@ -836,3 +837,4 @@ test('MIGRATE-003 and MIGRATE-005 existing Imports screen reviews migration bund
  } finally {await browser.close();await app.close()}
 })
 test('IMPORT-001 AGENT-001 an agent prepares and proves a move of 120 customers that the owner approves once',()=>moveInJourney())
+test('MIGRATE-005 AGENT-001 a sheet brings its people, prices, remarks and every wish for no mail',()=>sheetJourney())

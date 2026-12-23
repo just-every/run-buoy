@@ -69,7 +69,7 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
    return json({...plan,customers:await reviewedCustomers(env.DB,plan.planId)},response.status)
   }
   // The no-mail requests are kept first. If that fails, no customer arrives.
-  if (selected === 'churnzero' && pathname === '/api/operator/import/apply') {
+  if ((selected === 'churnzero' || selected === 'csv') && pathname === '/api/operator/import/apply') {
    const [owner,input] = await Promise.all([authorize(request),request.clone().json().catch(() => null) as Promise<{planId?:unknown;reviewedFingerprint?:unknown}|null>])
    if (owner && typeof input?.planId === 'string' && typeof input.reviewedFingerprint === 'string') await recordCarriedStops(env.DB,owner,input.planId,input.reviewedFingerprint)
   }
