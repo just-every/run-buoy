@@ -59,7 +59,7 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
  }))
  return {route:routeView(route),delivery:prior?.delivery??null,permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
-   by:'Only staff can record permission, on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term.'}}
+   by:'Only staff can record permission, on the page of this renewal under "Let Buoy write to someone about this renewal", or on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term.'}}
 }
 
 async function approvedText(env:Bindings,template:Template,revision:unknown){

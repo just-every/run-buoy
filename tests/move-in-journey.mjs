@@ -164,6 +164,15 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   const refused=await asked.send()
   show('mail to the person who said stop',said(refused))
   assert.equal(code(refused),'native_conflict');assert.ok(!mails.some(mail=>mail.to.includes('advisor.example')))
+  // The person who knows the customer records who may get the message, without field keys or JSON.
+  const theirs=(await api('/renewals')).records.find(row=>row.accountId===target(truth[1].externalId)),page='/app/renewals?renewal='+theirs.id
+  const record=person=>app.dispatch(new Request(app.origin+'/app/renewals',{method:'POST',headers:{origin:app.origin,cookie:app.cookie},
+   body:new URLSearchParams({action:'renewal-permission',renewalId:theirs.id,template:'review',source:'Asked for it on the phone',...person})}))
+  assert.match(await (await app.request(page,{cookie:app.cookie})).text(),/id="renewal-permission"/)
+  assert.match(await (await record({name:'M. Sorensen',email:'m.sorensen@advisor.example'})).text(),/asked for no mail/)
+  for(const time of ['first','repeated'])assert.equal((await record({person:JSON.stringify(['Ida Holm','ida.holm@buyer.example'])})).status,303,time)
+  const ida=(await api('/customer-people')).records.filter(person=>person.name==='Ida Holm')
+  assert.deepEqual(ida.map(({accountIds,values:{email,renewal_outreach}})=>[accountIds,{email,renewal_outreach}]),[[[theirs.accountId],{email:'ida.holm@buyer.example',renewal_outreach:theirs.id+':review'}]])
   await afterTheMove({app,api,signIn,call,done,said,write,plan,ready,read,inspect,owner,target,truth,today,mails,permit,permission,columns})
   await next?.({app,api,call,done,said,write,inspect,read,target,source,today,truth})
  }finally{await app.close()}

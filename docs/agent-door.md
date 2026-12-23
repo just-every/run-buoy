@@ -431,9 +431,12 @@ address. It uses the mail service that already sends sign-in links
    text then serves every customer. Without a saved offer it is not sent.
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
-2. Staff record the address, with nothing else, in a manual text customer field keyed `email`, and
-   permission as described in step 2 of the receiver route. Both cite the
-   account as their source.
+2. An owner or admin opens the renewal and uses **Let Buoy write to someone about
+   this renewal**: the person, the text and how they know. People brought over from another
+   product are listed there, without those who asked for no mail. It records the contact,
+   its address in the text field `email` and the permission of step 2 of the receiver
+   route, with the account as their source. The same values can be kept by hand under
+   **Customer contacts and users**.
 3. The agent copies `templateRevision` with the other values from
    `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
    are the exact words the contact would read. An approval request shows them

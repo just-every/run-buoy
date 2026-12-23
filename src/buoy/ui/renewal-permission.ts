@@ -1,0 +1,26 @@
+import {button,disclosure,escape,field,form,hidden,valueOf} from './html'
+import type {Fields,State} from './types'
+
+const action='renewal-permission'
+/** Who may get the message about one renewal, in the words of the people who know the customer. */
+export function permissionPanel(path:string,renewalId:string,account:State['accounts'][number]|undefined,fields?:Fields){
+ const mine=fields?.action===action?fields:undefined
+ const contacts=(account?.moveIn?.contacts??[]).filter(contact=>contact.email),free=contacts.filter(contact=>contact.mail!=='stopped')
+ const stopped=contacts.filter(contact=>contact.mail==='stopped').map(contact=>contact.name)
+ const who=free.length
+  ?`<label>Person<select name="person" required><option value="">Choose a person</option>${free.map(({name,email})=>{
+    const value=JSON.stringify([name,email])
+    return `<option value="${escape(value)}"${mine?.person===value?' selected':''}>${escape(name)} · ${escape(email)}</option>`}).join('')}</select></label>`
+  :field('name','Name',valueOf(mine,'name'),'text',true,'maxlength="200"')+field('email','Email address',valueOf(mine,'email'),'email',true,'maxlength="254" autocomplete="off"')
+ return disclosure('Let Buoy write to someone about this renewal','Say who wants the message and how you know. This sends nothing.',
+  (stopped.length?`<p>${escape(stopped.join(', '))} asked for no mail and cannot be chosen.</p>`:'')
+  +form(action,path,hidden('action',action)+hidden('renewalId',renewalId)+who
+   +`<label>Text<select name="template" required><option value="check-in">Check-in text</option><option value="review"${mine?.template==='review'?' selected':''}>Review text</option></select></label>`
+   +field('source','How you know they want it',valueOf(mine,'source'),'text',true,'maxlength="1000"')+button('Record permission')).replace(' data-draft','')
+  +`<p>The texts and the switch are under <a href="${path}#customer-messages">Customer messages</a>. Your agent sends one message, under your policy, once this renewal is at risk or has a saved offer.</p>`,action,!!mine)
+}
+
+export function permissionInput(fields:Fields){
+ const [name,email]=fields.person?JSON.parse(fields.person) as string[]:[fields.name,fields.email]
+ return {name,email,template:fields.template,source:fields.source}
+}
