@@ -21,3 +21,6 @@ export function readRenewal<Stored extends Renewal>(renewal:Stored,paperwork:str
 }
 /** Where an owner or administrator decides whether to offer another term. */
 export const offerHref=(renewalId:string)=>'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-offer'
+/** The same form with an offer filled in, for an agent to complete. A changed renewal ends the suggestion. */
+export const suggestOfferHref=(renewalId:string,revision:string)=>'/app/renewals?renewal='+encodeURIComponent(renewalId)+'&revision='+encodeURIComponent(revision)
+ +'&amountMinor={amountMinor}&frequency={monthly|annual|term}&months={months}&reference={reference}#renewal-offer-editor'

@@ -97,7 +97,7 @@ export async function renewalPipelineJourney(){
   assert.deepEqual(receipt,{renewalId:view.id,renewalRevision:reread.revision,accountRevision:reread.pipelineUpdate.accountRevision})
   assert.notEqual(receipt.renewalRevision,view.revision)
   assert.notEqual(receipt.accountRevision,accountView.revision)
-  assert.deepEqual(reread,{...view,...risk,revision:receipt.renewalRevision,pipelineUpdate:{...view.pipelineUpdate,accountRevision:receipt.accountRevision}})
+  assert.deepEqual(reread,{...view,...risk,revision:receipt.renewalRevision,suggestOfferHref:view.suggestOfferHref.replace(view.revision,receipt.renewalRevision),pipelineUpdate:{...view.pipelineUpdate,accountRevision:receipt.accountRevision}})
   const after=await row()
   assert.deepEqual(after,atRisk(before,risk,receipt.renewalRevision))
   const agent='agent:fixture-reader for person:'+owner

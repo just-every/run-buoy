@@ -1,9 +1,10 @@
 import {button,date,disclosure,escape,field,form,hidden,money,personSelect,section,textarea,valueOf} from './html'
 import {majorAmount} from '../currencies'
 import {asOfferedSection,offeredScope,scopeText,type AsOfferedPage} from './as-offered'
-import {approvalParts} from './band'
+import {offerDraft} from './offer-suggestion'
+import {renewalApprovals,waitingApprovals} from './renewal-approvals'
 import {permissionPanel} from './renewal-permission'
-import {awaitsApproval,canManage,personName,type Fields,type State} from './types'
+import {canManage,personName,type Fields,type State} from './types'
 import type {RenewalReadiness} from '../renewals/readiness'
 import type {offerView} from '../revenue/model'
 import type {PaperworkConfirmation,RenewalPaperwork,RenewalTermValues} from '../revenue/types'
@@ -45,21 +46,21 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  const reached=offer?.decision!=='offer'?'':`<dt>Sent to the customer</dt><dd>${sent?`Sent on ${date(sent.sentOn)}${open?', no answer recorded yet':''}<br>${escape(sent.reference)} · Recorded by ${escape(paperwork.offer!.sent!.confirmedByName)} on ${date(sent.recordedAt)}`:'Not recorded'}</dd>`
  let body=`<p>Whether to offer this customer another term, and at what price, is the company’s own decision. It sends nothing and is not the customer’s answer.</p><dl><dt>Decision</dt><dd>${decided}${by}</dd>${reached}<dt>For comparison</dt><dd>${escape(same)}.</dd></dl>`
  if(manage&&open){
-  const draft=fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,prior=offer?.decision==='offer'?offer:undefined
+  const {draft,note}=offerDraft(fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,renewal),prior=offer?.decision==='offer'?offer:undefined
   const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'')
   const recovery=draft&&draft.revision!==renewal.revision
    ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-offer">Reload this renewal to review the current offer decision</a></p>`:''
   body+=disclosure(offer?'Change the decision':'Decide the offer','Offer another term with its price, or decide not to offer one.',
-   recovery+form('renewal-paperwork-offer',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offer')+hidden('revision',valueOf(draft,'revision',renewal.revision))+
+   recovery+note+form('renewal-paperwork-offer',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offer')+hidden('revision',valueOf(draft,'revision',renewal.revision))+
     `<label>Decision<select name="decision" aria-label="Offer decision" required>${option('','Choose a decision',decision)}${option('offer','Offer another term',decision)}${option('do-not-offer','Do not offer another term',decision)}</select></label>`+
     hidden('currency',currency)+field('amount',`Offered price in ${currency}`,valueOf(draft,'amount',prior&&majorAmount(prior.amountMinor,currency)),'text',false,'inputmode="decimal"')+
     `<label>Price is for<select name="frequency" aria-label="Offered price is for">${option('','Choose month, year or term',frequency)}${option('monthly','Each month',frequency)}${option('annual','Each year',frequency)}${option('term','The whole term',frequency)}</select></label>`+
     field('months','Offered term in months',valueOf(draft,'months',prior?.months??termMonths??''),'number',false,'min="1" max="120" step="1"')+offeredScope(draft,prior)+
-    field('reference','Offer reason or reference',valueOf(draft,'reference',offer?.reference),'text',true,'maxlength="1000"')+button('Save offer decision')).replace(' data-draft',''),'renewal-offer-editor',!!draft)
-  const note=fields?.action==='renewal-paperwork'&&fields.item==='offerSent'?fields:undefined
+    field('reference','Offer reason or reference',valueOf(draft,'reference',offer?.reference),'text',true,'maxlength="1000"')+button('Save offer decision')).replace(' data-draft',''),'renewal-offer-editor',!!(draft||note))
+  const mark=fields?.action==='renewal-paperwork'&&fields.item==='offerSent'?fields:undefined
   if(prior)body+=disclosure('Record that the offer was sent','Saving this sends nothing. Give the day and what shows it, such as the message.',
    form('renewal-offer-sent',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offerSent')+hidden('revision',renewal.revision)+
-    field('sentOn','Sent on',valueOf(note,'sentOn',sent?.sentOn),'date')+field('reference','Evidence that it was sent',valueOf(note,'reference',sent?.reference),'text',true,'maxlength="1000"')+button('Save sent offer')).replace(' data-draft',''),'renewal-offer-sent-editor',!!note)
+    field('sentOn','Sent on',valueOf(mark,'sentOn',sent?.sentOn),'date')+field('reference','Evidence that it was sent',valueOf(mark,'reference',sent?.reference),'text',true,'maxlength="1000"')+button('Save sent offer')).replace(' data-draft',''),'renewal-offer-sent-editor',!!mark)
  }
  return section('Offer for the next term',body,'renewal-offer')
 }
@@ -115,7 +116,7 @@ function standing({outcome,offer,renewalDate}:Renewal){
 }
 export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview?:RenewalPreview,selectedId?:string){
  const manage=canManage(state),selected=data.records.find(r=>r.id===selectedId)??data.records[0],mine=fields?.renewalId===selected?.id?fields:undefined
- let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/expansions">Expansion pipeline</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')
+ let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/expansions">Expansion pipeline</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')+waitingApprovals(state)
  body+=section('Renewal board',data.settings.stages.map(stage=>'<h3>'+escape(stage)+'</h3><ul class="journal">'+data.records.filter(r=>r.stage===stage).map(r=>'<li class="record"><h4><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a></h4><p>'+escape(r.quarter)+' · '+money(r.expectedArrMinor,r.currency)+' expected ARR, a yearly rate · '+escape(forecastName(r.forecast))+'</p><p>'+escape(termText(r))+'.</p><p>'+(r.sourceKind==='stripe-test'?'Billing period ends ':'Last covered day ')+date(r.renewalDate)+' · Notice '+(r.noticeDeadline?date(r.noticeDeadline):'not confirmed; the deadline may be earlier than the renewal date')+'</p><p>Owner '+escape(personName(state,r.ownerId))+' · '+escape(standing(r))+'</p></li>').join('')+'</ul>').join(''),'renewal-board')
  body+=section('Renewal list',data.records.length?'<ul class="journal">'+data.records.map(r=>'<li class="record"><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a><p>'+escape(r.quarter)+' · '+escape(r.stage)+' · '+money(r.expectedArrMinor,r.currency)+' a year · '+escape(standing(r))+'</p></li>').join('')+'</ul>':'<p>No confirmed contract is inside the configured lead window. <a href="/app">Record recurring terms on an account</a>.</p>','renewal-list')
  if(selected){
@@ -133,7 +134,7 @@ export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview
   body+=section('Renewal field and source history','<ol class="journal">'+data.fields.history.filter(h=>h.recordId===selected.id).map(h=>'<li class="record"><h3>'+escape(h.key)+'</h3><p>Previous: <code>'+escape(json(h.oldValue))+'</code></p><p>New: <code>'+escape(json(h.newValue))+'</code></p><p>'+escape(h.actor)+' · '+escape(h.recordedAt)+' UTC · '+escape(h.source)+'</p></li>').join('')+'</ol>','renewal-history')
   const tasks=state.tasks.filter(t=>(t as typeof t&{renewalId?:string}).renewalId===selected.id)
   body+=section('Linked renewal work',tasks.length?'<ul>'+tasks.map(t=>'<li><a href="/app/accounts/'+encodeURIComponent(t.accountId)+'#tasks">'+escape(t.title)+'</a> · '+escape(personName(state,t.handlerId))+' · '+date(t.dueDate)+'</li>').join('')+'</ul>':'<p>No linked task recorded.</p>','renewal-work')
-  body+=section('Pending renewal approvals','<ul class="journal">'+linked.map(p=>'<li class="record"><h3>'+escape(p.payload.outcome??p.payload.title)+'</h3><p>'+escape(p.status)+' · '+escape(p.payload.reason??'')+'</p>'+(p.status==='prepared'&&!(account&&awaitsApproval(p,account))?'<p>The account or this renewal changed after this was prepared, so it can no longer be approved. Prepare it again.</p>':approvalParts(p))+((manage&&account&&awaitsApproval(p,account))?form('renewal-approve-'+p.id,path,hidden('action','renewal-approve')+hidden('proposalId',p.id)+hidden('renewalId',selected.id)+button('Approve this renewal outcome')):'')+'</li>').join('')+'</ul>')
+  body+=renewalApprovals(selected.id,selected.accountId,state)
  }
  body+=asOfferedSection(data,state)
  if(manage){

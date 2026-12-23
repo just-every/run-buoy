@@ -438,8 +438,10 @@ address. It uses the mail service that already sends sign-in links
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
 2. An owner or admin opens the renewal and uses **Let Buoy write to someone about
-   this renewal**: the person, the text and how they know. People brought over from another
-   product are listed there, without those who asked for no mail. It records the contact,
+   this renewal**: the person, the text and how they know. The agent gives them the
+   link in `outreach.permit.page`. People brought over from another
+   product are listed there, one choice for each address, without those who asked for no
+   mail. Someone else can be named too. It records the contact,
    its address in the text field `email` and the permission of step 2 of the receiver
    route, with the account as their source. The same values can be kept by hand under
    **Customer contacts and users**.
@@ -696,7 +698,8 @@ Neither metric establishes ARR, approves a renewal or attributes cash to outreac
 Follow the MCP resource links in `buoy.renewals.list` using `resources/read`.
 `buoy://renewals/{id}` carries the renewal revision, expected ARR as a yearly
 rate in native currency, `amounts` with the signed term's own worth, the owner's
-`offer` decision with its `offerHref`, and the exact confirmed contract version or linked Stripe observation
+`offer` decision with its `offerHref` and the `suggestOfferHref` that
+[fills in the form](/docs/agents#from-an-empty-installation-to-a-decided-renewal), and the exact confirmed contract version or linked Stripe observation
 used to compute it. If a subsequent Stripe observation was used to reconcile an
 approved outcome, the renewal includes that observation's URI alongside the
 expected amount, observed amount, and difference. The comparison URI is null

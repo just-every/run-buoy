@@ -66,8 +66,17 @@ export async function firstRenewalJourney(policy){
   assert.deepEqual([due.dueOn,due.arrMinor,due.termMinor,due.offer],[contractEnd,504000,126000,null])
   // The owner decides on the page the agent links to. It is no answer from the customer.
   const {revision}=(await api('/renewals')).records.find(r=>r.id===short.renewalId)
+  // The agent proposes a price in the link. It fills in the owner's form and saves nothing.
+  const values={amountMinor:'45050','monthly|annual|term':'annual',months:'6',reference:'Price & "seat" review'}
+  const suggestion=open.suggestOfferHref.replace(/\{([^}]+)\}/g,(_,name)=>encodeURIComponent(values[name]))
+  const opened=async()=>(await app.request(suggestion.split('#')[0],{cookie:app.cookie})).text(),filled=await opened()
+  assert.match(filled,/id="renewal-offer-editor" open>/)
+  for(const part of ['name="amount" type="text" value="450.50"','value="annual" selected','name="months" type="number" value="6"','value="Price &amp; &quot;seat&quot; review"','name="revision" value="'+revision+'"','Nothing is saved until you save it'])assert.ok(filled.includes(part),part)
+  assert.equal((await inspect('fern')).renewals[0].offer,null)
   await api('/renewals/'+short.renewalId+'/paperwork','PUT',{revision,item:'offer',value:{decision:'offer',amountMinor:45000,frequency:'monthly',months:6},reference:'Price review'})
   const [offered]=(await inspect('fern')).renewals
+  const outdated=await opened()
+  assert.ok(outdated.includes('suggested before this renewal changed')&&!outdated.includes('450.50'))
   assert.deepEqual([offered.offer.termMinor,offered.offer.reference,offered.outcome,offered.termMinor],[270000,'Price review',null,126000])
   assert.equal((await week()).offer,'offer')
   assert.deepEqual([offered.offer.firstDay,offered.offer.quantities],[new Date(Date.parse(contractEnd)+86400000).toISOString().slice(0,10),[{product:'Care plan',quantity:1}]])
@@ -182,6 +191,10 @@ export async function firstRenewalJourney(policy){
   const accepted=await prepare('fern',{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract,noticeDays:45})
   // The agent's new draft withdrew its own mistaken one, and the notice asking for its approval.
   assert.deepEqual((await api('/state')).proposals.filter(p=>p.accountId==='fern').map(p=>p.id),[accepted.id])
+  // What waits for a yes stands above the board, and the link leads to its button.
+  const waits=await (await app.request('/app/renewals?renewal='+short.renewalId,{cookie:app.cookie})).text(),at=waits.indexOf('id="renewals-waiting"')
+  assert.ok(at>0&&at<waits.indexOf('id="renewal-board"')&&waits.includes('/app/renewals?renewal='+short.renewalId+'#renewal-approvals">Customer fern</a>'))
+  assert.ok(waits.indexOf('id="renewal-approve-'+accepted.id)>waits.indexOf('id="renewal-approvals"'))
   assert.deepEqual((await api('/notifications')).items.filter(n=>n.accountId==='fern'&&n.type==='approval').length,1)
   assert.ok(code(await call('renewal.record',{accountId:'fern',proposalId:mistaken.id,idempotency_key:key()})))
   assert.ok(accepted.approval.some(part=>/^Exactly the offer .+: 2,700 USD for 6 months/.test(part)),accepted.approval.join('\n'))

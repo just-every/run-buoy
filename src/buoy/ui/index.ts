@@ -28,6 +28,7 @@ import {hierarchyPage,type HierarchyPage} from './hierarchy';
 import {meetingsPanel,type MeetingPage} from './meetings';
 import {workspacePage,type WorkspacePage,type CsmHome,type WorkspaceListPreview,type WorkspaceBulkPreview} from './workspace';
 import {renewalsPage,type RenewalPage,type RenewalPreview} from './renewals';
+import {suggestedOffer} from './offer-suggestion';
 import {expansionsPage} from './expansions';
 import type {ExpansionState} from '../expansions';
 import {outreachPanel} from './outreach';
@@ -148,7 +149,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   } else if(path==='/app/revenue'){title='Revenue and retention';const rates=canManage(state)?await apiCall<RatePage>(api,request,'/api/buoy/revenue/rates'):undefined;try{const query=new URLSearchParams([...url.searchParams].filter(([k,v])=>!['success','saved'].includes(k)&&v!==''));body=reportingPage(query,await apiCall<RetentionPage>(api,request,'/api/buoy/revenue/retention?'+query.toString()),rates,fields)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=reportingPage(url.searchParams,undefined,rates,fields,caught instanceof Error?caught.message:'Unable to load retention. Try again.')}
   } else if(path==='/app/search'){title='Search';try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams.toString()):undefined)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=searchPage(url.searchParams,undefined,caught instanceof Error?caught.message:'Unable to read search results. Try again.')}
   } else if(path==='/app/workspace'){title='Your workspace';try{body=workspacePage(await apiCall<WorkspacePage>(api,request,'/api/buoy/workspace'+(url.searchParams.has('view')?'?view='+encodeURIComponent(url.searchParams.get('view')!):'')),await apiCall<CsmHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')),state,fields,workspaceListPreview,workspaceBulkPreview)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Workspace unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload to read your workspace.')+'</p><p><a href="/app/workspace">Open your own workspace</a></p>')}
-  } else if(path==='/app/renewals'){title='Renewal pipeline';body=renewalsPage(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals'+(url.searchParams.has('quarter')?'?quarter='+encodeURIComponent(url.searchParams.get('quarter')!):'')),state,fields,renewalFieldPreview,url.searchParams.get('renewal')??fields?.renewalId);
+  } else if(path==='/app/renewals'){title='Renewal pipeline';body=renewalsPage(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals'+(url.searchParams.has('quarter')?'?quarter='+encodeURIComponent(url.searchParams.get('quarter')!):'')),state,fields??suggestedOffer(url.searchParams),renewalFieldPreview,url.searchParams.get('renewal')??fields?.renewalId);
     if(canManage(state))body+=outreachPanel(await apiCall<OutreachSettings>(api,request,'/api/buoy/outreach'),state,fields);
   } else if(path==='/app/expansions'){
     title='Expansion pipeline';

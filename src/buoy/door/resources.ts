@@ -9,7 +9,7 @@ import type {Actor} from '../core'
 import type {ConfirmedContract} from '../revenue/types'
 import {TERM_MEANING,statedBy} from '../revenue/model'
 import type {Renewal} from '../renewals'
-import {JUDGED_SQL,offerHref,readRenewal} from '../renewals/judged'
+import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
 import type {RoleAccess} from '../roles/access'
 import {nativeAuthority} from './native'
 
@@ -85,7 +85,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
     accountRevision:assigned.accountRevision,settingsRevision:assigned.settingsRevision,stages:assigned.stages,
    }:undefined
    return {untrusted:true,json:{
-    ...renewal,amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    ...renewal,amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
     ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),

@@ -16,7 +16,7 @@ import {TERM_MEANING,annualTotals,signedTerm} from '../revenue/model'
 import {revenueInputs} from '../revenue/snapshot'
 import type {ConfirmedContract,RevenueSourceKind} from '../revenue/types'
 import type {Renewal} from '../renewals'
-import {JUDGED_SQL,offerHref,readRenewal} from '../renewals/judged'
+import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
 import {commercialFor,readableIds,roleFence,scopeFence,scopeImage} from '../roles/access'
 import {doorAuthority,type AccountScope} from './authority'
 import {nativeActor,nativeCall} from './native'
@@ -56,7 +56,7 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
  const renewals=manager?(await stmt(db,`SELECT id,revision,document,paperwork,judgedAt FROM buoy_renewals
   LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id WHERE account_id=? ORDER BY id`,id).all<{id:string;revision:string;document:string;paperwork:string|null;judgedAt:string|null}>()).results.map(({id,revision,document,paperwork,judgedAt})=>{
    const {renewalDate,forecast,outcome,approvedAt,expectedArrMinor,termMonths,termMinor,currency,offer}=readRenewal(JSON.parse(document) as Renewal,paperwork,judgedAt)
-   return {id,revision,renewalDate,forecast,outcome,approvedAt:approvedAt??null,currency,arrMinor:expectedArrMinor,termMonths,termMinor,offer,offerHref:offerHref(id)}
+   return {id,revision,renewalDate,forecast,outcome,approvedAt:approvedAt??null,currency,arrMinor:expectedArrMinor,termMonths,termMinor,offer,offerHref:offerHref(id),suggestOfferHref:suggestOfferHref(id,revision)}
   }):null
  return {
   id,revision,name:row.name,renewalDate:row.renewalDate,health:access.restricted?{status:row.health.status}:row.health,

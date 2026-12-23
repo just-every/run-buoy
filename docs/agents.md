@@ -142,8 +142,12 @@ whenever a new customer may have signed.
 4. Before anybody asks the customer, the owner decides whether to offer another
    term and at what price. While `offer` in the renewal resource is null, give
    the owner its `offerHref` with `termMinor`, the price of the same terms
-   again. They save the decision under **Offer for the next term** on that
-   page. Then read `offer`, with its price, length, quantities and first day, and
+   again. To propose a price, give them `suggestOfferHref` instead: put
+   URL-encoded values in its braces, the price in minor units. Add `firstDay`,
+   and `quantities` such as `10 x Workspace`, only when they differ from the
+   running term. The link fills in the form and saves nothing, and it ends when
+   the renewal changes. They save the decision under **Offer for the next term**
+   on that page. Then read `offer`, with its price, length, quantities and first day, and
    work from it. Buoy sends no offer by itself, and the decision is not the
    customer's answer. Once the offer went to the customer, call
    `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day
