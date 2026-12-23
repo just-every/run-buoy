@@ -643,11 +643,13 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     ['POST','/trust/synthetic-buoy-7514/undo'],
     ['PUT','/renewals/synthetic-buoy-2191/paperwork'],
     ['POST','/renewals/synthetic-buoy-2191/permission'],
+    ['POST','/renewals/synthetic-buoy-2191/letter'],
     ['POST','/accounts/harbour/no-mail'],
    ]
    for(const [method,path] of unauthenticatedWrites){
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)
    }
+   assert.equal((await call('/renewals/synthetic-buoy-2191/letter','POST',{},{cookie:member})).status,403,'Only the owner or an administrator offers a term and writes to the customer in one step')
    // The owner lets papers signed as offered go without a yes, and takes it back. It is no member's choice.
    assert.equal((await call('/renewals/as-offered','PUT',{enabled:true},{cookie:member})).status,403)
    assert.ok((await json(await call('/renewals/as-offered','PUT',{enabled:true}))).asOffered.by)

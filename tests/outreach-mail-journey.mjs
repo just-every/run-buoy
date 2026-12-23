@@ -4,6 +4,7 @@ import {publishPlay} from './signed-play-publication.mjs'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {code} from './retention-fixture.mjs'
 import {outreachMail} from './outreach-mail-fixture.mjs'
+import {offerLetter} from './offer-letter-journey.mjs'
 import {secondPerson} from './outreach-second-person.mjs'
 
 export async function outreachMailJourney({show=()=>{},root}={}){
@@ -194,6 +195,8 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   await save()
   assert.equal((await attempt(worried)).result.status,'accepted')
   assert.ok(mails.at(-1).text.startsWith('12,500 USD for 2090-03-01 to 2091-02-28.'))
+  await offerLetter(lab)
+  await settings()
   await secondPerson(lab)
   return {mails,notices,screen}
  }finally{await app.close()}

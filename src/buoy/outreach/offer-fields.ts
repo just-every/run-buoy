@@ -1,7 +1,7 @@
 import {spokenAmount} from '../currencies'
 import type {EmailTemplate} from '../play/email-drafts'
 import {offerWorth} from '../revenue/model'
-import type {RenewalPaperwork} from '../revenue/types'
+import type {RenewalOffer} from '../revenue/types'
 
 /** What a renewal message can say about the offer the company saved for that renewal. */
 export const offerFields=['offer.price','offer.start','offer.end']
@@ -19,7 +19,7 @@ function lastDay(start:string,months:number){
 }
 
 /** Null until another term is offered. The price is for the whole term, not a yearly rate. */
-export function offerValues(offer:RenewalPaperwork['offer'],renewalDate:string):Record<string,string>|null{
+export function offerValues(offer:RenewalOffer|undefined,renewalDate:string):Record<string,string>|null{
  const worth=offer?.decision==='offer'?offerWorth(offer):null
  if(offer?.decision!=='offer'||!worth)return null
  const start=offer.firstDay??day(Date.parse(renewalDate)+DAY)

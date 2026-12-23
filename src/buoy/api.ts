@@ -65,6 +65,7 @@ import { saveAccount, account, state } from './accounts'
 import {recordAnswer,recordReply} from './outreach/receiver'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import {permitRenewalMessage} from './outreach/permission'
+import {letterAsked,readOfferLetter,sendOfferLetter} from './outreach/offer-letter'
 import {recordStop} from './outreach/recorded-stops'
 import {liftCarriedStop} from './outreach/carried-stops'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
@@ -292,6 +293,8 @@ buoyApi.get('/api/buoy/accounts/:id/health/history', async c => c.json(await acc
 buoyApi.get('/api/buoy/outreach', async c => c.json(await outreachSettings(runtimeBindings(c.env), c.get('actor'))))
 buoyApi.put('/api/buoy/outreach', async c => c.json(await saveOutreachMail(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/renewals/:id/permission', async c => c.json(await permitRenewalMessage(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
+buoyApi.get('/api/buoy/renewals/:id/letter', async c => c.json(await readOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), letterAsked(c.req.query('letter')))));
+buoyApi.post('/api/buoy/renewals/:id/letter', async c => c.json(await sendOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
 buoyApi.post('/api/buoy/outreach/lift', async c => c.json(await liftCarriedStop(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/outreach/:id/answer', async c => c.json(await recordAnswer(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
