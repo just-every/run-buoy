@@ -59,10 +59,11 @@ const months=(count:number)=>count+(count===1?' month':' months')
 const notice=(days:number|null)=>days===null?'not confirmed':days+(days===1?' day':' days')
 const noticeWords=(now:number|null,next=now)=>next===now?`The notice period stays ${notice(now)}.`:`The notice period goes from ${notice(now)} to ${notice(next)}.`
 const ANSWERS:Record<string,string>={churned:'left',deferred:'deferred the decision'}
+const answerOf=({outcome}:Payload)=>ANSWERS[outcome]??outcomeName(outcome)
 
 /** What an owner or administrator is asked to approve, short enough for a subject line. The reason and the evidence stay in Buoy. */
 export function approvalNotice(name:string,renewal:Renewal|null,payload:Payload){
- const answer=ANSWERS[payload.outcome],contract=nextTerms(payload)
+ const answer=answerOf(payload),contract=nextTerms(payload)
  const yearly=(amount:number)=>spokenAmount(amount,renewal!.currency)+' a year'
  const before=renewal&&yearly(renewal.expectedArrMinor),after=renewal&&yearly(Number(payload.resultArrMinor))
  const amount=!renewal?'':payload.outcome==='churned'?`, ${before} lost`:after===before?`, ${after}`:`, ${after} instead of ${before}`
@@ -89,7 +90,7 @@ function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,af
 
 /** Everything one yes to a prepared outcome does, as sentences. Null when the draft is outdated and can no longer be approved. */
 export async function outcomeWords(db:D1Database,account:Account&{revision:string},proposal:{accountRevision:string;payload:Payload}):Promise<string[]|null>{
- const {payload}=proposal,answer=ANSWERS[payload.outcome]??outcomeName(payload.outcome)
+ const {payload}=proposal,answer=answerOf(payload)
  if(proposal.accountRevision!==account.revision)return null
  const last=['Reason: '+payload.reason,'Evidence: '+payload.evidence,'A recorded outcome cannot be undone.']
  if(!payload.renewalId)return [`Records that ${account.name} ${answer}. No renewal is named, so renewal reports do not count it.`,...last]

@@ -78,12 +78,12 @@ export async function sheetJourney(){
   // The sheet goes on being kept. A customer worked on here stays, and both the agent and the owner read what the sheet has otherwise.
   const same=done(await plan(sheet))
   assert.deepEqual([same.state,same.reviewUrl,same.customers.unchanged,done(await call('import.read',{source:'csv'})).waiting],['nothing-new',null,4,null],'The same sheet leaves nothing to approve and nothing waiting')
-  const corrected=sheet.replace('Mira@harbour.example','desk@harbour.example'),kept=done(await plan(corrected))
-  assert.deepEqual([kept.state,kept.kept.exportSays],['nothing-new',[{record:kept.kept.editedHere[0],differs:['contact: Mira Holt <desk@harbour.example> (here: Mira Holt <mira@harbour.example>)']}]],'A change that stays out leaves nothing to approve either')
+  const corrected=sheet.replace('a call, twice','a visit'),kept=done(await plan(corrected))
+  assert.deepEqual([kept.state,kept.kept.exportSays],['nothing-new',[{record:kept.kept.editedHere[0],differs:['note: Asked for a visit (here: Asked for a call, twice)']}]],'A change that stays out leaves nothing to approve either')
   const changed=done(await plan(corrected.replace(',900,EUR',',950,EUR')))
   assert.deepEqual([changed.state,changed.customers.changed,changed.kept.exportSays],['waiting-for-owner',1,kept.kept.exportSays])
   const again=await owner.planUpload(new URL(changed.reviewUrl).searchParams.get('upload'))
-  assert.equal(again.sourceReview.customers[changed.kept.editedHere[0]],'Harbour Vets · worked on here since, so nothing changes · the export says otherwise: contact: Mira Holt <desk@harbour.example> (here: Mira Holt <mira@harbour.example>)')
+  assert.equal(again.sourceReview.customers[changed.kept.editedHere[0]],'Harbour Vets · worked on here since, so nothing changes · the export says otherwise: note: Asked for a visit (here: Asked for a call, twice)')
   // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
   assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE iif(json_valid(reason),json_extract(reason,'$.from'),reason)='moved-in'").first('n'),4)
   // The company's other tools hear of it from the agent: the address Buoy holds by its own name, the others by their number.
@@ -93,17 +93,17 @@ export async function sheetJourney(){
   await app.api('/accounts/'+stone.id+'/contract','POST',{revision:stone.revision,contract:{currency:'EUR',contractStart:day(-335),contractEnd:day(30),
    lines:[{product:'Reminders',quantity:2,amountMinor:90000,frequency:'annual',entitlements:'Two seats'}],source:{reference:'Signed order in the drawer',confirmedOn:day(-335)}}})
   const term=(await app.api('/renewals')).records.find(row=>row.accountId===stone.id)
-  const permit=async()=>(await app.request('/api/buoy/renewals/'+term.id+'/permission',{method:'POST',cookie:app.cookie,body:{name:'Oren Pike',email:'oren@stone.example',template:'check-in',source:'Phone call'}})).status
-  assert.equal(await permit(),409)
+  const allow=async()=>(await app.request('/api/buoy/renewals/'+term.id+'/permission',{method:'POST',cookie:app.cookie,body:{name:'Oren Pike',email:'oren@stone.example',template:'check-in',source:'Phone call'}})).status
+  assert.equal(await allow(),409)
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
   // The yes covers the person as the sheet names them, not the address alone.
-  assert.equal(await permit(),201)
+  assert.equal(await allow(),201)
   // The same sheet still asks for what the owner lifted, so it is theirs to approve again.
   const asks=done(await call('import.plan',{source:'csv',format:'csv',export:sheet,columns,dateOrder:'day-first',replacePlanId:changed.planId,idempotency_key:randomUUID()}))
   assert.deepEqual([asks.state,asks.customers.unchanged],['waiting-for-owner',4])
-  // A column more in the sheet is no difference for the two customers worked on here.
+  // A column more in the sheet is no difference for the three customers worked on here.
   const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
-  assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[]])
+  assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[],[]])
   // A wish for no mail holds for a customer worked on here too, and the owner reads that. Only the row without a date is left out.
   const wish=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.replace('Mira@harbour.example,,','Mira@harbour.example,true,'),columns,dateOrder:'day-first',replacePlanId:wider.planId,idempotency_key:randomUUID()}))
   assert.deepEqual([wish.state,wish.rejected.count],['waiting-for-owner',1])
