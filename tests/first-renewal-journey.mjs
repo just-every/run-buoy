@@ -160,6 +160,8 @@ export async function firstRenewalJourney(policy){
   assert.deepEqual([next.arrMinor,next.renewalId,next.status],[150000,null,'scheduled'])
   const {arrMinor,contract:running,nextContracts}=await inspect('northwind')
   assert.deepEqual([arrMinor,running.contractEnd,running.status,nextContracts.map(c=>[c.contractStart,c.arrMinor])],[120000,day(40),'active',[[day(41),150000]]])
+  // This installation has no mail service, so its route does not send the owner to a switch that refuses.
+  assert.match((await api('/outreach')).routes.renewals.reason,/the owner cannot turn on sending yet/)
   assert.deepEqual(nextContracts[0].lines,terms.lines,'What was bought can be read back as it was recorded')
 
   // The customer took the saved offer: one yes records the answer, the next terms and the renewal date.

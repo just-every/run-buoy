@@ -15,6 +15,7 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal(typeof result,'string')
   assert.equal(mails.length,0,'An installation sends nothing until its owner turns this on')
   assert.equal((await read(first.id)).route.route,'none')
+  assert.match((await read(first.id)).route.reason,/The owner can turn on sending/)
 
   await settings()
   const sentFirst=await attempt(first)
