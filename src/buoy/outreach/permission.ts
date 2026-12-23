@@ -3,6 +3,7 @@ import {nameKey,plainAddress} from '../migrate/addresses'
 import {savePerson} from '../people/records'
 import {savePersonField,savePersonValues} from '../people/fields'
 import {peopleImage} from '../people/snapshot'
+import {REOPENED} from './joined'
 import {templates,type Template} from './receiver'
 import {stopKeys,stopWords} from './stops'
 
@@ -22,6 +23,8 @@ export async function permitRenewalMessage(db:D1Database,actor:Actor,renewalId:s
  const renewal=await stmt(db,"SELECT account_id AS accountId,json_extract(document,'$.outcome') AS outcome FROM buoy_renewals WHERE id=?",renewalId).first<{accountId:string;outcome:string|null}>()
  insist(renewal,'Renewal not found.',404)
  insist(!renewal.outcome,'The customer’s answer is already recorded.',409)
+ const used=await stmt(db,`SELECT substr(requested_at,1,10) AS day,(SELECT p.name FROM buoy_customer_people p WHERE p.id=contact_id) AS name FROM buoy_outreach WHERE renewal_id=? AND NOT (${REOPENED})`,renewalId).first<{day:string;name:string|null}>()
+ insist(!used,`The one message about this renewal went out on ${used?.day}${used?.name?' to '+used.name:''}. Buoy sends no second one, to anybody. Phone ${name} or write to them yourself.`,409)
  const {accountId}=renewal
  const said=await stopWords(db,[...stopKeys(email),nameKey(accountId,name)])
  insist(!said,name+' asked for no mail. Phone them or meet them instead. '+said,409)

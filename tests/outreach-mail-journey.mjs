@@ -28,6 +28,10 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.deepEqual(await tool('buoy.outreach.send',sentFirst.args,'same key again'),sentFirst.result)
   assert.equal(typeof await tool('buoy.outreach.send',{...sentFirst.args,idempotency_key:randomUUID()},'new key, same renewal'),'string')
   assert.equal(mails.length,1)
+  // Nobody is told that a second person may get a message that can never go.
+  const later=await app.request('/api/buoy/renewals/'+first.id+'/permission',{method:'POST',cookie:app.cookie,body:{name:'Bo Later',email:'bo@customer.example.test',template:'check-in',source:'Ada leaves'}})
+  assert.equal(later.status,409)
+  assert.match(await later.text(),/went out on \d{4}-\d\d-\d\d to Ada first\. Buoy sends no second one, to anybody\. Phone Bo Later/)
 
   // A lost answer stays uncertain, and is never repeated.
   relay.answer=()=>Response.json({},{status:500})
