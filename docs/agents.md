@@ -161,8 +161,10 @@ whenever a new customer may have signed.
    `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day
    as `sentOn` and as `reference` what shows it, such as the message ID. It needs
    the `renewal.record` consent and no assigned owner. It proves no delivery.
-   `buoy.outreach.send` writes to one person once for each renewal. Any later
-   mail about it, also to somebody else there, a colleague sends themselves.
+   `buoy.outreach.send` writes to one person once for each renewal. If someone
+   else there takes over, staff can permit them after that message, and one
+   [second message](agent-door.md#renewal-outreach) can go to them. Any later mail
+   about it, also to the first person, a colleague sends themselves.
 5. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts
    [carried in](#carry-billing-evidence) by the integration API stay unless you replace

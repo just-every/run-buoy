@@ -14,8 +14,8 @@ const IMAGE=`SELECT json_group_array(json_object('id',id,'renewalId',renewal_id,
 
 /**
  * Two renewals that become one bring their messages along, with every answer
- * link. A renewal sends one message, so the one that went out holds that place,
- * the later of two, and the other stays beside it as evidence.
+ * link. One message holds the renewal's place: the one that went out, or the
+ * later of two. The others stay beside it, and each that went out counts.
  */
 export async function joinMessages(db:D1Database,keep:string,gone:string){
  const raw=(await stmt(db,'SELECT ('+IMAGE+') AS image',keep,gone).first<{image:string}>())!.image
@@ -31,7 +31,7 @@ export async function joinMessages(db:D1Database,keep:string,gone:string){
   ],
   words:[
    ...(rows.length>1?['. Both had a message to the customer, and both are kept']:[]),
-   ...(permitted?[sent?'. A permission to write named the other one. One message has gone out already, so it is not used':'. A permission to write named the other one. It holds here for the same person, the same text and one message in all']:[]),
+   ...(permitted?[sent?'. A permission to write named the other one. A message has gone out already, so it only holds for somebody else there, and only when it was recorded after that message':'. A permission to write named the other one. It holds here for the same person, the same text and one message in all']:[]),
   ].join(''),
  }
 }

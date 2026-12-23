@@ -46,9 +46,9 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    AND NOT EXISTS(SELECT 1 FROM buoy_stakeholder_roles s WHERE s.account_id=h.account_id AND s.role='champion') GROUP BY h.account_id`,ids),
   stmt(db,`SELECT e.account_id AS accountId,e.stage,n.title FROM buoy_expansions e JOIN buoy_inbox n ON n.id=e.notice_id
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
-  // A renewal that took in another keeps the answers to both messages. The last one stands.
+  // One renewal can hold the answers of two people, or of a renewal it took in. An opt-out stands, or else the latest answer.
   stmt(db,`SELECT r.id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
-   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.responded_at,o.id`,ids),
+   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.response='stop',o.responded_at,o.id`,ids),
  ])
  const open=await openTerms(db,book.accounts,book.decisions,today),rates=revenueRateTable(open.rates)
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')

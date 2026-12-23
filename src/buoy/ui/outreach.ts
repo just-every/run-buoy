@@ -24,7 +24,7 @@ export function outreachPanel(data:OutreachSettings,state:State,fields?:Fields){
    +'<p>You can use {{contact.name}}, {{account.name}} and {{account.renewalDate}}. {{offer.price}}, {{offer.start}} and {{offer.end}} give the offer saved for that customer: the price of the whole term, its first and its last day. Without a saved offer such a text is not sent. Sign with your company name and postal address, and say how to answer you. Buoy adds a link to ask for contact or to opt out.</p>'
    +check('renewals','Send approved renewal messages through this installation’s mail service')
    +check('playbooks','Send approved playbook messages through this installation’s mail service')
-   +'<p>Saving approves this wording. Each message still needs the contact’s recorded permission and your agent policy. Unless that policy names customer messages, the first renewal message an agent wants to send waits for your yes on <a href="/agents">Agents</a>. When off, only a configured receiver can carry messages.</p>'
+   +'<p>Saving approves this wording. Each message still needs the contact’s recorded permission and your agent policy. Unless that policy names customer messages, the first renewal message an agent wants to send waits for your yes on <a href="/agents">Agents</a>. A second message about the same renewal, to someone else there, asks for a yes of its own. When off, only a configured receiver can carry messages.</p>'
    +button('Approve and save'))
   :'<p>Only the owner can approve wording or change the route.</p>'
  // A typed address is not kept as a draft in the browser.

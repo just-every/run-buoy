@@ -4,6 +4,7 @@ import {publishPlay} from './signed-play-publication.mjs'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {code} from './retention-fixture.mjs'
 import {outreachMail} from './outreach-mail-fixture.mjs'
+import {secondPerson} from './outreach-second-person.mjs'
 
 export async function outreachMailJourney({show=()=>{},root}={}){
  const lab=await outreachMail({show,root})
@@ -28,10 +29,19 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.deepEqual(await tool('buoy.outreach.send',sentFirst.args,'same key again'),sentFirst.result)
   assert.equal(typeof await tool('buoy.outreach.send',{...sentFirst.args,idempotency_key:randomUUID()},'new key, same renewal'),'string')
   assert.equal(mails.length,1)
-  // Nobody is told that a second person may get a message that can never go.
-  const later=await app.request('/api/buoy/renewals/'+first.id+'/permission',{method:'POST',cookie:app.cookie,body:{name:'Bo Later',email:'bo@customer.example.test',template:'check-in',source:'Ada leaves'}})
-  assert.equal(later.status,409)
-  assert.match(await later.text(),/went out on \d{4}-\d\d-\d\d to Ada first\. Buoy sends no second one, to anybody\. Phone Bo Later/)
+  // Somebody else there may get a second one. Ada gets none, by name or by address.
+  time.now+=1000
+  const allow=(name,email)=>app.request('/api/buoy/renewals/'+first.id+'/permission',{method:'POST',cookie:app.cookie,body:{name,email,template:'check-in',source:'Ada leaves'}})
+  for(const [name,email] of [['Ada first','ada.new@customer.example.test'],['Someone','First@customer.example.test']]){
+   const again=await allow(name,email)
+   assert.equal(again.status,409)
+   assert.match(await again.text(),/went out on \d{4}-\d\d-\d\d to Ada first\. Nobody gets two: a second one can only go to another person there\. Phone /)
+  }
+  assert.equal((await allow('Bo Later','bo@customer.example.test')).status,201)
+  const [ada,bo]=['Ada first','Bo Later'].map(name=>async()=>(await read(first.id)).permissions.find(p=>p.body.startsWith('Hello '+name)))
+  assert.match((await ada()).blocked,/had the message about this renewal, and nobody gets two/)
+  const {blocked:none,contactRevision:successor}=await bo()
+  assert.equal(none,null)
 
   // A lost answer stays uncertain, and is never repeated.
   relay.answer=()=>Response.json({},{status:500})
@@ -69,6 +79,10 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal((await read(first.id)).delivery.response,null)
   assert.equal((await press(mails[0],'List-Unsubscribe=One-Click')).status,200)
   assert.equal((await read(first.id)).delivery.response,'stop')
+  // Ada's stop holds the whole customer, so the message Bo was permitted never leaves.
+  assert.deepEqual((await read(first.id)).permissions,[])
+  assert.equal(typeof await tool('buoy.outreach.send',{...sentFirst.args,contactRevision:successor,idempotency_key:randomUUID()},'second person after a stop'),'string')
+  assert.equal(mails.length,4)
   // The working list says it too, so nobody goes on waiting for an answer.
   const asked=async()=>{
    const day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
@@ -180,6 +194,7 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   await save()
   assert.equal((await attempt(worried)).result.status,'accepted')
   assert.ok(mails.at(-1).text.startsWith('12,500 USD for 2090-03-01 to 2091-02-28.'))
+  await secondPerson(lab)
   return {mails,notices,screen}
  }finally{await app.close()}
 }

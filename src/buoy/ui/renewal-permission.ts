@@ -20,7 +20,7 @@ export function permissionPanel(path:string,renewalId:string,account:State['acco
   +form(action,path,hidden('action',action)+hidden('renewalId',renewalId)+who
    +`<label>Text<select name="template" required><option value="check-in">Check-in text</option><option value="review"${mine?.template==='review'?' selected':''}>Review text</option></select></label>`
    +field('source','How you know they want it',valueOf(mine,'source'),'text',true,'maxlength="1000"')+button('Record permission')).replace(' data-draft','')
-  +`<p>The texts and the switch are under <a href="${path}#customer-messages">Customer messages</a>. Your agent sends one message, under your policy, once this renewal is at risk or has a saved offer. There is no second one for the same renewal, also not to somebody else.</p>`,action,!!mine)
+  +`<p>The texts and the switch are under <a href="${path}#customer-messages">Customer messages</a>. Your agent sends one message, under your policy, once this renewal is at risk or has a saved offer. If someone else there takes over, record them here after it went out: one second message can go to them. Nobody gets two, and there is no third.</p>`,action,!!mine)
 }
 
 export function permissionInput(fields:Fields){

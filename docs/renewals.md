@@ -54,7 +54,8 @@ more, it moves to the terms that replaced them, with its owner, stage, offer and
 history. If those already have an opportunity of their own, the two become one and
 the history says so. It keeps the messages to the customer of both, with their answer
 links, and the remarks, tasks and paperwork of both. A permission to write that named
-the other one holds for the same person, the same text and one message in all.
+the other one holds for the same person and the same text. The messages of both count
+together: nobody gets a second one, and after two there is no third.
 Nothing is recorded as won or lost. An answered opportunity keeps its date and gets
 no second one.
 
