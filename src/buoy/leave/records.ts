@@ -1,6 +1,7 @@
 import type {Account} from '../health'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {ANY_CONFIRMATION,lastSql,standingTerms,termsOn} from '../revenue/terms'
+import {STOPS_SQL} from '../outreach/recorded-stops'
 import {today} from '../sentiment'
 
 export type Row=Record<string,string|null>
@@ -22,11 +23,11 @@ const reads={
   FROM buoy_tasks t ORDER BY t.due_date,t.id`),
  people:list(`SELECT p.id,p.name,m.account_id AS accountId,json_extract(v.document,'$.email') AS email,
   EXISTS(SELECT 1 FROM buoy_outreach o WHERE o.contact_id=p.id AND o.response='stop')
-   OR EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.contact_id=p.id AND d.response='stop') AS stopped
+   OR EXISTS(SELECT 1 FROM buoy_delegated_plays d WHERE d.contact_id=p.id AND d.response='stop')
+   OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=p.id) AS stopped
   FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id LEFT JOIN buoy_customer_values v ON v.person_id=p.id
   WHERE p.kind='contact' ORDER BY m.account_id,p.name`),
- stops:list(`SELECT address_hash AS hash FROM buoy_mail_optouts UNION SELECT address_hash FROM buoy_outreach WHERE response='stop' AND address_hash IS NOT NULL
-  UNION SELECT address_hash FROM buoy_delegated_plays WHERE response='stop' AND address_hash IS NOT NULL`),
+ stops:list(STOPS_SQL),
  judgements:list(`SELECT account_id AS accountId,recorded_at AS at,rating,reason,recorded_by AS by FROM buoy_sentiments ORDER BY recorded_at,id`),
  handovers:list(`SELECT account_id AS accountId,recorded_at AS at,note,${person('from_id')} AS giver,${person('to_id')} AS taker FROM buoy_handovers ORDER BY recorded_at,id`),
  messages:list(`SELECT r.account_id AS accountId,o.requested_at AS requestedAt,'Renewal '||o.template AS message,p.name AS person,o.route,o.status,o.reason,o.response,o.responded_at AS respondedAt

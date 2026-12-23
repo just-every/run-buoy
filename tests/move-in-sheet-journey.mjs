@@ -63,7 +63,7 @@ export async function sheetJourney(){
   await app.setTeam([{id:'tess',role:'member',name:'Tess Nolan',email:'tess@example.test',invite:1}])
   await app.scheduled('0 * * * *',Date.now())
   assert.equal((await theirs()).ownerId,null,'An invitation alone gives nobody a customer')
-  await app.signIn('tess@example.test')
+  const tessCookie=await app.signIn('tess@example.test')
   await app.scheduled('0 * * * *',Date.now())
   const {ownerId:tess}=await theirs(),owned=async()=>(await app.api('/renewals')).records.find(row=>row.accountId===waiting.id).ownerId
   assert.ok(tess);assert.equal(await owned(),tess)
@@ -88,5 +88,23 @@ export async function sheetJourney(){
   // A column more in the sheet is no difference for the two customers worked on here.
   const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
   assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[]])
+  // Mira says it on the phone, before any message. The colleague who hears it records it, and the owner cannot permit a mail any more.
+  const told=(name,email,cookie=tessCookie)=>app.request('/api/buoy/accounts/'+harbour.id+'/no-mail',{method:'POST',cookie,body:{name,email}})
+  assert.equal((await told('Mira Holt','two@x.example, three@x.example')).status,400)
+  assert.equal((await told('mira holt','')).status,201)
+  assert.equal(done(await call('account.inspect',{accountId:harbour.id})).moveIn.contacts[0].mail,'stopped')
+  assert.match(await (await app.request('/app/accounts/'+harbour.id,{cookie:tessCookie})).text(),/Mira Holt · mira@harbour\.example · <strong>Asked for no mail<\/strong>/)
+  const permit=(name,email)=>app.request('/api/buoy/renewals/'+renewalId+'/permission',{method:'POST',cookie:app.cookie,body:{name,email,template:'check-in',source:'Mail of today'}})
+  for(const [name,email] of [['Mira Holt','new@harbour.example'],['Reception','mira@harbour.example']])assert.equal((await permit(name,email)).status,409,name)
+  assert.equal(await lift('mira@harbour.example'),404,'Only a request from the previous product can be lifted')
+  // Someone recorded in Buoy is stopped by name as well, with their address. A name nobody has here is said to be unknown.
+  assert.equal((await permit('Ruth Amery','ruth@harbour.example')).status,201)
+  assert.equal((await told('Ruth','')).status,400)
+  assert.equal((await told('Ruth Amery','')).status,201)
+  assert.equal((await permit('Reception','ruth@harbour.example')).status,409)
+  // Half a name is enough with the address: the person it belongs to is stopped under their own name, at any address.
+  assert.equal((await permit('Ivar Lund','ivar@harbour.example')).status,201)
+  assert.equal((await told('Ivar','ivar@harbour.example')).status,201)
+  assert.equal((await permit('Ivar Lund','lund@harbour.example')).status,409)
  }finally{await app.close()}
 }

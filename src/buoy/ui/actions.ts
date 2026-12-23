@@ -10,6 +10,7 @@ import {scorecardFormConfig,type ScorecardPreview} from './scorecards';
 import {mutateInapp,type InappCredential} from './inapp';
 import {mutateCustomerPeople} from './customer-people';
 import {permissionInput} from './renewal-permission';
+import {noMailAction} from './no-mail';
 import type {CustomerFieldPreview} from './customer-people';
 import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
@@ -445,6 +446,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       const payload = action === 'playbook' ? { title: fields.title, dueDate: fields.dueDate, priority: fields.priority, type: fields.type, ...(fields.ownerId ? { ownerId: fields.ownerId } : {}) } : { outcome: fields.outcome, reason: fields.reason, evidence: fields.evidence };
       await send('/api/buoy/proposals', { accountId, kind: action === 'playbook' ? 'playbook' : 'renewal', payload });
       return { redirect: path, message: 'Proposal prepared and awaiting approval.', saved: action };
+    }
+    if (action === noMailAction) {
+      const {name} = await send<{name:string}>(`${accountPath}/no-mail`, { name: fields.name, email: fields.email });
+      return { redirect: path, message: `Recorded. Buoy writes no mail to ${name}. Mail you write yourself is not stopped.` };
     }
     if (action === 'sentiment') {
       await send(`${accountPath}/sentiment`, { rating: fields.rating, reason: fields.reason, days: Number(fields.days) });

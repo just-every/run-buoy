@@ -64,6 +64,7 @@ import { saveAccount, account, state } from './accounts'
 import {recordAnswer,recordReply} from './outreach/receiver'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import {permitRenewalMessage} from './outreach/permission'
+import {recordStop} from './outreach/recorded-stops'
 import {liftCarriedStop} from './outreach/carried-stops'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
 import { riskChecklist } from './risk-evidence'
@@ -264,6 +265,7 @@ buoyApi.get('/api/buoy/state', async c => c.json(await state(c.env.DB, c.get('ac
 buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw)), 201))
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/sentiment', async c => c.json(await recordSentiment(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
+buoyApi.post('/api/buoy/accounts/:id/no-mail', async c => c.json(await recordStop(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
 buoyApi.get('/api/buoy/accounts/:id/activity',async c=>c.json(await accountActivity(c.env.DB,c.get('actor'),c.req.param('id'),new URL(c.req.url).searchParams)))
 buoyApi.get('/api/buoy/accounts/:id/issues',async c=>c.json(await linkedIssues(c.env.DB,c.get('actor'),c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/issues',async c=>c.json(await linkIssue(c.env.DB,c.get('actor'),c.req.param('id'),(await jsonBody(c.req.raw)).url),201))
