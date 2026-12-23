@@ -8,6 +8,7 @@ import { mapping, DESTINATION, KIND, NAMESPACE } from './source'
 import { parseAccount, parseAccounts } from './validation'
 import { accountTargets, sql } from './targets'
 import { migrationSource, migrationNamespace, migrationMapping, parseMigration, type MigrationSource } from '../migrate/source'
+import { reviewedCustomers } from './reviewed'
 import { recordCarriedStops } from '../outreach/carried-stops'
 import { describeGainsightPreview, gainsightMapping, gainsightSourceTargets, readGainsightCompanies } from '../migrate/gainsight-company'
 
@@ -57,10 +58,18 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
   : selected
    ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
    : nativeSource)})
- if (selected !== 'churnzero') return handler
- // The no-mail requests are kept first. If that fails, no customer arrives.
+ if (!selected) return handler
  return async (request: Request) => {
-  if (new URL(request.url).pathname === '/api/operator/import/apply') {
+  const {pathname} = new URL(request.url)
+  if (pathname === '/api/operator/import/plan') {
+   // The owner approves names and dates, not record keys.
+   const response = await handler(request)
+   if (!response?.ok) return response
+   const plan = await response.json() as {planId:string}
+   return json({...plan,customers:await reviewedCustomers(env.DB,plan.planId)},response.status)
+  }
+  // The no-mail requests are kept first. If that fails, no customer arrives.
+  if (selected === 'churnzero' && pathname === '/api/operator/import/apply') {
    const [owner,input] = await Promise.all([authorize(request),request.clone().json().catch(() => null) as Promise<{planId?:unknown;reviewedFingerprint?:unknown}|null>])
    if (owner && typeof input?.planId === 'string' && typeof input.reviewedFingerprint === 'string') await recordCarriedStops(env.DB,owner,input.planId,input.reviewedFingerprint)
   }
