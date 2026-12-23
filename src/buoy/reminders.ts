@@ -45,6 +45,8 @@ export async function runReminders(env: Bindings, at = new Date()) {
  }
  return {on, recorded: sent.length}
 }
+// Business refuses a mail whose subject is longer than 200. The text of the mail holds the whole title.
+const mailSubject = (subject: string) => subject.length <= 200 ? subject : subject.slice(0, 199).replace(/[\uD800-\uDBFF]$/, '') + '…'
 async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deliveryId: string, kind: string, personId: string, task: Due) {
  if (!sender || !env.MAIL_FROM) return 'no-provider'
  const recipient = await stmt(env.DB, `SELECT o.email FROM oa_operators o WHERE o.id=? AND o.status='active'
@@ -60,7 +62,7 @@ async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deli
  subject=projection.subject;content=projection.content
  if(projection.restricted)html='<p>'+escape(content).replaceAll('\n','<br>')+'</p>'
  try {
-  const result = await sender.send({deliveryId, from: env.MAIL_FROM, to: [recipient.email], subject: subject.slice(0, 900), text: content, html, headers: {'Auto-Submitted': 'auto-generated'}})
+  const result = await sender.send({deliveryId, from: env.MAIL_FROM, to: [recipient.email], subject: mailSubject(subject), text: content, html, headers: {'Auto-Submitted': 'auto-generated'}})
   return result.status === 'accepted' || result.status === 'development' || result.status === 'uncertain' ? result.status : 'failed'
  } catch { return 'failed' }
 }
