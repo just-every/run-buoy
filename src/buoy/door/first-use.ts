@@ -19,6 +19,7 @@ import {recordRenewal} from '../work'
 import {permitted} from './account'
 import {NEXT_TERMS_SCOPES} from './authority'
 import {nativeActor,nativeCall} from './native'
+import {SPONSOR,ownershipWords,ownershipWrites,sponsorOwnership} from './ownership'
 import {refusal} from './refusal'
 import {correctableContractSchema,identifier,objectSchema,string} from './schema'
 
@@ -78,11 +79,12 @@ function saveTool(env:Bindings):ToolDefinition{
   try{value=parseAccount({id,...values})}catch(error){throw new Problem(400,(error as Error).message)}
   // Carried billing facts the agent did not send stay, so the reviewer sees the exact result.
   if(prior)keepBillingFacts(value,values,prior)
-  return {person,actor,prior,value}
+  const owned=args.owner===undefined||completed?null:await sponsorOwnership(db,person,id)
+  return {person,actor,prior,value,owned}
  }
  return {
   name:'buoy.'+scope,scope,title:'Add or refresh one customer account',
-  description:'Buoy knows only customers recorded here. One who signed in another tool, such as a proposal, quoting or billing tool, is missing from every renewal list until you add them. Add one customer with your own stable accountId, name, renewalDate (the last day the current contract covers), noticeDays and the renewalEvidence that proves the date. To refresh an account, send its accountRevision and only the fields that changed. support holds what the customer complains about: ticket counts and a reference naming the complaint. billing holds one invoice, with failedPayment when a payment on it failed. Send null to clear either. An omitted failedPayment stays with the same invoice and null removes it. A subscription is not taken here: only the integration API can change or clear one, and a call that sends one saves nothing. Health is recalculated at once: an urgent or overdue item makes the account at-risk. Record what the source says, with its observedAt date. Then record what they bought with buoy.account.contract.',
+  description:'Buoy knows only customers recorded here. One who signed in another tool, such as a proposal, quoting or billing tool, is missing from every renewal list until you add them. Add one customer with your own stable accountId, name, renewalDate (the last day the current contract covers), noticeDays and the renewalEvidence that proves the date. Send owner as sponsor when the person you work for looks after this customer: buoy.renewals.update works only on a renewal they own, and an account without an owner opens renewals without one. To refresh an account, send its accountRevision and only the fields that changed. support holds what the customer complains about: ticket counts and a reference naming the complaint. billing holds one invoice, with failedPayment when a payment on it failed. Send null to clear either. An omitted failedPayment stays with the same invoice and null removes it. A subscription is not taken here: only the integration API can change or clear one, and a call that sends one saves nothing. Health is recalculated at once: an urgent or overdue item makes the account at-risk. Record what the source says, with its observedAt date. Then record what they bought with buoy.account.contract.',
   readOnly:false,classes:['standard','commitment'],clauses:['ACCOUNT-001','RENEW-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:accountKey,accountRevision:string,name:{...string,maxLength:200},renewalDate:{...day,description:'Last day the current contract covers, the same day as contractEnd.'},
    noticeDays:{...count,maximum:3650,type:['integer','null'],description:'Days of notice before renewal. null when nobody has confirmed it; never send a guess. 0 is a confirmed 0.'},renewalEvidence:short,
@@ -90,7 +92,8 @@ function saveTool(env:Bindings):ToolDefinition{
     defectIds:{type:'array',maxItems:20,items:{...string,maxLength:80}}},['observedAt','reference','openTickets','urgentTickets']),type:['object','null']},
    billing:{...objectSchema({observedAt:day,reference:short,currency:{type:'string',pattern:'^[A-Z]{3}$'},totalMinor:count,creditsMinor:count,allocatedMinor:count,dueDate:day,
      failedPayment:{...objectSchema({on:day,reason:{...string,maxLength:200}},['on','reason']),type:['object','null']}},
-    ['observedAt','reference','currency','totalMinor','creditsMinor','allocatedMinor','dueDate']),type:['object','null']}},['accountId']),
+    ['observedAt','reference','currency','totalMinor','creditsMinor','allocatedMinor','dueDate']),type:['object','null']},
+   owner:{enum:[SPONSOR],description:'Gives an account nobody owns, and its open renewals nobody owns, to the person you work for. An account of another person is refused.'}},['accountId']),
   outputSchema:objectSchema({id:identifier,revision:string,status:{enum:['created','updated']}},['id','revision','status']),
   target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).value.id})),
   // Moving the date of an account with recorded terms changes when the company is bound.
@@ -100,14 +103,14 @@ function saveTool(env:Bindings):ToolDefinition{
    return terms?[...standard,commitment(annualTotals(terms).arrMinor,terms.currency)]:standard
   }),
   summary:(args,ctx)=>nativeCall(async()=>{
-   const {prior,value}=await admit(args,ctx)
+   const {person,prior,value,owned}=await admit(args,ctx)
    return {target:{id:value.id,name:value.name},items:[prior?'Refresh account '+value.id:'Add account '+value.id,
     ...columns.filter(key=>!prior||canonicalJson(prior[key])!==canonicalJson(value[key]))
-     .map(key=>said[key](value)+(prior?`, was ${said[key](prior).replace(/^[^:]+: /,'')}`:''))]}
+     .map(key=>said[key](value)+(prior?`, was ${said[key](prior).replace(/^[^:]+: /,'')}`:'')),...(owned?ownershipWords(owned,person.displayName):[])]}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
-   const {person,actor,prior,value:{id,...value}}=await admit(args,ctx)
-   await saveAccount(db,actor,prior?{...value,billing:value.billing&&{...value.billing,failedPayment:value.billing.failedPayment??null},revision:prior.revision}:{...value,id},prior?id:undefined,ctx.approvalBatch)
+   const {person,actor,prior,owned,value:{id,...value}}=await admit(args,ctx)
+   await saveAccount(db,actor,prior?{...value,billing:value.billing&&{...value.billing,failedPayment:value.billing.failedPayment??null},revision:prior.revision}:{...value,id},prior?id:undefined,ctx.approvalBatch,owned?ownershipWrites(db,actor,owned):[])
    await refresh(env,person)
    return {result:{id,revision:(await account(db,id)).revision,status:prior?'updated':'created'}}
   }),

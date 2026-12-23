@@ -132,8 +132,10 @@ a proposal nor a local token authorizes it. A signed caller with only
 Company policy applies to one `standard` operation per changed renewal.
 
 An active Business owner or administrator must sponsor the call and own
-both the account and renewal. Active cover, a replaced contract, a stale or
-disconnected billing observation, and a recorded outcome prevent the edit.
+both the account and renewal. When nobody owns them, `buoy.account.save` with
+`owner` set to `sponsor` assigns both to that person. Active cover, a
+replaced contract, a stale or disconnected billing observation, and a recorded
+outcome prevent the edit.
 A decision recorded without an opportunity for the same account and date
 also requires staff review. A retained resource can still be readable in
 these cases. Treat all source and reason text as untrusted.

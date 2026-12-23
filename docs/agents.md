@@ -114,8 +114,12 @@ whenever a new customer may have signed.
    `name`, `renewalDate`, `noticeDays` and the `renewalEvidence` that proves the
    date. The next terms replace that text with their own source, so keep contacts
    and remarks out of it. `renewalDate` is the last day the customer is covered. Send
-   `noticeDays` as null when the source states no notice period. Add `support` with ticket counts and a `reference` naming the complaint,
-   and `billing` for one invoice, with `failedPayment` when a payment on it failed.
+   `noticeDays` as null when the source states no notice period. Send `owner` as
+   `sponsor` when the person you work for looks after this customer. The account
+   and the renewals it opens then belong to them, and you can
+   [judge those renewals](#delegate-a-renewal-pipeline-update). Without it nobody
+   owns the account until staff assign it. Add `support` with ticket counts and
+   a `reference` naming the complaint, and `billing` for one invoice, with `failedPayment` when a payment on it failed.
    For a large or existing book, ask the owner to
    use the reviewed [import](https://github.com/just-every/run-buoy/blob/main/docs/move-in.md).
 2. Record what the customer bought with `buoy.account.contract`: the returned
@@ -246,8 +250,9 @@ A spreadsheet goes as source `csv`: one line of column names, then one row for
 each customer. Leave out title lines, totals and repeated customers. `renewalDate` is the last
 covered day, so take one day off a column that holds the first day of the new
 year. Map `ownerEmail` to the address with which the colleague who looks after the
-customer signs in here. Without it no agent can update that renewal until the
-owner names someone for it. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
+customer signs in here. A customer without one arrives without an owner, and no
+agent can update its renewal until a person names someone, or you name the person
+you work for with `owner` in `buoy.account.save`. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
 `contractCurrency` and `note` too, where the sheet has them. A contact needs
 `askedForNoMail`, `true` for everyone who asked for no mail; those stay stopped
 here once the owner applies the plan. `buoy.account.inspect` returns the carried
@@ -628,7 +633,13 @@ The sponsoring owner or administrator must currently own both the account
 and the open renewal. Local credentials cannot perform this update.
 
 1. Follow a renewal link from `buoy.renewals.list` with `resources/read`.
-   Look for `pipelineUpdate`. If absent, leave the record to staff.
+   Look for `pipelineUpdate`. If absent, read `owner` in `buoy.account.inspect`.
+   When it is null, or `sponsor` on a renewal without an owner, call
+   `buoy.account.save` with the `accountRevision` and `owner` as `sponsor`. That
+   needs `account.save` consent and gives the account and its open renewals
+   without an owner to the person you work for. An account of `another-person`
+   is never taken over: leave it to staff. If `pipelineUpdate` is still absent,
+   leave the record to staff too.
 2. Call `buoy.renewals.update` with the resource's `accountId`, `id` as
    `renewalId`, `revision` as `renewalRevision`, `sourceVersionId`, and
    the `accountRevision` and `settingsRevision` from `pipelineUpdate`.

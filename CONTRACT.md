@@ -1328,7 +1328,10 @@ and the open renewal. The agent uses the current account and renewal revisions,
 source version and settings revision to replace the configured stage, forecast
 and risk reasons. At-risk needs a reason. With `renewals.list` the agent can
 read those inputs and reopen the changed record. Neither read scope permits
-updates. Staff retain reassignment and approval authority. Pipeline changes
+updates. With separate `account.save` consent the agent can name its sponsor as
+owner of an account nobody owns, which also covers the account's open renewals
+without an owner. An account that belongs to another person is refused. Staff
+retain reassignment and approval authority. Pipeline changes
 invalidate pending outcome proposals and leave approved outcomes, terms,
 billing and retention amounts unchanged. See the [pipeline lab](docs/agent-door.md#update-an-assigned-renewal).
 

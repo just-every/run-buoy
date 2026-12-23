@@ -27,7 +27,7 @@ export async function account(db: D1Database, accountId: string) {
  if (!row) throw new Problem(404, 'Account not found.')
  return { ...JSON.parse(row.document) as Account, revision: row.revision }
 }
-export async function saveAccount(db: D1Database, actor: Actor, input: Record<string, unknown>, accountId?: string, approvalBatch?: ApprovalBatch) {
+export async function saveAccount(db: D1Database, actor: Actor, input: Record<string, unknown>, accountId?: string, approvalBatch?: ApprovalBatch, ownership: D1PreparedStatement[] = []) {
  if (!actor.door) requirePerson(actor)
  const {revision, customFields, ...native} = input
  insist(accountId === undefined || customFields === undefined, 'Edit custom values through the account fields endpoint.')
@@ -54,7 +54,7 @@ export async function saveAccount(db: D1Database, actor: Actor, input: Record<st
  const action = accountId ? 'account.updated' : 'account.created'
  // A delegated agent brings the signed admission for this exact account instead of a staff session.
  if (actor.door) await commitPrivateTasks(db, approvalBatch, [...accountAuthority(db, actor, 'account.save', value.id, accountId ? revision : null),
-  ...statements, ...accountAudit(db, actor, value.id, action), stmt(db, 'DELETE FROM buoy_assertions')])
+  ...statements, ...ownership, ...accountAudit(db, actor, value.id, action), stmt(db, 'DELETE FROM buoy_assertions')])
  else await commit(db, actor, value.id, action, statements, true)
  return account(db, value.id)
 }
