@@ -62,7 +62,7 @@ function showPlan(next) {
     try { const [kind, id] = JSON.parse(value); return `${kind}: ${id}` } catch { return String(value) }
   }).join(', ') : ''}`))
   element('customer-review').hidden = !next.customers?.length
-  items('customers', (next.customers || []).map(({ name, renewalDate, noticeDays }) => `${name} · covered through ${renewalDate} · ${noticeDays === null ? 'notice period not confirmed' : `${noticeDays} ${noticeDays === 1 ? 'day' : 'days'} notice`}`))
+  items('customers', (next.customers || []).map(({ name, renewalDate, noticeDays, askedForNoMail }) =>`${name} · covered through ${renewalDate} · ${noticeDays === null ? 'notice period not confirmed' : `${noticeDays} ${noticeDays === 1 ? 'day' : 'days'} notice`}${askedForNoMail.length ? ` · asked for no mail: ${askedForNoMail.join(', ')}` : ''}`))
   items('rejections', next.rejected?.length ? next.rejected.map(summarize) : ['No rejected records.'])
   const diagnostics = next.diagnostics || []
   element('mapping-review').hidden = !next.sourceReview

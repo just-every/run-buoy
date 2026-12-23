@@ -76,7 +76,8 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   const review=await owner.planUpload(new URL(reviewed.reviewUrl).searchParams.get('upload'))
   assert.equal(review.fingerprint,reviewed.fingerprint);assert.equal(review.created,false)
   // What the owner reads before the yes: every customer by name, with the date and notice that arrive.
-  assert.deepEqual(review.customers,truth.map(row=>({name:row.name,renewalDate:row.renewal,noticeDays:row.notice}))
+  assert.equal(review.customers.flatMap(row=>row.askedForNoMail).length,1)
+  assert.deepEqual(review.customers.map(({askedForNoMail:_,...row})=>row),truth.map(row=>({name:row.name,renewalDate:row.renewal,noticeDays:row.notice}))
    .sort((a,b)=>a.renewalDate.localeCompare(b.renewalDate)||a.name.localeCompare(b.name)))
   await owner.apply(review)
 

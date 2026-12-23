@@ -16,7 +16,7 @@ export async function reviewedRecords(db:D1Database,planId:string):Promise<Revie
 export async function reviewedCustomers(db:D1Database,planId:string){
  return (await reviewedRecords(db,planId)).flatMap(({kind,payload})=>{
   if(kind!=='customer-account')return []
-  const {name,renewalDate,noticeDays}=(payload as {account:ImportedAccount}).account
-  return [{name,renewalDate,noticeDays}]
+  const {name,renewalDate,noticeDays,moveIn}=(payload as {account:ImportedAccount}).account
+  return [{name,renewalDate,noticeDays,askedForNoMail:(moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped').map(contact=>contact.name)}]
  }).sort((a,b)=>a.renewalDate.localeCompare(b.renewalDate)||a.name.localeCompare(b.name))
 }

@@ -33,7 +33,9 @@ export async function sheetJourney(){
   assert.deepEqual(planned.carried.map(({collection,count,brought})=>[collection,count,brought]),[['Contact',4,3]])
   assert.deepEqual(planned.notCarried,[{field:'Seats',records:4}])
   const lift=async email=>(await app.request('/api/buoy/outreach/lift',{method:'POST',cookie:app.cookie,body:{email,confirmed:true}})).status
-  await owner.apply(await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload')))
+  const review=await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload'))
+  assert.deepEqual(review.customers.flatMap(row=>row.askedForNoMail),['Oren Pike','Lena Marsh'],'The owner reads who asked for no mail before the yes')
+  await owner.apply(review)
 
   const here=done(await call('import.read',{source:'csv'})),{totals}=here
   assert.deepEqual([totals.accounts,totals.contacts,totals.askedForNoMail,totals.notes],[4,3,2,2])
