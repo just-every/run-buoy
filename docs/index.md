@@ -24,6 +24,7 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 - [Agents](/docs/agents) — give an assistant a credential for listing and preparation.
 - [Move in](/docs/move-in) — review a Gainsight Company CSV, Planhat Company workbook or account JSON upload, apply it and understand undo.
 - [Backup, restore and upgrade](/docs/backups) — save an adapted installation and rehearse recovery in a separate checkout.
+- [Update Buoy](/docs/updating) — what a jump over one or many releases changes, asks and closes, and what going back costs.
 - [Providers and data flows](/docs/providers) — every provider an installation talks to, what it receives and the terms that govern it.
 
 ## One installation, one team

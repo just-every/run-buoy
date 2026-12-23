@@ -55,6 +55,9 @@ incoming records. Keep exports private and follow
 
 ## Work on Buoy
 
+- To take an update, read [Update Buoy](docs/updating.md) before you merge: what each
+  newer version closes, asks and changes, and why the backup comes first, from
+  the old checkout.
 - For hosted work, follow [hosted upgrades and recovery](docs/backups.md#hosted-upgrades-and-recovery)
   before upgrading and before each change, retry or restore. Use the verified
   fixed launcher first on the job’s PATH. Never invoke the checkout pin
