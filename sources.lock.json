@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "2a33743d52fb205564a8745fe2148a99f7fb110b6df040fb0ec8027536cffa91",
+      "sha256": "a0ed9ce3839c8cc7e6cfa252a05dc6cbd50975c76de86c3ffb1ddfccb29611b9",
       "executable": false
     },
     "docs/agents.md": {
@@ -2696,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/outreach/receiver.ts": {
-      "sha256": "197c6512dc243361197557af1cb437689ef5ab7ced634b4970ca1af5f1735a23",
+      "sha256": "fb23f9fa02f7dfbe7ff9a6a748ffac7c1598b677d9ccff754cb14d8ec55ba49c",
       "executable": false
     },
     "src/buoy/outreach/refusals.ts": {
@@ -2712,7 +2712,7 @@
       "executable": false
     },
     "src/buoy/outreach/stops.ts": {
-      "sha256": "beebec08cbc6e767353619c015b7d6ac940a53d823e7246ff6948c6a9af791b2",
+      "sha256": "0c38d299766fc47323af5043aa8ea36057fca09bcb2d616be6ce499b6be27a83",
       "executable": false
     },
     "src/buoy/people/fields.ts": {
@@ -6336,7 +6336,7 @@
       "executable": false
     },
     "tests/company-stops-journey.mjs": {
-      "sha256": "5991216e6fc8c29af4e7f5a4e18c4a1c4aa7646b1a29b5f0d2750f98cc38e326",
+      "sha256": "d14ab644c672a0676bc97c9dd5c42f9d31d2cb7ddfe2ae9cec9c6d7fa1f14fbf",
       "executable": false
     },
     "tests/configuration-browser.mjs": {
