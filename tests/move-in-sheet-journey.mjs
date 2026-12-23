@@ -33,7 +33,11 @@ export async function sheetJourney(){
   assert.deepEqual(planned.carried.map(({collection,count,brought})=>[collection,count,brought]),[['Contact',4,3]])
   assert.deepEqual(planned.notCarried,[{field:'Seats',records:4}])
   const lift=async email=>(await app.request('/api/buoy/outreach/lift',{method:'POST',cookie:app.cookie,body:{email,confirmed:true}})).status
-  await owner.apply(await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload')))
+  const review=await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload'))
+  const words=Object.values(review.sourceReview.customers)
+  assert.deepEqual(words.flatMap(text=>/ · asked for no mail: ([^·]+?)(?: ·|$)/.exec(text)?.[1]??[]),['Oren Pike','Lena Marsh'],'The owner reads who asked for no mail before the yes')
+  assert.equal(words[0],'Harbour Vets · last day 2027-03-31 · 30 days notice · owner@example.test · 1 contact · 1 note')
+  await owner.apply(review)
 
   const here=done(await call('import.read',{source:'csv'})),{totals}=here
   assert.deepEqual([totals.accounts,totals.contacts,totals.askedForNoMail,totals.notes],[4,3,2,2])

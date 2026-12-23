@@ -78,6 +78,7 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   assert.equal(review.fingerprint,reviewed.fingerprint);assert.equal(review.created,false)
   // What the owner reads before the yes: every customer by name, with the date and notice that arrive.
   const words=review.sourceReview.customers
+  assert.equal(Object.values(words).filter(text=>/ · asked for no mail: \S/.test(text)).length,1)
   assert.deepEqual(Object.entries(words).map(([id,text])=>[id,...text.split(' · ').slice(0,3)]).sort(),
    truth.map(row=>[row.externalId,row.name,'last day '+row.renewal,row.notice===null?'notice period not confirmed':row.notice+(row.notice===1?' day':' days')+' notice']).sort())
   await owner.apply(review)

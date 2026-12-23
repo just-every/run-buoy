@@ -77,7 +77,7 @@ Local and Business approvals appear in one history, labelled **approved by** or 
 
 ## Approve a plan an agent prepared
 
-An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and under **Differences** every customer by name with the last covered day and notice period that would arrive. Every move from another product shows them this way, also one uploaded by hand. The owner approves or discards the plan. The agent cannot apply, undo or erase an import. Applying a plan from ChurnZero, Planhat or a spreadsheet also keeps every no-mail request in it. The owner lifts one, when that person asks for mail again, under **Renewals, Customer messages**.
+An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and under **Differences** every customer by name with the last covered day and notice period that would arrive, and who asked for no mail. Every move from another product shows them this way, also one uploaded by hand. The owner approves or discards the plan. The agent cannot apply, undo or erase an import. Applying a plan from ChurnZero, Planhat or a spreadsheet also keeps every no-mail request in it. The owner lifts one, when that person asks for mail again, under **Renewals, Customer messages**.
 
 ## Undo an import
 

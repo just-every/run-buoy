@@ -11,10 +11,11 @@ export function reviewedCustomers(records: ReviewedRecord[]): Record<string, str
   return Object.fromEntries(records.filter(record => record.kind === KIND).map(record => {
     const { account } = record.payload as unknown as { account: ImportedAccount }
     const { moveIn } = account
+    const stopped = (moveIn?.contacts ?? []).filter(contact => contact.mail === 'stopped').map(contact => contact.name)
     return [record.sourceId, [account.name, `last day ${account.renewalDate}`, notice(account.noticeDays), ...(moveIn ? [
       moveIn.owner?.name ?? 'no colleague named',
       ...counted(moveIn.contacts.length, 'contact', 'contacts'),
-      ...counted(moveIn.contacts.filter(contact => contact.mail === 'stopped').length, 'asked for no mail', 'asked for no mail'),
+      ...(stopped.length ? [`asked for no mail: ${stopped.join(', ')}`] : []),
       ...counted(moveIn.openWork.length, 'open task', 'open tasks'),
       ...counted(moveIn.notes.length, 'note', 'notes'),
     ] : [])].join(' · ')]
