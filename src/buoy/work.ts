@@ -186,12 +186,13 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  const manager = actor.role === 'owner' || actor.role === 'admin'
  const on = await taskToday(db)
  const task = await stmt(db, `SELECT t.*, ${HANDLER} AS handler_id,
-  json_extract(p.payload,'$.riskId') AS risk_id FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.id=?`,
+  json_extract(p.payload,'$.delegatedTask') AS delegated FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.id=?`,
  on, on, taskId).first<Record<string, string>>()
  const access = await roleAccess(db, actor)
  const auth = [roleFence(db, actor, access)]
  if (!manager) {
-  insist(task?.risk_id && task.handler_id === actor.id, 'Only the assigned handler can complete this remedy task.', 403)
+  // A private task that an agent opened stays with its sponsor.
+  insist(task && !task.delegated && task.handler_id === actor.id, 'Only the person who has this task today, or an owner or administrator, can complete it.', 403)
   if (access.restricted) auth.push(...(await planAccess(db, actor, task.account_id, true)).fences())
   auth.push(guard(db, `EXISTS(SELECT 1 FROM buoy_tasks t WHERE t.id=? AND ${HANDLER}=?)`, taskId, on, on, actor.id))
  }

@@ -50,7 +50,7 @@ Buoy checks for reminders every hour. Each day's reminders and escalations are r
 
 ## Complete the task
 
-Do the follow-up work outside Buoy. Under the open task, enter the **Outcome reason** and **Completion evidence**, such as a reference to meeting notes, and select **Record completion**. An owner or admin records completion; members can read it.
+Do the follow-up work outside Buoy. Under the open task, enter the **Outcome reason** and **Completion evidence**, such as a reference to meeting notes, and select **Record completion**. The person who has the task today records completion: its owner, or their cover while they are away. An owner or admin can record it for them, and other members can read it. A private task that an agent opened is completed by the agent, an owner or an admin.
 
 Approval and completion are separate records. Approval does not imply a customer was contacted, and marking a task complete does not record a renewal outcome. Use [Renewal decisions](/docs/renewals) to record that outcome.
 
