@@ -81,7 +81,8 @@ function valuesForm(data: CustomerPeoplePage, person: CustomerPerson, fields?: F
   return disclosure('Edit customer field values', 'Preserve JSON types and record the source.', action(`customer-field-values-${person.id}`, hidden('action', 'customer-field-values') + hidden('personId', person.id) + hidden('revision', valueOf(mine, 'revision', person.revision))
     + '<p>Enter a JSON object keyed by field key. Omitted manual keys clear their values. Formula values are read-only. Use numbers for numeric fields, true/false for booleans, arrays for multi-selects, YYYY-MM-DD dates and <code>{"currency":"USD","amountMinor":100}</code> for currency without conversion.</p>'
     + `<p>Manual fields: ${manual.map(definition => `<code>${escape(definition.key)}</code> (${escape(labels[definition.type])})`).join(', ')}.</p>`
-    + textarea('values', `Manual field values for ${person.name} (JSON object)`, valueOf(mine, 'values', json(current)), true, 'spellcheck="false"')
+    + (manual.some(definition => definition.key === 'email') ? '<p>For a mail address, write it between the quotes: <code>"email":"name@example.com"</code>. <code>null</code> means empty.</p>' : '')
+    + textarea('values',`Manual field values for ${person.name} (JSON object)`, valueOf(mine, 'values', json(current)), true, 'spellcheck="false"')
     + field('source', 'Source reference', valueOf(mine, 'source')) + button('Save customer field values'), personPath(person.id)), `edit-customer-field-values-${person.id}`, !!mine);
 }
 function history(data: CustomerPeoplePage, person: CustomerPerson | undefined): string {
