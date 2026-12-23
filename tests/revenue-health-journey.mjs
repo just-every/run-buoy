@@ -36,7 +36,10 @@ export async function revenueHealth(app,fixture,member,healthResult){
  assert.equal(mixedSaved.revenue.seats,23);assert.deepEqual(mixedSaved.revenue.products,['Analytics workspace','Support module'])
  assert.deepEqual(row(await read()).contract.lines,mixed.lines,'Product, quantity, entitlements and period totals survive the public read')
  for(const [start,end,expected] of [[day(1),day(365),'scheduled'],[day(-365),day(-1),'expired'],[on,on,'active']]){
-  const saved=await save({...contract,contractStart:start,contractEnd:end})
+  const terms={...contract,contractStart:start,contractEnd:end},yearBefore=expected==='expired'
+  // The same paper exactly one year earlier may be a wrong year, so nothing is saved. The order of that year is taken.
+  if(yearBefore)assert.match(await (await status('/accounts/'+accountId+'/contract','POST',{revision:(await account()).revision,contract:terms},400)).text(),/Is the year right\? Nothing was saved\./)
+  const saved=await save(yearBefore?{...terms,source:{...contract.source,reference:'Customer-confirmed order of the year before'}}:terms)
   assert.equal(saved.revenue.status,expected);assert.equal(saved.revenue.arrMinor,expected==='active'?6000000:0);assert.equal(saved.revenue.mrrMinor,expected==='active'?500000:0)
  }
  const zero=await save({...contract,lines:[]})
