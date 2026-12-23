@@ -306,7 +306,7 @@ export async function renewalJourney(){
   }
   const linked=await row(data.records[7].id),task=await api('/proposals','POST',{accountId:linked.accountId,kind:'playbook',payload:{title:'Review renewal legal terms',dueDate:day(secondTerm.opens),type:'renewal',renewalId:linked.id}},201)
   await api('/proposals/'+task.id+'/approve','POST',{});assert.equal((await api('/tasks')).tasks.find(t=>t.proposalId===task.id).renewalId,linked.id)
-  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);for(const {quarter} of terms)assert.match(page,new RegExp(quarter))
+  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);assert.match(page,/renewed for less/);assert.match(page,/renewed for more/);for(const {quarter} of terms)assert.match(page,new RegExp(quarter))
   await api('/accounts/'+accounts[0],'DELETE',{confirmation:'Renewal customer 0'})
   assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===accounts[0]),'Account erasure owns renewal and field history custody')
   console.log('RENEW-001 twelve confirmed periods, lead-time Cron, quarter board/list, all five approved outcomes, linked work and complete inherited field/segment carrier passed; native terms retain a pending provider reconciliation label.')
