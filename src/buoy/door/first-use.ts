@@ -8,9 +8,10 @@ import {Problem,now,stmt,type Actor} from '../core'
 import {MINOR_UNITS,spokenAmount} from '../currencies'
 import type {Account} from '../health'
 import {keepBillingFacts,parseAccount} from '../imports/validation'
-import {nextTerms,outcomeWords} from '../renewals/next-terms'
+import {asOfferedWords,coveredByOffer} from '../renewals/as-offered'
+import {nextNotice,nextTerms,outcomeWords} from '../renewals/next-terms'
 import {linkedRenewal} from '../renewals/outcomes'
-import {changeWords,describeTerms,recordedTerms,termAmounts,termChange,type TermChange} from '../revenue/change'
+import {changeWords,describeTerms,namedTerms,recordedTerms,termAmounts,termChange,type TermChange} from '../revenue/change'
 import {TERM_MEANING,annualTotals,calculateRevenue,confirmedContract} from '../revenue/model'
 import {ANY_CONFIRMATION,statedTerms,termsOn} from '../revenue/terms'
 import {saveContract} from '../revenue/write'
@@ -19,7 +20,7 @@ import {permitted} from './account'
 import {NEXT_TERMS_SCOPES} from './authority'
 import {nativeActor,nativeCall} from './native'
 import {refusal} from './refusal'
-import {contractSchema,identifier,objectSchema,string} from './schema'
+import {correctableContractSchema,identifier,objectSchema,string} from './schema'
 
 type Args=Record<string,unknown>
 type Classes=Awaited<ReturnType<ToolDefinition['classify']>>
@@ -124,14 +125,15 @@ function contractTool(env:Bindings):ToolDefinition{
  const admit=async(args:Args,ctx:ToolContext,completed=false)=>{
   const current=await permitted(env,ctx,scope,String(args.accountId))
   if(!completed&&current.account.revision!==args.accountRevision)throw refusal('revision_conflict',inspectNext)
-  const contract=confirmedContract(args.contract)
-  return {...current,contract,change:termChange(await recordedTerms(db,current.account.id),contract)}
+  const contract=confirmedContract(args.contract),versions=await recordedTerms(db,current.account.id)
+  if(!completed)namedTerms(versions,contract)
+  return {...current,contract,change:termChange(versions,contract)}
  }
  return {
   name:'buoy.'+scope,scope,title:'Record signed recurring terms',
-  description:'Record what one customer signed, here or in another tool: product, quantity, and the total each line costs per month or year in native minor units, with entitlements, term dates and the signed source. contractEnd is the last day the contract covers: three months from 1 March end on 31 May, not 1 June. The record names you and your sponsor as the one who stated the terms, never a person’s confirmation. The answer gives arrMinor, a yearly rate, and termMinor, what the whole signed term brings: compare termMinor with the signed total. Record terms as soon as they are agreed, also before their first day: the running terms stay in force, and the new ones take over by themselves on contractStart. To correct recorded terms, send the same contractStart again with a confirmedOn no earlier than before, or with the same source reference; the last such record counts. effect says in words what stays in force and what starts when. The renewal opens once contractEnd is inside the company lead time; renewalId stays null until then. The first record is standard work. Later terms that differ carry commitment, and money when the yearly amount changes. Record only what the signed source says; nothing is billed or sent.',
+  description:'Record what one customer signed, here or in another tool: product, quantity, and the total each line costs per month or year in native minor units, with entitlements, term dates and the signed source. contractEnd is the last day the contract covers: three months from 1 March end on 31 May, not 1 June. The record names you and your sponsor as the one who stated the terms, never a person’s confirmation. The answer gives arrMinor, a yearly rate, and termMinor, what the whole signed term brings: compare termMinor with the signed total. Record terms as soon as they are agreed, also before their first day: the running terms stay in force, and the new ones take over by themselves on contractStart. To correct recorded terms, also their first day, send the right terms with corrects set to the contractStart they are recorded with now: they take that place from the start, whenever the correcting paper was signed, and their open renewal moves along. Without corrects the same contractStart again restates those terms, and a later one is a new term. effect says in words what stays in force and what starts when. The renewal opens once contractEnd is inside the company lead time; renewalId stays null until then. The first record is standard work. Later terms that differ carry commitment, and money when the yearly amount changes. Record only what the signed source says; nothing is billed or sent.',
   readOnly:false,classes:['standard','commitment','money'],clauses:['ACCOUNT-001','RENEW-001','SURFACE-003'],untrusted:true,
-  inputSchema:objectSchema({accountId:identifier,accountRevision:string,contract:contractSchema},['accountId','accountRevision','contract']),
+  inputSchema:objectSchema({accountId:identifier,accountRevision:string,contract:correctableContractSchema},['accountId','accountRevision','contract']),
   outputSchema:objectSchema({id:identifier,revision:string,status:{enum:['active','scheduled','expired']},effect:{type:'array',items:string},arrMinor:count,termMonths:{type:['integer','null']},termMinor:{type:['integer','null']},currency:string,amounts:string,renewalId:{type:['string','null']}},
    ['id','revision','status','effect','arrMinor','termMonths','termMinor','currency','amounts','renewalId']),
   target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).account.id})),
@@ -154,8 +156,8 @@ function recordTool(env:Bindings):ToolDefinition{
  const db=env.DB,scope='renewal.record'
  const admit=async(args:Args,ctx:ToolContext,completed=false)=>{
   const current=await permitted(env,ctx,scope,String(args.accountId))
-  const proposal=await stmt(db,"SELECT id,status,payload,account_revision AS revision FROM buoy_proposals WHERE id=? AND account_id=? AND kind='renewal'",args.proposalId,current.account.id)
-   .first<{id:string;status:string;payload:string;revision:string}>()
+  const proposal=await stmt(db,"SELECT id,status,payload,account_revision AS revision,prepared_at AS preparedAt FROM buoy_proposals WHERE id=? AND account_id=? AND kind='renewal'",args.proposalId,current.account.id)
+   .first<{id:string;status:string;payload:string;revision:string;preparedAt:string}>()
   if(!proposal)throw refusal('resource_unavailable')
   const payload=JSON.parse(proposal.payload) as Record<string,string>
   if(!payload.renewalId)throw new ToolRefusal('native_conflict','This proposal names no renewal, so no report could count its outcome.',
@@ -163,38 +165,40 @@ function recordTool(env:Bindings):ToolDefinition{
   if(!completed&&proposal.status!=='prepared')throw new ToolRefusal('native_conflict','This renewal outcome is already recorded.',{next:'Read it in decisions from buoy.account.inspect.'})
   if(!completed&&proposal.revision!==current.account.revision)throw refusal('revision_conflict',
    {next:'Inspect the account, then prepare the outcome again with buoy.renewal.prepare so it rests on current evidence.'})
-  const {document}=await linkedRenewal(db,current.account.id,payload.renewalId),contract=nextTerms(payload)
+  const {document,paperwork}=await linkedRenewal(db,current.account.id,payload.renewalId),contract=nextTerms(payload)
   const missing=contract?NEXT_TERMS_SCOPES.filter(scope=>!ctx.scopes.includes(scope)):[]
   if(missing.length)throw new ToolRefusal('insufficient_scope',`This outcome also records the next terms and the renewal date, which needs ${missing.join(' and ')} beside renewal.record.`,
    {next:`Request a token that includes renewal.record, ${NEXT_TERMS_SCOPES.join(' and ')}. An owner or administrator can also approve the prepared outcome in Buoy.`})
-  return {...current,proposal,payload,renewal:document,contract,after:Number(payload.resultArrMinor),before:document.expectedArrMinor}
+  const after=Number(payload.resultArrMinor),before=document.expectedArrMinor,{currency}=document
+  // A loss is measured by what is lost, so a value limit cannot wave it through as zero.
+  const classes:Classes=[commitment(Math.max(before,after),currency),...(before!==after?[money(Math.abs(after-before),currency)]:[])]
+  // A replay reads how the answer was recorded, not how it would be decided today.
+  const notice=nextNotice(payload),newNotice=notice!==undefined&&notice!==(await account(db,current.account.id)).noticeDays
+  const asOffered=document.asOffered??(completed||newNotice?null:await coveredByOffer(db,{accountId:current.account.id,renewal:document,paperwork,contract,after,preparedAt:proposal.preparedAt,envelope:current.actor.door!.envelope,agent:ctx.agent,classes}))
+  return {...current,proposal,payload,renewal:document,contract,after,asOffered,classes:asOffered?standard:classes}
  }
  return {
   name:'buoy.'+scope,scope,title:'Record a prepared renewal outcome',
-  description:'Record the customer’s answer on one renewal, won or lost, from the proposal ID returned by buoy.renewal.prepare. Whether the company offers another term, and at what price, is the owner’s own earlier decision, shown as offer in the renewal resource. Prepare the answer with renewalId, resultArrMinor (a yearly rate), the reason and evidence of the customer’s own answer. Always carries commitment, and money when the yearly amount changes, so company policy may hold it for a person. When the prepared outcome carries nextContract, this one call also records those terms and moves the account’s renewal date, so do not call buoy.account.contract or buoy.account.save for them; it then needs account.contract and account.save beside its own scope. effect says in words what changed. The record names you and your sponsor. Renewal reports count it, but hold a renewal back while a subscription reported on the account does not show the new term. A recorded outcome cannot be undone. It bills and sends nothing.',
-  readOnly:false,classes:['commitment','money'],clauses:['RENEW-001','APPROVAL-001','AGENT-003','SURFACE-003'],untrusted:true,
+  description:'Record the customer’s answer on one renewal, won or lost, from the proposal ID returned by buoy.renewal.prepare. Whether the company offers another term, and at what price, is the owner’s own earlier decision, shown as offer in the renewal resource. Prepare the answer with renewalId, resultArrMinor (a yearly rate), the reason and evidence of the customer’s own answer. Carries commitment, and money when the yearly amount changes, so company policy may hold it for a person. Only when the owner has allowed it, an answer whose nextContract is exactly the saved offer in price, length, quantity and first day counts as standard work instead, and is listed for the owner afterwards. An outcome prepared before that keeps waiting for its yes. When the prepared outcome carries nextContract, this one call also records those terms and moves the account’s renewal date, so do not call buoy.account.contract or buoy.account.save for them; it then needs account.contract and account.save beside its own scope. effect says in words what changed. The record names you and your sponsor. Renewal reports count it, but hold a renewal back while a subscription reported on the account does not show the new term. A recorded outcome cannot be undone. It bills and sends nothing.',
+  readOnly:false,classes:['standard','commitment','money'],clauses:['RENEW-001','APPROVAL-001','AGENT-003','SURFACE-003'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,proposalId:identifier},['accountId','proposalId']),
   outputSchema:objectSchema({id:identifier,accountId:identifier,accountRevision:string,renewalId:identifier,outcome:string,resultArrMinor:count,currency:string,effect:{type:'array',items:string},renewalDate:day,status:{const:'recorded'}},
    ['id','accountId','accountRevision','renewalId','outcome','resultArrMinor','currency','effect','renewalDate','status']),
   target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).account.id})),
-  // A loss is measured by what is lost, so a value limit cannot wave it through as zero.
-  classify:(args,ctx,completed)=>nativeCall(async()=>{
-   const {before,after,renewal:{currency}}=await admit(args,ctx,!!completed)
-   return [commitment(Math.max(before,after),currency),...(before!==after?[money(Math.abs(after-before),currency)]:[])]
-  }),
+  classify:(args,ctx,completed)=>nativeCall(async()=>(await admit(args,ctx,!!completed)).classes),
   summary:(args,ctx)=>nativeCall(async()=>{
-   const {account:{id},proposal,payload,renewal}=await admit(args,ctx)
+   const {account:{id},proposal,payload,renewal,asOffered}=await admit(args,ctx)
    const items=await outcomeWords(db,await account(db,id),{accountRevision:proposal.revision,payload})
    if(!items)throw refusal('revision_conflict',{next:'The renewal changed. Prepare the outcome again with buoy.renewal.prepare.'})
-   return {target:{id,name:renewal.name},items}
+   return {target:{id,name:renewal.name},items:asOffered?[...items,asOfferedWords(asOffered)]:items}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
-   const {actor,person,account:{id},proposal,payload,renewal,contract,after}=await admit(args,ctx)
+   const {actor,person,account:{id},proposal,payload,renewal,contract,after,asOffered}=await admit(args,ctx)
    const change=contract&&termChange(await recordedTerms(db,id),contract)
-   await recordRenewal(db,actor,proposal.id,ctx.approvalBatch)
+   await recordRenewal(db,actor,proposal.id,ctx.approvalBatch,asOffered)
    await refresh(env,person)
    const {revision,renewalDate}=await account(db,id)
-   return {result:{id:proposal.id,accountId:id,accountRevision:revision,renewalId:payload.renewalId,outcome:payload.outcome,resultArrMinor:after,currency:renewal.currency,effect:change?changeWords(change):[],renewalDate,status:'recorded'}}
+   return {result:{id:proposal.id,accountId:id,accountRevision:revision,renewalId:payload.renewalId,outcome:payload.outcome,resultArrMinor:after,currency:renewal.currency,effect:[...(change?changeWords(change):[]),...(asOffered?[asOfferedWords(asOffered)]:[])],renewalDate,status:'recorded'}}
   }),
  }
 }

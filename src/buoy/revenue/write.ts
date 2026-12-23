@@ -2,6 +2,7 @@ import {commitPrivateTasks,type ApprovalBatch} from '../private-task'
 import {accountAuthority} from '../door/authority'
 import {accountAudit,identity} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
+import {namedTerms,recordedTerms} from './change'
 import {confirmedContract,calculateRevenue,statedBy} from './model'
 import type {ConfirmedContract} from './types'
 
@@ -28,6 +29,7 @@ export async function saveContract(db:D1Database,actor:Actor,accountId:string,in
  const prior=await stmt(db,'SELECT revision FROM buoy_accounts WHERE id=?',accountId).first<{revision:string}>()
  insist(prior,'Account not found.',404)
  insist(prior.revision===revision,'Account changed. Reload before saving recurring terms.',409)
+ namedTerms(await recordedTerms(db,accountId),contract)
  const {writes,versionId,contractRevision,recordedBy,sourceKind}=await contractWrites(db,actor,accountId,contract,stamp),nextRevision=id()
  await commitPrivateTasks(db,approvalBatch,[...(actor.door?accountAuthority(db,actor,'account.contract',accountId,revision):[authority(db,actor,true)]),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),

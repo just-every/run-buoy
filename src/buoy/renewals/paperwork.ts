@@ -4,15 +4,18 @@ import {NOTICE_UNCONFIRMED,noticeDate,type Account} from '../health'
 import {confirmedRenewalTerm,offerSent,renewalOffer,signedRenewalDocument} from '../revenue/model'
 import type {RenewalPaperwork} from '../revenue/types'
 import type {Renewal} from './index'
+import {offerBasis} from './offer-match'
 
 export const contractNoticeRisk='Confirmed account notice terms do not match this contract end date.'
 export const subscriptionNoticeRisk='Confirmed notice terms do not match this subscription end date.'
 
 export async function renewalPeriods(db:D1Database){
- const result=await db.prepare("SELECT id,account_id AS accountId,period_key AS periodKey,document,revision,json_extract(paperwork,'$.noticeDays.value') AS confirmedNoticeDays FROM buoy_renewals")
-  .all<{id:string;accountId:string;periodKey:string;document:string;revision:string;confirmedNoticeDays:number|null}>()
+ const result=await db.prepare(`SELECT id,account_id AS accountId,period_key AS periodKey,document,paperwork,revision,json_extract(paperwork,'$.noticeDays.value') AS confirmedNoticeDays,
+  json_extract(document,'$.outcome') IS NULL AND ${unansweredSql('buoy_renewals.account_id',"json_extract(buoy_renewals.document,'$.renewalDate')")} AS open FROM buoy_renewals`)
+  .all<{id:string;accountId:string;periodKey:string;document:string;paperwork:string|null;revision:string;confirmedNoticeDays:number|null;open:number}>()
  return result.results
 }
+export type RenewalPeriod=Awaited<ReturnType<typeof renewalPeriods>>[number]
 
 export function renewalNoticeDeadline(renewalDate:string,account:Account,confirmedNoticeDays:number|null|undefined){
  if(confirmedNoticeDays!=null)return noticeDate({renewalDate,noticeDays:confirmedNoticeDays})
@@ -24,8 +27,10 @@ export function noticeRisks(prior:string[]|undefined,deadline:string|null,accoun
  return deadline===null?[account.noticeDays===null?NOTICE_UNCONFIRMED:mismatch]:[]
 }
 
-export const UNANSWERED=`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
- WHERE d.account_id=? AND d.renewal_date=? AND d.outcome<>'deferred' AND json_extract(p.payload,'$.renewalId') IS NULL)`
+/** No answer recorded from the account page. It names no renewal, so its date says which one it answers. */
+const unansweredSql=(accountId:string,renewalDate:string)=>`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
+ WHERE d.account_id=${accountId} AND d.renewal_date=${renewalDate} AND d.outcome<>'deferred' AND json_extract(p.payload,'$.renewalId') IS NULL)`
+export const UNANSWERED=unansweredSql('?','?')
 
 export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:string,input:Record<string,unknown>){
  requirePerson(actor)
@@ -50,7 +55,7 @@ export async function saveRenewalPaperwork(db:D1Database,actor:Actor,recordId:st
  const patch=item==='signature'
   ?{signature:{...confirmation,...signedRenewalDocument(input.value,confirmedAt.slice(0,10))}}
   :sent?offerSent(prior.offer,input.value,input.reference,confirmation)
-  :item==='offer'?{offer:{...confirmation,...renewalOffer(input.value,input.reference,renewal.currency)}}
+  :item==='offer'?{offer:{...confirmation,...renewalOffer(input.value,input.reference,renewal.currency,await offerBasis(db,renewal))}}
   :confirmedRenewalTerm(item,input.value,input.reference,confirmation)
  const next={...prior,...patch}
  if(item==='noticeDays'&&next.noticeDays){

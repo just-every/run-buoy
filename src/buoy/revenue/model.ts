@@ -1,6 +1,6 @@
 import {date,id,insist,object,text} from '../core'
 import {isCurrency} from '../currencies'
-import type {ConfirmedContract,PaperworkConfirmation,RecurringLine,RenewalOffer,RenewalPaperwork,RenewalTermValues,Revenue,RevenueSourceKind,RevenueValues} from './types'
+import type {ConfirmedContract,OfferedQuantity,PaperworkConfirmation,RecurringLine,RenewalOffer,RenewalPaperwork,RenewalTermValues,Revenue,RevenueSourceKind,RevenueValues} from './types'
 
 const keys=(row:Record<string,unknown>,allowed:string[])=>insist(Object.keys(row).every(key=>allowed.includes(key)),'Unsupported recurring contract property.')
 function integer(value:unknown,label:string,min=0){
@@ -44,7 +44,7 @@ export function signedTerm({contractStart,renewalDate,expectedArrMinor,sourceKin
 }
 export const TERM_MEANING='arrMinor is a yearly rate, not what the customer signed for. termMinor is what the whole signed term of termMonths brings, and what renewing on the same terms for the same length would bring again. Both are null for a period read from billing, and when a contract term is not a whole number of months: check then that contractEnd is the last covered day, not the day after.'
 export function confirmedContract(value:unknown,on=new Date().toISOString().slice(0,10)):ConfirmedContract {
- const row=object(value);keys(row,['currency','contractStart','contractEnd','lines','source'])
+ const row=object(value);keys(row,['currency','contractStart','contractEnd','lines','source','corrects'])
  const currency=shortText(row.currency,'Currency',3);insist(isCurrency(currency),'Currency must be an ISO 4217 code with minor units.')
  const contractStart=date(row.contractStart,'Contract start'),contractEnd=date(row.contractEnd,'Contract end')
  insist(contractStart<=contractEnd,'Contract end must be on or after contract start.')
@@ -52,7 +52,8 @@ export function confirmedContract(value:unknown,on=new Date().toISOString().slic
  const lines=row.lines.map(line);insist(new Set(lines.map(item=>item.id)).size===lines.length,'Recurring line IDs must be unique.')
  const source=object(row.source);keys(source,['reference','confirmedOn'])
  const confirmedOn=date(source.confirmedOn,'Confirmation date');insist(confirmedOn<=on,'Confirmation date cannot be in the future.')
- const contract={currency,contractStart,contractEnd,lines,source:{reference:shortText(source.reference,'Confirmation reference',1000),confirmedOn}}
+ const contract={currency,contractStart,contractEnd,lines,source:{reference:shortText(source.reference,'Confirmation reference',1000),confirmedOn},
+  ...(row.corrects===undefined?{}:{corrects:date(row.corrects,'First day of the corrected terms')})}
  annualTotals(contract)
  return contract
 }
@@ -73,16 +74,33 @@ export function confirmedRenewalTerm(item:keyof RenewalTermValues,value:unknown,
   return {terminationRights:{...confirmation,value:text(value,'Termination rights',2000),reference}}
  }
 }
-export function renewalOffer(value:unknown,source:unknown,currency:string){
+/** How much of each product, in one order, so an offer and a signed paper compare however their lines are split. */
+export function quantities(lines:OfferedQuantity[]):OfferedQuantity[]{
+ const totals=new Map<string,number>()
+ for(const {product,quantity} of lines)totals.set(product,(totals.get(product)??0)+quantity)
+ return [...totals].map(([product,quantity])=>({product,quantity})).sort((a,b)=>a.product<b.product?-1:1)
+}
+function offeredQuantities(value:unknown){
+ insist(Array.isArray(value)&&value.length>0&&value.length<=100,'List 1 to 100 offered products with their quantity.')
+ return quantities(value.map(item=>{
+  const row=object(item);keys(row,['product','quantity'])
+  return {product:shortText(row.product,'Product',200),quantity:integer(row.quantity,'Quantity',1)}
+ }))
+}
+/** An offer that names no first day or quantities follows on from the renewed term with the same products. */
+export function renewalOffer(value:unknown,source:unknown,currency:string,basis:{firstDay:string;contractStart:string;quantities?:OfferedQuantity[]}){
  const row=object(value),reference=shortText(source,'Offer reason or reference',1000)
  if(row.decision==='do-not-offer'){keys(row,['decision']);return {decision:row.decision,reference} as const}
  insist(row.decision==='offer','Choose to offer another term or not to offer one.')
- keys(row,['decision','amountMinor','frequency','months'])
+ keys(row,['decision','amountMinor','frequency','months','quantities','firstDay'])
  insist(row.frequency==='monthly'||row.frequency==='annual'||row.frequency==='term','Offered price must be per month, per year or for the whole term.')
  const months=integer(row.months,'Offered term in months',1),amountMinor=integer(row.amountMinor,'Offered price in minor units')
  insist(months<=120,'Offered term must be at most 120 months.')
  insist(amountMinor<=Number.MAX_SAFE_INTEGER/120,'Offered price is too large.')
- return {decision:row.decision,currency,amountMinor,frequency:row.frequency,months,reference} as const
+ const firstDay=row.firstDay===undefined?basis.firstDay:date(row.firstDay,'First day of the offered term')
+ insist(firstDay>basis.contractStart,`The offered term must start after ${basis.contractStart}, the first day of the term it renews.`)
+ const offered=row.quantities===undefined?basis.quantities:offeredQuantities(row.quantities)
+ return {decision:row.decision,currency,amountMinor,frequency:row.frequency,months,firstDay,...(offered?{quantities:offered}:{}),reference} as const
 }
 export function offerWorth(offer:RenewalOffer){
  if(offer.decision!=='offer')return null

@@ -33,7 +33,7 @@ Awaiting and contradicted renewals of confirmed terms count as unresolved in ren
 
 A decision stays attached to the renewal date and source snapshot it approved. Refreshing an account’s terms later does not rewrite earlier decisions. An outcome alone does not advance the account’s renewal date; use **Refresh account sources** when you have confirmed new terms.
 
-An agent can prepare the outcome together with the next terms the customer agreed. The proposal then lists every part before you approve: the answer, the next terms and what they bring, the new renewal date, and whether they are exactly the offer you saved. One approval by an owner or admin records all of it. The running terms still count until the next ones start. A recorded outcome cannot be undone.
+An agent can prepare the outcome together with the next terms the customer agreed. The proposal then lists every part before you approve: the answer, the next terms and what they bring, the new renewal date, the notice period and whether it changes, and whether they are exactly the offer you saved: the same price, length, quantity and first day. If not, it names what is the same and what differs. While nothing shows that the offer was sent, it says so. One approval by an owner or admin records all of it. The running terms still count until the next ones start. A recorded outcome cannot be undone.
 
 Pending proposals are bound to the account revision. A source refresh, another approval or task completion changes it. If Buoy marks a proposal stale, review the current account and prepare a new proposal before approval.
 
@@ -46,10 +46,12 @@ recurring contract on the account. **Configure renewal generation** sets 0–730
 whole UTC lead days and the stage names. The hourly job and successful native
 source writes use the same once-per-contract-period generation rule. Changing a
 source within a period refreshes that opportunity; changing the period creates
-another and keeps the earlier history. One correction stays on the same
-opportunity: an end date first recorded as the day after the last covered day,
-while the customer has not answered. An answered opportunity keeps its date and gets no
-second one.
+another and keeps the earlier history. A correction stays on the same
+opportunity while the customer has not answered. When no terms carry its dates any
+more, it moves to the terms that replaced them, with its owner, stage, offer and
+history. If those already have an opportunity of their own, the two become one and
+the history says so. Nothing is recorded as won or lost. An answered opportunity
+keeps its date and gets no second one.
 
 The board and list show quarter, stage, owner, forecast, risk reasons, expected ARR
 in the contract’s native minor units. The notice deadline uses confirmed notice
@@ -70,7 +72,9 @@ covered day. Terms that do not cover whole months show no term total.
 
 Record the next terms as soon as they are agreed, with their own first day. The
 running terms stay in force until then, and the new ones take over by themselves.
-The account shows both. To correct recorded terms, keep their first day. Terms
+The account shows both. When a paper corrects terms you already recorded, choose
+those terms under **These terms correct recorded ones**, also if the paper was signed
+later or the first day changed. The corrected terms then count from the start. Terms
 that already have the next ones recorded open no renewal of their own.
 
 A new renewal is **Not judged** until a person, or an agent with that consent,
@@ -82,8 +86,10 @@ agent. They are not shown as confirmed by a person.
 Open the renewal before anybody asks the customer. Under **Offer for the next term**,
 an owner or admin saves either no offer, or an offer with its length and its price
 for each month, each year or the whole term, together with where the decision was
-made. The page shows
-what the offered term would bring, and history keeps every change. Agents who can
+made. The offer also keeps a quantity for each product and a first day. Left empty,
+these are the present quantities and the day after the last covered day. The page shows
+what the offered term would bring, and history keeps every change. An offer saved
+before quantity and first day were kept is never called exactly the offer: save it again. Agents who can
 read the renewal see the decision and its link. It sends nothing and is not the
 customer's answer, which stays a separate decision. Once that answer is recorded,
 on the renewal or from the account page for the same date, the offer can no longer change. A draft
@@ -91,7 +97,23 @@ outcome prepared before the offer was saved must be prepared again.
 
 After you sent the offer, use **Record that the offer was sent** with the day and what
 shows it. The renewal then says that no answer is recorded yet, until an outcome is.
-Saving another offer starts this over.
+Saving another offer starts this over. An agent that may record the customer's answer
+may record this too, whoever owns the account or the renewal.
+
+### Let renewals signed exactly as offered go without asking
+
+Under **Renewals signed exactly as offered**, an owner can let an agent record a
+renewal without asking a person when the signed paper is the saved offer in price,
+length, quantity and first day, replaces nothing already agreed and changes no notice
+period. It is off until
+an owner chooses it. Such an answer then counts as `standard` work in the company
+policy, whatever its amount. Anything that differs in one point is asked as before.
+
+The company policy still decides. If it blocks commitments or money, or keeps a daily
+limit on them, this choice changes nothing. An answer prepared before the choice keeps
+waiting. **Ask me again** ends it at once, and it also ends when the owner who chose it
+is no longer an active owner. The same section lists every renewal recorded this way,
+and the renewal itself names the owner who allowed it.
 
 ### Record paperwork for a renewal
 
@@ -167,6 +189,10 @@ Every ARR total is a yearly rate. **Signed terms in all** adds what the signed
 terms are worth and says how many of them are known. **Not judged** counts open
 renewals without a forecast from anybody. They count in the expected and best
 case, never in commit or at risk.
+
+Two kinds of unanswered renewals count as zero in every forecast figure and are
+listed apart with their yearly amount: those you decided not to offer another term,
+and those whose recorded terms have already ended. Record the outcome to close them.
 
 Expected and best-case ARR sum open opportunities plus known closed actuals.
 Commit and worst case include commit opportunities plus those closed actuals;

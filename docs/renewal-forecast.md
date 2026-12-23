@@ -43,11 +43,17 @@ generated opportunities and makes no inference about cash or collections.
 | `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting. Every ARR here is a yearly rate: USD 420.00 a month signed for three months counts 504000 |
 | `summary.signedTermUsdMinor`, `summary.signedTermCount` | What the signed terms are worth in all, 126000 in that example, and how many renewals it covers. Compare the count with `summary.count` |
 | `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
+| `summary.notOfferedCount`, `summary.notOfferedUsdMinor` | Unanswered renewals the owner decided not to offer another term, and their ARR. They bring zero to expected, worst and at-risk ARR |
+| `summary.endedCount`, `summary.endedUsdMinor` | Unanswered renewals whose recorded terms already ended, and their ARR. They bring zero to the same figures until an outcome is recorded |
 | `summary.worstUsdMinor` | Downside using commits plus known closed actuals |
 | `summary.atRiskUsdMinor` | Open at-risk ARR, already included in expected ARR |
 | `summary.actualCount`, `summary.actualUsdMinor` | Count with a USD actual and the total only when all have one |
 | `retained` | For a closed window, the latest weekly evaluation on or before its end, with its original forecast, count and gaps |
 | `accuracy` | Signed actual minus retained forecast and absolute error, only for a complete matching closed book |
+
+Renewals set aside this way stay in `summary.count` and in the signed term
+figures. A renewal that is both counts once, as not offered. The end of a
+Stripe billing period sets nothing aside, because the subscription can run on.
 
 A confirmed term with an outcome a person approved, or an agent recorded under
 company policy, supplies its actual. While a subscription reported on the account

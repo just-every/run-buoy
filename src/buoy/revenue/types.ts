@@ -5,6 +5,8 @@ export interface RecurringLine {
 export interface ConfirmedContract {
  currency:string;contractStart:string;contractEnd:string;lines:RecurringLine[];
  source:{reference:string;confirmedOn:string}
+ /** First day of the recorded terms these ones correct. Without it later terms are a new term, or a restatement of the same first day. */
+ corrects?:string
 }
 export interface RenewalTermValues {
  noticeDays:number;
@@ -18,8 +20,9 @@ export type RenewalPaperwork = {
 } & {signature?:PaperworkConfirmation & {signedOn:string;documentUrl:string};offer?:PaperworkConfirmation & RenewalOffer & {reference:string;sent?:OfferSent}}
 /** When this exact offer went to the customer, and what shows it. Saving another offer starts without it. */
 export type OfferSent=PaperworkConfirmation & {sentOn:string;reference:string}
-/** What the company decided to propose, before the customer answers. The price is per month, per year or for the whole term. */
-export type RenewalOffer={decision:'do-not-offer'}|{decision:'offer';currency:string;amountMinor:number;frequency:'monthly'|'annual'|'term';months:number}
+export interface OfferedQuantity {product:string;quantity:number}
+/** What the company decided to propose, before the customer answers. The price is per month, per year or for the whole term. An offer saved earlier can lack its quantities and first day. */
+export type RenewalOffer={decision:'do-not-offer'}|{decision:'offer';currency:string;amountMinor:number;frequency:'monthly'|'annual'|'term';months:number;quantities?:OfferedQuantity[];firstDay?:string}
 export type RevenueSourceKind='person-confirmed'|'agent-recorded'|'billing'|'crm'|'warehouse'|'file'
 export interface ContractVersion {
  id:string;accountId:string;revision:string;sourceKind:RevenueSourceKind;

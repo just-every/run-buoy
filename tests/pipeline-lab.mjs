@@ -23,13 +23,13 @@ export function fromResource(view,pipeline=risk){
   sourceVersionId:view.sourceVersionId,settingsRevision,pipeline,idempotency_key:key()}
 }
 
-export async function pipelineLab(app){
+export async function pipelineLab(app,{end='2054-01-25',...dates}={}){
  const {api}=app,{account,term,close}=fixture(api)
- const owner=(await api('/state')).operator.id,accountId='pipeline',end='2054-01-25'
+ const owner=(await api('/state')).operator.id,accountId='pipeline'
  const settings=(await api('/renewals')).settings
  await api('/renewals/settings','PUT',{...settings,stages:[...settings.stages,risk.stage]})
  await account(accountId,end,owner)
- await term(accountId,end,73000)
+ await term(accountId,end,73000,dates)
  const row=async()=>(await api('/renewals')).records.find(r=>r.accountId===accountId&&r.renewalDate===end)
  const save=async values=>{
   const {id,revision,ownerId,stage,forecast,riskReasons}=await row()

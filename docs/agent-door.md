@@ -121,6 +121,7 @@ or confirmation cannot change classification.
 | `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | Record one account's signed recurring terms as stated by an agent | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
+| `buoy.renewal.offer_sent` | `renewal.record` | Record that the owner's saved offer went to the customer, with what shows it | RENEW-001, AGENT-003, SURFACE-002 |
 
 ## Update an assigned renewal
 

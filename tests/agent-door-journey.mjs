@@ -22,6 +22,13 @@ export async function beforeStep(context) {
  before.set(stepKey(context), await call('/state'))
 }
 
+// Each preparation gives the lines of next terms their own new ids. Everything a caller states must match.
+function statedTerms(payload) {
+ if (!payload.nextContract) return payload
+ const contract = JSON.parse(payload.nextContract)
+ return {...payload, nextContract: {...contract, lines: contract.lines.map(({id, ...line}) => (assert.ok(id), line))}}
+}
+
 async function proposalEvidence(call, context, state, prior) {
  const {args, result, step} = context
  const proposal = state.proposals.find(row => row.id === result.id)
@@ -50,8 +57,8 @@ async function proposalEvidence(call, context, state, prior) {
  // Compare through the person's public action, with the same inputs and source
  // revision. Both drafts stay inert; their preparers remain distinct.
  const peer = await call('/proposals', 'POST', {accountId: args.accountId, kind: proposal.kind, payload: args.payload}, 201)
- assert.deepEqual({accountId: result.accountId, kind: result.kind, payload: result.payload, status: result.status},
-  {accountId: peer.accountId, kind: peer.kind, payload: peer.payload, status: peer.status}, 'Native person and MCP preparation share the same action semantics')
+ assert.deepEqual({accountId: result.accountId, kind: result.kind, payload: statedTerms(result.payload), status: result.status},
+  {accountId: peer.accountId, kind: peer.kind, payload: statedTerms(peer.payload), status: peer.status}, 'Native person and MCP preparation share the same action semantics')
 }
 
 async function experimentEvidence(call, result, operator) {
@@ -289,12 +296,20 @@ export async function afterStep(context) {
   assert.deepEqual([termMonths,termMinor],[renewal.termMonths,renewal.termMinor])
   assert.deepEqual(recorded,{id:args.accountId,revision:state.accounts.find(a=>a.id===args.accountId).revision,status:'active',arrMinor:step.id==='first-terms'?84000:96000,currency:'USD',renewalId:renewal.id})
  }
+ if(step.tool==='buoy.renewal.offer_sent'){
+  const renewal=(await call('/renewals')).records.find(r=>r.id===args.renewalId)
+  assert.deepEqual([renewal.offer.sent.sentOn,renewal.offer.sent.reference,renewal.outcome],[args.sentOn,args.reference,null])
+  assert.deepEqual(result,{renewalId:renewal.id,renewalRevision:renewal.revision,accountRevision:state.accounts.find(a=>a.id===args.accountId).revision})
+ }
  if(step.tool==='buoy.renewal.record'){
   const [decision,...others]=state.decisions.filter(d=>!prior.decisions.some(p=>p.id===d.id))
   assert.equal(others.length,0)
   assert.equal(decision.proposalId,args.proposalId)
-  assert.deepEqual([decision.outcome,decision.reason,decision.evidence],['renewed-with-expansion','Export fixed','Synthetic signed order'])
+  assert.deepEqual([decision.outcome,decision.reason,decision.evidence],['renewed-with-expansion',...step.id==='offered-renewal'?['Took the offer','Synthetic signed renewal']:['Export fixed','Synthetic signed order']])
   attributedAgent(decision.recordedBy,state.operator)
+  const {records,recordedAsOffered}=await call('/renewals'),answered=records.filter(r=>r.accountId===args.accountId&&r.outcome)
+  assert.equal(answered.length,1)
+  assert.equal(recordedAsOffered.some(row=>row.id===answered[0].id),step.id==='offered-renewal','Only an answer recorded as offered is listed for the owner')
  }else assert.deepEqual(state.decisions, prior.decisions, `${step.tool} leaves confirmed outcomes unchanged`)
  before.delete(stepKey(context))
 }

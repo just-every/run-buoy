@@ -57,6 +57,7 @@ export default async function prepare(context) {
   name: `Door cohort ${stamp.slice(0, 8)}`, mode: 'static', rules: {match: 'all', conditions: []},
   accountIds: ids, tier: null, stage: null, playbook: null,
  }, 201)
+ const offered=await offeredFixture(call,today,firstEnd)
  const outreach=await permit(call,ids[0])
  const contact=await call('/customer-people','POST',{kind:'contact',name:'Implementation lead',accountIds:[ids[1]],source:'Synthetic directory'},201)
  const state = await call('/state'), account = state.accounts.find(row => row.id === ids[0])
@@ -73,11 +74,28 @@ export default async function prepare(context) {
     support:{observedAt:today,reference:'Export fails',openTickets:2,urgentTickets:1},
     billing:{observedAt:today,reference:'Synthetic invoice',currency:'USD',totalMinor:7000,creditsMinor:0,allocatedMinor:7000,dueDate:today}},
    contract:firstTerms(4,7000),changed:firstTerms(5,8000)},
+  offered,
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
   playbook: {title: 'Review the cited incident with the customer', dueDate},
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},
   experiment,checkIn:{...experiment,operationKey:'check-in-'+stamp},
  }, clients: {}}
+}
+
+// The owner saved an offer and lets papers signed exactly as offered go without asking.
+async function offeredFixture(call,today,contractEnd){
+ const accountId='offered-'+randomUUID(),lines=amountMinor=>[{product:'Workspace',quantity:3,amountMinor,frequency:'annual',entitlements:'3 seats'}]
+ const {revision}=await call('/accounts','POST',{id:accountId,name:'Offered lab',renewalDate:contractEnd,noticeDays:3,renewalEvidence:'Synthetic signed term',
+  billing:{observedAt:today,reference:'Synthetic paid invoice',currency:'USD',totalMinor:50000,creditsMinor:0,allocatedMinor:50000,dueDate:today},
+  support:{observedAt:today,reference:'Synthetic quiet desk',openTickets:0,urgentTickets:0}},201)
+ await call('/accounts/'+accountId+'/contract','POST',{revision,contract:{currency:'USD',contractStart:today,contractEnd,lines:lines(50000),source:{reference:'Offered lab order',confirmedOn:today}}},201)
+ const renewal=(await call('/renewals')).records.find(r=>r.accountId===accountId)
+ await call('/renewals/'+renewal.id+'/paperwork','PUT',{revision:renewal.revision,item:'offer',value:{decision:'offer',amountMinor:60000,frequency:'annual',months:12},reference:'Price review'})
+ await call('/renewals/as-offered','PUT',{enabled:true})
+ const {firstDay}=(await call('/renewals')).records.find(r=>r.id===renewal.id).offer
+ const until=new Date(firstDay);until.setUTCFullYear(until.getUTCFullYear()+1)
+ return {accountId,renewalId:renewal.id,accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,sentOn:today,
+  nextContract:{currency:'USD',contractStart:firstDay,contractEnd:new Date(until-86400000).toISOString().slice(0,10),lines:lines(60000),source:{reference:'Offered lab renewal',confirmedOn:today}}}
 }
 
 // Separate from the contact permission and matched experiment cohort.

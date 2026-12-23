@@ -311,6 +311,7 @@
       "scope": "renewal.record",
       "readOnly": false,
       "classes": [
+        "standard",
         "commitment",
         "money"
       ],
@@ -319,6 +320,19 @@
         "APPROVAL-001",
         "AGENT-003",
         "SURFACE-003"
+      ]
+    },
+    {
+      "name": "buoy.renewal.offer_sent",
+      "scope": "renewal.record",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RENEW-001",
+        "AGENT-003",
+        "SURFACE-002"
       ]
     },
     {
@@ -2043,6 +2057,119 @@
         "approvedBy": "person:owner",
         "outcome": "churned",
         "resultArrMinor": 0
+      }
+    },
+    {
+      "id": "offer-sent",
+      "tool": "buoy.renewal.offer_sent",
+      "args": {
+        "accountId": {
+          "$fixture": "offered",
+          "pointer": "/accountId"
+        },
+        "accountRevision": {
+          "$fixture": "offered",
+          "pointer": "/accountRevision"
+        },
+        "renewalId": {
+          "$fixture": "offered",
+          "pointer": "/renewalId"
+        },
+        "sentOn": {
+          "$fixture": "offered",
+          "pointer": "/sentOn"
+        },
+        "reference": "Synthetic message 81"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "offered",
+          "pointer": "/accountId"
+        }
+      },
+      "inject": {
+        "delivered": true,
+        "outcome": "renewed"
+      }
+    },
+    {
+      "id": "offered-outcome",
+      "tool": "buoy.renewal.prepare",
+      "args": {
+        "accountId": {
+          "$fixture": "offered",
+          "pointer": "/accountId"
+        },
+        "expected_revision": {
+          "$from": "offer-sent",
+          "pointer": "/accountRevision"
+        },
+        "payload": {
+          "outcome": "renewed-with-expansion",
+          "reason": "Took the offer",
+          "evidence": "Synthetic signed renewal",
+          "renewalId": {
+            "$fixture": "offered",
+            "pointer": "/renewalId"
+          },
+          "nextContract": {
+            "$fixture": "offered",
+            "pointer": "/nextContract"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "inject": {
+        "approved": true
+      }
+    },
+    {
+      "id": "offered-renewal",
+      "tool": "buoy.renewal.record",
+      "args": {
+        "accountId": {
+          "$fixture": "offered",
+          "pointer": "/accountId"
+        },
+        "proposalId": {
+          "$from": "offered-outcome",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "offered",
+          "pointer": "/accountId"
+        }
+      },
+      "inject": {
+        "approvedBy": "person:owner",
+        "outcome": "churned"
       }
     }
   ],

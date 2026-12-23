@@ -1,10 +1,11 @@
 import {APPROVER_SQL} from '../renewals/outcomes'
 import type {TermQuery} from './cohorts'
 import {awaitsBilling} from '../subscription'
-import {lastSql,termsOn} from '../revenue/terms'
+import {corrections} from '../revenue/corrections'
+import {lastSql,standingTerms,termsOn} from '../revenue/terms'
 
 type Term={
- accountId:string;start:string;end:string;lossDay:string;confirmedOn:string;reference:string;versionId:string;recordedAt:string;last:number
+ accountId:string;start:string;end:string;lossDay:string;confirmedOn:string;reference:string;corrects:string|null;versionId:string;recordedAt:string;last:number
  positive:number;outcome:string|null;forecast:number;subscription:string|null
 }
 
@@ -14,7 +15,7 @@ async function history(db:D1Database,asOf:string){
  const {results}=await db.prepare(`SELECT a.id AS accountId,
   json_extract(v.document,'$.contractStart') AS start,json_extract(v.document,'$.contractEnd') AS end,
   date(json_extract(v.document,'$.contractEnd'),'+1 day') AS lossDay,
-  json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,json_extract(v.document,'$.source.reference') AS reference,
+  json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,json_extract(v.document,'$.source.reference') AS reference,json_extract(v.document,'$.corrects') AS corrects,
   v.id AS versionId,v.recorded_at AS recordedAt,${lastSql('v')} AS last,
   EXISTS(SELECT 1 FROM json_each(v.document,'$.lines') WHERE json_extract(value,'$.amountMinor')>0) AS positive,
   CASE WHEN json_extract(r.document,'$.approvedAt')<=? AND ${APPROVER_SQL}
@@ -42,10 +43,12 @@ const renewed=(term:Term)=>['renewed','renewed-with-contraction','renewed-with-e
 
 // Follow contiguous positive terms only. A renewal ending while the account
 // is still covered is not a logo loss. A later reactivation cannot erase a loss.
-function loss(opening:Term,terms:Term[],to:string,today:string){
+// Between terms is not a loss either when the next ones were agreed before it.
+function loss(opening:Term,terms:Term[],agreedOn:(term:Term)=>string,to:string,today:string){
  let current=opening
  while(current.lossDay && current.lossDay<to && current.lossDay<=today){
   const continuation=terms.find(term=>term.positive&&term.start<=current.lossDay&&term.end>=current.lossDay)
+   ??terms.filter(term=>term.positive&&term.start>current.lossDay&&agreedOn(term)<=current.lossDay).sort((a,b)=>a.start.localeCompare(b.start))[0]
   if(!continuation){
    if(current.outcome==='churned')return 'lost'
    return renewed(current)?'retained':'unknown'
@@ -60,10 +63,13 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
  let numerator=0,denominator=0,forecasts=0,unknown=0,missingAccounts=0
  for(const versions of accounts.values()){
   if(!versions.length){missingAccounts++;continue}
-  const periods=new Map<string,Term>()
+  const stated=versions.map(term=>({id:term.versionId,recordedAt:term.recordedAt,last:term.last,term,
+   contract:{contractStart:term.start,contractEnd:term.end,...(term.corrects?{corrects:term.corrects}:{}),source:{reference:term.reference,confirmedOn:term.confirmedOn}}}))
+  const periodKey=(term:Term)=>term.start+'/'+term.end,standing=new Set(standingTerms(stated).map(version=>periodKey(version.term))),periods=new Map<string,Term>()
+  // Dates that were corrected are no renewal of their own, unless one was answered on them.
   for(const term of versions){
-   const key=term.start+'/'+term.end
-   if(!periods.has(key))periods.set(key,term)
+   const key=periodKey(term)
+   if(!periods.has(key)&&(standing.has(key)||term.outcome))periods.set(key,term)
   }
   if(metric==='renewals'){
    for(const term of periods.values()){
@@ -77,12 +83,12 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
   }
   // REPORT-001 uses the terms in force on the day before the opening boundary.
   const dayBefore=new Date(Date.parse(from)-86400000).toISOString().slice(0,10)
-  const opening=termsOn(versions.map(term=>({id:term.versionId,recordedAt:term.recordedAt,last:term.last,term,
-   contract:{contractStart:term.start,contractEnd:term.end,source:{reference:term.reference,confirmedOn:term.confirmedOn}}})),dayBefore).current?.term
+  const opening=termsOn(stated,dayBefore).current?.term
   if(!opening){missingAccounts++;continue}
   if(!opening.positive||opening.lossDay<from)continue
   denominator++
-  const result=loss(opening,[...periods.values()],to,today)
+  const agreed=corrections(stated).agreedOn,versionOf=new Map(stated.map(version=>[version.term,version]))
+  const result=loss(opening,[...periods.values()],term=>agreed(versionOf.get(term)!),to,today)
   if(result==='lost')numerator++
   if(result==='unknown')unknown++
  }

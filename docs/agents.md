@@ -31,6 +31,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.account.save` uses signed Business scope `account.save` for ACCOUNT-001, RENEW-001, SURFACE-002.
 - `buoy.account.contract` uses signed Business scope `account.contract` for ACCOUNT-001, RENEW-001, SURFACE-003.
 - `buoy.renewal.record` uses signed Business scope `renewal.record` for RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003.
+- `buoy.renewal.offer_sent` uses signed Business scope `renewal.record` for RENEW-001, AGENT-003, SURFACE-002.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.renewals.update` requires separate signed Business scope `renewals.update` for RENEW-001, AGENT-003 and SURFACE-002. It measures one internal renewal update under `standard`.
 - `buoy.renewals.forecast` requires separate signed Business scope `renewals.forecast` for RENEW-004 and SURFACE-001. See the [forecast lab](https://github.com/just-every/run-buoy/blob/main/docs/renewal-forecast.md) for UTC totals and closed-period error.
@@ -47,7 +48,8 @@ grants more native authority than the sponsor currently holds.
 
 - `buoy.outreach.send` requires `outreach.send` and computes `external` for one known recipient. The renewal resource says whether this installation's mail service or the company's receiver carries it, shows the exact text and says what holds it. Every status but `accepted` comes with `next`. The first one waits for the owner's yes unless company policy names customer messages. `com.runeditrun/standing` in `tools/list` says so [before the call](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach).
 
-`buoy.renewal.record` computes `commitment`. `buoy.account.save` and
+`buoy.renewal.record` computes `commitment`, or `standard` for a paper signed
+exactly as the saved offer when the owner allowed that. `buoy.account.save` and
 `buoy.account.contract` do so when they change recorded terms. All three are
 described [below](#from-an-empty-installation-to-a-decided-renewal).
 
@@ -124,14 +126,23 @@ whenever a new customer may have signed.
    Terms that start later leave the running ones in force: `effect` in the answer
    says until when, and `buoy.account.inspect` shows `contract` for what the
    customer has now and `nextContracts` for what starts when.
+   When a paper corrects terms already recorded, add `corrects` with the
+   `contractStart` they are recorded with now. The new terms then take their place
+   from the start, however late the correction was signed, and an unanswered
+   renewal moves along. Without it a later paper with another first day reads as
+   the next terms.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
 4. Before anybody asks the customer, the owner decides whether to offer another
    term and at what price. While `offer` in the renewal resource is null, give
    the owner its `offerHref` with `termMinor`, the price of the same terms
    again. They save the decision under **Offer for the next term** on that
-   page. Then read `offer` and work from it. Buoy sends no offer by itself, and
-   the decision is not the customer's answer.
+   page. Then read `offer`, with its price, length, quantities and first day, and
+   work from it. Buoy sends no offer by itself, and the decision is not the
+   customer's answer. Once the offer went to the customer, call
+   `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day
+   as `sentOn` and as `reference` what shows it, such as the message ID. It needs
+   the `renewal.record` consent and no assigned owner. It proves no delivery.
 5. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts
    [carried in](#carry-billing-evidence) by the integration API stay unless you replace
@@ -141,10 +152,13 @@ whenever a new customer may have signed.
    of that answer. `resultArrMinor` is a yearly rate. The reason holds only what
    the customer said. When they agreed the next terms too, add them as
    `nextContract`, in the form `buoy.account.contract` takes, and leave
-   `resultArrMinor` out. One recorded decision then sets the outcome, the next
-   terms and the renewal date together, so do not send those separately.
+   `resultArrMinor` out. If the signed terms state a notice period, add it as
+   `noticeDays`; left out, the account keeps its own. One recorded decision then
+   sets the outcome, the next terms, the renewal date and the notice period
+   together, so do not send those separately.
    `approval` in the answer lists each part in words, and whether the terms are
-   exactly the offer the owner saved. Pass the returned proposal ID to
+   exactly the offer the owner saved in price, length, quantity and first day, or
+   what differs. Pass the returned proposal ID to
    `buoy.renewal.record`. With `nextContract` that call also needs the
    `account.contract` and `account.save` consents. Preparation binds the account
    revision, so prepare again after any change. A new draft for the same renewal
@@ -177,7 +191,11 @@ Adding an account, refreshing evidence and recording first terms are `standard`.
 Replacing recorded terms, or moving the renewal date or notice period of an
 account with terms, carries `commitment`. Every recorded outcome does too,
 measured by the larger of the expected and resulting yearly amount. A changed
-yearly amount adds `money`. If company policy holds the call, the elected person
+yearly amount adds `money`. One case is `standard` instead: an owner chose under
+**Renewals signed exactly as offered** to let these go, the paper is the saved
+offer in every point and replaces nothing already agreed, and the company policy
+neither blocks nor limits commitments and money by the day. The answer's `effect`
+then says that nobody was asked, and the owner finds it listed there. If company policy holds the call, the elected person
 sees the outcome, amounts, reason and evidence at `/agents`. Repeat the identical
 call after they approve. Without consent for the call, leave the proposal for a
 person to approve in the app.
@@ -187,7 +205,8 @@ effect, such as one task or one recorded outcome. Never repeat it, with the same
 key or a new one. Ask staff to check the account and the audit log.
 
 The history names the agent and its sponsor, never a person's approval. Correct
-account evidence or terms by saving them again. A recorded outcome has no undo.
+account evidence by saving it again, and terms by recording them with `corrects`.
+A recorded outcome has no undo.
 None of these calls bills, messages or proves payment by the customer.
 
 ## Move a company from another product
@@ -558,7 +577,8 @@ and the open renewal. Local credentials cannot perform this update.
    Supply up to 20 nonblank `riskReasons` of at most
    1,000 characters each. At-risk requires at least one reason.
    Once the owner's saved offer went to the customer, add `offerSent` with
-   `sentOn` and a `reference` to what shows it, such as the message. The renewal
+   `sentOn` and a `reference` to what shows it, such as the message, or call
+   `buoy.renewal.offer_sent`, which needs no assigned owner. The renewal
    and the working list then say that no answer is recorded yet. A newly saved
    offer starts without it.
 3. Follow any approval instructions at `/agents`. After execution, reopen

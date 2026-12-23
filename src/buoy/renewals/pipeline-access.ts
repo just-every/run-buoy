@@ -12,8 +12,9 @@ const source=`(
   SELECT 1 FROM buoy_recurring_contract_versions c
   WHERE c.account_id=a.id AND c.id=json_extract(r.document,'$.sourceVersionId') AND NOT EXISTS(
    SELECT 1 FROM buoy_recurring_contract_versions n WHERE n.account_id=c.account_id
-   AND CASE WHEN ${recordedAfterSql('n','c')} THEN json_extract(n.document,'$.contractEnd')>=json_extract(c.document,'$.contractStart')
-    ELSE json_extract(n.document,'$.contractStart')>json_extract(c.document,'$.contractEnd') END)))
+   AND CASE WHEN ${recordedAfterSql('n','c')} THEN json_extract(n.document,'$.corrects')=json_extract(c.document,'$.contractStart')
+     OR json_extract(n.document,'$.contractEnd')>=json_extract(c.document,'$.contractStart')
+    ELSE json_extract(n.document,'$.contractStart')>json_extract(c.document,'$.contractEnd') AND json_extract(n.document,'$.contractStart') IS NOT json_extract(c.document,'$.corrects') END)))
  OR (json_extract(r.document,'$.sourceKind')='stripe-test' AND EXISTS(
   SELECT 1 FROM buoy_billing_current p
   JOIN buoy_billing_snapshots v ON v.account_id=p.account_id AND v.id=p.snapshot_id

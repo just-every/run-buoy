@@ -20,6 +20,7 @@ import type { TeamPreview } from './team';
 import { onboardingMessages } from './onboarding';
 import { accountBody } from './account-form';
 import {typedAmount} from '../currencies';
+import {typedQuantities} from './as-offered';
 import { RISK_TEAMS } from '../risk-evidence';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customRecordFormId,customRecordValues} from './custom-objects';
@@ -225,6 +226,11 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       return {redirect:path+'#customer-messages',message:optedOutHere?'The earlier request is lifted. This person also opted out here, and that stays.':'The earlier request is lifted. A message still needs this person’s recorded permission.'};
     }
     if(action==='outreach-answer'){await send('/api/buoy/outreach/'+encodeURIComponent(fields.deliveryId)+'/answer',{response:fields.response});return {redirect:path+'#customer-messages',message:'Customer answer recorded.'}}
+    if(action==='renewal-as-offered'){
+      const enabled=fields.enabled==='yes';
+      await send('/api/buoy/renewals/as-offered',{enabled},'PUT');
+      return {redirect:path+'#renewals-as-offered',message:enabled?'Renewals signed exactly as offered are now recorded without asking you.':'Your company policy decides again who is asked.'};
+    }
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}
     if(action==='renewal-paperwork'){
@@ -241,7 +247,9 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
         const whole=(text?:string)=>text?.trim()?Number(text):undefined;
         const amountMinor=typedAmount(fields.amount??'',fields.currency??'');
         if(fields.decision==='offer'&&amountMinor===undefined)throw new ApiError('Enter the offered price as an amount, such as 420 or 1,260.50.');
-        input.value=fields.decision==='offer'?{decision:'offer',amountMinor,frequency:fields.frequency,months:whole(fields.months)}:{decision:fields.decision};
+        const quantities=typedQuantities(fields.quantities??'');
+        if(!quantities)throw new ApiError('Write each offered product on its own line with its quantity first, such as 10 x Workspace.');
+        input.value=fields.decision==='offer'?{decision:'offer',amountMinor,frequency:fields.frequency,months:whole(fields.months),...(fields.firstDay?{firstDay:fields.firstDay}:{}),...(quantities.length?{quantities}:{})}:{decision:fields.decision};
         await send(record+'/paperwork',input,'PUT');
         return {redirect:target+'#renewal-offer',message:'Offer decision saved.'};
       }

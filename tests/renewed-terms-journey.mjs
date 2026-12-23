@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {pairedWorker} from './cohort-journey.mjs'
-import {content,rpc} from './retention-fixture.mjs'
+import {code,content,rpc} from './retention-fixture.mjs'
 
 const line=amountMinor=>[{product:'Workspace',quantity:1,amountMinor,frequency:'annual',entitlements:'One workspace'}]
 const terms=(contractStart,contractEnd,amountMinor,confirmedOn,reference)=>({currency:'USD',contractStart,contractEnd,lines:line(amountMinor),source:{reference,confirmedOn}})
@@ -16,17 +16,34 @@ export async function renewedTermsJourney(){
   return response.json()
  }
  try{
-  const scopes='account.inspect account.save account.contract'
+  const scopes='account.inspect account.save account.contract renewals.forecast'
   let token=await app.signed(scopes)
-  const call=async(name,args)=>content(await rpc(app,token,'tools/call',{name:'buoy.'+name,arguments:args}))
+  const raw=(name,args)=>rpc(app,token,'tools/call',{name:'buoy.'+name,arguments:args}),call=async(name,args)=>content(await raw(name,args))
   const inspect=accountId=>call('account.inspect',{accountId})
-  const record=async(accountId,contract)=>call('account.contract',{accountId,accountRevision:(await inspect(accountId)).revision,contract,idempotency_key:crypto.randomUUID()})
+  const recording=async(accountId,contract)=>({accountId,accountRevision:(await inspect(accountId)).revision,contract,idempotency_key:crypto.randomUUID()})
+  const record=async(accountId,contract)=>call('account.contract',await recording(accountId,contract))
   const customer=async(accountId,end,amount=120000)=>{
    await call('account.save',{accountId,name:'Customer '+accountId,renewalDate:end,noticeDays:30,renewalEvidence:'Order '+accountId,idempotency_key:crypto.randomUUID()})
    await record(accountId,terms('2053-04-01',end,amount,'2053-04-01','Order '+accountId))
   }
-  for(const id of ['early','smaller','late','lost'])await customer(id,'2054-03-31')
+  for(const id of ['early','smaller','late','lost','typo','moved'])await customer(id,'2054-03-31')
   await customer('gap','2054-02-28')
+
+  // Wrong first days, one corrected from the same paper and one by a paper signed after the terms had begun.
+  // The open renewal goes along, and nothing counts as lost, new or won back because of it.
+  const open=async id=>(await inspect(id)).renewals.map(r=>[r.id,r.renewalDate,r.outcome]),[typoId,movedId]=[(await open('typo'))[0][0],(await open('moved'))[0][0]]
+  await record('typo',terms('2053-07-01','2054-06-30',120000,'2053-04-01','Order typo'))
+  const later=terms('2053-07-01','2054-06-30',120000,'2053-09-01','Correction moved')
+  assert.equal(code(await raw('account.contract',await recording('moved',{...later,corrects:'2053-05-01'}))),'invalid_arguments')
+  const moved=await record('moved',{...later,corrects:'2053-04-01'})
+  assert.match(moved.effect[0],/^Replaces 2053-04-01 through 2054-03-31/)
+  assert.deepEqual([await open('typo'),await open('moved')],[[[typoId,'2054-06-30',null]],[[movedId,'2054-06-30',null]]])
+  const expected=async start=>{const {summary:s}=await call('renewals.forecast',{period:'quarter',start});return [s.count,s.expectedUsdMinor,s.notOfferedUsdMinor,s.endedUsdMinor]}
+  assert.deepEqual(await expected('2054-04-01'),[2,240000,0,0])
+  // A renewal the owner decided not to offer brings nothing and is told apart.
+  const {revision:undecided}=(await api('/renewals')).records.find(r=>r.id===typoId)
+  await app.api('/renewals/'+typoId+'/paperwork','PUT',{revision:undecided,item:'offer',value:{decision:'do-not-offer'},reference:'Closing the service'})
+  assert.deepEqual(await expected('2054-04-01'),[2,120000,120000,0])
 
   const early=await record('early',terms('2054-04-01','2055-03-31',150000,'2054-03-03','Order early 2'))
   assert.equal(early.status,'scheduled')
@@ -36,7 +53,7 @@ export async function renewedTermsJourney(){
   const fixed=await record('smaller',terms('2054-04-01','2055-03-31',90000,'2054-03-03','Order smaller 2'))
   assert.match(fixed.effect[0],/^Replaces 2054-04-01 through 2055-03-31, 9,999\.99 USD/)
   const gap=await record('gap',terms('2054-04-01','2055-03-31',120000,'2054-03-02','Order gap 2'))
-  assert.match(gap.effect[0],/^No terms cover 2054-03-01 through 2054-03-31/)
+  assert.match(gap.effect[0],/^No terms cover 2054-03-01 through 2054-03-31.+lost until 2054-03-02, when these terms were agreed/)
   const before=await inspect('early')
   assert.deepEqual([before.arrMinor,before.contract.status,before.contract.contractEnd],[120000,'active','2054-03-31'])
   assert.deepEqual(before.nextContracts.map(c=>[c.contractStart,c.arrMinor,c.status]),[['2054-04-01',150000,'scheduled']])
@@ -53,16 +70,22 @@ export async function renewedTermsJourney(){
   assert.deepEqual([after.revision,after.arrMinor,after.contract.contractEnd,after.nextContracts],[revision,150000,'2055-03-31',[]])
   await record('late',terms('2054-04-01','2055-03-31',120000,'2054-04-05','Order late 2'))
 
+  // The five terms that ended without a recorded answer bring nothing to their quarter any more.
+  assert.deepEqual(await expected('2054-01-01'),[5,0,0,600000])
+
+  // One rule for the quarter and the months: next terms agreed by the measured day make a gap, not a loss.
   const quarter=await api('/revenue/retention?period=quarter&end=2054-03-31')
-  const {startMinor,churnMinor,contractionMinor,expansionMinor}=quarter.usd
-  assert.deepEqual([startMinor,churnMinor,contractionMinor,expansionMinor],[600000,120000,0,0])
-  assert.deepEqual(quarter.rows.map(r=>[r.accountId,r.movement]),[['early','unchanged'],['gap','churn'],['late','unchanged'],['lost','unchanged'],['smaller','unchanged']])
-  assert.match(quarter.exceptions.find(e=>e.accountId==='gap').reason,/ended on 2054-02-28 and the next ones begin on 2054-04-01/)
+  const {startMinor,churnMinor,betweenTermsMinor,contractionMinor,expansionMinor,endCohortMinor,logoRetention}=quarter.usd
+  assert.deepEqual([startMinor,churnMinor,betweenTermsMinor,contractionMinor,expansionMinor,endCohortMinor],[840000,0,120000,0,0,720000])
+  assert.deepEqual([logoRetention.retained,logoRetention.starting],[7,7])
+  assert.deepEqual(quarter.rows.map(r=>[r.accountId,r.movement]),[['early','unchanged'],['gap','between-terms'],['late','unchanged'],['lost','unchanged'],['moved','unchanged'],['smaller','unchanged'],['typo','unchanged']])
+  assert.match(quarter.exceptions.find(e=>e.accountId==='gap').reason,/ended on 2054-02-28 and the next ones, already agreed, begin on 2054-04-01/)
   assert.deepEqual(quarter.upcoming.map(u=>[u.accountId,u.contractStart,u.arrMinor]),[['early','2054-04-01',150000],['gap','2054-04-01',120000],['smaller','2054-04-01',90000]])
 
-  const monthly=(await api('/revenue')).monthly,months=id=>monthly.find(h=>h.accountId===id).months.slice(-2).map(m=>[m.currencies[0].movement,m.currencies[0].end.arrMinor])
+  const monthly=(await api('/revenue')).monthly,all=id=>monthly.find(h=>h.accountId===id).months,months=id=>all(id).slice(-2).map(m=>[m.currencies[0].movement,m.currencies[0].end.arrMinor])
   assert.deepEqual(['early','smaller','late','lost','gap'].map(months),[
    [['unchanged',120000],['expansion',150000]],[['unchanged',120000],['contraction',90000]],[['unchanged',120000],['unchanged',120000]],
-   [['unchanged',120000],['churn',0]],[['churn',0],['reactivation',120000]]])
+   [['unchanged',120000],['churn',0]],[['between-terms',0],['resumed',120000]]])
+  for(const id of ['typo','moved'])assert.deepEqual(all(id).map(m=>m.month+' '+m.currencies[0].movement).filter(m=>!m.endsWith('unchanged')),['2053-07 new'],id)
  }finally{await app.close()}
 }

@@ -1,5 +1,6 @@
 import {NEXT_TERMS_SCOPES,accountAuthority,doorAuthority} from './door/authority'
-import {nextTerms,nextTermsWrites} from './renewals/next-terms'
+import {admittedAs,type AsOffered} from './renewals/as-offered'
+import {nextNotice,nextTerms,nextTermsWrites} from './renewals/next-terms'
 import {refusal} from './door/refusal'
 import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
@@ -120,14 +121,14 @@ export async function approveWithAuthorization(db:D1Database,actor:Actor,proposa
 }
 /** RENEW-001: an agent records the prepared outcome of one linked renewal. Company
  * policy admitted the call; the record names the agent and its sponsor, never a person's approval. */
-export async function recordRenewal(db:D1Database,actor:Actor,proposalId:string,approvalBatch:ApprovalBatch){
+export async function recordRenewal(db:D1Database,actor:Actor,proposalId:string,approvalBatch:ApprovalBatch,asOffered:AsOffered|null){
  return applyApproval(db,actor,proposalId,async proposal=>{
   insist(proposal.kind==='renewal'&&proposal.status==='prepared','This renewal outcome is no longer awaiting a decision.',409)
   const [authority,...fences]=accountAuthority(db,actor,'renewal.record',proposal.account_id,proposal.account_revision)
-  return [authority,...(nextTerms(JSON.parse(proposal.payload))?NEXT_TERMS_SCOPES.map(scope=>doorAuthority(db,actor,false,scope)):[]),...fences]
- },approvalBatch)
+  return [authority,...(nextTerms(JSON.parse(proposal.payload))?NEXT_TERMS_SCOPES.map(scope=>doorAuthority(db,actor,false,scope)):[]),...fences,...admittedAs(db,actor.door!,asOffered)]
+ },approvalBatch,asOffered)
 }
-async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>,approvalBatch?:ApprovalBatch){
+async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authorize?:(proposal:Record<string,string>)=>Promise<D1PreparedStatement[]>,approvalBatch?:ApprovalBatch,asOffered?:AsOffered|null){
  const proposal = await stmt(db, 'SELECT * FROM buoy_proposals WHERE id=?', proposalId).first<Record<string, string>>()
  insist(proposal, 'Proposal not found.', 404)
  const payload = JSON.parse(proposal.payload)
@@ -150,7 +151,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  const image=payload.adoptionProof?await snapshot(db):undefined
  if(image)insist(payload.adoptionProof===await aggregateProof(image.value,current.id),'Aggregate adoption evidence changed since preparation. Prepare a new proposal.',409)
  const hierarchy=await hierarchyApprovalImage(db,current.id);insist(payload.hierarchyProof===hierarchy.proof,'Hierarchy sources or evidence day changed. Prepare a new proposal.',409)
- const linkedWrites=proposal.kind==='renewal'?await renewalApproval(db,actor,current.id,payload):[]
+ const linkedWrites=proposal.kind==='renewal'?await renewalApproval(db,actor,current.id,payload,asOffered):[]
  if(proposal.kind==='playbook'&&payload.renewalId)await linkedRenewal(db,current.id,payload.renewalId)
  const at = now(), actorLabel = taskAttribution(actor), statements = [...(playFence?[playFence]:[]),hierarchyApprovalFence(db,hierarchy),...linkedWrites,
   ...(image?[fence(db,image)]:[]),
@@ -166,7 +167,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
   statements.push(stmt(db, 'INSERT INTO buoy_decisions(id,account_id,proposal_id,outcome,reason,evidence,renewal_date,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)', decisionId, current.id, proposalId, variant?'renewed':payload.outcome, payload.reason, payload.evidence, current.renewalDate, actorLabel, at))
   if(variant)statements.push(stmt(db,'INSERT INTO buoy_decision_outcomes(decision_id,outcome) VALUES(?,?)',decisionId,payload.outcome))
   const contract=nextTerms(payload)
-  if(contract)statements.push(...await nextTermsWrites(db,actor,current,contract))
+  if(contract)statements.push(...await nextTermsWrites(db,actor,current,contract,nextNotice(payload)))
  }
  statements.push(stmt(db, 'UPDATE buoy_accounts SET revision=? WHERE id=?', id(), current.id))
  if(authorization)await commitPrivateTasks(db,approvalBatch,[...authorization,...statements,...accountAudit(db,actor,current.id,`${proposal.kind}.${actor.door?'recorded':'approved'}`),stmt(db,'DELETE FROM buoy_assertions')])

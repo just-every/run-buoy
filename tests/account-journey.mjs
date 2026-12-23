@@ -35,7 +35,8 @@ async function discovery(app){
   assert.deepEqual(tool._meta['com.runeditrun/classes'],declared.classes)
   assert.equal(tool.annotations.readOnlyHint,declared.readOnly)
   token=await app.signed(declared.scope)
-  assert.deepEqual((await rpc('tools/list')).tools.map(t=>t.name),[declared.name])
+  // One consent shows exactly the tools declared for it. Recording an answer and that its offer went out share one.
+  assert.deepEqual((await rpc('tools/list')).tools.map(t=>t.name).sort(),surface.tools.filter(t=>t.scope===declared.scope).map(t=>t.name).sort())
  }
 }
 

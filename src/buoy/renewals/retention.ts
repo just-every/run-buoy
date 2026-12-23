@@ -1,5 +1,6 @@
 import {RENEWAL_OUTCOMES,namedApprover} from './outcomes'
 import {awaitsBilling,type Subscription} from '../subscription'
+import {inPlaceOf,standingTerms} from '../revenue/terms'
 import {replacementObservation,subscriptionEvidence,type BookAccount,type Opportunity,type Source,type Window} from './retention-sources'
 
 type Bucket='retained'|'expanded'|'contracted'|'lost'|'unresolved'
@@ -98,13 +99,16 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
    versions.push(v)
    periods.set(key,versions)
   }
-  const current=new Map<string,typeof contracts[number]>()
+  const current=new Map<string,typeof contracts[number]>(),stated=contracts.map(v=>v.terms),standing=new Set(standingTerms(stated).map(v=>v.id))
   for(const [key,versions] of periods){
    const latest=versions[0],{start,end}=latest,r=renewals.get(key)
    const previous=current.get(start)
    if(!previous)current.set(start,latest)
    if(!inWindow(end))continue
    if(previous){exclude(end,'superseded_date',r,latest.id,previous.id);continue}
+   // Dates that were corrected, also their first day, are due on the terms in their place, unless this renewal was answered.
+   const corrected=!r?.outcome&&!versions.some(v=>standing.has(v.id))?inPlaceOf(stated,latest.terms.contract):null
+   if(corrected){exclude(end,'superseded_date',r,latest.id,corrected.id);continue}
    const due=r?versions.find(v=>v.id===r.sourceVersionId)??null:latest
    const opening=start<window.from?versions.find(v=>v.on<window.from)??null:null
    // A closed opportunity keeps its own version even if a subsequent

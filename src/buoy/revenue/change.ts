@@ -1,6 +1,8 @@
+import {insist} from '../core'
 import {spokenAmount} from '../currencies'
+import {corrections} from './corrections'
 import {annualTotals,signedTerm} from './model'
-import {recordedTermsSql,standingTerms} from './terms'
+import {recordedTermsSql,sameDays,standingTerms} from './terms'
 import type {ConfirmedContract} from './types'
 
 type Recorded={id:string;recordedAt:string;last?:number;contract:ConfirmedContract}
@@ -8,7 +10,7 @@ export async function recordedTerms(db:D1Database,accountId:string):Promise<Reco
  const {results}=await db.prepare(recordedTermsSql('?')).bind(accountId).all<{id:string;recorded_at:string;last:number;document:string}>()
  return results.map(row=>({id:row.id,recordedAt:row.recorded_at,last:row.last,contract:JSON.parse(row.document)}))
 }
-const nextDay=(day:string,days=1)=>new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10)
+export const nextDay=(day:string,days=1)=>new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10)
 const commercial=({currency,contractStart,contractEnd,lines}:ConfirmedContract)=>JSON.stringify([currency,contractStart,contractEnd,
  lines.map(({product,quantity,amountMinor,frequency,entitlements})=>[product,quantity,amountMinor,frequency,entitlements])])
 
@@ -17,7 +19,7 @@ export function termChange(versions:Recorded[],contract:ConfirmedContract){
  const next:Recorded={id:'new',recordedAt:'9999',contract},before=standingTerms(versions),after=standingTerms([...versions,next])
  const kept=before.filter(v=>after.includes(v)),replaced=before.filter(v=>!after.includes(v)).map(v=>v.contract)
  const earlier=kept.findLast(v=>v.contract.contractStart<contract.contractStart)?.contract??null
- return {counts:after.includes(next),replaced,earlier,
+ return {counts:after.includes(next),replaced,earlier,agreedOn:corrections([...versions,next]).agreedOn(next),
   /** The terms these ones are measured against, null for a first record. */
   against:replaced.at(-1)??earlier??before[0]?.contract??null,
   unchanged:before.some(v=>commercial(v.contract)===commercial(contract)),contract}
@@ -31,14 +33,22 @@ export function describeTerms(contract:ConfirmedContract){
  return `${contractStart} through ${contractEnd}, `+(termMonths===null?`not a whole number of months, a yearly rate of ${yearly}`:termMonths===12?`${yearly} for 12 months`:`${spokenAmount(termMinor!,currency)} in all for ${termMonths} months, a yearly rate of ${yearly}`)+
   ': '+(lines.map(line=>`${line.quantity} × ${line.product} at ${spokenAmount(line.amountMinor,currency)} a ${line.frequency==='monthly'?'month':'year'}`+(line.entitlements?`, ${line.entitlements}`:'')).join('; ')||'no recurring lines')
 }
+/** Terms that say they correct others must name ones that count now. */
+export function namedTerms(versions:Recorded[],{corrects}:ConfirmedContract){
+ if(corrects===undefined)return
+ const starts=standingTerms(versions).map(v=>v.contract.contractStart)
+ insist(starts.includes(corrects),starts.length?`No recorded terms that count begin on ${corrects}. They begin on ${starts.join(', ')}.`:'No terms are recorded yet, so there are none to correct. Leave corrects out.')
+}
 /** What stays in force, until when, and what takes over, in plain words. */
-export function changeWords({counts,replaced,earlier,contract}:TermChange){
+export function changeWords({counts,replaced,earlier,agreedOn,contract}:TermChange){
  if(!counts)return ['These terms do not count: other recorded terms, confirmed later, cover the same days and stay in force.']
- const {contractStart:start}=contract,words=replaced.map(old=>'Replaces '+describeTerms(old))
+ const {contractStart:start,corrects}=contract,words=replaced.map(old=>'Replaces '+describeTerms(old))
+ if(corrects)words.push(`Corrects the terms from ${corrects} from the start: reports about earlier days change with them.`)
  if(!earlier)return words
  const {contractEnd:end}=earlier,last=nextDay(start,-1)
  if(end>=start)words.push(`The terms before them were recorded through ${end} and are cut short.`)
- else if(end<last)words.push(`No terms cover ${nextDay(end)} through ${last}: the terms before them end on ${end}. Reports show no revenue on those days.`)
+ else if(end<last)words.push(`No terms cover ${nextDay(end)} through ${last}: the terms before them end on ${end}. Reports show no revenue on those days${agreedOn<=nextDay(end)?', and the customer as between terms, not as lost':`. They show the customer as lost until ${agreedOn}, when these terms were agreed, and as between terms after that`}.`)
  words.push(`The terms before them count through ${end<start?end:last}. These take over by themselves on ${start}.`)
+ if(!corrects&&sameDays(contract,earlier))words.push(`Taken as a new term, not as a correction. If this paper corrects the terms from ${earlier.contractStart}, record it with corrects ${earlier.contractStart}.`)
  return words
 }

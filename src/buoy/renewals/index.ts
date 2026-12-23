@@ -8,14 +8,16 @@ import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '
 import {annualTotals} from '../revenue/model'
 import {recordedTermsSql,standingTerms} from '../revenue/terms'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
+import {asOfferedSetting,saveAsOffered,type AsOffered} from './as-offered'
 import {JUDGED_SQL,NOT_JUDGED,readRenewal,type Forecast} from './judged'
 import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
-import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,UNANSWERED} from './paperwork'
+import {joinRenewals,periodKey,replacedRenewals} from './replaced'
+import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,UNANSWERED,type RenewalPeriod} from './paperwork'
 
 export {saveRenewal}
-export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:Forecast;riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;revision:string;createdAt:string}
+export interface Renewal {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:Forecast;riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;/** Recorded without a yes of its own, because it was signed exactly as offered. */asOffered?:AsOffered;revision:string;createdAt:string}
 export const SETTINGS_SQL='SELECT json_object(\'document\',document,\'revision\',revision) FROM buoy_renewal_settings WHERE singleton=1'
 export const GENERATION_SQL=`SELECT json_group_array(json_object('id',a.id,'document',a.document,'revision',a.revision,'ownerId',o.owner_id,'terms',json((SELECT json_group_array(json_object('id',t.id,'recordedAt',t.recorded_at,'last',t.last,'contract',json(t.document))) FROM (${recordedTermsSql('a.id')}) t)))) FROM(SELECT * FROM buoy_accounts ORDER BY id) a JOIN buoy_recurring_contract_current c ON c.account_id=a.id LEFT JOIN buoy_account_owners o ON o.account_id=a.id`
 export async function renewalSettings(db:D1Database){
@@ -34,27 +36,42 @@ export async function saveRenewalSettings(db:D1Database,actor:Actor,input:Record
 export async function generateRenewals(db:D1Database,at=new Date()){
  const on=at.toISOString().slice(0,10),settings=await renewalSettings(db),source=await db.prepare('SELECT ('+GENERATION_SQL+') AS snapshot').first<{snapshot:string}>();insist(source,'Recurring source image unavailable.',503)
  const rows=JSON.parse(source.snapshot) as {id:string;document:string;revision:string;ownerId:string|null;terms:{id:string;recordedAt:string;last:number;contract:ConfirmedContract}[]}[]
- const existing=await renewalPeriods(db)
- const statements:D1PreparedStatement[]=[]
- for(const {row,versionId,contract,followed} of rows.flatMap(row=>standingTerms(row.terms).map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1})))){
+ const byAccount=new Map<string,RenewalPeriod[]>()
+ for(const renewal of await renewalPeriods(db))byAccount.set(renewal.accountId,[...byAccount.get(renewal.accountId)??[],renewal])
+ const statements:D1PreparedStatement[]=[],joins:D1PreparedStatement[]=[]
+ for(const {row,versionId,contract,followed,left} of rows.flatMap(row=>{
+  const replaced=replacedRenewals(row.terms,byAccount.get(row.id)??[])
+  return standingTerms(row.terms).map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1,left:replaced.get(versionId)??[]}))
+ })){
   const account=JSON.parse(row.document) as Account,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
-  const periodKey=JSON.stringify([contract.contractStart,contract.contractEnd]),period=(key:string)=>existing.find(r=>r.accountId===row.id&&r.periodKey===key)
-  // An end recorded as the day after the last covered day is corrected on the same open renewal, not beside it.
-  const lateEnd=new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10),exact=period(periodKey)
-  const prior=exact??period(JSON.stringify([contract.contractStart,lateEnd])),moved=!!prior&&!exact,previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
+  const key=periodKey(contract),period=(key:string)=>byAccount.get(row.id)?.find(r=>r.periodKey===key),exact=period(key)
+  const [first,second]=exact?[exact,...left]:left
+  if(second){
+   const join=await joinRenewals(db,row.id,first,second)
+   if(join){joins.push(...join);continue}
+  }
+  // The renewal of terms that were corrected goes with the ones in their place, whatever the lead time.
+  const prior=first,moved=!!prior&&!exact,previous=prior?JSON.parse(prior.document) as Omit<Renewal,'id'|'revision'|'createdAt'>:null
+  // An end recorded as the day after the last covered day and answered since keeps that answer, and gets no second renewal beside it.
+  const lateEnd=new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10)
+  if(!prior&&period(periodKey({...contract,contractEnd:lateEnd})))continue
   // Terms already followed by the next ones open no renewal. One that is open keeps its own terms' corrections.
   if(prior?followed&&previous?.sourceVersionId===versionId:followed||on<opensOn)continue
   const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),expectedArrMinor:annualTotals(contract).arrMinor,currency:contract.currency,contractStart:contract.contractStart,sourceVersionId:versionId,sourceReference:contract.source.reference}
-  // An answered renewal keeps its dates and gets no second renewal beside it. An answer recorded
-  // from the account page is matched to its renewal by date.
-  if(previous?.outcome||(moved&&!(await stmt(db,`SELECT ${UNANSWERED} AS open`,row.id,lateEnd).first<{open:number}>())!.open))continue
+  // An answered renewal keeps its dates.
+  if(previous?.outcome)continue
   const risks=noticeRisks(previous?.riskReasons,sourceData.noticeDeadline,account,contractNoticeRisk)
   const next={...previous,...sourceData,ownerId:previous?previous.ownerId:row.ownerId,stage:previous?.stage??settings.stages[0],forecast:previous?.forecast??NOT_JUDGED,riskReasons:moved&&previous?.noticeDeadline&&!sourceData.noticeDeadline?[...new Set([...risks,contractNoticeRisk])]:risks,outcome:previous?.outcome??null}
   if(previous&&JSON.stringify(next)===JSON.stringify(previous))continue
   const recordId=prior?.id??id(),stamp=now()
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??periodKey,prior?.revision??null),...(moved?[guard(db,UNANSWERED,row.id,lateEnd),stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',periodKey,prior!.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,periodKey,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',JSON.stringify(previous),JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??key,prior?.revision??null),...(moved?[guard(db,UNANSWERED,row.id,previous!.renewalDate),stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',key,prior.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,key,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',JSON.stringify(previous),JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
  }
- if(statements.length)await db.batch([guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),guard(db,`(${GENERATION_SQL})=?`,source.snapshot),...statements,stmt(db,'DELETE FROM buoy_assertions')])
+ const fences=[guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),guard(db,`(${GENERATION_SQL})=?`,source.snapshot)]
+ if(joins.length){
+  await db.batch([...fences,...joins,stmt(db,'DELETE FROM buoy_assertions')])
+  return generateRenewals(db,at)
+ }
+ if(statements.length)await db.batch([...fences,...statements,stmt(db,'DELETE FROM buoy_assertions')])
  await generateBillingRenewals(db,on,settings)
  await refreshRenewalFields(db,'system:renewals')
 }
@@ -67,11 +84,12 @@ export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearc
  const all=records.map(r=>({...r,quarter:r.renewalDate.slice(0,4)+'-Q'+Math.ceil(Number(r.renewalDate.slice(5,7))/3)}))
  const visible=all.filter(r=>!quarter||r.quarter===quarter)
  const evidence=visible.length&&['owner','admin'].includes(actor.role)?await renewalReadinessState(db,actor,visible,now().slice(0,10)):null
- return {settings:await renewalSettings(db),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:visible.map(r=>({...r,goalReadiness:evidence?.plans.get(r.accountId)?.summary,readiness:evidence?.readiness.get(r.id)})),fields:await renewalFieldsState(db),interpretation:'Expected ARR is a yearly rate in native-currency minor units: the recorded contract counted over twelve months, also when it was signed for fewer. The signed term shows what the contract brings in all, and what renewing it on the same terms would bring again. A forecast is not judged until a person or an agent sets one. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. A changed contract period creates its own opportunity; source revisions within the same period refresh one opportunity. Earlier periods remain as history.'}
+ return {settings:await renewalSettings(db),asOffered:await asOfferedSetting(db),recordedAsOffered:all.filter(r=>r.asOffered).sort((a,b)=>b.approvedAt!.localeCompare(a.approvedAt!)).map(({id,name,outcome,approvedAt,resultArrMinor,currency})=>({id,name,outcome,approvedAt,resultArrMinor,currency})),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:visible.map(r=>({...r,goalReadiness:evidence?.plans.get(r.accountId)?.summary,readiness:evidence?.readiness.get(r.id)})),fields:await renewalFieldsState(db),interpretation:'Expected ARR is a yearly rate in native-currency minor units: the recorded contract counted over twelve months, also when it was signed for fewer. The signed term shows what the contract brings in all, and what renewing it on the same terms would bring again. A forecast is not judged until a person or an agent sets one. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. Each term has one renewal. When recorded terms are corrected, their unanswered renewal takes the corrected dates and keeps its history; answered ones stay as they were answered.'}
 }
 export const renewalsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 renewalsApi.get('/api/buoy/renewals',async c=>c.json(await renewalsState(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))
 renewalsApi.put('/api/buoy/renewals/settings',async c=>c.json(await saveRenewalSettings(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
+renewalsApi.put('/api/buoy/renewals/as-offered',async c=>c.json(await saveAsOffered(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))
 renewalsApi.put('/api/buoy/renewals/:id',async c=>c.json(await saveRenewal(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 renewalsApi.put('/api/buoy/renewals/:id/paperwork',async c=>c.json(await saveRenewalPaperwork(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw))))
 renewalsApi.post('/api/buoy/renewal-fields/preview',async c=>c.json(await previewRenewalField(c.env.DB,c.get('actor'),await jsonBody(c.req.raw))))

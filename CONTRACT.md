@@ -746,7 +746,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 *Tier:* Core
 
-**Requirement.** A forecast by month and quarter, by CSM, team and segment, shows expected, commit and at-risk ARR, best and worst case, in USD at BILLING-004's stated rates, and the change since the last weekly snapshot; managers can override a forecast category with a reason. Closed periods compare forecast with actual. UTC month and quarter reads use each renewal-date rate under BILLING-004, retain native amounts, and expose source and rate references. Expected/best case is open expected ARR plus known closed actuals; commit/worst case is commit ARR plus those closed actuals; at-risk is open at-risk ARR, without probability weighting. A native actual is a separately approved outcome; a Stripe actual requires a later provider observation. The hourly job and owner/admin capture share one immutable snapshot per Monday–Sunday UTC week, retaining original source inputs and rates. Current role/commercial/account scopes and current segment membership filter both sides. Owners/admins and assigned CS managers acting only on active direct-report books override with a reason, person/time and prior/new category history; stale source/profile/team authority or a closed renewal refuses the write. An override invalidates pending outcomes. Closed-period signed/absolute USD error is available only with a pre-close snapshot, the same cohort and complete actual/rate coverage; otherwise it is explicitly unavailable. Current evaluation dates do not reconstruct historical sources. Snapshot movement can include its separately named rate change and never claims causation or guaranteed prediction.
+**Requirement.** A forecast by month and quarter, by CSM, team and segment, shows expected, commit and at-risk ARR, best and worst case, in USD at BILLING-004's stated rates, and the change since the last weekly snapshot; managers can override a forecast category with a reason. Closed periods compare forecast with actual. UTC month and quarter reads use each renewal-date rate under BILLING-004, retain native amounts, and expose source and rate references. Expected/best case is open expected ARR plus known closed actuals; commit/worst case is commit ARR plus those closed actuals; at-risk is open at-risk ARR, without probability weighting. An unanswered renewal the company decided not to offer again, or whose recorded terms already ended, contributes zero and is totalled apart. A native actual is a separately approved outcome; a Stripe actual requires a later provider observation. The hourly job and owner/admin capture share one immutable snapshot per Monday–Sunday UTC week, retaining original source inputs and rates. Current role/commercial/account scopes and current segment membership filter both sides. Owners/admins and assigned CS managers acting only on active direct-report books override with a reason, person/time and prior/new category history; stale source/profile/team authority or a closed renewal refuses the write. An override invalidates pending outcomes. Closed-period signed/absolute USD error is available only with a pre-close snapshot, the same cohort and complete actual/rate coverage; otherwise it is explicitly unavailable. Current evaluation dates do not reconstruct historical sources. Snapshot movement can include its separately named rate change and never claims causation or guaranteed prediction.
 
 **Acceptance.**
 1. Snapshot a quarter's forecast, move three renewals and close them, and open the forecast; it shows the movement since the snapshot, the override with its reason and forecast versus actual for the closed month.
@@ -1267,7 +1267,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares thirty-four tools and
+**Current native subset.** `agent-surface.json` declares thirty-five tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `rer-v0.2.278` (`8a5c7310c9b7404551e078050b19ea5224831b74`),
@@ -1311,7 +1311,8 @@ clauses above are preserved in full.
 | `buoy.import.read` | `import.read` | standard, measure 1 | DATA-001, IMPORT-001 |
 | `buoy.account.save` | `account.save` | standard, measure 1; moving the date or notice of an account with terms adds commitment at current ARR | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | standard, measure 1 on the first record; replaced terms carry commitment at the new ARR, and money for a changed amount | ACCOUNT-001, RENEW-001, SURFACE-003 |
-| `buoy.renewal.record` | `renewal.record` | commitment at the larger of the expected and resulting ARR, and money for a changed amount | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
+| `buoy.renewal.record` | `renewal.record` | commitment at the larger of the expected and resulting ARR, and money for a changed amount; standard, measure 1 for a paper signed exactly as the saved offer while an owner allows it | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
+| `buoy.renewal.offer_sent` | `renewal.record` | standard, measure 1 | RENEW-001, AGENT-003, SURFACE-002 |
 
 These tools use current native sponsor authority and preserve agent attribution.
 Local credential command/data-class grants only narrow that authority. The same
@@ -1330,6 +1331,13 @@ read those inputs and reopen the changed record. Neither read scope permits
 updates. Staff retain reassignment and approval authority. Pipeline changes
 invalidate pending outcome proposals and leave approved outcomes, terms,
 billing and retention amounts unchanged. See the [pipeline lab](docs/agent-door.md#update-an-assigned-renewal).
+
+An owner can allow renewals signed exactly as the saved offer, in price,
+length, quantity and first day, to be recorded without asking a person. It is
+off until an active owner chooses it, ends with that owner's choice or role,
+and covers no changed notice period and no answer prepared before. A company policy that blocks, leaves
+open or sets a daily limit on commitment or money still decides. Every renewal
+recorded this way is listed for the owner.
 
 With separate signed `renewals.forecast` consent, owners, administrators
 and assigned CS managers can read private UTC month or quarter ARR totals.

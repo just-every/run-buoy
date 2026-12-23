@@ -70,6 +70,16 @@ export async function firstRenewalJourney(policy){
   const [offered]=(await inspect('fern')).renewals
   assert.deepEqual([offered.offer.termMinor,offered.offer.reference,offered.outcome,offered.termMinor],[270000,'Price review',null,126000])
   assert.equal((await week()).offer,'offer')
+  assert.deepEqual([offered.offer.firstDay,offered.offer.quantities],[new Date(Date.parse(contractEnd)+86400000).toISOString().slice(0,10),[{product:'Care plan',quantity:1}]])
+  // Nobody owns this customer or its renewal. The agent that may record the answer records that the offer went out.
+  const unsent=await write('renewal.prepare',{accountId:'fern',payload:{outcome:'churned',reason:'Left',evidence:'Mail',renewalId:short.renewalId,resultArrMinor:0}})
+  assert.ok(unsent.approval.some(part=>part.startsWith('Nothing shows that the customer ever got the offer')),unsent.approval.join('\n'))
+  const sending={accountId:'fern',accountRevision:(await inspect('fern')).revision,renewalId:short.renewalId,sentOn:day(0),reference:'Message 81',idempotency_key:key()}
+  assert.equal(code(await call('renewal.offer_sent',{...sending,sentOn:day(1),idempotency_key:key()})),'invalid_arguments')
+  const sent=done(await call('renewal.offer_sent',sending))
+  assert.deepEqual(done(await call('renewal.offer_sent',sending)),sent)
+  assert.deepEqual((await inspect('fern')).renewals.map(r=>[r.offer.sent.sentOn,r.offer.sent.reference,r.offer.termMinor,r.outcome]),[[day(0),'Message 81',270000,null]])
+  assert.equal(code(await call('renewal.offer_sent',{...sending,accountId:'acme',accountRevision:calm.revision,renewalId:calm.renewalId,idempotency_key:key()})),'native_conflict','Without a saved offer there is nothing to send')
 
   // Refusals leave the record alone and say what to correct.
   const bad=await call('account.save',{accountId:'northwind',accountRevision:kept.revision,support:{observedAt:day(0),reference:'x',openTickets:0,urgentTickets:1},idempotency_key:key()})
@@ -166,7 +176,7 @@ export async function firstRenewalJourney(policy){
   const end=new Date(months-86400000).toISOString().slice(0,10)
   const nextContract={...signed(end),contractStart:start,source:{reference:'Signed order F-2',confirmedOn:day(0)},lines:[{product:'Care plan',quantity:1,amountMinor:45000,frequency:'monthly',entitlements:'Care'}]}
   const mistaken=await prepare('fern',{outcome:'churned',reason:'Misread the mail',evidence:'Mail',renewalId:short.renewalId,resultArrMinor:0})
-  const accepted=await prepare('fern',{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract})
+  const accepted=await prepare('fern',{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract,noticeDays:45})
   // The agent's new draft withdrew its own mistaken one, and the notice asking for its approval.
   assert.deepEqual((await api('/state')).proposals.filter(p=>p.accountId==='fern').map(p=>p.id),[accepted.id])
   assert.deepEqual((await api('/notifications')).items.filter(n=>n.accountId==='fern'&&n.type==='approval').length,1)
@@ -176,6 +186,8 @@ export async function firstRenewalJourney(policy){
   assert.equal(code(await call('renewal.record',{accountId:'fern',proposalId:accepted.id,idempotency_key:key()},narrow)),'insufficient_scope')
   const [done1]=await binding('renewal.record',{accountId:'fern',proposalId:accepted.id},['renewed for more','Records the next terms: '+start+' through '+end+', 2,700 USD in all for 6 months','Moves the renewal date','Exactly the offer'])
   assert.deepEqual([done1.renewalDate,done1.resultArrMinor],[end,540000])
+  assert.ok(accepted.approval.some(part=>/The notice period goes from .+ to 45 days\.$/.test(part)),accepted.approval.join('\n'))
+  assert.equal((await api('/state')).accounts.find(a=>a.id==='fern').noticeDays,45)
   const renewed=await inspect('fern')
   assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
   assert.equal(!!renewed.decisions[0].approvedBy,held)
@@ -192,6 +204,31 @@ export async function firstRenewalJourney(policy){
    assert.equal(await copies(),2)
    const back=await call('account.save',{accountId:'northwind',name:'Back',renewalDate:day(9),noticeDays:1,renewalEvidence:'x',idempotency_key:key()})
    assert.equal(code(back),'native_conflict')
+
+   // The owner may let papers signed exactly as offered go without a yes. Anything that differs is asked, and a policy that forbids still does.
+   const answered=async(id,quantity=10,notice={})=>{
+    const added=await add(id,day(45),0),row=(await api('/renewals')).records.find(r=>r.id===added.renewalId)
+    await api('/renewals/'+row.id+'/paperwork','PUT',{revision:row.revision,item:'offer',value:{decision:'offer',amountMinor:150000,frequency:'annual',months:12},reference:'Price review'})
+    const until=new Date(day(46));until.setUTCFullYear(until.getUTCFullYear()+1)
+    const paper={currency:'USD',contractStart:day(46),contractEnd:new Date(until-86400000).toISOString().slice(0,10),source:{reference:'Order '+id+' 2',confirmedOn:day(0)},lines:[{product:'Workspace',quantity,amountMinor:150000,frequency:'annual',entitlements:'Seats'}]}
+    const {id:proposalId}=await prepare(id,{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Order '+id+' 2',renewalId:row.id,nextContract:paper,...notice})
+    return ()=>call('renewal.record',{accountId:id,proposalId,idempotency_key:key()})
+   }
+   const waiting=await answered('hazel')
+   assert.equal(code(await waiting()),'approval_required','Nothing changes until the owner allows it')
+   assert.equal((await api('/renewals/as-offered','PUT',{enabled:true})).asOffered.by,operator.id)
+   assert.equal(code(await waiting()),'approval_required','An answer prepared before keeps waiting')
+   const exact=await answered('juniper',10,{noticeDays:14}),fewer=await answered('kapok',3),longer=await answered('maple',10,{noticeDays:90})
+   assert.equal(code(await fewer()),'approval_required')
+   assert.equal(code(await longer()),'approval_required','A changed notice period is no part of the offer, so it is asked')
+   await refresh(blocked)
+   assert.equal(code(await exact()),'policy_blocked')
+   await refresh(heldPolicy())
+   assert.match(done(await exact()).effect.at(-1),/^Recorded without asking a person: it is exactly the saved offer/)
+   assert.deepEqual((await api('/renewals')).recordedAsOffered.map(r=>[r.name,r.outcome,r.resultArrMinor]),[['Customer juniper renewal','renewed-with-expansion',150000]])
+   const last=await answered('laurel')
+   assert.equal((await api('/renewals/as-offered','PUT',{enabled:false})).asOffered,null)
+   assert.equal(code(await last()),'approval_required')
   }
   await refresh(held?heldPolicy():autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
   assert.equal(code(await call('account.save',{accountId:'northwind',accountRevision:next.revision,name:'Late',idempotency_key:key()})),'unauthenticated')

@@ -3,19 +3,30 @@ import {guard,insist,stmt,type Actor} from '../core'
 import {spokenAmount} from '../currencies'
 import type {Account} from '../health'
 import {changeWords,describeTerms,recordedTerms,termChange} from '../revenue/change'
-import {annualTotals,confirmedContract,offerWorth,signedTerm,termMonths,termWorth} from '../revenue/model'
+import {annualTotals,confirmedContract,signedTerm} from '../revenue/model'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {contractWrites} from '../revenue/write'
 import type {Renewal} from './index'
+import {matchWords,offerMatch,offerTerms,offeredPrice} from './offer-match'
 
 type Payload=Record<string,string>
 /** The terms the customer agreed to with their answer, when the prepared outcome carries them. */
 export const nextTerms=(payload:Payload):ConfirmedContract|null=>payload.nextContract?JSON.parse(payload.nextContract):null
 
+/** The notice period the next terms state, when the answer brings one. Left out, the account keeps its own. */
+export const nextNotice=(payload:Payload)=>payload.noticeDays===undefined?undefined:Number(payload.noticeDays)
+export function preparedNotice(value:unknown,contract:ConfirmedContract|null):{noticeDays?:string}{
+ if(value===undefined)return {}
+ insist(contract,'A notice period comes with the next terms that state it. Send nextContract too.')
+ insist(typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=3650,'Notice period must be a whole number of days from 0 to 3650.')
+ return {noticeDays:String(value)}
+}
+
 /** Terms that belong to a renewal follow the renewed ones. Corrections stay with the terms' own record. */
 export async function preparedTerms(db:D1Database,accountId:string,renewal:Renewal,outcome:string,value:unknown){
  insist(outcome.startsWith('renewed'),'Only a renewed outcome brings next terms.')
  const contract=confirmedContract(value)
+ insist(contract.corrects===undefined,'Next terms follow the renewed ones and correct none. Record a correction as terms of its own.')
  insist(contract.currency===renewal.currency,`The next terms must stay in ${renewal.currency}, the currency of this renewal. Record a change of currency as terms of its own.`)
  insist(contract.contractStart>renewal.contractStart&&contract.contractEnd>renewal.renewalDate,`The next terms must start after ${renewal.contractStart} and end after ${renewal.renewalDate}, the first and last day of the terms they renew.`)
  const change=termChange(await recordedTerms(db,accountId),contract)
@@ -26,18 +37,20 @@ export async function preparedTerms(db:D1Database,accountId:string,renewal:Renew
 }
 
 /** The terms and the renewal date, written in the approval's own batch, under its authority, revision and audit. */
-export async function nextTermsWrites(db:D1Database,actor:Actor,account:Account,contract:ConfirmedContract){
+export async function nextTermsWrites(db:D1Database,actor:Actor,account:Account,contract:ConfirmedContract,noticeDays?:number){
  insist(actor.door||['owner','admin'].includes(actor.role),'This outcome also records the next terms, so an owner or administrator must approve it.',403)
  const {unchanged}=termChange(await recordedTerms(db,account.id),contract)
  return [
   ...(unchanged?[]:[...(await contractWrites(db,actor,account.id,contract)).writes,...accountAudit(db,actor,account.id,'revenue.contract-confirmed')]),
   guard(db,"EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND json_extract(document,'$.renewalDate')=?)",account.id,account.renewalDate),
-  stmt(db,"UPDATE buoy_accounts SET document=json_set(document,'$.renewalDate',?,'$.renewalEvidence',?) WHERE id=?",contract.contractEnd,contract.source.reference,account.id),
+  stmt(db,"UPDATE buoy_accounts SET document=json_set(document,'$.renewalDate',?,'$.renewalEvidence',?,'$.noticeDays',json(?)) WHERE id=?",contract.contractEnd,contract.source.reference,JSON.stringify(noticeDays??account.noticeDays),account.id),
   ...accountAudit(db,actor,account.id,'account.updated'),
  ]
 }
 
 const months=(count:number)=>count+(count===1?' month':' months')
+const notice=(days:number|null)=>days===null?'not confirmed':days+(days===1?' day':' days')
+const noticeWords=(now:number|null,next=now)=>next===now?`The notice period stays ${notice(now)}.`:`The notice period goes from ${notice(now)} to ${notice(next)}.`
 const ANSWERS:Record<string,string>={renewed:'renewed','renewed-with-expansion':'renewed for more','renewed-with-contraction':'renewed for less',churned:'left',deferred:'deferred the decision'}
 
 /** How the customer's answer compares with what the company had decided to offer. */
@@ -47,13 +60,11 @@ function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,af
  if(!offer)return outcome==='churned'?[]:['No offer was saved for this renewal, so there is nothing to compare the price with.']
  const saved=`${offer.confirmedByName} saved on ${offer.confirmedAt.slice(0,10)}`
  if(offer.decision==='do-not-offer')return outcome==='churned'?[`${saved} not to offer another term.`]:[`Not what was decided: ${saved} not to offer another term.`]
- const worth=offerWorth(offer)!,terms=`${spokenAmount(worth.termMinor,offer.currency)} for ${months(offer.months)}, a yearly rate of ${spokenAmount(worth.arrMinor,offer.currency)}`
- if(outcome==='churned')return [`The customer did not take the offer ${saved}: ${terms}.`]
- // A price for the whole term has a rounded yearly rate, so the term's own worth settles it.
- const price=offer.currency===renewal.currency&&(worth.arrMinor===after||offer.frequency==='term'&&termWorth(after,offer.months)===worth.termMinor)
- if(!contract)return [price?`The yearly rate is that of the offer ${saved}: ${terms}.`:`Not the offer ${saved}: ${terms}.`]
- const length=termMonths(contract.contractStart,contract.contractEnd)===offer.months
- return [price&&length?`Exactly the offer ${saved}: ${terms}.`:`Not the offer ${saved}: ${terms}. ${price?'The price':length?'The length':'Neither price nor length'} is the same.`]
+ const terms=offerTerms(offer)
+ if(outcome==='churned')return [offer.sent?`The customer did not take the offer ${saved}: ${terms}. It was sent on ${offer.sent.sentOn}.`
+  :`Nothing shows that the customer ever got the offer ${saved}: ${terms}.`]
+ if(!contract)return [offeredPrice(offer,renewal,after)?`The yearly rate is that of the offer ${saved}: ${terms}.`:`Not the offer ${saved}: ${terms}.`]
+ return [matchWords(saved,offer,offerMatch(offer,renewal,contract,after))]
 }
 
 /** Everything one yes to a prepared outcome does, as sentences. Null when the draft is outdated and can no longer be approved. */
@@ -72,7 +83,7 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  if(contract){
   const change=termChange(await recordedTerms(db,account.id),contract)
   words.push(...(change.unchanged?['The next terms are already recorded: '+describeTerms(contract)]:['Records the next terms: '+describeTerms(contract),`Their source: ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...changeWords(change)]),
-   `Moves the renewal date of the account from ${account.renewalDate} to ${contract.contractEnd}. The notice period stays ${account.noticeDays===null?'not confirmed':account.noticeDays+(account.noticeDays===1?' day':' days')}.`)
+   `Moves the renewal date of the account from ${account.renewalDate} to ${contract.contractEnd}. ${noticeWords(account.noticeDays,nextNotice(payload))}`)
  }else if(payload.outcome==='churned')words.push(`Loses a yearly rate of ${spokenAmount(before,currency)}.`)
  else words.push((after===before?`The yearly rate stays ${spokenAmount(after,currency)}.`:`The yearly rate goes from ${spokenAmount(before,currency)} to ${spokenAmount(after,currency)}${length===null?'':`, which is ${spokenAmount(signedTerm({...renewal,expectedArrMinor:after}).termMinor!,currency)} for another ${months(length)}`}.`)+
   (payload.outcome==='deferred'?'':' This records the answer only, not the next terms or the new renewal date.'))

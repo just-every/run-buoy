@@ -46,7 +46,8 @@ export function doorPredicate(actor:Actor, approval:boolean, command?:DoorComman
 // Bind the Business write to its running decision even if policy changed
 // between admission and dispatch. Plan writes also carry planAccess fences.
 // A new account has no revision yet: null requires its ID to stay unused.
-export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown,taskId?:string){
+// A tool that shares another tool's scope names itself.
+export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,accountId:string,revision:unknown,taskId?:string,tool:string=scope){
  const door=actor.door
  insist(door?.consent && door.sponsorId===actor.id && !actor.tokenId && (typeof revision==='string' || revision===null && scope==='account.save'),'Signed account authority and revision required.',403)
  const task=scope==='task.complete'
@@ -55,11 +56,11 @@ export function accountAuthority(db:D1Database,actor:Actor,scope:AccountScope,ac
   doorAuthority(db,actor,false,scope),
   revision===null?guard(db,'NOT EXISTS(SELECT 1 FROM buoy_accounts WHERE id=?)',accountId)
    :guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),
-  runningDecision(db,door,scope,task?'task':'account',task?taskId!:accountId),
+  runningDecision(db,door,scope,task?'task':'account',task?taskId!:accountId,undefined,tool),
  ]
 }
 
-export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope|PlayScope,kind:string,targetId:string,measure?:number){
+export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|ExperimentScope|PipelineScope|PlayScope,kind:string,targetId:string,measure?:number,tool:string=scope){
  // Base performs an approved reread under the original operation, without
  // opening a new execution. Only these reads may use that exact completed
  // execution. The door checks both bearers around the fresh native read.
@@ -77,5 +78,5 @@ export function runningDecision(db:D1Database,door:DoorActor,scope:AccountScope|
    AND (? IS NULL OR (json_extract(a.row,'$.classes[0].class')='standard'
     AND json_extract(a.row,'$.classes[0].facts.measure')=? AND json_extract(a.row,'$.client_id')=?))
    AND json_extract(a.row,'$.tool')=? AND json_extract(a.row,'$.revision')=json_extract(s.envelope,'$.revision'))`,
-   door.agentId,door.operationId,kind,targetId,door.sponsorId,door.consent,Number(scope.startsWith('playbook.')),door.clientId??null,measure??null,measure??null,door.clientId??null,'buoy.'+scope)
+   door.agentId,door.operationId,kind,targetId,door.sponsorId,door.consent,Number(scope.startsWith('playbook.')),door.clientId??null,measure??null,measure??null,door.clientId??null,'buoy.'+tool)
 }
