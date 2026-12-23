@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/roles.md": {
-      "sha256": "612ddf937e5159f32341ce3abb3e37531d61563bf9af3c497f380cc727e3c2d4",
+      "sha256": "417263b84d7ec9d0edb70abdd33f2e30f958cc0b560d965108475941e2bd8742",
       "executable": false
     },
     "docs/scale.md": {
@@ -2240,7 +2240,7 @@
       "executable": false
     },
     "src/buoy/custom-objects.ts": {
-      "sha256": "5ea5e9baa3e071c5d6fb1e13339a0a49102f9be4aebe00bbd2e487e2c89e4132",
+      "sha256": "82a3f0b178bd7960938975d717c1b5e5e6e18d13ed58c24e763e157ae0df9f74",
       "executable": false
     },
     "src/buoy/customization.json": {
@@ -3348,7 +3348,7 @@
       "executable": false
     },
     "src/buoy/ui/custom-objects.ts": {
-      "sha256": "794f791787e426947070426662dbc2feabf184efaf2202148d731b917f8802be",
+      "sha256": "96872844bc828cc0e5fa55a02d56f2180707ff637a003902c8eebfc5d9d534f8",
       "executable": false
     },
     "src/buoy/ui/customer-people.ts": {
@@ -6372,7 +6372,7 @@
       "executable": false
     },
     "tests/custom-objects-journey.mjs": {
-      "sha256": "5e5a2f74ee1033deb6c820c33579e3a2958290e51d3af9ab0b6a19386487798e",
+      "sha256": "20fc910daa9a782139482573da44f8a638c1003b530b83d53d8e52d8e2e17f0d",
       "executable": false
     },
     "tests/customer-people-browser.mjs": {

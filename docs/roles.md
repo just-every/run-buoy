@@ -112,7 +112,11 @@ values. It also returns the current `roleAccess` summary and each account's
 current edit affordance. It omits nested health
 explanations, arbitrary custom values, source text, contract terms, histories,
 timeline entries, task/proposal payloads and immutable evidence snapshots.
-General linked-record, field and timeline doors still require their own field
+Custom object records on a readable account keep the same limit: a profile without
+full commercial access to that account sees the record without its currency fields
+and without the source reference, and cannot set those fields. Put amounts in
+currency fields: a number or text field is shown to everyone who can read the
+account. General linked-record, field and timeline doors still require their own field
 and record permissions; permitted retention-source drilldown is described below.
 
 Full commercial readers receive current confirmed ARR, MRR and native currency.

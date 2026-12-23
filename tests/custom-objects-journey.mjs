@@ -123,6 +123,21 @@ export async function customObjectsJourney() {
   assert.equal((await call(collection(outside),'GET',undefined,app.cookie)).status,404)
   assert.deepEqual(await json(await save(own,{...first,externalId:secret.externalId})),sameId)
 
+  // A profile limited to a band of the yearly amount keeps the record and its other fields, without amounts or the source that may name them.
+  const licence=await json(await call('/custom-objects','POST',{name:'Yearly licence',fields:[{key:'fee',label:'Fee',type:'currency'},{key:'seats',label:'Seats',type:'number'}]}),201)
+  const put=(body,cookie)=>call(collection(own)+'/'+licence.id,'PUT',{externalId:'L-1',source:'Order at 99,887 USD',...body},cookie)
+  await json(await put({values:{fee:{currency:'USD',amountMinor:9988700},seats:3}},app.cookie))
+  const licences=async()=>(await json(await call(collection(own),'GET',undefined,csm))).objects.find(object=>object.id===licence.id)
+  assert.equal((await licences()).records[0].values.fee.amountMinor,9988700)
+  await json(await call('/roles/assignments','PUT',{revision:(await json(await call('/roles'))).revision,personId,roleId:'csm',commercial:'band'}))
+  const banded=await licences(),[record]=banded.records
+  assert.deepEqual([banded.fields.map(f=>f.key),record.values,record.history.map(h=>[h.source,h.changes.map(c=>c.key)])],[['seats'],{seats:3},[[null,['seats']]]])
+  assert.doesNotMatch(await (await app.request('/app/accounts/'+own,{cookie:csm})).text(),/99,887|9988700/)
+  assert.equal((await put({values:{fee:{currency:'USD',amountMinor:1}}},csm)).status,403)
+  await json(await put({values:{seats:4}},csm))
+  const [kept]=(await json(await call(collection(own)))).objects.find(object=>object.id===licence.id).records
+  assert.deepEqual(kept.values,{fee:{currency:'USD',amountMinor:9988700},seats:4})
+
   const imported=account('custom-object-import','Imported account with custom object')
   const door=importClient(app.request,app.cookie)
   const plan=await door.plan({accounts:[imported]})
