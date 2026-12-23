@@ -91,7 +91,7 @@ or confirmation cannot change classification.
 | `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
-| `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
+| `buoy.outreach.send` | `outreach.send` | Request one permitted template for a renewal at risk or with a saved offer | AGENT-003, EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any open renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
@@ -426,6 +426,9 @@ address. It uses the mail service that already sends sign-in links
 1. The owner opens **Renewals, Customer messages**, writes the check-in or
    review text and saves it. Saving approves that exact wording. The text can
    use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
+   `{{offer.price}}`, `{{offer.start}}` and `{{offer.end}}` give the offer saved
+   on that renewal: the price of the whole term, its first and its last day. One
+   text then serves every customer. Without a saved offer it is not sent.
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
 2. Staff record the address, with nothing else, in a manual text customer field keyed `email`, and
@@ -478,7 +481,8 @@ send windows and daily caps are not tracked here.
    The receiver must resolve the native contact, enforce current permission,
    suppression and send windows, deduplicate by delivery ID and use the
    corresponding approved, immutable template. Use a no-charge receiver.
-2. On a current confirmed contract, record the at-risk forecast. For a linked
+2. On a current confirmed contract, record the at-risk forecast or save the
+   offer of another term. For a linked
    customer contact with permission, record the exact value
    `<renewal-id>:check-in` or `<renewal-id>:review` in a manual text customer
    field keyed `renewal_outreach`. Cite the source and select the matching

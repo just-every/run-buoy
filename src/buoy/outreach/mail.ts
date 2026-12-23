@@ -9,6 +9,7 @@ import {emailTemplate,type EmailTemplate} from '../play/email-drafts'
 import {escape} from '../ui/html'
 import {addressKey} from '../migrate/addresses'
 import {nameKey} from './carried-stops'
+import {offerFields} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
 
@@ -161,7 +162,7 @@ export async function saveOutreachMail(env:Bindings,actor:Actor,input:Record<str
  insist(Object.keys(given).every(name=>templates.includes(name as Template)),'Approve check-in or review text only.')
  for(const name of templates){
   if(given[name]===undefined||given[name]===null)continue
-  const text=emailTemplate(given[name])
+  const text=emailTemplate(given[name],offerFields)
   insist(text.subject.length<=200,'Keep the subject to 200 characters.')
   approved[name]={...text,revision:(await digest(JSON.stringify([name,text.subject,text.body]))).slice(0,32)}
  }

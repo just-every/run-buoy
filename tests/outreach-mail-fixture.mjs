@@ -39,13 +39,13 @@ export async function outreachMail({show=()=>{},root,bindings={},policy=mailAllo
   await api('/customer-fields','POST',{key:'email',label:'Email address',type:'text'})
   await api('/customer-fields','POST',{key:'renewal_outreach',label:'Permitted renewal and template',type:'text'})
   // Staff record the customer, the term, its risk, the contact and permission.
-  const customer=async(id,email=id+'@customer.example.test',ends=30)=>{
+  const customer=async(id,email=id+'@customer.example.test',ends=30,risk=true)=>{
    await api('/accounts','POST',{id,name:'Lab '+id,renewalDate:day(ends),noticeDays:7,renewalEvidence:'Signed order',billing:null,support:null})
    const {revision}=(await api('/state')).accounts.find(a=>a.id===id)
    await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:day(ends-365),contractEnd:day(ends),
     lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed order',confirmedOn:day(-335)}}})
    const row=(await api('/renewals')).records.find(r=>r.accountId===id)
-   await api('/renewals/'+row.id,'PUT',{revision:row.revision,stage:row.stage,ownerId:null,forecast:'at-risk',riskReasons:['Quiet since May']})
+   if(risk)await api('/renewals/'+row.id,'PUT',{revision:row.revision,stage:row.stage,ownerId:null,forecast:'at-risk',riskReasons:['Quiet since May']})
    const contact=await api('/customer-people','POST',{kind:'contact',name:'Ada '+id,accountIds:[id],source:'Signed order'})
    await values(contact.id,id,{email,renewal_outreach:row.id+':check-in'})
    return {id:row.id,contactId:contact.id,accountId:id}

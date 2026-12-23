@@ -128,6 +128,21 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal(records.deliveries.length,5)
   const screen=await (await app.request('/app/renewals',{cookie:app.cookie})).text()
   assert.match(screen,/Customer messages[\s\S]*This installation’s mail service/)
+
+  // One text carries each customer's own saved offer. No risk has to be invented to send it.
+  await settings({templates:{'check-in':{subject:'Our offer to {{account.name}}',body:'{{offer.price}} for {{offer.start}} to {{offer.end}}.\nLab Supply, 1 Quay Road'}}})
+  const happy=await customer('happy','happy@customer.example.test',30,false),before=mails.length
+  assert.equal((await read(happy.id)).permissions.length,0)
+  const worried=await customer('worried'),unsaid=await read(worried.id)
+  assert.match(unsaid.permissions[0].blocked,/saves the offer/)
+  assert.equal(unsaid.permissions[0].body,null)
+  assert.equal(typeof (await attempt(worried,'no offer saved')).result,'string')
+  assert.equal(mails.length,before,'A text never leaves without its price')
+  const {revision,renewalDate}=(await api('/renewals')).records.find(r=>r.id===happy.id)
+  await api('/renewals/'+happy.id+'/paperwork','PUT',{revision,item:'offer',value:{decision:'offer',amountMinor:1250000,frequency:'annual',months:12},reference:'Same plan'})
+  assert.equal((await attempt(happy)).result.status,'accepted')
+  const start=new Date(Date.parse(renewalDate)+86400000),end=new Date(start);end.setUTCFullYear(end.getUTCFullYear()+1);end.setUTCDate(end.getUTCDate()-1)
+  assert.ok(mails.at(-1).text.startsWith(`12,500 USD for ${start.toISOString().slice(0,10)} to ${end.toISOString().slice(0,10)}.`))
   return {mails,notices,screen}
  }finally{await app.close()}
 }
