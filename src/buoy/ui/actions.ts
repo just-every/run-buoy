@@ -9,6 +9,7 @@ import {contractForm} from './revenue';
 import {scorecardFormConfig,type ScorecardPreview} from './scorecards';
 import {mutateInapp,type InappCredential} from './inapp';
 import {mutateCustomerPeople} from './customer-people';
+import {permitMessage} from './outreach';
 import type {CustomerFieldPreview} from './customer-people';
 import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
@@ -224,6 +225,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       const {optedOutHere}=await send<{optedOutHere:boolean}>('/api/buoy/outreach/lift',{email:fields.email,confirmed:fields.confirmed==='on'});
       return {redirect:path+'#customer-messages',message:optedOutHere?'The earlier request is lifted. This person also opted out here, and that stays.':'The earlier request is lifted. A message still needs this person’s recorded permission.'};
     }
+    if(action==='outreach-permit')return permitMessage(api,request,fields);
     if(action==='outreach-answer'){await send('/api/buoy/outreach/'+encodeURIComponent(fields.deliveryId)+'/answer',{response:fields.response});return {redirect:path+'#customer-messages',message:'Customer answer recorded.'}}
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}

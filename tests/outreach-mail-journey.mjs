@@ -7,7 +7,7 @@ import {outreachMail} from './outreach-mail-fixture.mjs'
 
 export async function outreachMailJourney({show=()=>{},root}={}){
  const lab=await outreachMail({show,root})
- const {app,api,owner,mails,notices,relay,time,ask,tool,read,cohort,values,customer,plan,attempt,link,press,text,settings}=lab
+ const {app,api,owner,mails,notices,relay,time,ask,tool,read,cohort,people,values,customer,plan,attempt,link,press,text,settings}=lab
  try{
   const first=await customer('first')
   const {result}=await attempt(first,'before the owner turns mail on')
@@ -128,6 +128,34 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal(records.deliveries.length,5)
   const screen=await (await app.request('/app/renewals',{cookie:app.cookie})).text()
   assert.match(screen,/Customer messages[\s\S]*This installation’s mail service/)
+
+  // One form on the renewal records what the agent needs, and sends nothing.
+  const day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
+  const allow=async(id,email,extra={})=>{
+   await api('/accounts','POST',{id,name:'Lab '+id,renewalDate:day(30),noticeDays:7,renewalEvidence:'Signed order',billing:null,support:null})
+   const {revision}=(await api('/state')).accounts.find(a=>a.id===id)
+   await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:day(-335),contractEnd:day(30),
+    lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed order',confirmedOn:day(-335)}}})
+   const row=(await api('/renewals')).records.find(r=>r.accountId===id)
+   assert.match(await (await app.request('/app/renewals?renewal='+row.id,{cookie:app.cookie})).text(),/Allow a message about this renewal/)
+   const post=fields=>app.dispatch(new Request(app.origin+'/app/renewals',{method:'POST',redirect:'manual',headers:{origin:app.origin,cookie:app.cookie,'content-type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({action:'outreach-permit',renewalId:row.id,accountId:id,revision:row.revision,name:'Ada '+id,email,template:'check-in',source:'Said yes by phone',reason:'No answer since May',agreed:'on',...fields})}))
+   return {renewal:{id:row.id},status:(await post(extra)).status,post}
+  }
+  const contacts=async id=>(await people()).records.filter(p=>p.accountIds.includes(id))
+  const unsaid=await allow('unsaid','unsaid@customer.example.test',{agreed:''})
+  assert.equal(unsaid.status,400,'Without the contact’s yes nothing is recorded')
+  assert.deepEqual([await contacts('unsaid'),(await read(unsaid.renewal.id)).permissions],[[],[]])
+  assert.equal((await unsaid.post({})).status,303)
+  assert.equal(mails.length,6)
+  assert.equal((await attempt(unsaid.renewal,'allowed with one form')).result.status,'accepted')
+  assert.deepEqual([mails.length,mails[6].to,(await contacts('unsaid')).length],[7,'unsaid@customer.example.test',1])
+  // The form does not lift an earlier opt-out.
+  const stopped=await allow('stopped','first@customer.example.test')
+  assert.equal(stopped.status,303)
+  assert.match((await read(stopped.renewal.id)).permissions[0].blocked,/no more messages/)
+  assert.equal(typeof (await attempt(stopped.renewal,'opted out, then allowed')).result,'string')
+  assert.equal(mails.length,7)
   return {mails,notices,screen}
  }finally{await app.close()}
 }

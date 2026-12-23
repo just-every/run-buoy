@@ -427,9 +427,12 @@ address. It uses the mail service that already sends sign-in links
    use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
-2. Staff record the address, with nothing else, in a manual text customer field keyed `email`, and
-   permission as described in step 2 of the receiver route. Both cite the
-   account as their source.
+2. Staff open the renewal, choose **Allow a message about this renewal**, and
+   enter the contact, the address, how they agreed and why the renewal is at
+   risk. This one form records the address in the customer field `email`, the
+   permission in `renewal_outreach` and the at-risk forecast. It sends nothing
+   and does not lift an opt-out. The agent links to it as
+   `/app/renewals?renewal=<renewal-id>#outreach-permit-panel`.
 3. The agent copies `templateRevision` with the other values from
    `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
    are the exact words the contact would read. An approval request shows them
