@@ -177,7 +177,7 @@ export async function firstRenewalJourney(policy){
   assert.ok(accepted.approval.some(part=>/^Exactly the offer .+: 2,700 USD for 6 months/.test(part)),accepted.approval.join('\n'))
   const narrow=await app.signed('renewal.record')
   assert.equal(code(await call('renewal.record',{accountId:'fern',proposalId:accepted.id,idempotency_key:key()},narrow)),'insufficient_scope')
-  const [done1]=await binding('renewal.record',{accountId:'fern',proposalId:accepted.id},['renewed for more','Records the next terms: '+start+' through '+end+', 2,700 USD in all for 6 months','Moves the renewal date','Exactly the offer'])
+  const [done1]=await binding('renewal.record',{accountId:'fern',proposalId:accepted.id},['renewed for more','Records the next terms: '+start+' through '+end+', 2,700 USD in all for 6 months','Moves the renewal date','Replaces the renewal evidence on the account, now “','Exactly the offer'])
   assert.deepEqual([done1.renewalDate,done1.resultArrMinor],[end,540000])
   const renewed=await inspect('fern')
   assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
