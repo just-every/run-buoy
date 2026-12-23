@@ -33,7 +33,7 @@ const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND templat
 
 // The mail service's own refusal proves nothing was sent. Only that leaves
 // the opportunity open to a fresh request. Every other outcome is final.
-const reopened=`route='mail' AND status='http-error' AND response IS NULL`
+export const reopened=`route='mail' AND status='http-error' AND response IS NULL`
 type Sent={deliveryId:string;template:Template;route:string;status:string;reason:string|null;requestedAt:string;response:string|null;respondedAt:string|null;open:number}
 const sent=async(db:D1Database,renewalId:string)=>{
  const row=await stmt(db,`SELECT id AS deliveryId,template,route,status,reason,requested_at AS requestedAt,response,responded_at AS respondedAt,${reopened} AS open
