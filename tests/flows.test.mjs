@@ -181,6 +181,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    for(const path of ['/app','/app/accounts/harbour','/app/imports','/app/backups']){
     const response=await request(path,{cookie});assert.equal(response.status,200);assert.match(await response.text(),/Buoy/)
    }
+   assert.match(await (await request('/app',{cookie})).text(),/[\d,]+ invoiced, [^<]*[\d,]+ unpaid/,'The total says that it counts invoices, and how much of them is open')
    assert.equal((await request('/app/no-such-page',{cookie})).status,404)
   })
   await t.test('HEALTH-002 CSM sentiment feeds health as a dated judgment and expires to missing',async()=>{
