@@ -641,6 +641,10 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    for(const [method,path] of unauthenticatedWrites){
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)
    }
+   // The owner lets papers signed as offered go without a yes, and takes it back. It is no member's choice.
+   assert.equal((await call('/renewals/as-offered','PUT',{enabled:true},{cookie:member})).status,403)
+   assert.ok((await json(await call('/renewals/as-offered','PUT',{enabled:true}))).asOffered.by)
+   assert.equal((await json(await call('/renewals/as-offered','PUT',{enabled:false}))).asOffered,null)
    const {routes}=await json(await call('/routes'))
    assert.ok(routes.some(r=>r.path==='/api/buoy/commands'))
    for(const route of routes){

@@ -127,7 +127,11 @@ export async function firstSendJourney({show=()=>{},root}={}){
   await settings({templates:{'check-in':{...lab.text,subject:'Another subject'}}})
   assert.equal((await changed.today()).status,404)
   assert.equal((await changed.yes('standing')).approval.state,'refused')
-  assert.equal((await send(changed.args)).code,'approval_evidence_changed')
+  // The agent hears what to read again. The old words never leave, and the new ones need a yes of their own.
+  const unsent=mails.length,outdated=await ask('tools/call',{name,arguments:changed.args},scope)
+  assert.equal(code(outdated),'native_conflict')
+  assert.match(outdated.result.content[0].text,/Read the renewal resource again and pass its current templateRevision/)
+  assert.equal(mails.length,unsent)
   const stopped=await hold('stopped'),total=mails.length
   await app.request('/api/buoy/agents/settings',{method:'PUT',cookie:app.cookie,body:{disabled:true}})
   assert.equal((await stopped.today()).status,404)
