@@ -169,6 +169,9 @@ export async function renewalPaperworkJourney(){
   // The company decides what to offer next. It is no confirmed term and no answer from the customer.
   const offer=async(fields,session)=>form({renewalId:next.id,revision:(await readNext()).revision,item:'offer',reference:'Pricing review',currency:next.currency,...fields},session)
   assert.equal((await offer({decision:'offer',amount:'450',frequency:'monthly',months:'0'})).status,400)
+  // The form starts without a period, so a yearly price is never saved as a monthly one.
+  assert.match(await readPage(next.id),/Offered price is for"><option value="" selected>/)
+  assert.equal((await offer({decision:'offer',amount:'450',frequency:'',months:'3'})).status,400)
   assert.equal((await offer({decision:'offer',amount:'450.005',frequency:'monthly',months:'3'})).status,400)
   assert.equal((await offer({decision:'do-not-offer'},member)).status,403)
   assert.equal((await readNext()).offer,null)

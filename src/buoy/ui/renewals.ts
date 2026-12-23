@@ -45,14 +45,14 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  let body=`<p>Whether to offer this customer another term, and at what price, is the company’s own decision. It sends nothing and is not the customer’s answer.</p><dl><dt>Decision</dt><dd>${decided}${by}</dd>${reached}<dt>For comparison</dt><dd>${escape(same)}.</dd></dl>`
  if(manage&&open){
   const draft=fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,prior=offer?.decision==='offer'?offer:undefined
-  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'monthly')
+  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'')
   const recovery=draft&&draft.revision!==renewal.revision
    ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-offer">Reload this renewal to review the current offer decision</a></p>`:''
   body+=disclosure(offer?'Change the decision':'Decide the offer','Offer another term with its price, or decide not to offer one.',
    recovery+form('renewal-paperwork-offer',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offer')+hidden('revision',valueOf(draft,'revision',renewal.revision))+
     `<label>Decision<select name="decision" aria-label="Offer decision" required>${option('','Choose a decision',decision)}${option('offer','Offer another term',decision)}${option('do-not-offer','Do not offer another term',decision)}</select></label>`+
     hidden('currency',currency)+field('amount',`Offered price in ${currency}`,valueOf(draft,'amount',prior&&majorAmount(prior.amountMinor,currency)),'text',false,'inputmode="decimal"')+
-    `<label>Price is for<select name="frequency" aria-label="Offered price is for">${option('monthly','Each month',frequency)}${option('annual','Each year',frequency)}${option('term','The whole term',frequency)}</select></label>`+
+    `<label>Price is for<select name="frequency" aria-label="Offered price is for">${option('','Choose month, year or term',frequency)}${option('monthly','Each month',frequency)}${option('annual','Each year',frequency)}${option('term','The whole term',frequency)}</select></label>`+
     field('months','Offered term in months',valueOf(draft,'months',prior?.months??termMonths??''),'number',false,'min="1" max="120" step="1"')+
     field('reference','Offer reason or reference',valueOf(draft,'reference',offer?.reference),'text',true,'maxlength="1000"')+button('Save offer decision')).replace(' data-draft',''),'renewal-offer-editor',!!draft)
   const note=fields?.action==='renewal-paperwork'&&fields.item==='offerSent'?fields:undefined
