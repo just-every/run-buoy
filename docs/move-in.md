@@ -4,7 +4,7 @@ Bring your own account snapshots into Buoy. Review the dry run for your upload b
 
 ## A spreadsheet kept by hand
 
-Let your agent prepare it, as described under [Move a company from another product](/docs/agents#move-a-company-from-another-product), and approve the plan with the link it sends you. Without an agent, use the [CSV command](/docs/migrations).
+Let your agent prepare it, as described under [Move a company from another product](/docs/agents#move-a-company-from-another-product), and approve the plan with the link it sends you. Without an agent, use the CSV command in `docs/migrations.md`.
 
 | Comes along | Does not come along |
 | --- | --- |
