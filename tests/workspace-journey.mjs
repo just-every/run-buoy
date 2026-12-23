@@ -23,6 +23,11 @@ export async function workspaceJourney(){
   const homeA=await api('/workspace/home','GET',undefined,{cookie:people.a.cookie}),managed=await api('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.manager.cookie}),homeB=await api('/workspace/home','GET',undefined,{cookie:people.b.cookie})
   for(const key of ['book','tasks','alerts','renewals'])assert.deepEqual(managed[key],homeA[key],'Manager sees the same '+key)
   assert.deepEqual(homeA.book.map(a=>a.id),ids.slice(0,3));assert.equal(homeA.tasks.length,3);assert.equal(homeA.alerts.length,3);assert.equal(homeA.renewals.length,3);assert.deepEqual(homeA.meetings.records,[]);assert.equal(homeB.tasks.length,0);assert.equal(homeB.renewals.length,0)
+  // A task nobody did does not leave the home the day after. It stands first, as late.
+  const late=homeA.tasks.at(-1).id,titles=homeA.tasks.map(t=>t.title)
+  await app.db.prepare("UPDATE buoy_tasks SET due_date=date(due_date,'-3 days') WHERE id=?").bind(late).run()
+  assert.deepEqual((await api('/workspace/home','GET',undefined,{cookie:people.a.cookie})).tasks.map(t=>t.id),[late,...homeA.tasks.slice(0,-1).map(t=>t.id)])
+  assert.match(await (await app.request('/app/workspace',{cookie:people.a.cookie})).text(),new RegExp(titles.at(-1)+'</a> · <strong>Late</strong>, was due '))
   assert.equal((await request('/workspace/home?person='+people.a.id,'GET',undefined,{cookie:people.b.cookie})).status,403)
   assert.equal((await request('/workspace/home?person='+people.b.id,'GET',undefined,{cookie:people.manager.cookie})).status,403)
   const category=['Ship, "North"','=1+1','＋1+1']

@@ -44,7 +44,7 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   db.prepare("SELECT id,display_name AS displayName FROM oa_operators WHERE status='active' ORDER BY display_name,id"),
   stmt(db,`SELECT t.id,t.account_id AS accountId,t.due_date AS dueDate,t.priority,t.type,${HANDLER} AS handlerId,
    EXISTS(SELECT 1 FROM buoy_issue_links l WHERE l.id=t.proposal_id AND l.account_id=t.account_id) AS issueFollowUp
-   FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
+   FROM buoy_tasks t WHERE t.completed_at IS NULL AND t.due_date<=? AND t.account_id IN(SELECT value FROM json_each(?)) ORDER BY t.due_date,t.id`,on,on,on,ids),
   stmt(db,`SELECT n.id,n.account_id AS accountId,n.created_at AS createdAt,h.id AS departureId FROM buoy_inbox n
    LEFT ${DEPARTURE_HISTORY_JOIN}
    ${DEPARTURE_DISMISSAL_JOIN}
@@ -68,13 +68,13 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
   records:await meetingsToday(db,actor,targetId,on,timing.timeZone,{role:access,image,bookIds}),
  }:{status:'unavailable',reason:'Native customer meetings are outside your profile’s access. Calendar sync is unavailable.'}
  return {person:safePerson(person),people,on,readOnly:true,book,
-  tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:task.issueFollowUp?ISSUE_FOLLOW_UP_TITLE:'Task due today'})),
+  tasks:(rows[5].results as unknown as Task[]).filter(task=>task.handlerId===targetId).map(task=>({id:task.id,accountId:task.accountId,accountName:accountName(task.accountId),dueDate:task.dueDate,priority:task.priority,type:task.type,title:task.issueFollowUp?ISSUE_FOLLOW_UP_TITLE:task.dueDate<on?'Task late':'Task due today'})),
   alerts:(rows[6].results as unknown as Alert[]).map(({departureId,...alert})=>({
    ...alert,accountName:accountName(alert.accountId),
    ...(departureId&&targetId===actor.id?{title:'Champion departure confirmed',departureId}:{title:'Account alert'}),
   })),
   renewals:book.filter(account=>account.renewalDate>=on&&account.renewalDate<=end).map(account=>({accountId:account.id,name:account.name,renewalDate:account.renewalDate,opportunities:opportunities.filter(row=>row.accountId===account.id&&row.renewalDate===account.renewalDate).map(row=>({id:row.id}))})),
   meetings,
-  interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Custom task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
+  interpretation:'This is the current assigned book within your record and commercial-field scope. Tasks are open, handled by this person today (including away cover), and late or due on the installation calendar date. Alerts are current and unread, excluding dismissed alerts. Renewals include both endpoints of the next 90 days. Custom task and alert text is withheld because it can contain unrestricted source or commercial details. This home is read-only.',
  }
 }
