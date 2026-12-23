@@ -7,11 +7,11 @@ import {auditIfChanged} from '../audit-records'
 import {authority,guard,id,insist,now,object,Problem,requirePerson,stmt,type Actor} from '../core'
 import {emailTemplate,type EmailTemplate} from '../play/email-drafts'
 import {escape} from '../ui/html'
-import {addressKey} from '../migrate/addresses'
-import {nameKey} from './carried-stops'
+import {addresses,addressKey,nameKey} from '../migrate/addresses'
 import {offerFields} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {playDestination,renewalDestination,templates,type Template} from './receiver'
+import {askRelay,stopKeys,stopWords} from './stops'
 
 export type Purpose='renewals'|'playbooks'
 export type Approved=EmailTemplate & {revision:string}
@@ -77,33 +77,55 @@ const address=`SELECT iif(instr(${plain},'<'),NULL,nullif(${plain},'')) FROM buo
 // moved in from the previous product also holds by name on its account.
 const optedOut=`EXISTS(SELECT 1 FROM (${answers}) a LEFT JOIN buoy_customer_values v ON v.person_id=a.contactId
   WHERE a.response='stop' AND (a.accountId=? OR a.contactId=? OR ${plain}=?))
- OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.address_hash IN (?,?))`
+ OR EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.contact_id=? OR x.address_hash IN (SELECT value FROM json_each(?)))`
 // A reply uses up the permission it followed: a person records it again.
 const blocked=`CASE WHEN ${optedOut} THEN 'opted-out'
  WHEN ? IS NULL THEN 'no-address'
  WHEN EXISTS(SELECT 1 FROM (${answers}) a WHERE a.response<>'stop' AND a.accountId=? AND a.at>=coalesce(
   (SELECT max(h.recorded_at) FROM buoy_customer_history h WHERE h.person_id=? AND h.field_key=? AND json_extract(h.new_value,'$')=?),'')) THEN 'already-replied' END`
-export const blockedReasons:Record<string,string>={
+const blockedReasons:Record<string,string>={
  'no-address':'Record the contact’s address, with nothing else, in the customer text field "email" with this account as its source.',
  'opted-out':'This customer asked for no more messages. Never write to them again.',
  'already-replied':'The customer answered after this permission was recorded. Answer them. If another message is wanted, clear the permission and record it again.',
 }
 export interface Recipient {accountId:string;contactId:string;field:'renewal_outreach'|'play_outreach';permission:string}
-/** A receiver finds its own address, so only an opt-out holds that route here. */
+/** A receiver finds its own address, so only an opt-out holds that route here. `reason` says it in words. */
 export async function recipientCheck(db:D1Database,{accountId,contactId,field,permission}:Recipient,route:'mail'|'receiver'){
- const {email,name}=(await stmt(db,'SELECT ('+address+') AS email,(SELECT name FROM buoy_customer_people WHERE id=?) AS name',contactId,accountId,contactId).first<{email:string|null;name:string|null}>())!
- const addressHash=email?addressKey(email):null
- const out=[accountId,contactId,email,contactId,addressHash,name===null?null:nameKey(accountId,name)]
+ const {email,name,written}=(await stmt(db,`SELECT (${address}) AS email,(SELECT name FROM buoy_customer_people WHERE id=?) AS name,
+  (SELECT json_extract(document,'$.email') FROM buoy_customer_values WHERE person_id=?) AS written`,contactId,accountId,contactId,contactId).first<{email:string|null;name:string|null;written:string|null}>())!
+ const addressHash=email?addressKey(email):null,keys=[...stopKeys(written),...name===null?[]:[nameKey(accountId,name)]]
+ const out=[accountId,contactId,email,contactId,JSON.stringify(keys)]
  const [held,params]=route==='mail'?[blocked,[...out,email,accountId,contactId,field,permission]]:[`CASE WHEN ${optedOut} THEN 'opted-out' END`,out]
- return {email,addressHash,blocked:await stmt(db,'SELECT '+held+' AS reason',...params).first<string|null>('reason'),
+ const holding=await stmt(db,'SELECT '+held+' AS reason',...params).first<string|null>('reason')
+ const reason=holding&&[blockedReasons[holding],...holding==='opted-out'?[await stopWords(db,keys,contactId)??await accountStop(db,accountId)??'Nothing was sent.']:[],
+  // An address with a name around it is still that person, and is a fault of its own.
+  ...holding==='opted-out'&&route==='mail'&&written&&!email?[blockedReasons['no-address']]:[]].join(' ')
+ return {email,addressHash,blocked:holding,reason,written,
   clear:()=>guard(db,`(${held}) IS NULL AND (${address}) IS ?`,...params,contactId,accountId,email)}
+}
+/** One stop holds every message to its account. */
+export async function accountStop(db:D1Database,accountId:string){
+ const at=await stmt(db,`SELECT min(at) AS at FROM (${answers}) WHERE accountId=? AND response='stop'`,accountId).first<string|null>('at')
+ return at&&'Somebody at this customer said so on '+at.slice(0,10)+': Buoy, an answer to a message. Nothing was sent.'
+}
+/** What stops every letter to this contact, in words, whoever would send it. */
+export const stopHold=async(db:D1Database,accountId:string,contactId:string)=>(await recipientCheck(db,{accountId,contactId,field:'play_outreach',permission:''},'receiver')).reason
+/** The check right before a message leaves, for every route and caller. The company's relay is asked as well. */
+export async function recipientNow(env:Bindings,recipient:Recipient,route:'mail'|'receiver'){
+ const check=await recipientCheck(env.DB,recipient,route)
+ if(check.blocked)return check
+ for(const address of addresses(check.written)){
+  const refused=await askRelay(env,address)
+  if(refused)return refused==='stopped'?recipientCheck(env.DB,recipient,route):{...check,blocked:'opted-out',reason:refused}
+ }
+ return check
 }
 
 /** What would hold one playbook message now, before enrollment and before its step. */
 export async function playDelivery(env:Bindings,accountId:string,contactId:string,versionId:string,stepId:string){
  const via=await outreachRoute(env,'playbooks')
- const {blocked,email}=via.route==='none'?{blocked:null,email:null}:await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId},via.route)
- return {blocked,to:via.route==='mail'?email:null,delivery:{...routeView(via),...(via.ready&&blocked?{ready:false,reason:blockedReasons[blocked]}:{})}}
+ const {blocked,reason,email}=via.route==='none'?{blocked:null,reason:null,email:null}:await recipientCheck(env.DB,{accountId,contactId,field:'play_outreach',permission:versionId+':'+stepId},via.route)
+ return {blocked,to:via.route==='mail'?email:null,delivery:{...routeView(via),...(via.ready&&blocked?{ready:false,reason}:{})}}
 }
 
 /** The whole text that leaves. An approver reads the same text, with words in place of the link. */

@@ -92,6 +92,8 @@ or confirmation cannot change classification.
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for a renewal at risk or with a saved offer | AGENT-003, EMAIL-002, SURFACE-002 |
+| `buoy.stops.read` | `stops:read` | [Read who said stop](#stops-from-every-tool), to Buoy or elsewhere, since a mark | EMAIL-002, SURFACE-002 |
+| `buoy.stops.take` | `stops:write` | [Take stops said to another tool](#stops-from-every-tool). It only ever holds mail back | EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
@@ -457,7 +459,7 @@ link changes nothing. An opt-out stops later messages to that contact and
 address on every account and by either route. It holds after the address changes
 or the contact or account is erased, by a one-way hash of the address. A no-mail
 request [moved in from another product](agents.md#move-a-company-from-another-product)
-is kept the same way, and only the owner can lift that kind. A reply holds later mail to that account until staff
+or [said to another tool of the company](#stops-from-every-tool) is kept the same way, and only the owner can lift these. A reply holds later mail to that account until staff
 clear the permission and record it again. The account owner gets a notice of
 each answer. An answer by phone or mailbox is recorded under **Customer
 messages**.
@@ -544,6 +546,41 @@ A signed-in CS manager can read the same figures with
 `GET /api/buoy/renewals/outreach?template=check-in&from=2026-12-01&to=2027-01-01`.
 Only readable accounts with full commercial access contribute. Local agents
 need account and billing classes for this report.
+
+### Stops from every tool
+
+Somebody who tells one tool of a company not to write to them hears from none.
+Buoy checks at the moment of sending, so a message that was already prepared,
+approved or waiting is held too. The refusal says when and where they said so,
+and that nothing was sent. Another spelling of the address is the same person.
+
+- **With a Business**, its mail relay is the one list. Buoy tells it every stop
+  that Buoy hears: the link in a message, an answer from the receiver or recorded
+  by staff, requests moved in with an address, and stops an agent takes. If the
+  relay is down, the hourly job tells it later. Buoy asks the relay before each
+  letter. A stop there cannot be taken back, so the relay still refuses after the
+  owner lifts one here.
+- **Without a Business**, stops travel with the agent. Before letters go out, and
+  at least once each day, call `buoy.stops.take` with the stops of the other tools
+  and `since`. The answer also holds what Buoy learned since that mark, without the
+  rows you just gave. Keep the returned `mark` for the next round.
+
+Both calls need an owner or admin sponsor and no approval. A local credential can
+carry `stops:read` and `stops:write` too. Up to 1,000 stops fit in one call:
+
+```json
+{"stops":[{"email":"ada@example.test","at":"2026-03-31","said_to":"Platter, the stop link in a message"}],"since":"","idempotency_key":"<operation>"}
+```
+
+The first record of a stop keeps its day and words. `newer_yes` lists people for
+whom the owner lifted a stop after that time: their yes stays. Buoy keeps a one-way
+hash and names only an address it still holds. `address_unknown` counts the others,
+such as an erased person. With a Business it keeps the address of somebody it does
+not know only until the relay has heard the stop.
+
+A letter is every customer message, every playbook message or draft, every survey
+invitation, and every reminder, notice or digest to a colleague. What a colleague
+would have been mailed stays readable in Buoy. Sign-in links still go.
 
 ### Cohort summaries
 

@@ -10,6 +10,7 @@ import {firstSendJourney} from './first-send-journey.mjs'
 import {outreachMailJourney} from './outreach-mail-journey.mjs'
 import {heldWaitJourney} from './held-wait-journey.mjs'
 import {outreachRefusalsJourney} from './outreach-refusals-journey.mjs'
+import {companyStopsJourney,relayStopsJourney,staffLetterStopsJourney} from './company-stops-journey.mjs'
 import {renewalCashJourney} from './renewal-cash.mjs'
 import {pipelineReplayJourney} from './pipeline-replay.mjs'
 import {pipelineAssignmentJourney,pipelineSourceJourney,pipelineObservationJourney} from './pipeline-authority.mjs'
@@ -713,6 +714,12 @@ test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale
 test('AGENT-005 EMAIL-002 approved messages leave once through the installation’s own mail service',()=>outreachMailJourney())
 test('AGENT-005 EMAIL-002 the first customer message waits for the owner and a lasting yes can be taken back',()=>firstSendJourney())
 test('AGENT-005 EMAIL-002 a refused message names its reason and an opt-out stays with the address',()=>outreachRefusalsJourney())
+
+test('AGENT-005 EMAIL-002 a stop said to another tool of the company holds every letter here',()=>companyStopsJourney())
+
+test('AGENT-005 EMAIL-002 the company’s mail relay hears of each stop once and is asked before a letter',()=>relayStopsJourney())
+
+test('AGENT-005 EMAIL-002 a stop said elsewhere holds the drafts and surveys that staff send',()=>staffLetterStopsJourney())
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)

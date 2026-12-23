@@ -1,10 +1,10 @@
 import {insist,requirePerson,stmt,text,type Actor} from '../core'
-import {addressKey,plainAddress} from '../migrate/addresses'
+import {nameKey,plainAddress} from '../migrate/addresses'
 import {savePerson} from '../people/records'
 import {savePersonField,savePersonValues} from '../people/fields'
 import {peopleImage} from '../people/snapshot'
-import {nameKey} from './carried-stops'
 import {templates,type Template} from './receiver'
+import {stopKeys,stopWords} from './stops'
 
 const fields=[['email','Email address'],['renewal_outreach','Permitted renewal and template']] as const
 const contactOf=async(db:D1Database,accountId:string,name:string,email:string)=>(await peopleImage(db)).value.records
@@ -23,8 +23,8 @@ export async function permitRenewalMessage(db:D1Database,actor:Actor,renewalId:s
  insist(renewal,'Renewal not found.',404)
  insist(!renewal.outcome,'The customer’s answer is already recorded.',409)
  const {accountId}=renewal
- insist(!await stmt(db,'SELECT 1 FROM buoy_mail_optouts WHERE address_hash IN (?,?)',addressKey(email),nameKey(accountId,name)).first(),
-  name+' asked for no mail. Phone them or meet them instead.',409)
+ const said=await stopWords(db,[...stopKeys(email),nameKey(accountId,name)])
+ insist(!said,name+' asked for no mail. Phone them or meet them instead. '+said,409)
  // Each step can be repeated: a definition or contact that is there already is kept.
  const {definitions}=(await peopleImage(db)).value
  for(const [key,label] of fields)if(!definitions.some(field=>field.key===key))await savePersonField(db,actor,{key,label,type:'text'})

@@ -29,7 +29,7 @@ export function outreachPanel(data:OutreachSettings,state:State,fields?:Fields){
   :'<p>Only the owner can approve wording or change the route.</p>'
  // A typed address is not kept as a draft in the browser.
  const lift=state.operator.role==='owner'
-  ?'<h3>Asked the previous product for no mail</h3><p>People who asked your previous product for no mail stay stopped here on every account. If one of them asks for mail again, lift that request. An opt-out given here cannot be lifted.</p>'
+  ?'<h3>Asked for no mail elsewhere</h3><p>People who asked your previous product or another tool of your company for no mail stay stopped here on every account. If one of them asks for mail again, lift that request. An opt-out given here cannot be lifted, and one that your company’s mail relay knows still holds there.</p>'
    +form('outreach-lift',path,hidden('action','outreach-lift')+field('email','Email address','','email',true,'autocomplete="off" maxlength="254"')
     +'<label class="check"><input type="checkbox" name="confirmed" required>This person asked to receive mail again</label>'+button('Lift the earlier request')).replace(' data-draft','')
   :''

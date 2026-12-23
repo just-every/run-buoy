@@ -5,6 +5,7 @@ import { operatorMail } from '../mail.server.mjs'
 import { stmt, id, now, usDay, type Actor } from './core'
 import { HANDLER } from './tasks'
 import { escape } from './ui/html'
+import { mailStopped } from './outreach/stops'
 import { localTime, taskTiming } from './settings'
 
 // PLAY-002: the reminder run (an hourly Cron Trigger, wrangler.jsonc and deploy.json).
@@ -51,7 +52,7 @@ async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deli
  if (!sender || !env.MAIL_FROM) return 'no-provider'
  const recipient = await stmt(env.DB, `SELECT o.email FROM oa_operators o WHERE o.id=? AND o.status='active'
   AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)`, personId).first<{email: string}>()
- if (!recipient) return 'no-recipient'
+ if (!recipient || await mailStopped(env, recipient.email)) return 'no-recipient'
  const title = task.title.replace(/\s+/g, ' '), link = `${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(task.accountId)}#tasks`
  let subject = kind === 'due-today' ? `Due today: ${title}` : kind === 'due-soon' ? `Due ${usDay(task.dueDate)}: ${title}` : `Escalated, overdue since ${usDay(task.dueDate)}: ${title}`
  const lead = kind === 'escalated' ? `${task.ownerName ?? 'A team member'}'s task for ${task.accountName} was due ${usDay(task.dueDate)} and is still open, so it is escalated to you as their manager.` : `Your task for ${task.accountName} is due ${usDay(task.dueDate)}.`
@@ -66,7 +67,7 @@ async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deli
   return result.status === 'accepted' || result.status === 'development' || result.status === 'uncertain' ? result.status : 'failed'
  } catch { return 'failed' }
 }
-const LABELS: Record<string, string> = {'scope-refused':'Email not sent: outside current record scope',pending: 'Email not yet attempted', accepted: 'Email accepted by the mail provider', failed: 'Email refused by the mail provider', uncertain: 'Email outcome unknown: the mail provider did not confirm acceptance', development: 'Email not sent: development mail on this computer', 'no-provider': 'Email not sent: no mail provider is set up', 'no-recipient': 'Email not sent: the person is no longer active'}
+const LABELS: Record<string, string> = {'scope-refused':'Email not sent: outside current record scope',pending: 'Email not yet attempted', accepted: 'Email accepted by the mail provider', failed: 'Email refused by the mail provider', uncertain: 'Email outcome unknown: the mail provider did not confirm acceptance', development: 'Email not sent: development mail on this computer', 'no-provider': 'Email not sent: no mail provider is set up', 'no-recipient': 'Email not sent: the person is no longer active or asked for no more mail'}
 /** The signed-in person's own reminders and escalations, newest first. */
 export async function notifications(db: D1Database, actor: Actor) {
  if (actor.kind !== 'person') return []

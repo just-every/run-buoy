@@ -1,7 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import {accountAudit} from '../audit-records'
 import {guard,id,insist,now,stmt} from '../core'
-import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck} from '../outreach/mail'
+import {mailChannel,outcomeName,outreachRoute,recipientNow} from '../outreach/mail'
 import {heldReason,nextStepFor} from '../outreach/refusals'
 import {playReceiver} from '../outreach/receiver'
 import {taskAttribution} from '../task-completion'
@@ -17,8 +17,8 @@ export async function dispatchDraft(env:Bindings,e:Evidence,r:SignedRun,choice:C
  const deliveryId='play-'+id(),claim=id(),stamp=now(),via=await outreachRoute(env,'playbooks')
  const {route}=via
  insist(via.ready&&route!=='none',via.reason??'',409)
- const to=await recipientCheck(db,{accountId,contactId:contact.id,field:'play_outreach',permission:r.version_id+':'+step.id},route)
- insist(!to.blocked,blockedReasons[to.blocked??''],409)
+ const to=await recipientNow(env,{accountId,contactId:contact.id,field:'play_outreach',permission:r.version_id+':'+step.id},route)
+ insist(!to.blocked,to.reason??'',409)
  const channel=route==='mail'?await mailChannel(env,to.email!,deliveryId,content):await playReceiver(env)
  // This is the point of no return. A crash on either side of fetch leaves a
  // visible unconfirmed claim. Neither Cron nor a fresh key can spend it again.

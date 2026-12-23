@@ -30,6 +30,7 @@ import {runOnboarding} from './buoy/onboarding/follow-through'
 import { runReminders } from './buoy/reminders'
 import { surveyReplyPage } from './buoy/surveys/page'
 import { outreachReplyPage } from './buoy/outreach/page'
+import { tellStops } from './buoy/outreach/stops'
 import { version } from '../package.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
@@ -52,7 +53,11 @@ export default withDemo({
     const survey = await surveyReplyPage(request, runtimeBindings(env))
     if (survey) return survey
     const reply = await outreachReplyPage(request, runtimeBindings(env))
-    if (reply) return reply
+    if (reply) {
+      // Written down first. The company's mail relay hears of a stop right after, and the hourly job tries again.
+      if (request.method === 'POST' && reply.ok) execution.waitUntil(tellStops(runtimeBindings(env)))
+      return reply
+    }
     const agents = await agentDoorResponse(request, env)
     if (agents) return rejectedResponse(request, agents)
     const legacy = await legacyCommands(request, env)
@@ -60,6 +65,7 @@ export default withDemo({
     const door = await importDoorResponse(request, env)
     if (door) {
       if(!['GET','HEAD'].includes(request.method)&&door.ok)await recalculateScorecards(env.DB)
+      if (door.ok && new URL(request.url).pathname === '/api/operator/import/apply') execution.waitUntil(tellStops(runtimeBindings(env)))
       return door
     }
     const auth = await authResponse(request, env)
@@ -77,6 +83,7 @@ export default withDemo({
   // PLAY-002: hourly task reminders and escalations (triggers.crons in wrangler.jsonc and deploy.json).
   async scheduled(controller, env) {
     const at = new Date(controller.scheduledTime)
+    await tellStops(runtimeBindings(env))
     await scheduledConnections(runtimeBindings(env))
     await reconcileBilling(runtimeBindings(env))
     await generateRenewals(env.DB,at)

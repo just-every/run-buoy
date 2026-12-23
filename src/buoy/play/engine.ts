@@ -15,7 +15,7 @@ import {matches} from '../segments/rules'
 import {definition,type Definition,type Step} from './model'
 import type {SurveyResponse} from '../surveys/types'
 import {branchDestination,waitReady,waitUntil} from './flow'
-import {outcomeName} from '../outreach/mail'
+import {outcomeName,stopHold} from '../outreach/mail'
 import {draftContacts,fillEmailDraft} from './email-drafts'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 import type {Bindings} from '../../auth.server'
@@ -302,6 +302,8 @@ async function draftAuthority(db:D1Database,actor:Actor,accountId:string){
  return [roleFence(db,actor,access),scopeFence(db,scope)]
 }
 
+/** Staff send a reviewed draft from their own mailbox. It is not given out for somebody who said stop. */
+const writable=async(db:D1Database,accountId:string,contactId:string)=>{const held=await stopHold(db,accountId,contactId);insist(!held,held??'',409)}
 export async function actOnEmailDraft(env:Bindings,actor:Actor,accountId:string,runId:string,input:Record<string,unknown>){
  const db=env.DB
  insist(Object.keys(input).every(key=>['revision','action','contactId'].includes(key)),'Unsupported email draft action field.')
@@ -321,6 +323,7 @@ export async function actOnEmailDraft(env:Bindings,actor:Actor,accountId:string,
  if(input.action==='review'){
   const contact=contacts.find(p=>p.id===input.contactId)
   insist(contact,'Choose a contact linked to this account.')
+  await writable(db,accountId,contact.id)
   await transition(db,r,'approval',at,{}, {step:step.id,draftContactRevision:contact.revision,accountRevision:account.revision,reviewedBy:'person:'+actor.id},1,extra)
   return
  }
@@ -328,6 +331,7 @@ export async function actOnEmailDraft(env:Bindings,actor:Actor,accountId:string,
  const source=prepared?JSON.parse(prepared.result) as DraftSource:null
  insist(source&&account.revision===source.accountRevision&&contacts.some(p=>p.revision===source.draftContactRevision),'Contact or account evidence changed. Prepare the draft for review again.',409)
  if(input.action==='check-draft'){
+  await writable(db,accountId,contacts.find(p=>p.revision===source.draftContactRevision)!.id)
   await db.batch([enabled(db,r),...extra,stmt(db,'DELETE FROM buoy_assertions')])
   return
  }
@@ -347,12 +351,13 @@ export async function emailDraftState(db:D1Database,actor:Actor,accountId:string
  const a=evaluated(image.value,now().slice(0,10)).find(a=>a.account.id===accountId)
  if(!a)return []
  const contacts=draftContacts(image.value,accountId)
+ const held=new Set((await Promise.all(contacts.map(async p=>await stopHold(db,accountId,p.id)?[p.id]:[]))).flat())
  const drafts=rows.results.flatMap(r=>{
   const config=JSON.parse(r.document) as Definition,step=config.steps[r.cursor]
   if(config.exit&&matches(config.exit,a.values,a.people))return []
   const source=r.result?JSON.parse(r.result) as DraftSource:null
   const contact=contacts.find(p=>p.revision===source?.draftContactRevision)
-  const content=contact&&a.account.revision===source?.accountRevision?fillEmailDraft(step.template!,a.account,contact):null
+  const content=contact&&!held.has(contact.id)&&a.account.revision===source?.accountRevision?fillEmailDraft(step.template!,a.account,contact):null
   return [{id:r.id,revision:r.revision,title:step.title,contacts:contacts.map(p=>({id:p.id,displayName:p.name})),contactId:contact?.id??null,content,stale:!!source?.draftContactRevision&&!content}]
  })
  await db.batch([...access,fence(db,image),stmt(db,'DELETE FROM buoy_assertions')])

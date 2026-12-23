@@ -1,7 +1,7 @@
 import {carriedTaskId} from '../carried-work'
 import {majorAmount} from '../currencies'
-import {addressKey,plainAddress} from '../migrate/addresses'
-import {nameKey} from '../outreach/carried-stops'
+import {nameKey,plainAddress} from '../migrate/addresses'
+import {stopKeys} from '../outreach/stops'
 import {quantityText} from '../renewals/offer-match'
 import {offerWorth} from '../revenue/model'
 import type {CompanyRecords} from './records'
@@ -23,12 +23,12 @@ const customers:Table=({accounts,contracts})=>[
 
 // A no-mail request must survive the way out as it survived the way in.
 const people:Table=records=>{
- const refused=(accountId:string,name:string,email:string|null)=>records.stops.has(nameKey(accountId,name))||!!email&&records.stops.has(addressKey(email))
+ const refused=(accountId:string,name:string,address:string|null)=>[nameKey(accountId,name),...stopKeys(address)].some(key=>records.stops.has(key))
  const seen=new Set<string>(),rows:unknown[][]=[]
  const add=(accountId:string,name:string,address:string|null,stopped:boolean,source:string)=>{
   const email=plainAddress(address),key=JSON.stringify([accountId,name.toLowerCase(),email])
   if(seen.has(key))return
-  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||refused(accountId,name,email)?'yes':'no',source])
+  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||refused(accountId,name,address)?'yes':'no',source])
  }
  for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,'Recorded in Buoy')
  for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,contact.mail==='stopped',moveIn!.source)

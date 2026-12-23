@@ -115,7 +115,7 @@ export async function currentDoorScopes(original: Bindings, principal: Principal
    if (scope.startsWith('playbook.') && scope!=='playbook.prepare') return false
    if (scope==='renewals.update'||scope.startsWith('import.')) return false
    if (scope==='renewals.retention'||scope==='renewals.forecast') return access.restricted && access.roleId==='cs-manager' && readable && commercialFor(access,actor,actor.id)==='full'
-   if (scope==='task.create'||scope==='task.complete'||scope.startsWith('onboarding.')||scope.startsWith('experiment.')||scope==='outreach.send') return false
+   if (scope==='task.create'||scope==='task.complete'||scope.startsWith('onboarding.')||scope.startsWith('experiment.')||scope==='outreach.send'||scope.startsWith('stops:')) return false
    if (scope==='account.inspect'||scope==='sponsor.read') return readable
    if (scope.startsWith('recovery.')) return recovery
    if (access.restricted && (scope==='playbook.prepare'||scope==='renewal.prepare')) return false

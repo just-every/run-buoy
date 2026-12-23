@@ -96,7 +96,7 @@ export async function mailWorker({ root = process.cwd(), bindings = () => ({}), 
     })
     return new Response(response.body, {status:response.status,headers:response.headers})
    }
-   if(mailRelay&&request.url===mailRelay.url)return mailRelay.fetch(request)
+   if(mailRelay&&(request.url===mailRelay.url||mailRelay.outside&&request.url.startsWith(mailRelay.outside)))return mailRelay.fetch(request)
    if(providerFetch&&['api.stripe.com','api.anthropic.com','api.openai.com'].includes(new URL(request.url).hostname))return providerFetch(request)
    assert.equal(request.url, 'https://api.resend.com/emails')
    mails.push(await request.json())
