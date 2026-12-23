@@ -63,9 +63,16 @@ Stripe billing period sets nothing aside, because the subscription can run on.
 One agreement is in every figure once, also when a contract and a subscription
 both state it. `inQuestionCount` above zero means that the total can still
 rise by `inQuestionUsdMinor`. `inQuestionMinor` names the same sum in the currency
-the subscription bills, also without an exchange rate. This tool names no customer: find the questions
-in the working list and answer them with `buoy.renewal.agreement`, which needs
-the `account.contract` consent, or give them to the owner.
+the subscription bills, also without an exchange rate. This tool names no
+customer: find the questions in the working list and answer them with
+`buoy.renewal.agreement`, which needs the `account.contract` consent, or give
+them to the owner.
+
+Both count in two cases only: somebody answered that they are two agreements, or
+their terms share no more than one day, as when a contract is over before the
+subscription begins. A weekly snapshot taken before Buoy 0.1.35 keeps what it
+counted then, so `retained` and `accuracy` for such a week can still hold one
+amount twice.
 
 A confirmed term with an outcome a person approved, or an agent recorded under
 company policy, supplies its actual. While a subscription reported on the account
