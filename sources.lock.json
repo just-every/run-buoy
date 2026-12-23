@@ -96,7 +96,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "270c72953023fedd94da08006c4f851e384aabb1a0aeb48915bf67dfe64cd622",
+      "sha256": "c773409a57de9c8f4da0530ec66093ea94630edd699806beb7fbfefefbb8c39c",
       "executable": false
     },
     "base-copies.json": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/index.md": {
-      "sha256": "f6a04352910c52de58c6397ee6e6682e1ab3c33598e50c341f16ba7409767f43",
+      "sha256": "a8ad8f2c4329b0bfe0b9b8c47373de238d2f990808601b7eea3cd924468d0385",
       "executable": false
     },
     "docs/integration-api.md": {
@@ -305,6 +305,10 @@
     },
     "docs/success-plans.md": {
       "sha256": "7c1fc96249531eeef785d875297f1779a3facc6ee12bb1cfbf813a5862347aa7",
+      "executable": false
+    },
+    "docs/updating.md": {
+      "sha256": "490dc7aacde2fdefd296e35acc811e658a6bdbca346a31d61f820716e5ecefa4",
       "executable": false
     },
     "docs/usage.md": {
@@ -420,7 +424,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d68663fada618b7fd2d179870b1b9db5c2f010fd9bc86b3ef59953617e7224fb",
+      "sha256": "aeca67fce8b83ca1397ea34f9d6de458c8dfd82727d8df791d60197bb214b2d3",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -933,6 +937,10 @@
     },
     "migrations/core/0103_agent_standing_approvals.sql": {
       "sha256": "cd77375cb157684cab9d94c3fd740db78ddc3107fd2e8be2c0b2e2e8e62ae0ad",
+      "executable": false
+    },
+    "migrations/core/0104_buoy_outreach_contacts.sql": {
+      "sha256": "c4801402abc3e7938f3787f6ba4478a8f9359d81e1ed3ed0a25dfda4be4ecf3f",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2712,7 +2720,7 @@
       "executable": false
     },
     "src/buoy/outreach/stops.ts": {
-      "sha256": "beebec08cbc6e767353619c015b7d6ac940a53d823e7246ff6948c6a9af791b2",
+      "sha256": "fddaf0dee5365ecffb4d53c635d6c5536fcbd8ca78ebad22c195871e739da3a1",
       "executable": false
     },
     "src/buoy/people/fields.ts": {
@@ -5980,7 +5988,7 @@
       "executable": false
     },
     "src/site/docs.ts": {
-      "sha256": "65403ae18470e1b601c63adf0f3dc92c9059af37435ddbda202ed1fd7966cdc4",
+      "sha256": "5d3f6516e50aabcd3754a89d10e4b7898cbcd52e26a0b17cc0f190e429f96b51",
       "executable": false
     },
     "src/site/head.ts": {
@@ -6336,7 +6344,7 @@
       "executable": false
     },
     "tests/company-stops-journey.mjs": {
-      "sha256": "5991216e6fc8c29af4e7f5a4e18c4a1c4aa7646b1a29b5f0d2750f98cc38e326",
+      "sha256": "9099e4836392eb011f4bffdad12476f003f3de9e7c4aae2a5889236c8074ce12",
       "executable": false
     },
     "tests/configuration-browser.mjs": {
@@ -6956,7 +6964,7 @@
       "executable": false
     },
     "tests/site.mjs": {
-      "sha256": "f95d1497bfd4042c94ad3b60cb9f7b9d8d331b8467a7fac051ae9d8a3af45857",
+      "sha256": "00fcbbebe78f4a0e7cc8fa4a6f1a0bc7c27641750c0e5f426513b7037f8f071c",
       "executable": false
     },
     "tests/stops-upgrade-undo.mjs": {
