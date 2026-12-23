@@ -70,8 +70,23 @@ export async function sheetJourney(){
   await app.api('/accounts/'+waiting.id+'/owner','PUT',{ownerId:harbour.ownerId})
   await app.scheduled('0 * * * *',Date.now())
   assert.equal((await theirs()).ownerId,harbour.ownerId)
+  // The sheet goes on being kept. A customer worked on here stays, and both the agent and the owner read what the sheet has otherwise.
+  const same=done(await plan(sheet))
+  assert.deepEqual([same.state,same.reviewUrl,same.customers.unchanged,done(await call('import.read',{source:'csv'})).waiting],['nothing-new',null,4,null],'The same sheet leaves nothing to approve and nothing waiting')
+  const corrected=sheet.replace('Mira@harbour.example','desk@harbour.example'),kept=done(await plan(corrected))
+  assert.deepEqual([kept.state,kept.kept.exportSays],['nothing-new',[{record:kept.kept.editedHere[0],differs:['contact: Mira Holt <desk@harbour.example> (here: Mira Holt <mira@harbour.example>)']}]],'A change that stays out leaves nothing to approve either')
+  const changed=done(await plan(corrected.replace(',900,EUR',',950,EUR')))
+  assert.deepEqual([changed.state,changed.customers.changed,changed.kept.exportSays],['waiting-for-owner',1,kept.kept.exportSays])
+  const again=await owner.planUpload(new URL(changed.reviewUrl).searchParams.get('upload'))
+  assert.equal(again.sourceReview.customers[changed.kept.editedHere[0]],'Harbour Vets · worked on here since, so nothing changes · the export says otherwise: contact: Mira Holt <desk@harbour.example> (here: Mira Holt <mira@harbour.example>)')
   // The wish stays stopped, for a customer who did not arrive as well. Two addresses and two names.
   assert.equal(await app.db.prepare("SELECT count(*) AS n FROM buoy_mail_optouts WHERE reason='moved-in'").first('n'),4)
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
+  // The same sheet still asks for what the owner lifted, so it is theirs to approve again.
+  const asks=done(await call('import.plan',{source:'csv',format:'csv',export:sheet,columns,dateOrder:'day-first',replacePlanId:changed.planId,idempotency_key:randomUUID()}))
+  assert.deepEqual([asks.state,asks.customers.unchanged],['waiting-for-owner',4])
+  // A column more in the sheet is no difference for the two customers worked on here.
+  const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
+  assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[]])
  }finally{await app.close()}
 }

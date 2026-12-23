@@ -5,6 +5,7 @@ import {authority,guard,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {addresses,addressKey,plainAddress} from '../migrate/addresses'
 import {reviewedRecords} from '../imports/reviewed'
 import type {ImportedAccount} from '../imports/validation'
+import type {ReviewedRecord} from '../migrate/review'
 
 // A no-mail request from the previous product joins the installation's own
 // opt-outs, as the same one-way hash. It has no contact here, so it outlives
@@ -13,12 +14,8 @@ const reason='moved-in'
 /** The same person under another or no address, on one account. */
 export const nameKey=(accountId:string,name:string)=>sha256('mail-name:'+JSON.stringify([accountId,name.trim().toLowerCase()]))
 
-/** Every request in the reviewed plan, before its first customer arrives. It
- * includes accounts that stay behind and accounts already edited here. */
-export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string,fingerprint:string){
- const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
- if(!plan||plan.job_id)return
- const records=await reviewedRecords(db,planId)
+/** Every request an export carries, by address and by name. */
+function stopKeys(records:Pick<ReviewedRecord,'kind'|'payload'>[]){
  const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as {stops?:string[]}).stops??[]:[]))
  const named=records.flatMap(({kind,payload})=>{
   if(kind!=='customer-account')return []
@@ -26,7 +23,18 @@ export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string
   return (account.moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped'||addresses(contact.email).some(email=>stopped.has(addressKey(email))))
    .map(contact=>nameKey(account.id,contact.name))
  })
- const keys=[...stopped,...named]
+ return [...stopped,...named]
+}
+/** Whether an export asks for a stop that is not in force here, such as one the owner lifted. */
+export const asksForStop=async(db:D1Database,records:Pick<ReviewedRecord,'kind'|'payload'>[])=>
+ !!await stmt(db,'SELECT 1 FROM json_each(?) k WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value) LIMIT 1',JSON.stringify(stopKeys(records))).first()
+
+/** Every request in the reviewed plan, before its first customer arrives. It
+ * includes accounts that stay behind and accounts already edited here. */
+export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string,fingerprint:string){
+ const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
+ if(!plan||plan.job_id)return
+ const keys=stopKeys(await reviewedRecords(db,planId))
  if(!keys.length)return
  await stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
   SELECT DISTINCT k.value,NULL,'${reason}',? FROM json_each(?) k WHERE (${owner.sql})

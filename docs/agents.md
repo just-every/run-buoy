@@ -312,9 +312,14 @@ Agree one moment for the change:
 1. Stop editing in the old product and take the last export.
 2. Plan it. A second plan from the same product updates the first import.
    Customers already edited or worked on here keep what they have and are
-   listed. A later export no longer updates them. Use the same source field for
-   `id` each time; another one is refused when it would bring the same customers
-   twice.
+   listed. A later export no longer updates them. `kept.exportSays` names what the
+   export has otherwise for each: record a date with `buoy.account.save` and a
+   price from its signed order, and give staff a changed contact or note. A
+   request for no mail counts for them too, once the owner approves the plan. The state
+   `nothing-new` means that the export would add or change nothing here, so nothing
+   waits for the owner. Use the same source field
+   for `id` each time; another one is refused when it would bring the same
+   customers twice.
 3. After the owner approves and the totals agree, a person turns off the old
    product's plays, mail and synchronisation.
 4. Only then start work here. For each `moveIn.openWork` item without a
