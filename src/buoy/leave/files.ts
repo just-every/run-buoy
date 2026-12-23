@@ -12,10 +12,11 @@ const amount=(minor:number|null|undefined,currency:string|undefined)=>minor==nul
 const customer=({named}:CompanyRecords,id:string|null)=>[id,named.get(id!)??null]
 const first=['Customer ID','Customer']
 
-const customers:Table=({accounts})=>[
- [...first,'Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
+const customers:Table=({accounts,contracts})=>[
+ [...first,'Contract','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
   'Open support tickets','Urgent tickets','Support seen on'],
- ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
+ ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
+  (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
   billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,
   support?.openTickets,support?.urgentTickets,support?.observedAt])]
 
@@ -34,17 +35,17 @@ const people:Table=records=>{
 }
 
 const contracts:Table=records=>[
- [...first,'First day','Last covered day','Latest record','Product','Quantity','Currency','Amount','Amount is per','Entitlements','Reference','Confirmed on','Recorded at'],
- ...records.contracts.flatMap(({accountId,contract,latest,recordedAt})=>contract.lines.map(line=>[...customer(records,accountId),contract.contractStart,contract.contractEnd,latest?'yes':'no',
+ [...first,'First day','Last covered day','State','Product','Quantity','Currency','Amount','Amount is per','Entitlements','Reference','Confirmed on','Recorded at'],
+ ...records.contracts.flatMap(({accountId,contract,state,recordedAt})=>contract.lines.map(line=>[...customer(records,accountId),contract.contractStart,contract.contractEnd,state,
   line.product,line.quantity,contract.currency,amount(line.amountMinor,contract.currency),line.frequency==='monthly'?'month':'year',line.entitlements,contract.source.reference,contract.source.confirmedOn,recordedAt]))]
 
 const renewals:Table=records=>[
- [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offer','Offered for the term','Offered months','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination'],
+ [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination'],
  ...records.renewals.map(({accountId,term,paperwork,reason,evidence})=>{
   // A term nobody confirmed stays blank. It is unknown, not a no.
   const {offer,signature,autoRenew,noticeDays,priceUplift,terminationRights}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
   return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(term.approvedAt),
-   reason,evidence,term.forecast,term.riskReasons.join('; '),offer?.decision,offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,offer?.decision==='offer'?offer.months:null,offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
+   reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,offer?.decision==='offer'?offer.months:null,offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
    autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value]
  })]
 

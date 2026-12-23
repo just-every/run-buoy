@@ -1,5 +1,6 @@
 import type {Account} from '../health'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
+import {today} from '../sentiment'
 
 export type Row=Record<string,string|null>
 const list=(sql:string)=>(db:D1Database)=>db.prepare(sql).all<Row>().then(({results})=>results)
@@ -30,12 +31,19 @@ const reads={
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id LEFT JOIN buoy_customer_people p ON p.id=d.contact_id WHERE d.delivery_id IS NOT NULL ORDER BY 2`),
 }
 
+/** Only terms in force count as income. A corrected version of the same days is replaced. */
+const contractState=({contractStart,contractEnd}:ConfirmedContract,latest:boolean,on:string)=>
+ contractStart>on?'not started':contractEnd<on?'ended':latest?'in force':'replaced'
+
 export async function companyRecords(db:D1Database){
  const names=Object.keys(reads) as (keyof typeof reads)[]
  const rows=Object.fromEntries(await Promise.all(names.map(async name=>[name,await reads[name](db)]))) as Record<keyof typeof reads,Row[]>
  const accounts=rows.accounts.map(({document,owner,ownerEmail})=>({...JSON.parse(document!) as Account,owner,ownerEmail}))
  return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),
-  contracts:rows.contracts.map(({accountId,latest,recordedAt,document})=>({accountId,latest,recordedAt,contract:JSON.parse(document!) as ConfirmedContract})),
+  contracts:rows.contracts.map(({accountId,latest,recordedAt,document})=>{
+   const contract=JSON.parse(document!) as ConfirmedContract
+   return {accountId,recordedAt,contract,state:contractState(contract,!!latest,today())}
+  }),
   renewals:rows.renewals.map(({accountId,reason,evidence,document,paperwork})=>({accountId,reason,evidence,term:JSON.parse(document!) as Term,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))}
 }
 export type CompanyRecords=Awaited<ReturnType<typeof companyRecords>>
