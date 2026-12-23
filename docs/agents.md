@@ -382,6 +382,13 @@ behind, and outlives an undo and an erasure. Lifting a request for no mail leave
 it in place, and Buoy has no way to lift it. A company that moved with a
 version that did not carry these requests can plan its last export once more.
 
+A customer who says it by phone or in a mail to a colleague is stopped from the
+account page, **Someone here wants no mail**. Any member of staff can record it,
+before a first message as well as after one. A colleague whose assigned role
+limits what they see asks one without that limit. A name must stand as it does
+on the page, or come with the email address. `moveIn.contacts` then shows
+`stopped`. Ask the colleague who heard it to record it there: no agent tool does.
+
 An installation holds up to 500 customers and one export up to 900,000
 characters. A larger export can be sent in parts, each with its own contacts and
 work, and each approved by the owner. Until step 4 the owner can undo the whole
