@@ -90,6 +90,10 @@ export async function sheetJourney(){
   // A column more in the sheet is no difference for the two customers worked on here.
   const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
   assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[]])
+  // A wish for no mail holds for a customer worked on here too, and the owner reads that. Only the row without a date is left out.
+  const wish=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.replace('Mira@harbour.example,,','Mira@harbour.example,true,'),columns,dateOrder:'day-first',replacePlanId:wider.planId,idempotency_key:randomUUID()}))
+  assert.deepEqual([wish.state,wish.rejected.count],['waiting-for-owner',1])
+  assert.match((await owner.planUpload(new URL(wish.reviewUrl).searchParams.get('upload'))).sourceReview.customers[changed.kept.editedHere[0]],/nothing changes, except that a wish for no mail holds · the export says otherwise: contact: .*asked for no mail/)
   // Back to a sheet: the price that only the sheet had leaves with the customer.
   const [head,...customers]=csvRows(await (await app.request('/api/buoy/company-files/customers.csv',{cookie:app.cookie})).text())
   assert.deepEqual(customers.map(row=>['Customer','Contract amount there','Currency there'].map(name=>row[head.indexOf(name)])).filter(row=>row[1]).sort(),
