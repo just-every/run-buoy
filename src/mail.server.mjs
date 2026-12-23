@@ -22,10 +22,10 @@ async function refusalName(response) {
     return code && (reason ? code + ':' + reason : code)
   } catch { return null }
 }
-async function relayed(sender, message) {
+async function relayed(sender, message, kind) {
   let refusal = null
   const result = await sender({ async fetch(url, init) {
-    const response = await fetch(url, init)
+    const response = await fetch(url, kind ? { ...init, body: JSON.stringify({ ...JSON.parse(init.body), kind }) } : init)
     if (response.status !== 403) return response
     refusal = await refusalName(response).catch(() => null)
     return new Response(null, { status: 403 })
@@ -34,7 +34,7 @@ async function relayed(sender, message) {
 }
 
 // Construct only on a send: first-owner setup never depends on mail credentials.
-export function operatorMail(env) {
+export function operatorMail(env, kind) {
   if (env.MAIL_PROVIDER === 'none') return mailOff
   if (env.RER_DEMO === '1' || env.AUTH_LOCAL === 'true') {
     return createMailSender({ provider: 'development', mode: 'development' })
@@ -53,7 +53,10 @@ export function operatorMail(env) {
         ...(env.MAIL_PROVIDER === 'rer' && env.MAIL_RELAY_URL?.trim() ? { relayUrl: env.MAIL_RELAY_URL } : {}),
         ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}),
       }, dependencies)
-      return env.MAIL_PROVIDER === 'rer' ? relayed(sender, message) : sender().send(message)
+      return env.MAIL_PROVIDER === 'rer' ? relayed(sender, message, kind) : sender().send(message)
     },
   }
 }
+
+// Sign-in links and invitations. The relay refuses a letter to a person who said stop; this mark tells it that these are none.
+export const signInMail = env => operatorMail(env, 'auth')
