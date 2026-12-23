@@ -28,6 +28,7 @@ import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
 import {shell} from './shell'
 import type {Api} from './types'
+import {noticeDaysPanel} from './notice-days'
 import type {LinkedIssue} from '../issues'
 import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues'
 import type {AccountCustomObjects} from '../custom-objects'
@@ -189,14 +190,14 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=scopedReportsPage(url.searchParams,undefined,caught instanceof Error?caught.message:'The report is unavailable.')}
  }else if(path==='/app/workspace'){
   title='Your workspace'
-  try{body=scopedWorkspacePage(await apiCall<ScopedWorkspaceHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')))}
+  try{body=await noticeDaysPanel(api,request)+scopedWorkspacePage(await apiCall<ScopedWorkspaceHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')))}
   catch(error){status=error instanceof ApiError?error.status:503;body=section('Workspace unavailable','<p>Your current profile cannot open this home.</p><p><a href="/app/workspace">Open your own workspace</a></p>')}
  }else if(path==='/app/search'){
   title='Search'
   try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams):undefined,undefined,true)}
   catch(error){status=error instanceof ApiError?error.status:503;body=searchPage(url.searchParams,undefined,error instanceof Error?error.message:'Search is unavailable. Try again.',true)}
  }else if(path==='/app'){
-  body=company+scopedAccountsPage(state)
+  body=company+await noticeDaysPanel(api,request)+scopedAccountsPage(state)
   if(state.accounts.some(account=>account.commercialAccess==='full'))body+=section('Expansion','<p><a href="/app/expansions">Open the seat expansion pipeline</a> · <a href="/app/notifications">Open your seat expansion alerts</a></p>')
  }
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){

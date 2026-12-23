@@ -19,6 +19,7 @@ import {renewalPipelineJourney,pipelineReviewJourney} from './renewal-pipeline.m
 import {renewalRetentionJourney} from './renewal-retention.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
 import {customerWeekJourney} from './customer-week.mjs'
+import {noticeMailJourney} from './notice-mail-journey.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
 import {trustIdentityJourney,trustJourney,trustPrivacyJourney,trustUndoJourney} from './trust-journey.mjs'
@@ -727,6 +728,7 @@ test('AGENT-005 EMAIL-002 the company’s mail relay hears of each stop once and
 test('AGENT-005 EMAIL-002 a stop said elsewhere holds the drafts and surveys that staff send',()=>staffLetterStopsJourney())
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
+test('RENEW-001 PLAY-002 each person hears of their customers’ last notice days in time and once',noticeMailJourney)
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
 test('RENEW-001 RENEW-004 signed forecast evidence, retained FX and incomplete cohorts',forecastEvidenceJourney)
 test('RENEW-001 RENEW-004 signed forecast billing freshness and observed actuals',forecastBillingJourney)

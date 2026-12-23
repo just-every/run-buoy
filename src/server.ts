@@ -29,6 +29,7 @@ import { buoyPage } from './buoy/ui/index'
 import { runNotifications } from './buoy/notify-mail'
 import {runOnboarding} from './buoy/onboarding/follow-through'
 import { runReminders } from './buoy/reminders'
+import { runNoticeMails } from './buoy/notice/mail'
 import { surveyReplyPage } from './buoy/surveys/page'
 import { outreachReplyPage } from './buoy/outreach/page'
 import { tellStops } from './buoy/outreach/stops'
@@ -96,6 +97,7 @@ export default withDemo({
     await advanceJourneys(env.DB,at)
     await runOnboarding(env.DB,at)
     await runReminders(runtimeBindings(env), at)
+    await runNoticeMails(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)
     await runScheduledAi(runtimeBindings(env), at)
     await dispatchHealthWebhooks(runtimeBindings(env))

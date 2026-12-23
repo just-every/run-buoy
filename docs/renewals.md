@@ -118,6 +118,34 @@ One answer settles it for that subscription, also for its later billing periods 
 for corrected terms. Another answer takes its place at any time. An answer changes no
 contract and no billing. Record the outcome on the contract's renewal, where it counts.
 
+### Hear of the last days to give notice
+
+Every Monday from 8 am, in the time zone of your task dates, Buoy mails each
+colleague the customers they look after whose last day to give notice comes within
+14 days and who have no recorded answer. The mail names each day, what the terms
+are worth, what they do if nobody acts, and where the offer stands. Nobody gets a
+mail with nothing in it. No agent is needed for this.
+
+- While a colleague is away, their named cover gets the mail.
+- The owner gets the customers that nobody looks after, those named for a
+  colleague who has not signed in yet, and those a colleague may not open.
+- A customer comes back in the next weekly mail until the answer is recorded.
+- A day that becomes known only during the week, and would pass before the next
+  mail could help, is mailed the next morning, once.
+- A day that had already gone by when Buoy first knew of it is named once.
+- A notice period longer than the renewal lead time makes no difference.
+
+A notice period that nobody recorded gives no day, so Buoy cannot name it. The
+mail goes to colleagues only. A customer's stop does not hold it, and nothing is
+sent to a customer. A colleague with an [assigned profile](/docs/roles) gets the
+customer's name and the dates, without amounts or the offer.
+
+The same list stands on top of the accounts page and of **Your workspace**, with
+who was mailed and when. The owner and administrators also see what goes to each
+colleague. If mail is off, that list is the only place, and it says so. A mail the
+provider refused counts as nobody told; one whose result is unknown is not sent
+again.
+
 ### Decide whether to offer another term
 
 Open the renewal before anybody asks the customer. Under **Offer for the next term**,
