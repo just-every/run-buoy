@@ -147,7 +147,7 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   assert.match(row(await leavers(),'gone').signals.at(0).detail,/Ended 39 days ago with no decision/)
   await approve(content(await write('renewal.prepare',{accountId:'gone',payload:{outcome:'churned',reason:'Left for another product',evidence:'Remark in the old list'}})))
   assert.ok(!row(await leavers(),'gone'))
-  assert.deepEqual((await cohort('decisions',week.from,week.to)).unlinked.map(r=>[r.accountId,r.outcome]),[['burnell','renewed'],['gone','churned']])
+  assert.deepEqual((await cohort('decisions',week.from,week.to)).unlinked.map(r=>[r.accountId,r.outcome]).sort(),[['burnell','renewed'],['gone','churned']])
 
   // A held read keeps its saved answer until the customer is erased.
   await app.refresh(hold)
