@@ -8,6 +8,7 @@ import { mapping, DESTINATION, KIND, NAMESPACE } from './source'
 import { parseAccount, parseAccounts } from './validation'
 import { accountTargets, sql } from './targets'
 import { migrationSource, migrationNamespace, migrationMapping, parseMigration, type MigrationSource } from '../migrate/source'
+import { namingCustomers } from './reviewed'
 import { recordCarriedStops } from '../outreach/carried-stops'
 import { describeGainsightPreview, gainsightMapping, gainsightSourceTargets, readGainsightCompanies } from '../migrate/gainsight-company'
 
@@ -49,7 +50,7 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
  const operator = {...runtimeFor(env), installationId:DOOR_KEY, appOrigin:env.AUTH_ORIGIN, ownerEmail:env.OWNER_EMAIL, authorize}
  if (selected === 'planhat') {
   const { planhatSource } = await import('../migrate/planhat-workbook')
-  return keepingStops(env, authorize, createImportOperatorHandler({...operator,...planhatSource(env.DB)}))
+  return keepingStops(env, authorize, named(env, createImportOperatorHandler({...operator,...planhatSource(env.DB)})))
  }
  const migration = {mapping:migrationMapping,limits:{maxBytes:2_000_000,maxRecords:2100,maxRecordBytes:2_000_000}}
  const handler = createImportOperatorHandler({...operator,...(selected === 'gainsight'
@@ -57,11 +58,21 @@ export async function importSource(env: Bindings, selected: MigrationSource | un
   : selected
    ? {...migration,namespace:migrationNamespace(selected),format:'json' as const,parse:(value:Json)=>parseMigration(value,selected)}
    : nativeSource)})
- return selected === 'churnzero' ? keepingStops(env, authorize, handler) : handler
+ if (!selected) return handler
+ return selected === 'churnzero' ? keepingStops(env, authorize, named(env, handler)) : named(env, handler)
+}
+type Handler = ReturnType<typeof createImportOperatorHandler>
+/** Every plan from another product names the customers it would bring. */
+function named(env: Bindings, handler: Handler): Handler {
+ return async request => {
+  const response = await handler(request)
+  if (!response?.ok || new URL(request.url).pathname !== '/api/operator/import/plan') return response
+  return json(await namingCustomers(env.DB, await response.json()), response.status)
+ }
 }
 /** The no-mail requests are kept first. If that fails, no customer arrives. */
-function keepingStops(env: Bindings, authorize: (request: Request) => Promise<D1Sql | null>, handler: ReturnType<typeof createImportOperatorHandler>) {
- return async (request: Request) => {
+function keepingStops(env: Bindings, authorize: (request: Request) => Promise<D1Sql | null>, handler: Handler): Handler {
+ return async request => {
   if (new URL(request.url).pathname === '/api/operator/import/apply') {
    const [owner,input] = await Promise.all([authorize(request),request.clone().json().catch(() => null) as Promise<{planId?:unknown;reviewedFingerprint?:unknown}|null>])
    if (owner && typeof input?.planId === 'string' && typeof input.reviewedFingerprint === 'string') await recordCarriedStops(env.DB,owner,input.planId,input.reviewedFingerprint)

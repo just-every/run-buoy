@@ -3,6 +3,7 @@ import {sha256,type D1Sql} from '../../modules/import-kit/src/d1/index.ts'
 import {auditRecord} from '../audit-records'
 import {authority,guard,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {addresses,addressKey,plainAddress} from '../migrate/addresses'
+import {reviewedRecords} from '../imports/reviewed'
 import type {ImportedAccount} from '../imports/validation'
 
 // A no-mail request from the previous product joins the installation's own
@@ -12,24 +13,16 @@ const reason='moved-in'
 /** The same person under another or no address, on one account. */
 export const nameKey=(accountId:string,name:string)=>sha256('mail-name:'+JSON.stringify([accountId,name.trim().toLowerCase()]))
 
-type Snapshot={plan:{source:{records:{kind:string;payload:unknown}[]}}}
 /** Every request in the reviewed plan, before its first customer arrives. It
  * includes accounts that stay behind and accounts already edited here. */
 export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string,fingerprint:string){
  const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
  if(!plan||plan.job_id)return
- const chunks:string[]=[]
- for(;;){
-  const {results}=await stmt(db,'SELECT body FROM ik_door_plan_chunks WHERE plan_id=? ORDER BY ordinal LIMIT 48 OFFSET ?',planId,chunks.length).all<{body:string}>()
-  chunks.push(...results.map(row=>row.body))
-  if(results.length<48)break
- }
- if(!chunks.length)return
- const {records}=(JSON.parse(chunks.join('')) as Snapshot).plan.source
+ const records=await reviewedRecords(db,planId)
  const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as {stops?:string[]}).stops??[]:[]))
  const named=records.flatMap(({kind,payload})=>{
   if(kind!=='customer-account')return []
-  const {account}=payload as {account:ImportedAccount}
+  const {account}=payload as unknown as {account:ImportedAccount}
   return (account.moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped'||addresses(contact.email).some(email=>stopped.has(addressKey(email))))
    .map(contact=>nameKey(account.id,contact.name))
  })

@@ -76,6 +76,10 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   // The owner's one decision: the exact plan the review link opens.
   const review=await owner.planUpload(new URL(reviewed.reviewUrl).searchParams.get('upload'))
   assert.equal(review.fingerprint,reviewed.fingerprint);assert.equal(review.created,false)
+  // What the owner reads before the yes: every customer by name, with the date and notice that arrive.
+  const words=review.sourceReview.customers
+  assert.deepEqual(Object.entries(words).map(([id,text])=>[id,...text.split(' · ').slice(0,3)]).sort(),
+   truth.map(row=>[row.externalId,row.name,'last day '+row.renewal,row.notice===null?'notice period not confirmed':row.notice+(row.notice===1?' day':' days')+' notice']).sort())
   await owner.apply(review)
 
   // What arrived equals what was there.
