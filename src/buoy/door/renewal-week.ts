@@ -1,7 +1,7 @@
 import type {state} from '../accounts'
 import {stmt} from '../core'
 import type {JsonSchema} from '../../modules/agent-door/index.ts'
-import {NOTICE_UNCONFIRMED,NO_RISK_SIGNAL,billingRisks,noticeDate} from '../health'
+import {NOTICE_UNCONFIRMED,NO_RISK_SIGNAL,billingRisks} from '../health'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
@@ -9,6 +9,8 @@ import {revenueInputs,revenueRateTable} from '../revenue/snapshot'
 import {TERM_MEANING,annualTotals} from '../revenue/model'
 import type {Renewal} from '../renewals'
 import {JUDGED_SQL,readRenewal} from '../renewals/judged'
+import type {RenewalPaperwork} from '../revenue/types'
+import {SOON,daysUntil,noticeSignals} from './notice-signals'
 import {renewalUri} from './resources'
 import {identifier,objectSchema} from './schema'
 
@@ -16,10 +18,10 @@ type Book=Awaited<ReturnType<typeof state>>
 type Window={from:string;to:string;asOf:string}
 type Signal={kind:string;detail:string}
 type Term=Renewal & {reason?:string;evidence?:string;resultArrMinor?:number;approvedBy?:string}
-const DAY=86400000,SOON=7,LIMIT=50
+const LIMIT=50
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal. Priority 1 has a risk signal or is due within ${SOON} days, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units.${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
  decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
 }
 
@@ -46,7 +48,8 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
  ])
  const inputs=await revenueInputs(db,today),rates=revenueRateTable(inputs.value)
- const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>readRenewal({...JSON.parse(document),id,accountId} as Term,paperwork,judgedAt)
+ const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>({...readRenewal({...JSON.parse(document),id,accountId} as Term,paperwork,judgedAt),
+  renewsItself:!!paperwork&&(JSON.parse(paperwork) as RenewalPaperwork).autoRenew?.value===true})
  const terms=new Map<string,ReturnType<typeof readTerm>[]>(book.accounts.map(a=>[a.id,[]]))
  for(const row of renewals.results)terms.get(row.accountId)?.push(readTerm(row))
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
@@ -66,7 +69,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
   return (due.length?due:[null]).flatMap(term=>{
    const held=term?.outcome?.startsWith('renewed')?billingConfirmation(term.outcome,term.renewalDate,account.subscription):null
    const dueOn=term?.renewalDate??(decided.has(contractEnd)?null:contractEnd)
-   const daysLeft=dueOn===null?null:Math.round((Date.parse(dueOn)-Date.parse(today))/DAY)
+   const daysLeft=dueOn===null?null:daysUntil(dueOn,today)
    const inWindow=dueOn!==null&&dueOn<to&&(dueOn>=from||dueOn<today)
    // Without recorded terms the reported subscription still gives the money at stake.
    const {currency,arrMinor}=term?{currency:term.currency,arrMinor:term.expectedArrMinor}:
@@ -83,17 +86,17 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    // Billing cannot show the new term before it starts, so waiting alone is not urgent.
    const waiting=held?.status==='awaiting'&&daysLeft!>0&&!signals.length
    if(held)signals.push({kind:held.status==='contradicted'?'billing-contradicts':'awaiting-billing',detail:`Renewal decided on ${term!.approvedAt?.slice(0,10)}, but ${held.reference}, observed ${held.observedAt}, ${held.status==='contradicted'?'shows a cancellation and no new term':'does not show the new term yet'}.`.slice(0,500)})
-   if(!inWindow&&!signals.length&&!grows.length)return []
-   const priority=!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
+   const notice=noticeSignals({account,term,dueOn,held:!!held,answered:!!loose,today}),urgent=notice.soon||notice.risks.length>0
+   if(!inWindow&&!signals.length&&!grows.length&&!urgent)return []
+   const priority=urgent?1:!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
+   signals.push(...notice.risks,...notice.dates)
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
-   // Said on every listed row without raising its priority: the date itself is still the recorded one.
-   if(!held&&dueOn!==null&&account.noticeDays===null&&!term?.noticeDeadline&&!signals.some(s=>s.detail===NOTICE_UNCONFIRMED))signals.push({kind:'notice-not-confirmed',detail:NOTICE_UNCONFIRMED})
-   if(term?.offer?.sent&&!term.outcome&&!loose)signals.push({kind:'offer-sent',detail:`Offer sent on ${term.offer.sent.sentOn}, no answer recorded yet.`})
+   signals.push(...notice.notes.filter(note=>!signals.some(s=>s.detail===note.detail)))
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
    if(usd===null&&arrMinor!==null&&currency)unrated.add(currency)
-   return [{weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{
-    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:term?term.noticeDeadline??null:dueOn===account.renewalDate?noticeDate(account):null,
+   return [{noticeLeft:notice.soon?notice.left!:Infinity,weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{
+    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:notice.deadline,
     currency,arrMinor,termMonths:term?.termMonths??null,termMinor:term?.termMinor??null,offer:term?.offer?.decision??null,stage:term?.stage??null,forecast:term?.forecast??null,health:account.health.status,signals:[...signals,...grows],
     openTasks:tasks.length,nextTaskDue:tasks.length?String(tasks[0].dueDate):null,
     decisionDraft:!draft?null:draft.accountRevision===revision?'waiting-for-approval':'out-of-date',
@@ -102,11 +105,12 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  })
  // Amounts without a common currency cannot be ranked. An unknown one is never the smallest.
  const order=unrated.size?(a:typeof rows[number],b:typeof rows[number])=>(a.row.daysLeft??Infinity)-(b.row.daysLeft??Infinity)||0:(a:typeof rows[number],b:typeof rows[number])=>b.weight-a.weight
- rows.sort((a,b)=>a.row.priority-b.row.priority||order(a,b)||a.row.accountId.localeCompare(b.row.accountId))
+ // A notice day cannot be made up for, and a customer who was just moved in has no amount yet. The nearest such day leads.
+ rows.sort((a,b)=>a.row.priority-b.row.priority||a.noticeLeft-b.noticeLeft||order(a,b)||a.row.accountId.localeCompare(b.row.accountId))
  const listed=new Set(rows.map(({row})=>row.accountId)).size
  return {rows:rows.slice(0,LIMIT).map(({row},index)=>({rank:index+1,...row})),omitted:Math.max(rows.length-LIMIT,0),unlisted:book.accounts.length-listed,
   coverage:'complete',reason:'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.'
-   +(unrated.size?` Rows of one priority are in order of days left, because no exchange rate is entered for ${[...unrated].sort().join(', ')}.`:'')}
+   +(unrated.size?` Rows of one priority are in order of days left, after those with a last notice day this week, because no exchange rate is entered for ${[...unrated].sort().join(', ')}.`:'')}
 }
 
 const buckets={renewed:null,'renewed-with-expansion':'grown','renewed-with-contraction':'reduced',churned:'lost',deferred:'deferred'} as const

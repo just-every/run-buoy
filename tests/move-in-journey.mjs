@@ -128,7 +128,10 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   }
   assert.equal((await read()).totals.openWorkHere,24)
   const listed=done(await call('renewals.list',{cohort:{metric:'worklist',from:today,to:plus(today,31)}})).cohort.rows
-  assert.deepEqual(listed.map(row=>row.dueOn).sort(),[plus(today,6),...truth.slice(1,6).map(row=>row.renewal)])
+  assert.deepEqual(listed.filter(row=>row.dueOn<plus(today,31)).map(row=>row.dueOn).sort(),[plus(today,6),...truth.slice(1,6).map(row=>row.renewal)])
+  // Later terms are listed too, exactly when their last notice day falls in the coming week.
+  assert.deepEqual(listed.filter(row=>row.dueOn>=plus(today,31)).map(row=>row.accountId).sort(),
+   final.accounts.filter(({renewalDate,noticeDays})=>renewalDate>=plus(today,31)&&noticeDays&&plus(renewalDate,-noticeDays)>=today&&plus(renewalDate,-noticeDays)<=plus(today,7)).map(item=>item.id).sort())
   for(const row of listed)assert.equal(row.noticeDeadline,plus(row.dueOn,-final.accounts.find(item=>item.id===row.accountId).noticeDays))
   const people=new Map((await api('/state')).people.map(row=>[row.id,row.displayName])),call1=(await api('/state')).tasks.find(row=>row.title==='Call Maja, do not write')
   assert.equal(people.get(call1.ownerId),'Tomás Reyes');assert.equal(call1.dueDate,plus(today,2))
@@ -166,7 +169,10 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   // Without an exchange rate a euro amount is unknown in dollars, not the smallest.
   const unrated=done(await call('renewals.list',{cohort:{metric:'worklist',from:today,to:plus(today,60)}})).cohort
   assert.match(unrated.reason,/no exchange rate is entered for EUR/)
-  assert.deepEqual(unrated.rows.map(row=>[row.priority,row.daysLeft]),unrated.rows.map(row=>[row.priority,row.daysLeft]).toSorted((a,b)=>a[0]-b[0]||a[1]-b[1]))
+  // A last notice day of this week leads, the nearest first.
+  const places=unrated.rows.map(row=>[row.priority,row.signals.some(({kind})=>kind==='notice-ends')?row.noticeDeadline:'9999',row.daysLeft])
+  assert.deepEqual(places,places.toSorted((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||a[2]-b[2]))
+  assert.ok(places.some(([,notice])=>notice!=='9999')&&places.some(([priority,notice])=>priority===1&&notice==='9999'))
   const refused=await asked.send()
   show('mail to the person who said stop',said(refused))
   assert.equal(code(refused),'native_conflict');assert.ok(!mails.some(mail=>mail.to.includes('advisor.example')))

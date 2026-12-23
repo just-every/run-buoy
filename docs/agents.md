@@ -555,12 +555,21 @@ Rows come in the suggested order, with the native ARR (a yearly rate), the
 signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 `signals`, open tasks and the renewal `uri`:
 
-- Priority 1 has a risk signal or ends undecided within seven days.
+- Priority 1 has a risk signal, ends undecided within seven days, or has its last
+  notice day within seven days. The signal `notice-ends` names that day, also for
+  a term that ends after your dates, and these rows come first, nearest day
+  first. `no-answer` marks a customer who got an offer and has not answered it by
+  that week or later. A contract confirmed to renew itself no longer counts once
+  its notice day has passed.
 - Priority 2 has an open growth opportunity.
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
-Within a priority, more ARR per day left comes first. If a listed currency has
+`notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
+notice period, or the recorded terms end on another day than the account says.
+Correct the wrong date, or the deadline stays unknown.
+
+Otherwise, within a priority, more ARR per day left comes first. If a listed currency has
 no exchange rate under **Revenue and retention**, the earliest end comes first
 and `reason` names that currency. Overdue terms stay until
 they are decided. A decided renewal shows `awaiting-billing` at priority 4 until its

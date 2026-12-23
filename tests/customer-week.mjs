@@ -102,6 +102,35 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   say(money);say('February forecast',february);for(const r of left.rows.filter(r=>r.priority<4))say(`${r.dueOn} ${r.name} ${r.arrMinor/100} ${r.forecast}`)
   assert.equal(february.expectedUsdMinor,left.rows.filter(r=>r.dueOn>='2054-02-01'&&r.dueOn<'2054-03-01'&&r.renewalId).reduce((sum,r)=>sum+r.arrMinor,0))
 
+  // A last notice day comes up first, even when the term itself ends long after the asked month.
+  for(const [id,lead] of [['late-notice',1],['past-notice',-1],['far-notice',8]])
+   await api('/accounts','POST',{id,name:id,renewalDate:shift(day,90+lead),noticeDays:90,renewalEvidence:'Signed order '+id,billing:null,support:null})
+  const warned=await cohort('worklist',day,shift(day,31)),notice=row(warned,'late-notice')
+  assert.deepEqual([notice.priority,notice.noticeDeadline,notice.signals.map(s=>s.kind)],[1,shift(day,1),['notice-ends']])
+  assert.match(notice.signals[0].detail,/Last day to give notice is .+, in 1 day, with no decision\./)
+  assert.ok(!row(warned,'past-notice')&&!row(warned,'far-notice'))
+  assert.equal(order(warned)[0],'late-notice','No amount is known yet, and it still leads')
+  // Silence after an offer is a risk once the notice day has passed. Terms that end on another day than the account says keep their notice day in sight.
+  for(const [id,ends,noticeDays] of [['silent',60,62],['shifted',61,57]]){
+   const {revision}=await api('/accounts','POST',{id,name:id,renewalDate:shift(day,ends),noticeDays,renewalEvidence:'Signed order '+id,billing:null,support:null})
+   await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:shift(day,-304),contractEnd:shift(day,60),
+    source:{confirmedOn:shift(day,-304),reference:'Signed order '+id},lines:[{product:'Rostering',quantity:1,amountMinor:1200,frequency:'annual',entitlements:'Standard'}]}})
+  }
+  const paper=async(item,value)=>{
+   const {id,revision}=(await api('/renewals')).records.find(r=>r.accountId==='silent')
+   await api('/renewals/'+id+'/paperwork','PUT',{revision,item,value,reference:'Price review'})
+  }
+  await paper('offer',{decision:'offer',amountMinor:1200,frequency:'annual',months:12})
+  assert.ok(!row(await cohort('worklist',day,shift(day,31)),'silent'))
+  await paper('offerSent',day)
+  const later=await cohort('worklist',day,shift(day,31)),silent=row(later,'silent'),shifted=row(later,'shifted')
+  assert.deepEqual([silent.priority,silent.signals.map(s=>s.kind)],[1,['no-answer']])
+  assert.match(silent.signals[0].detail,/no answer recorded yet\. The last day to give notice was /)
+  assert.deepEqual([shifted.priority,shifted.noticeDeadline,shifted.signals.map(s=>s.kind)],[1,null,['notice-ends','notice-not-confirmed']])
+  assert.match(shifted.signals[0].detail,/by the notice period on the account, in 3 days/)
+  await paper('autoRenew',true)
+  assert.ok(!row(await cohort('worklist',day,shift(day,31)),'silent'),'It renews itself, so silence after the notice day is no risk')
+
   // Decisions that leave work behind stay visible: one names no renewal, one is only put off.
   await approve(content(await write('renewal.prepare',{accountId:'burnell',payload:{outcome:'renewed',reason:'Said yes on the phone',evidence:'Call note, 9 January'}})))
   await approve(await draft(row(friday,'quillon'),'deferred',2400000,'Budget holder is away until the 19th','Email from Priya Nair, 9 January'))
