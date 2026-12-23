@@ -89,7 +89,8 @@ buoyApi.route('/',integrationApi)
 buoyApi.route('/',billingIngest)
 buoyApi.route('/',playIngest)
 // The company's mail relay hears of a stop right after it is written down here.
-buoyApi.use('/api/buoy/outreach/*',async(c,next)=>{await next();if(c.req.method==='POST'&&c.res.ok)c.executionCtx.waitUntil(tellStops(runtimeBindings(c.env)))})
+for(const path of ['/api/buoy/outreach/*','/api/buoy/accounts/:id/no-mail'])
+ buoyApi.use(path,async(c,next)=>{await next();if(c.req.method==='POST'&&c.res.ok)c.executionCtx.waitUntil(tellStops(runtimeBindings(c.env)))})
 buoyApi.post('/api/buoy/outreach/reply',c=>recordReply(c.env,c.req.raw))
 buoyApi.route('/',usageIngest)
 buoyApi.route('/',inappIngest)
@@ -268,7 +269,7 @@ buoyApi.get('/api/buoy/state', async c => c.json(await state(c.env.DB, c.get('ac
 buoyApi.post('/api/buoy/accounts', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw)), 201))
 buoyApi.put('/api/buoy/accounts/:id', async c => c.json(await saveAccount(c.env.DB, c.get('actor'), await jsonBody(c.req.raw), c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/sentiment', async c => c.json(await recordSentiment(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201))
-buoyApi.post('/api/buoy/accounts/:id/no-mail', async c => c.json(await recordStop(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
+buoyApi.post('/api/buoy/accounts/:id/no-mail', async c => c.json(await recordStop(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
 buoyApi.get('/api/buoy/accounts/:id/activity',async c=>c.json(await accountActivity(c.env.DB,c.get('actor'),c.req.param('id'),new URL(c.req.url).searchParams)))
 buoyApi.get('/api/buoy/accounts/:id/issues',async c=>c.json(await linkedIssues(c.env.DB,c.get('actor'),c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/issues',async c=>c.json(await linkIssue(c.env.DB,c.get('actor'),c.req.param('id'),(await jsonBody(c.req.raw)).url),201))

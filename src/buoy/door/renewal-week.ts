@@ -2,6 +2,7 @@ import type {state} from '../accounts'
 import {stmt} from '../core'
 import type {JsonSchema} from '../../modules/agent-door/index.ts'
 import {NOTICE_UNCONFIRMED,NO_RISK_SIGNAL,billingRisks} from '../health'
+import {messageOf} from '../outreach/joined'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
@@ -49,8 +50,9 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    AND NOT EXISTS(SELECT 1 FROM buoy_stakeholder_roles s WHERE s.account_id=h.account_id AND s.role='champion') GROUP BY h.account_id`,ids),
   stmt(db,`SELECT e.account_id AS accountId,e.stage,n.title FROM buoy_expansions e JOIN buoy_inbox n ON n.id=e.notice_id
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
-  stmt(db,`SELECT o.renewal_id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
-   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?))`,ids),
+  // A renewal that took in another keeps the answers to both messages. The last one stands.
+  stmt(db,`SELECT r.id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
+   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.responded_at,o.id`,ids),
  ])
  const inputs=await revenueInputs(db,today),rates=revenueRateTable(inputs.value)
  const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>({...readRenewal({...JSON.parse(document),id,accountId} as Term,paperwork,judgedAt),

@@ -96,7 +96,11 @@ export async function oneRenewalJourney({show=()=>{}}={}){
   const joined=(await story('joined',[8,settled+1200000,0])).filter(r=>r.accountId==='gale')
   assert.equal(joined.length,1)
   for(const remark of ['Quiet since May','Asked for a lower price'])assert.ok(joined[0].riskReasons.includes(remark),remark)
-  for(const mail of mails)assert.ok((await press(mail,'response=replied')).status<400,'Both letters still take their answer')
+  for(const mail of mails){
+   assert.ok((await press(mail,'response=replied')).status<400,'Both letters still take their answer')
+   const {cohort:{rows}}=await done('renewals.list',{cohort:{metric:'worklist',from:today,to:day(90)}})
+   assert.ok(rows.find(r=>r.renewalId===joined[0].id)?.signals.some(s=>s.kind==='message-answered'),'An answer to either letter reaches the working list')
+  }
   assert.deepEqual((await app.db.prepare('SELECT response FROM buoy_outreach WHERE ? IN (renewal_id,joined_id)').bind(joined[0].id).all()).results,[{response:'replied'},{response:'replied'}])
   const again=await attempt({...gale,id:joined[0].id})
   assert.deepEqual([typeof again.result,mails.length],['string',2],'One renewal sends one letter')
@@ -129,5 +133,55 @@ export async function oneRenewalJourney({show=()=>{}}={}){
  }finally{await app.close()}
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
- await oneRenewalJourney({show:(label,value)=>console.log(label+' '+JSON.stringify(value))})
+/** One company paid in three currencies that keeps no exchange rate. Each book gives the same sum in each currency, and a sum in doubt stands in its own. */
+export async function threeCurrenciesJourney({show=()=>{}}={}){
+ const customers={},lab=await outreachMail({providerFetch:stripeEdge(customers)}),{app,api,ask}=lab
+ const today=new Date().toISOString().slice(0,10),day=n=>plus(today,n)
+ try{
+  const done=async(name,args)=>{const answer=await ask('tools/call',{name:'buoy.'+name,arguments:args},SCOPES);assert.equal(code(answer),undefined,name+': '+JSON.stringify(answer.result?.content??answer.error));return answer.result.structuredContent}
+  const end=months(day(3).slice(0,8)+'20',1),start=months(plus(end,1),-12),month=end.slice(0,8)+'01',forecast='/renewals/forecast?period=month&start='+month
+  const signed=[['alder','GBP',900001],['birch','GBP',1200050],['coral','EUR',600025],['dune','USD',800099]]
+  for(const id of [...signed.map(([id])=>id),'ember'])await done('account.save',{accountId:id,name:'Lab '+id,renewalDate:end,noticeDays:7,renewalEvidence:'Order '+id,idempotency_key:randomUUID()})
+  for(const [id,currency,amountMinor] of signed)await done('account.contract',{accountId:id,accountRevision:(await done('account.inspect',{accountId:id})).revision,idempotency_key:randomUUID(),
+   contract:{currency,contractStart:start,contractEnd:end,lines:[{product:'Service',quantity:1,amountMinor,frequency:'annual',entitlements:'One'}],source:{reference:'Order '+id,confirmedOn:day(-1)}}})
+  // The same agreement once more, another sum, another currency, and one that only billing knows.
+  const billed=Object.entries({alder:['gbp',900001],birch:['gbp',1350075],coral:['usd',650033],ember:['eur',360011]})
+  for(const [id,[currency,amount]] of billed)customers['cus-'+id]=[{id:'sub-'+id,start:months(plus(end,1),-12),end:plus(end,1),amount,currency}]
+  const billing='/billing/'+(await api('/connections','POST',{name:'Lab subscriptions',key:billingFixtureKey})).id
+  for(const [id] of billed){const {token}=await api(billing+'/bindings/preview','POST',{customerId:'cus-'+id,accountId:id});await api(billing+'/bindings','POST',{token})}
+  for(const _ of billed)await api(billing+'/sync','POST',{})
+  // A saved offer at another price changes no figure of what is paid now.
+  const dune=(await api('/renewals')).records.find(r=>r.accountId==='dune')
+  await api('/renewals/'+dune.id+'/paperwork','PUT',{revision:dune.revision,item:'offer',value:{decision:'offer',amountMinor:955055,frequency:'annual',months:12},reference:'Price review'})
+
+  const books=async()=>{
+   const add=(rows,currency,minor)=>rows.reduce((all,row)=>({...all,[currency(row)]:(all[currency(row)]??0)+minor(row)}),{}),of=(currencies,key)=>Object.fromEntries(currencies.filter(c=>c[key]).map(c=>[c.currency,c[key]]))
+   const list=(await api('/renewals')).records,staff=(await api(forecast)).summary,agent=(await done('renewals.forecast',{period:'month',start:month})).summary
+   const read=(await Promise.all(['alder','birch','coral','dune','ember'].map(accountId=>done('account.inspect',{accountId})))).flatMap(a=>a.renewals)
+   const [head,...file]=csvRows(await (await app.request('/api/buoy/company-files/renewals.csv',{cookie:app.cookie})).text()),rows=file.map(row=>Object.fromEntries(head.map((name,i)=>[name,row[i]])))
+   const minor=text=>Math.round(Number(text)*100),asked=(rows,questions)=>add(rows.filter(r=>r.counted).flatMap(questions),q=>q.billed.currency,q=>q.billed.arrMinor)
+   return {
+    expected:{list:add(list.filter(r=>r.counted),r=>r.currency,r=>r.expectedArrMinor),page:of(staff.currencies,'expectedMinor'),agent:of(agent.currencies,'expectedMinor'),accounts:add(read.filter(r=>r.counted),r=>r.currency,r=>r.arrMinor),export:add(rows.filter(r=>r.Counted==='yes'),r=>r.Currency,r=>minor(r['Amount a year before']))},
+    doubt:{list:asked(list,r=>r.questions),page:of(staff.currencies,'inQuestionMinor'),agent:of(agent.currencies,'inQuestionMinor'),export:add(rows.filter(r=>r.Counted==='yes'&&r['Sum in doubt']).map(r=>r['Sum in doubt'].split(' ')),([currency])=>currency,([,amount])=>minor(amount))},
+   }
+  }
+  const agree=async(label,expected)=>{
+   const seen=await books();show(label,seen)
+   for(const [figure,all] of Object.entries(seen))for(const [name,book] of Object.entries(all))assert.deepEqual(book,expected[figure],label+', '+figure+': '+name)
+   const page=await (await app.request('/app/forecast?period=month&start='+month,{cookie:app.cookie})).text()
+   for(const words of expected.words)assert.ok(page.includes(words),label+', the page says '+words)
+   return page
+  }
+  await agree('asked',{expected:{GBP:2100051,EUR:960036,USD:800099},doubt:{GBP:1350075,USD:650033},
+   words:['£21,000.51 a year expected','£13,500.75 a year is <a href="#forecast-questions">in doubt</a>','€9,600.36 a year expected','$8,000.99 a year expected','$6,500.33 a year is <a href="#forecast-questions">in doubt</a>','£13,500.75 and $6,500.33 a year stands in none']})
+  // One is the same agreement at the sum billed, in the currency billed. The other is a second one.
+  for(const [accountId,answer] of [['coral','stripe'],['birch','two']])await done('renewal.agreement',{accountId,accountRevision:(await done('account.inspect',{accountId})).revision,subscriptionId:'sub-'+accountId,answer,evidence:'Order '+accountId+', page 2',idempotency_key:randomUUID()})
+  const page=await agree('answered',{expected:{GBP:3450126,EUR:360011,USD:1450132},doubt:{},words:['£34,501.26 a year expected','€3,600.11 a year expected','$14,501.32 a year expected']})
+  assert.doesNotMatch(page,/id="forecast-questions"/)
+ }finally{await app.close()}
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const show=(label,value)=>console.log(label+' '+JSON.stringify(value))
+ await Promise.all([oneRenewalJourney({show}),threeCurrenciesJourney({show})])
+}

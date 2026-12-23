@@ -81,8 +81,9 @@ test('RENEW-001 AGENT-003 joined renewal evidence agrees across the worklist, re
  const {joinedRenewalJourney}=await import('./joined-renewal-journey.mjs')
  await joinedRenewalJourney()
  // One agreement recorded twice, corrected late or typed wrong counts once, wherever renewals are shown.
- const {oneRenewalJourney}=await import('./one-renewal-journey.mjs')
+ const {oneRenewalJourney,threeCurrenciesJourney}=await import('./one-renewal-journey.mjs')
  await oneRenewalJourney()
+ await threeCurrenciesJourney()
 })
 test('AGENT-001 private follow-up tasks under signed company policy',async()=>{
  const {privateTaskJourney}=await import('./private-task-journey.mjs')

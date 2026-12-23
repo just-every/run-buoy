@@ -65,13 +65,23 @@ export async function sheetJourney(){
   await app.api('/renewals/settings','PUT',{revision:settings.revision,stages:settings.stages,leadDays:365})
   await app.api('/accounts/'+waiting.id+'/contract','POST',{revision:waiting.revision,contract:{currency:'GBP',contractStart:'2026-09-01',contractEnd:'2027-08-31',
    lines:[{product:'Reminders',quantity:1,amountMinor:5000,frequency:'annual',entitlements:'One seat'}],source:{reference:'Signed order',confirmedOn:'2026-09-01'}}})
+  // Somebody here takes this renewal over meanwhile, and a second paper is recorded beside it.
+  const theirRenewals=async()=>(await app.api('/renewals')).records.filter(row=>row.accountId===waiting.id)
+  const stage=settings.stages[1],[taken]=await theirRenewals(),paper={currency:'GBP',contractStart:'2027-09-01',contractEnd:'2027-10-31',
+   lines:[{product:'Reminders',quantity:1,amountMinor:5000,frequency:'annual',entitlements:'One seat'}],source:{reference:'Second order',confirmedOn:'2026-09-01'}}
+  await app.api('/renewals/'+taken.id,'PUT',{revision:taken.revision,stage,ownerId:harbour.ownerId,forecast:'likely',riskReasons:['Wants fewer seats']})
+  const record=async extra=>app.api('/accounts/'+waiting.id+'/contract','POST',{revision:(await theirs()).revision,contract:{...paper,...extra}})
+  await record()
   await app.setTeam([{id:'tess',role:'member',name:'Tess Nolan',email:'tess@example.test',invite:1}])
   await app.scheduled('0 * * * *',Date.now())
   assert.equal((await theirs()).ownerId,null,'An invitation alone gives nobody a customer')
   const tessCookie=await app.signIn('tess@example.test')
   await app.scheduled('0 * * * *',Date.now())
-  const {ownerId:tess}=await theirs(),owned=async()=>(await app.api('/renewals')).records.find(row=>row.accountId===waiting.id).ownerId
-  assert.ok(tess);assert.equal(await owned(),tess)
+  const {ownerId:tess}=await theirs(),worked=async()=>(await theirRenewals()).map(row=>[row.ownerId,row.stage,row.forecast])
+  assert.ok(tess);assert.deepEqual(await worked(),[[harbour.ownerId,stage,'likely'],[tess,settings.stages[0],'not-judged']],'A renewal that a colleague took over stays theirs')
+  // The second paper turns out to correct the first. The two become one, and being given an owner is no later judgement than what was said about it.
+  await record({corrects:'2026-09-01'});await app.scheduled('0 * * * *',Date.now())
+  assert.deepEqual(await worked(),[[harbour.ownerId,stage,'likely']])
   await app.api('/accounts/'+waiting.id+'/owner','PUT',{ownerId:harbour.ownerId})
   await app.scheduled('0 * * * *',Date.now())
   assert.equal((await theirs()).ownerId,harbour.ownerId)
@@ -98,14 +108,19 @@ export async function sheetJourney(){
   assert.deepEqual([await lift('oren@stone.example'),await lift('pia@nodate.example'),await lift('mira@harbour.example')],[200,200,404])
   // The yes covers the person as the sheet names them, not the address alone.
   assert.equal(await allow(),201)
-  // The same sheet still asks for what the owner lifted, so it is theirs to approve again.
+  // The same sheet still carries what the owner lifted. It has no day for that, so the yes given here stays, and the plan says whose.
   const asks=done(await call('import.plan',{source:'csv',format:'csv',export:sheet,columns,dateOrder:'day-first',replacePlanId:changed.planId,idempotency_key:randomUUID()}))
-  assert.deepEqual([asks.state,asks.customers.unchanged],['waiting-for-owner',4])
+  assert.deepEqual([asks.state,asks.customers.unchanged,asks.kept.mailAgain.map(({contact})=>contact)],['nothing-new',4,['Oren Pike']])
   // A column more in the sheet is no difference for the three customers worked on here.
-  const wider=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n'),columns,dateOrder:'day-first',replacePlanId:asks.planId,idempotency_key:randomUUID()}))
+  const wider=done(await plan(sheet.trim().split('\n').map((line,index)=>line+(index?',blue':',Colour')).join('\n')))
   assert.deepEqual(wider.kept.exportSays.map(({differs})=>differs),[[],[],[]])
+  const once=await owner.planUpload(new URL(wider.reviewUrl).searchParams.get('upload'))
+  assert.match(once.sourceReview.customers[wider.kept.mailAgain[0].record],/nothing changes · asked for mail again here, so that yes stays: Oren Pike · the export says the same/)
+  await owner.apply(once)
+  const contactOf=async id=>done(await call('account.inspect',{accountId:id})).moveIn.contacts[0].mail,people=async name=>csvRows(await (await app.request('/api/buoy/company-files/people.csv',{cookie:app.cookie})).text()).filter(row=>row.includes(name)).map(row=>row.at(-3))
+  assert.deepEqual([await allow(),await contactOf(stone.id),await people('Oren Pike'),await people('Lena Marsh')],[201,'not-stopped',['no'],['yes']],'Applied, the sheet does not take the yes back')
   // A wish for no mail holds for a customer worked on here too, and the owner reads that. Only the row without a date is left out.
-  const wish=done(await call('import.plan',{source:'csv',format:'csv',export:sheet.replace('Mira@harbour.example,,','Mira@harbour.example,true,'),columns,dateOrder:'day-first',replacePlanId:wider.planId,idempotency_key:randomUUID()}))
+  const wish=done(await plan(sheet.replace('Mira@harbour.example,,','Mira@harbour.example,true,')))
   assert.deepEqual([wish.state,wish.rejected.count],['waiting-for-owner',1])
   assert.match((await owner.planUpload(new URL(wish.reviewUrl).searchParams.get('upload'))).sourceReview.customers[changed.kept.editedHere[0]],/nothing changes, except that a wish for no mail holds · the export says otherwise: contact: .*asked for no mail/)
   // Back to a sheet: the price that only the sheet had leaves with the customer.
@@ -116,7 +131,12 @@ export async function sheetJourney(){
   const told=(name,email,cookie=tessCookie)=>app.request('/api/buoy/accounts/'+harbour.id+'/no-mail',{method:'POST',cookie,body:{name,email}})
   assert.equal((await told('Mira Holt','two@x.example, three@x.example')).status,400)
   assert.equal((await told('mira holt','')).status,201)
-  assert.equal(done(await call('account.inspect',{accountId:harbour.id})).moveIn.contacts[0].mail,'stopped')
+  assert.equal(await contactOf(harbour.id),'stopped')
+  // It is a stop like any other: the other tools hear of it with its day, and said again it is news again. A name alone is not one more address.
+  const phoned=done(await call('stops.read',{since:heard.mark}))
+  assert.deepEqual([phoned.stops.map(({email,at,said_to})=>[email,at.slice(0,10),said_to]),phoned.address_unknown],[[['mira@harbour.example',day(0),'Buoy, told to a colleague']],0])
+  assert.equal((await told('Mira Holt','')).status,201)
+  assert.deepEqual(done(await call('stops.read',{since:phoned.mark})).stops.map(row=>[row.email,row.at>phoned.stops[0].at]),[['mira@harbour.example',true]])
   assert.match(await (await app.request('/app/accounts/'+harbour.id,{cookie:tessCookie})).text(),/Mira Holt · mira@harbour\.example · <strong>Asked for no mail<\/strong>/)
   const permit=(name,email)=>app.request('/api/buoy/renewals/'+renewalId+'/permission',{method:'POST',cookie:app.cookie,body:{name,email,template:'check-in',source:'Mail of today'}})
   for(const [name,email] of [['Mira Holt','new@harbour.example'],['Reception','mira@harbour.example']])assert.equal((await permit(name,email)).status,409,name)

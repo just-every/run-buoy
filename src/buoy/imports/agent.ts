@@ -8,7 +8,7 @@ import {migrationNamespace,parseMigration,type MigrationSource} from '../migrate
 import type {ImportedAccount} from './validation'
 import {DOOR_KEY,importSource} from './door'
 import {keptDifferences} from './kept'
-import {asksForStop} from '../outreach/carried-stops'
+import {asksForStop,wishes} from '../outreach/carried-stops'
 
 export const agentSources=['churnzero','planhat','totango','vitally','velaris','csv'] as const satisfies readonly MigrationSource[]
 export type AgentSource=typeof agentSources[number]
@@ -70,7 +70,8 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
   }
  }
  // An export that adds and changes nothing here leaves the owner nothing to approve, and a plan nobody needs would hold up the next one.
- const nothingNew=catchup&&!plan.differences.additions.length&&!plan.differences.replacements.length&&!await asksForStop(env.DB,parsed)
+ const asked=await wishes(env.DB,parsed)
+ const nothingNew=catchup&&!plan.differences.additions.length&&!plan.differences.replacements.length&&!await asksForStop(env.DB,asked)
  if(nothingNew)await call('cancel',{planId:plan.planId})
  const differences=await keptDifferences(env.DB,plan.differences.conflicts,parsed)
  // A customer worked on here is under kept. A row that brought nobody is rejected in each later export too, until it is mended.
@@ -80,7 +81,8 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
  return {source,...(nothingNew?{planId:null,uploadId:null,fingerprint:null,state:'nothing-new',reviewUrl:null}
    :{planId:plan.planId,uploadId,fingerprint:plan.fingerprint,state:'waiting-for-owner',reviewUrl:reviewUrl(env,source,uploadId!)}),updatesEarlierImport:catchup,
   customers:{new:added.length,changed:changed.length,unchanged:unchanged.length,absentButKept:gone.length,editedHereAndKept:edited.length},
-  kept:{absent:gone.slice(0,shown),editedHere:edited.slice(0,shown),exportSays:[...differences].slice(0,shown).map(([record,differs])=>({record,differs}))},
+  kept:{absent:gone.slice(0,shown),editedHere:edited.slice(0,shown),exportSays:[...differences].slice(0,shown).map(([record,differs])=>({record,differs})),
+   ...(asked.mailAgain.length?{mailAgain:asked.mailAgain.slice(0,shown)}:{})},
   rejected:{count:left.length,records:left.slice(0,shown).map(({sourceId,reason})=>({record:sourceId,reason}))},
   ...await arrivals(env.DB,parsed)}
 }

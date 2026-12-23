@@ -330,6 +330,20 @@ export async function relayStopsJourney(){
   assert.deepEqual(told.splice(4).map(row=>row.email+row.at).sort(),more.map(row=>row.email+row.at))
   assert.ok(!(await kept()).includes('@'))
 
+  // What a colleague hears by phone is told the same way: later than the stop before it, and for a caller Buoy does not know.
+  const heard=(name,email)=>api('/accounts/third/no-mail','POST',{name,email},201)
+  await heard('Ada third','')
+  await until(()=>told.length===5,'The relay hears of a stop by phone at once')
+  assert.deepEqual(told.splice(4).map(row=>[row.email,row.at.slice(0,10)]),[['third@customer.example.test',today()]])
+  state.down=true
+  await heard('A caller','Caller@elsewhere.example.test')
+  await app.scheduled()
+  assert.ok((await kept()).includes('caller@elsewhere.example.test'))
+  state.down=false
+  await app.scheduled()
+  assert.deepEqual(told.splice(4).map(row=>row.email),['caller@elsewhere.example.test'])
+  assert.ok(!(await kept()).includes('@'))
+
   // Somebody who stopped another tool gets no letter. Buoy keeps the relay's time and does not tell it back.
   known.set('fourth@customer.example.test','2026-02-03T04:05:06.000Z')
   const fourth=await customer('fourth'),args=await plan(fourth),count=mails.length

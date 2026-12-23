@@ -6,6 +6,7 @@ import type {Stated} from '../revenue/recorded'
 import type {RenewalPaperwork} from '../revenue/types'
 import type {Renewal} from './index'
 import {NOT_JUDGED} from './judged'
+import {ONLY_OWNER} from './owner'
 import {UNANSWERED,contractNoticeRisk,subscriptionNoticeRisk,type RenewalPeriod} from './paperwork'
 
 export const periodKey=({contractStart,contractEnd}:Stated['contract'])=>JSON.stringify([contractStart,contractEnd])
@@ -46,7 +47,7 @@ const generated=[NOTICE_UNCONFIRMED,contractNoticeRisk,subscriptionNoticeRisk]
 /** Of two open renewals, the last judgement and the last stage that somebody gave count, and every risk reason stays. */
 async function remarks(db:D1Database,keep:RenewalPeriod,gone:RenewalPeriod):Promise<Stored>{
  const {results}=await stmt(db,`SELECT record_id AS id,max(iif(json_extract(new_value,'$.forecast')<>'${NOT_JUDGED}',recorded_at,NULL)) AS judged,max(recorded_at) AS touched
-  FROM buoy_renewal_history WHERE record_id IN (?,?) AND field_key IN ('pipeline','forecast-override') GROUP BY record_id`,keep.id,gone.id).all<{id:string;judged:string|null;touched:string}>()
+  FROM buoy_renewal_history WHERE record_id IN (?,?) AND field_key IN ('pipeline','forecast-override') AND NOT ${ONLY_OWNER} GROUP BY record_id`,keep.id,gone.id).all<{id:string;judged:string|null;touched:string}>()
  const at=(renewal:RenewalPeriod,key:'judged'|'touched')=>results.find(row=>row.id===renewal.id)?.[key]??''
  const had=stored(keep),adds=stored(gone)
  return {...had,ownerId:had.ownerId??adds.ownerId,riskReasons:[...new Set([...had.riskReasons,...adds.riskReasons.filter(reason=>!generated.includes(reason))])],

@@ -384,9 +384,12 @@ here](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewa
 behind, and it outlives an undo of the import and the erasure of the customer. A
 person without an address is stopped by name on their own account. If someone
 asks for mail again, only the owner can lift the request, under **Renewals,
-Customer messages**. No agent tool does. A later export that still carries the
-request puts it back, and a company's mail relay then keeps it for good, so take
-the request out of the export first. `buoy.stops.read` names each moved-in person
+Customer messages**. No agent tool does. A later export can still carry the
+request. It has no day for it, so the yes recorded here stays, and
+`kept.mailAgain` and the owner's review name each such contact. Somebody whose
+customer did not arrive keeps their yes too, but is not named. If the person said
+stop again after that yes, record it on the account page or with
+`buoy.stops.take`. `buoy.stops.read` names each moved-in person
 whose address Buoy holds, for the company's other tools.
 
 Someone who asked only for no surveys still gets ordinary mail. No survey
@@ -402,6 +405,8 @@ before a first message as well as after one. A colleague whose assigned role
 limits what they see asks one without that limit. A name must stand as it does
 on the page, or come with the email address. `moveIn.contacts` then shows
 `stopped`. Ask the colleague who heard it to record it there: no agent tool does.
+It is a stop like any other: `buoy.stops.read` lists it with its day, the company's
+mail relay is told, and said again later it is listed again.
 
 An installation holds up to 500 customers and one export up to 900,000
 characters. A larger export can be sent in parts, each with its own contacts and

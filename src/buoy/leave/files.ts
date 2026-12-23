@@ -1,7 +1,8 @@
 import {carriedTaskId} from '../carried-work'
 import {majorAmount} from '../currencies'
 import {nameKey,plainAddress} from '../migrate/addresses'
-import {ownKeys,stopKeys} from '../outreach/stops'
+import {stoppedNow} from '../outreach/recorded-stops'
+import {ownKeys} from '../outreach/stops'
 import {renewalBasis} from '../renewals/agreements'
 import {quantityText} from '../renewals/offer-match'
 import {offerWorth} from '../revenue/model'
@@ -26,15 +27,15 @@ const customers:Table=({accounts,contracts})=>[
 // A request for no mail or no surveys must survive the way out as it survived the way in.
 const people:Table=records=>{
  const noSurveys=(accountId:string,name:string,address:string|null)=>[nameKey(accountId,name),...ownKeys(address)].some(key=>records.surveyStops.has(key))
- const refused=(accountId:string,name:string,address:string|null)=>[nameKey(accountId,name),...stopKeys(address)].some(key=>records.stops.has(key))
  const seen=new Set<string>(),rows:unknown[][]=[]
- const add=(accountId:string,name:string,address:string|null,stopped:boolean,source:string)=>{
+ const add=(accountId:string,name:string,address:string|null,stopped:boolean,mail:string|undefined,source:string)=>{
   const email=plainAddress(address),key=JSON.stringify([accountId,name.toLowerCase(),email])
   if(seen.has(key))return
-  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||refused(accountId,name,address)?'yes':'no',noSurveys(accountId,name,address)?'yes':'no',source])
+  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||stoppedNow(records.stops,records.yes,accountId,{name,email:address,mail})?'yes':'no',noSurveys(accountId,name,address)?'yes':'no',source])
  }
- for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,'Recorded in Buoy')
- for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,contact.mail==='stopped',moveIn!.source)
+ // An opt-out on a message here stands whatever was recorded since. The export's own word gives way to a later yes.
+ for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,undefined,'Recorded in Buoy')
+ for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,false,contact.mail,moveIn!.source)
  return [[...first,'Person','Email','Asked for no mail','Asked for no surveys','Source'],...rows]
 }
 

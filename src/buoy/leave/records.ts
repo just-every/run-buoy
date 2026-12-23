@@ -1,6 +1,7 @@
 import type {Account} from '../health'
 import {messageOf} from '../outreach/joined'
 import {STOPS_SQL} from '../outreach/recorded-stops'
+import {YES_SQL} from '../outreach/stops'
 import type {Pairing} from '../renewals/agreements'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {ANY_CONFIRMATION,lastSql,standingTerms,termsOn} from '../revenue/terms'
@@ -30,6 +31,7 @@ const reads={
   FROM buoy_customer_people p JOIN buoy_customer_memberships m ON m.person_id=p.id LEFT JOIN buoy_customer_values v ON v.person_id=p.id
   WHERE p.kind='contact' ORDER BY m.account_id,p.name`),
  stops:list(STOPS_SQL),
+ yes:list(YES_SQL),
  surveyStops:list('SELECT key FROM buoy_survey_stops'),
  judgements:list(`SELECT account_id AS accountId,recorded_at AS at,rating,reason,recorded_by AS by FROM buoy_sentiments ORDER BY recorded_at,id`),
  handovers:list(`SELECT account_id AS accountId,recorded_at AS at,note,${person('from_id')} AS giver,${person('to_id')} AS taker FROM buoy_handovers ORDER BY recorded_at,id`),
@@ -58,7 +60,7 @@ export async function companyRecords(db:D1Database){
  const rows=Object.fromEntries(await Promise.all(names.map(async name=>[name,await reads[name](db)]))) as Record<keyof typeof reads,Row[]>
  const accounts=rows.accounts.map(({document,owner,ownerEmail})=>({...JSON.parse(document!) as Account,owner,ownerEmail}))
  const versions=rows.contracts.map(row=>({id:row.id!,accountId:row.accountId!,recordedAt:row.recordedAt!,last:Number(row.last),contract:JSON.parse(row.document!) as ConfirmedContract})),states=contractStates(versions,today())
- return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
+ return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),yes:new Set(rows.yes.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
   contracts:versions.map(version=>({...version,state:states.get(version.id)??'replaced'})),
   renewals:rows.renewals.map(({accountId,reason,evidence,answer,answeredAt,document,paperwork})=>({accountId,reason,evidence,answer,answeredAt,term:JSON.parse(document!) as Term,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))}
 }
