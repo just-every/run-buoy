@@ -150,11 +150,11 @@ function filled(text:EmailTemplate,{account,renewalDate,contact,paperwork,moved}
  const offer=!namesOffer(text)?{}:moved?null:offerValues((paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,renewalDate)
  return offer&&fillEmailDraft(text,{name:account,renewalDate},{name:contact},offer)
 }
+/** A renewal that took corrected dates after its offer was saved: the offer still states a day of the old ones. */
+export const movedSinceOffer=`EXISTS(SELECT 1 FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key IN ('source','joined') AND h.recorded_at>=json_extract(r.paperwork,'$.offer.confirmedAt')
+ AND json_extract(h.old_value,'$.renewalDate')<>json_extract(h.new_value,'$.renewalDate'))`
 async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:string}){
- // A renewal that took corrected dates after its offer was saved: the offer still states a day of the old ones.
- const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork,
-   EXISTS(SELECT 1 FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key IN ('source','joined') AND h.recorded_at>=json_extract(r.paperwork,'$.offer.confirmedAt')
-    AND json_extract(h.old_value,'$.renewalDate')<>json_extract(h.new_value,'$.renewalDate')) AS moved
+ const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork,${movedSinceOffer} AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
   .first<{account:string;renewalDate:string;contact:string;paperwork:string|null;moved:number}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)

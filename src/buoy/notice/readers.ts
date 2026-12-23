@@ -1,4 +1,4 @@
-import {Problem,type Actor} from '../core'
+import type {Actor} from '../core'
 import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from '../roles/access'
 import {colleagues,type Colleague,type NoticeDay} from './days'
 
@@ -28,7 +28,7 @@ export async function noticeReaders(db:D1Database,days:NoticeDay[],today:string)
  for(const day of days){
   const named=day.ownerId?people.get(day.ownerId):undefined,own=staff(named),cover=own?.coverId?staff(people.get(own.coverId)):undefined
   let to=cover??own,why=cover?`You cover for ${own!.name}.`:null
-  if(to&&!readableIds(image.value,actorOf(to),(await reader(to)).access).includes(day.accountId)){why=`${to.name} looks after this customer but may not open it.`;to=undefined}
+  if(to&&!readableIds(image.value,actorOf(to),(await reader(to)).access).includes(day.accountId)){why=cover?`${cover.name} covers for ${own!.name} but may not open this customer.`:`${to.name} looks after this customer but may not open it.`;to=undefined}
   else if(!to)why=named?`${named.name} looked after this customer and is no longer active here.`:day.namedFor?`Named for ${day.namedFor}, who has not signed in here.`:'Nobody looks after this customer.'
   to??=owner
   if(!to)continue
@@ -39,4 +39,3 @@ export async function noticeReaders(db:D1Database,days:NoticeDay[],today:string)
   /** Fails the write when what this person may read has changed since. */
   fences:({actor,access}:Reader)=>[roleFence(db,actor,access),...(access.restricted?[scopeFence(db,image)]:[])]}
 }
-export const isConflict=(error:unknown)=>error instanceof Problem||error instanceof Error&&/constraint/i.test(error.message)

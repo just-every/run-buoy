@@ -16,7 +16,7 @@ const given=['renewal','amount','frequency','months','firstDay','quantities','re
 const letterInput=(fields:Fields)=>({offer:typedOffer(fields),reference:fields.reference,...permissionInput(fields)})
 export async function answerLetter(send:<T>(url:string,body:unknown)=>Promise<T>,fields:Fields){
  const {to,status,reason,next}=await send<LetterAnswer>('/api/buoy/renewals/'+encodeURIComponent(fields.renewal??'')+'/letter',{...letterInput(fields),seal:fields.seal})
- const told={accepted:`Offer saved, and the message to ${to.name} was handed to the mail service.`,
+ const told={accepted:`Offer saved, and the message to ${to.name} was handed to the mail service. ${next??''}`,
   unconfirmed:`Offer saved. Nobody can say whether the message to ${to.name} left, and Buoy does not repeat it. ${next??''}`,
   refused:`Offer saved, but the mail service refused the message to ${to.name}. ${next??reason??''}`,
   'not-sent':`Offer saved, but nothing was sent to ${to.name}. ${reason}`}[status as 'accepted'|'unconfirmed'|'refused'|'not-sent']
