@@ -187,6 +187,10 @@ export async function firstRenewalJourney(policy){
   const start=late,months=new Date(start);months.setUTCMonth(months.getUTCMonth()+6)
   const end=new Date(months-86400000).toISOString().slice(0,10)
   const nextContract={...signed(end),contractStart:start,source:{reference:'Signed order F-2',confirmedOn:day(0)},lines:[{product:'Care plan',quantity:1,amountMinor:45000,frequency:'monthly',entitlements:'Care'}]}
+  const yearOn=date=>new Date(Date.parse(date)+365*86400000).toISOString().slice(0,10)
+  const skipping=await call('renewal.prepare',{accountId:'fern',idempotency_key:key(),payload:{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract:{...nextContract,contractStart:yearOn(start),contractEnd:yearOn(end)}}})
+  assert.equal(code(skipping),'invalid_arguments')
+  assert.match(said(skipping).message,/leaves a whole year without terms after the recorded ones/)
   const mistaken=await prepare('fern',{outcome:'churned',reason:'Misread the mail',evidence:'Mail',renewalId:short.renewalId,resultArrMinor:0})
   const accepted=await prepare('fern',{outcome:'renewed-with-expansion',reason:'Took the offer',evidence:'Signed order F-2',renewalId:short.renewalId,nextContract,noticeDays:45})
   // The agent's new draft withdrew its own mistaken one, and the notice asking for its approval.
@@ -247,6 +251,14 @@ export async function firstRenewalJourney(policy){
    const last=await answered('laurel')
    assert.equal((await api('/renewals/as-offered','PUT',{enabled:false})).asOffered,null)
    assert.equal(code(await last()),'approval_required')
+
+   // Nobody is asked to approve a year that nobody has looked at. The same key works once the agent has, and the approval says so.
+   const late=day(45+365),odd={accountId:'laurel',accountRevision:(await inspect('laurel')).revision,contract:{...signed(late),contractStart:day(65),source:{reference:'Signed order laurel',confirmedOn:day(-300)}},idempotency_key:key()}
+   assert.equal(code(await call('account.contract',odd)),'invalid_arguments')
+   const asked=await call('account.contract',{...odd,datesConfirmed:true})
+   assert.equal(code(asked),'approval_required')
+   const {approval:shown}=await native('approvals/'+asked.result._meta['com.runeditrun/error'].approval.id)
+   assert.ok(shown.summary.items.some(item=>/^Buoy asked about the year, and whoever sent these terms confirmed it\./.test(item)),shown.summary.items.join('\n'))
   }
   await refresh(held?heldPolicy():autonomousPolicy(),{revoked:{agents:[],consents:[app.consent]}})
   assert.equal(code(await call('account.save',{accountId:'northwind',accountRevision:next.revision,name:'Late',idempotency_key:key()})),'unauthenticated')

@@ -1,5 +1,7 @@
 import type {Account} from '../health'
+import {messageOf} from '../outreach/joined'
 import {STOP_KIND} from '../outreach/stops'
+import type {Pairing} from '../renewals/agreements'
 import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {ANY_CONFIRMATION,lastSql,standingTerms,termsOn} from '../revenue/terms'
 import {today} from '../sentiment'
@@ -28,10 +30,11 @@ const reads={
   WHERE p.kind='contact' ORDER BY m.account_id,p.name`),
  stops:list(`SELECT address_hash AS hash FROM buoy_mail_optouts UNION SELECT 'cut:'||address_hash FROM buoy_mail_optouts WHERE ${STOP_KIND}='moved-in' UNION SELECT address_hash FROM buoy_outreach WHERE response='stop' AND address_hash IS NOT NULL
   UNION SELECT address_hash FROM buoy_delegated_plays WHERE response='stop' AND address_hash IS NOT NULL`),
+ surveyStops:list('SELECT key FROM buoy_survey_stops'),
  judgements:list(`SELECT account_id AS accountId,recorded_at AS at,rating,reason,recorded_by AS by FROM buoy_sentiments ORDER BY recorded_at,id`),
  handovers:list(`SELECT account_id AS accountId,recorded_at AS at,note,${person('from_id')} AS giver,${person('to_id')} AS taker FROM buoy_handovers ORDER BY recorded_at,id`),
  messages:list(`SELECT r.account_id AS accountId,o.requested_at AS requestedAt,'Renewal '||o.template AS message,p.name AS person,o.route,o.status,o.reason,o.response,o.responded_at AS respondedAt
-  FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id LEFT JOIN buoy_customer_people p ON p.id=o.contact_id
+  FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} LEFT JOIN buoy_customer_people p ON p.id=o.contact_id
   UNION ALL SELECT r.account_id,d.requested_at,'Playbook message',p.name,d.route,d.status,d.reason,d.response,d.responded_at
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id LEFT JOIN buoy_customer_people p ON p.id=d.contact_id WHERE d.delivery_id IS NOT NULL ORDER BY 2`),
 }
@@ -55,9 +58,9 @@ export async function companyRecords(db:D1Database){
  const rows=Object.fromEntries(await Promise.all(names.map(async name=>[name,await reads[name](db)]))) as Record<keyof typeof reads,Row[]>
  const accounts=rows.accounts.map(({document,owner,ownerEmail})=>({...JSON.parse(document!) as Account,owner,ownerEmail}))
  const versions=rows.contracts.map(row=>({id:row.id!,accountId:row.accountId!,recordedAt:row.recordedAt!,last:Number(row.last),contract:JSON.parse(row.document!) as ConfirmedContract})),states=contractStates(versions,today())
- return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),
+ return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
   contracts:versions.map(version=>({...version,state:states.get(version.id)??'replaced'})),
   renewals:rows.renewals.map(({accountId,reason,evidence,answer,answeredAt,document,paperwork})=>({accountId,reason,evidence,answer,answeredAt,term:JSON.parse(document!) as Term,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))}
 }
 export type CompanyRecords=Awaited<ReturnType<typeof companyRecords>>
-interface Term {contractStart:string;renewalDate:string;currency:string;expectedArrMinor:number;forecast:string;riskReasons:string[];outcome:string|null;resultArrMinor:number|null;approvedAt:string|null}
+interface Term extends Pairing {sourceKind?:string;sourceSubscriptionId?:string;contractStart:string;renewalDate:string;currency:string;expectedArrMinor:number;forecast:string;riskReasons:string[];outcome:string|null;resultArrMinor:number|null;approvedAt:string|null}

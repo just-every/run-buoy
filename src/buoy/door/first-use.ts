@@ -13,15 +13,16 @@ import {nextNotice,nextTerms,outcomeWords} from '../renewals/next-terms'
 import {linkedRenewal} from '../renewals/outcomes'
 import {changeWords,describeTerms,namedTerms,recordedTerms,termAmounts,termChange,type TermChange} from '../revenue/change'
 import {TERM_MEANING,annualTotals,calculateRevenue,confirmedContract} from '../revenue/model'
-import {ANY_CONFIRMATION,statedTerms,termsOn} from '../revenue/terms'
+import {ANY_CONFIRMATION,standingTerms,statedTerms,termsOn} from '../revenue/terms'
 import {saveContract} from '../revenue/write'
+import {confirmedYear} from '../revenue/year'
 import {recordRenewal} from '../work'
 import {permitted} from './account'
 import {NEXT_TERMS_SCOPES} from './authority'
 import {nativeActor,nativeCall} from './native'
 import {SPONSOR,ownershipWords,ownershipWrites,sponsorOwnership} from './ownership'
 import {refusal} from './refusal'
-import {correctableContractSchema,identifier,objectSchema,string} from './schema'
+import {correctableContractSchema,datesConfirmed,identifier,objectSchema,string} from './schema'
 
 type Args=Record<string,unknown>
 type Classes=Awaited<ReturnType<ToolDefinition['classify']>>
@@ -34,7 +35,7 @@ const accountKey={type:'string',pattern:'^[A-Za-z0-9_-]{1,64}$'} as const
 
 // The account write is already committed. The hourly job repeats this refresh,
 // so a concurrent source change here must not report the saved record as failed.
-async function refresh(env:Bindings,person:Actor){
+export async function refresh(env:Bindings,person:Actor){
  for(let attempt=0;attempt<5;attempt++){
   try{return await refreshAccountConsumers(env,person)}
   catch(error){if(!(error instanceof Error)||!/constraint|SQLITE_CONSTRAINT/i.test(error.message)){console.error('Account refresh deferred to the hourly job',error);return}}
@@ -130,24 +131,26 @@ function contractTool(env:Bindings):ToolDefinition{
   if(!completed&&current.account.revision!==args.accountRevision)throw refusal('revision_conflict',inspectNext)
   const contract=confirmedContract(args.contract),versions=await recordedTerms(db,current.account.id)
   if(!completed)namedTerms(versions,contract)
-  return {...current,contract,change:termChange(versions,contract)}
+  // Asked before anybody is asked to approve these terms.
+  const yearConfirmed=completed?null:confirmedYear(args.datesConfirmed,standingTerms(versions).map(v=>v.contract),(await account(db,current.account.id)).renewalDate,contract,today())
+  return {...current,contract,yearConfirmed,change:termChange(versions,contract)}
  }
  return {
   name:'buoy.'+scope,scope,title:'Record signed recurring terms',
-  description:'Record what one customer signed, here or in another tool: product, quantity, and the total each line costs per month or year in native minor units, with entitlements, term dates and the signed source. contractEnd is the last day the contract covers: three months from 1 March end on 31 May, not 1 June. The record names you and your sponsor as the one who stated the terms, never a person’s confirmation. The answer gives arrMinor, a yearly rate, and termMinor, what the whole signed term brings: compare termMinor with the signed total. Record terms as soon as they are agreed, also before their first day: the running terms stay in force, and the new ones take over by themselves on contractStart. To correct recorded terms, also their first day, send the right terms with corrects set to the contractStart they are recorded with now: they take that place from the start, whenever the correcting paper was signed, and their open renewal moves along. Without corrects the same contractStart again restates those terms, and a later one is a new term. effect says in words what stays in force and what starts when. The renewal opens once contractEnd is inside the company lead time; renewalId stays null until then. The first record is standard work. Later terms that differ carry commitment, and money when the yearly amount changes. Record only what the signed source says; nothing is billed or sent.',
+  description:'Record what one customer signed, here or in another tool: product, quantity, and the total each line costs per month or year in native minor units, with entitlements, term dates and the signed source. contractEnd is the last day the contract covers: three months from 1 March end on 31 May, not 1 June. The record names you and your sponsor as the one who stated the terms, never a person’s confirmation. The answer gives arrMinor, a yearly rate, and termMinor, what the whole signed term brings: compare termMinor with the signed total. Record terms as soon as they are agreed, also before their first day: the running terms stay in force, and the new ones take over by themselves on contractStart. To correct recorded terms, also their first day, send the right terms with corrects set to the contractStart they are recorded with now: they take that place from the start, whenever the correcting paper was signed, and their open renewal moves along. Without corrects the same contractStart again restates those terms, and a later one is a new term. Dates that look like the right paper with the wrong year are refused with a question: check the paper before you answer it. effect says in words what stays in force and what starts when. The renewal opens once contractEnd is inside the company lead time; renewalId stays null until then. The first record is standard work. Later terms that differ carry commitment, and money when the yearly amount changes. Record only what the signed source says; nothing is billed or sent.',
   readOnly:false,classes:['standard','commitment','money'],clauses:['ACCOUNT-001','RENEW-001','SURFACE-003'],untrusted:true,
-  inputSchema:objectSchema({accountId:identifier,accountRevision:string,contract:correctableContractSchema},['accountId','accountRevision','contract']),
+  inputSchema:objectSchema({accountId:identifier,accountRevision:string,contract:correctableContractSchema,datesConfirmed},['accountId','accountRevision','contract']),
   outputSchema:objectSchema({id:identifier,revision:string,status:{enum:['active','scheduled','expired']},effect:{type:'array',items:string},arrMinor:count,termMonths:{type:['integer','null']},termMinor:{type:['integer','null']},currency:string,amounts:string,renewalId:{type:['string','null']}},
    ['id','revision','status','effect','arrMinor','termMonths','termMinor','currency','amounts','renewalId']),
   target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).account.id})),
   classify:(args,ctx,completed)=>nativeCall(async()=>termClasses((await admit(args,ctx,!!completed)).change)),
   summary:(args,ctx)=>nativeCall(async()=>{
-   const {account:{id},contract,change}=await admit(args,ctx)
-   return {target:{id},items:['Recurring terms recorded by an agent',describeTerms(contract),`Source ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...changeWords(change)]}
+   const {account:{id},contract,yearConfirmed,change}=await admit(args,ctx)
+   return {target:{id},items:['Recurring terms recorded by an agent',describeTerms(contract),`Source ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...(yearConfirmed?[yearConfirmed]:[]),...changeWords(change)]}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor,person,account:{id,revision},contract,change}=await admit(args,ctx)
-   await saveContract(db,actor,id,{revision,contract},ctx.approvalBatch)
+   await saveContract(db,actor,id,{revision,contract,datesConfirmed:args.datesConfirmed},ctx.approvalBatch)
    await refresh(env,person)
    const opened=await stmt(db,'SELECT id FROM buoy_renewals WHERE account_id=? AND period_key=?',id,JSON.stringify([contract.contractStart,contract.contractEnd])).first<{id:string}>()
    return {result:{id,revision:(await account(db,id)).revision,status:calculateRevenue(contract,today()).status,effect:changeWords(change),arrMinor:annualTotals(contract).arrMinor,...termAmounts(contract),currency:contract.currency,amounts:TERM_MEANING,renewalId:opened?.id??null}}

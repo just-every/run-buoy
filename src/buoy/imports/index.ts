@@ -14,6 +14,11 @@ export type { ImportedAccount, BillingSnapshot, SupportSnapshot } from './valida
 export { notErasedSql } from './targets'
 export { KIT_NAME } from './source'
 
+const customerCalls="'buoy.account.save','buoy.account.contract','buoy.renewal.agreement','buoy.renewal.prepare','buoy.renewal.record'"
+// Also those that became part of another renewal, which older calls still name.
+const everyRenewal=`SELECT id FROM buoy_renewals WHERE account_id=? UNION
+ SELECT json_extract(h.old_value,'$.id') FROM buoy_renewal_history h JOIN buoy_renewals r ON r.id=h.record_id WHERE r.account_id=? AND h.field_key='joined'`
+
 async function legacyContext(db: D1Database, operator: Operator, id: string) {
   const row = await db.prepare('SELECT principal_id FROM ik_jobs WHERE id=? AND destination=? AND NOT EXISTS(SELECT 1 FROM ik_door_plans p WHERE p.job_id=ik_jobs.id)').bind(id,DESTINATION).first<{principal_id:string}>()
   if (!row) throw new Error('IMPORT_USE_SHARED_DOOR')
@@ -77,18 +82,18 @@ export async function erase(db: D1Database, operator: Operator, id: string) {
     // review marks and decisions. A pending change can no longer execute.
     sql(`UPDATE agent_door_reviews SET saved=json_remove(saved,'$.summary.items')
       WHERE json_extract(saved,'$.tool')='buoy.renewals.update'
-      AND json_extract(saved,'$.summary.nativeTarget.id') IN (SELECT id FROM buoy_renewals WHERE account_id=?)`,id),
+      AND json_extract(saved,'$.summary.nativeTarget.id') IN (${everyRenewal})`,id,id),
     sql(`UPDATE agent_door_approvals SET saved=json_remove(saved,'$.args.accountId','$.args.pipeline','$.args.offerSent','$.summary.items'),
       state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
       WHERE json_extract(saved,'$.tool')='buoy.renewals.update'
-      AND json_extract(saved,'$.summary.nativeTarget.id') IN (SELECT id FROM buoy_renewals WHERE account_id=?)`,id),
-    // Account, terms and outcome calls carry the customer's name, complaints and answer.
+      AND json_extract(saved,'$.summary.nativeTarget.id') IN (${everyRenewal})`,id,id),
+    // Account, terms, agreement and outcome calls carry the customer's name, complaints and answer.
     sql(`UPDATE agent_door_reviews SET saved=json_remove(saved,'$.summary.items','$.summary.target.name')
-      WHERE json_extract(saved,'$.tool') IN ('buoy.account.save','buoy.account.contract','buoy.renewal.prepare','buoy.renewal.record')
+      WHERE json_extract(saved,'$.tool') IN (${customerCalls})
       AND json_extract(saved,'$.summary.nativeTarget.id')=?`,id),
     sql(`UPDATE agent_door_approvals SET saved=json_set(json_remove(saved,'$.summary.items','$.summary.target.name','$.recorded'),'$.args',json('{}')),
       result=json_remove(result,'$.result'),state=CASE WHEN state='pending' THEN 'expired' ELSE state END,version=version+1
-      WHERE json_extract(saved,'$.tool') IN ('buoy.account.save','buoy.account.contract','buoy.renewal.prepare','buoy.renewal.record')
+      WHERE json_extract(saved,'$.tool') IN (${customerCalls})
       AND json_extract(saved,'$.summary.nativeTarget.id')=?`,id),
     // A held import request carries the whole export. A pending one can no longer run.
     sql(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.args',json('{}')),

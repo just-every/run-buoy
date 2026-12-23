@@ -77,6 +77,38 @@ export async function renewedTermsJourney(){
   assert.deepEqual(await open('twice'),[[twiceId,'2054-05-31',null]])
   await app.api('/accounts/twice','DELETE',{confirmation:'Customer twice'})
 
+  // A paper typed with the wrong year is asked about before anything is saved, in the staff form and for the agent.
+  await call('account.save',{accountId:'heath',name:'Customer heath',renewalDate:'2054-03-31',noticeDays:30,renewalEvidence:'Order heath',idempotency_key:crypto.randomUUID()})
+  const wrong=terms('2054-04-01','2055-03-31',70000,'2053-04-01','Order heath'),right=terms('2053-04-01','2054-03-31',70000,'2053-04-01','Order heath'),{revision:typed}=await inspect('heath')
+  const fields={action:'contract',revision:typed,contractLineCount:'1',contractCurrency:'USD',contractStart:wrong.contractStart,contractEnd:wrong.contractEnd,contractReference:'Order heath',contractConfirmedOn:'2053-04-01',contractCorrects:'',contractLine0product:'Workspace',contractLine0quantity:'1',contractLine0amountMinor:'70000',contractLine0frequency:'annual',contractLine0entitlements:'One workspace'}
+  const form=await app.dispatch(new Request(app.origin+'/app/accounts/heath',{method:'POST',headers:{origin:app.origin,cookie:app.cookie},body:new URLSearchParams(fields)})),asked=await form.text()
+  assert.equal(form.status,400)
+  for(const text of ['exactly one year later than the renewal date of this account, 2054-03-31','name="datesConfirmed">The year is right','value="2055-03-31"','value="Order heath"'])assert.ok(asked.includes(text),text)
+  assert.ok(!page.includes('datesConfirmed'),'Ordinary terms have no question to answer')
+  const said=answer=>JSON.parse(answer.result.content[0].text),odd=await recording('heath',wrong),refused=await raw('account.contract',odd)
+  assert.equal(code(refused),'invalid_arguments')
+  assert.match(said(refused).message,/^These terms run 2054-04-01 through 2055-03-31\. Their last day is exactly one year later than the renewal date.+Is the year right\? Nothing was saved/)
+  assert.match(said(refused).next,/corrects.+datesConfirmed true/)
+  assert.deepEqual([(await inspect('heath')).revision,(await open('heath')).length],[typed,0])
+  // Somebody insists. The right paper then finds the wrong one, instead of standing beside it.
+  await call('account.contract',{...odd,datesConfirmed:true})
+  const twin=await raw('account.contract',await recording('heath',right))
+  assert.match(said(twin).message,/exactly one year earlier than the terms recorded from 2054-04-01 through 2055-03-31, and both name the same source.+correct the ones from 2054-04-01/)
+  await record('heath',{...right,corrects:'2054-04-01'})
+  const [[heathId,...heathOpen],...others]=await open('heath')
+  assert.deepEqual([heathOpen,others],[['2054-03-31',null],[]])
+  // The mail about a waiting answer says what is asked, for how much, and that the year was asked about.
+  const propose=body=>app.request('/api/buoy/proposals',{method:'POST',cookie:app.cookie,body:{accountId:'heath',kind:'renewal',payload:{outcome:'renewed-with-expansion',reason:'Private reason',evidence:'Letter',renewalId:heathId,...body}}})
+  const skipped={nextContract:terms('2055-04-01','2056-03-31',90000,'2054-03-03','Order heath 2')},unsure=await propose(skipped)
+  assert.equal(unsure.status,400)
+  assert.match((await unsure.json()).error,/exactly 2 years later than the renewal date/)
+  assert.equal((await propose({...skipped,datesConfirmed:true})).status,201)
+  const mail=app.mails.at(-1)
+  assert.match(mail.subject,/: Approve: Customer heath renewed for more, 900 USD a year instead of 700 USD a year$/)
+  for(const text of ['the terms that end on 2054-03-31','Next terms: 2055-04-01 through 2056-03-31','Buoy asked about the year, and whoever sent these terms confirmed it.','only when an owner or administrator approves it. Prepared by '])assert.ok(mail.text.includes(text),mail.text)
+  assert.ok(!mail.text.includes('Private reason'))
+  await app.api('/accounts/heath','DELETE',{confirmation:'Customer heath'})
+
   // Nothing is written on the first day. The new terms count because it has come.
   const {revision}=before
   at=Date.parse('2054-04-05T12:00:00Z')

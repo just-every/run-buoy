@@ -19,18 +19,23 @@ export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string
  const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
  if(!plan||plan.job_id)return
  const records=await reviewedRecords(db,planId)
- const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as {stops?:string[]}).stops??[]:[]))
- const named=records.flatMap(({kind,payload})=>{
-  if(kind!=='customer-account')return []
-  const {account}=payload as unknown as {account:ImportedAccount}
-  return (account.moveIn?.contacts??[]).filter(contact=>contact.mail==='stopped'||ownKeys(contact.email).some(key=>stopped.has(key)))
-   .map(contact=>nameKey(account.id,contact.name))
- })
- const keys=[...stopped,...named]
- if(!keys.length)return
- await stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
-  SELECT DISTINCT k.value,NULL,'${reason}',? FROM json_each(?) k WHERE (${owner.sql})
-  AND NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value AND ${STOP_KIND}='${reason}')`,now(),JSON.stringify(keys),...owner.params??[]).run()
+ const asked=(list:'stops'|'surveyStops',wish:'mail'|'surveys')=>{
+  const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as Partial<Record<typeof list,string[]>>)[list]??[]:[]))
+  const named=records.flatMap(({kind,payload})=>{
+   if(kind!=='customer-account')return []
+   const {account}=payload as unknown as {account:ImportedAccount}
+   return (account.moveIn?.contacts??[]).filter(contact=>contact[wish]==='stopped'||ownKeys(contact.email).some(key=>stopped.has(key)))
+    .map(contact=>nameKey(account.id,contact.name))
+  })
+  return JSON.stringify([...stopped,...named])
+ }
+ await db.batch([
+  stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
+   SELECT DISTINCT k.value,NULL,'${reason}',? FROM json_each(?) k WHERE (${owner.sql})
+   AND NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value AND ${STOP_KIND}='${reason}')`,now(),asked('stops','mail'),...owner.params??[]),
+  // A wish for no surveys holds no other mail, so it stands apart.
+  stmt(db,`INSERT OR IGNORE INTO buoy_survey_stops(key,recorded_at) SELECT DISTINCT k.value,? FROM json_each(?) k WHERE (${owner.sql})`,now(),asked('surveyStops','surveys'),...owner.params??[]),
+ ])
 }
 
 /** Someone who asked the previous product or another tool for no mail may ask

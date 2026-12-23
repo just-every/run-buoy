@@ -69,7 +69,7 @@ function named(env: Bindings, handler: Handler): Handler {
   return json(await namingCustomers(env.DB, await response.json()), response.status)
  }
 }
-/** The no-mail requests are kept first. If that fails, no customer arrives. */
+/** The requests for no mail and no surveys are kept first. If that fails, no customer arrives. */
 function keepingStops(env: Bindings, authorize: (request: Request) => Promise<D1Sql | null>, handler: Handler): Handler {
  return async request => {
   if (new URL(request.url).pathname === '/api/operator/import/apply') {

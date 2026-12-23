@@ -102,7 +102,9 @@ to its reviewed account and carries its source record ID, currency, minor amount
 and observation instant. The native screen links source details, subscription
 changes and retained history. Manual billing and recorded recurring
 contracts remain separately sourced; binding Stripe does not silently replace
-a confirmed contract or claim a field-authority/reconciliation decision.
+a confirmed contract or claim a field-authority/reconciliation decision. When both
+state one agreement its renewal [counts once](renewals.md#one-agreement-counted-once),
+and Buoy asks when it cannot tell.
 
 Every observation names `stripe-test`, its exact customer/run or event source
 reference, observed UTC instant and received UTC instant. The observation instant

@@ -9,7 +9,7 @@ Let your agent prepare it, as described under [Move a company from another produ
 | Comes along | Does not come along |
 | --- | --- |
 | Name, last covered day, notice period in days | Customers without a renewal date, until you know it |
-| One contact with their address, and who asked for no mail | Seats, agreed increases and “renews by itself”, except as a remark |
+| One contact with their address, and who asked for no mail or no surveys | Seats, agreed increases and “renews by itself”, except as a remark |
 | Yearly amount and currency, as the sheet states them | Contract terms. Someone records them afterwards from the signed order, and only then do renewals open and recurring revenue count |
 | One remark for each customer, and who here looks after them | Calendar entries, colours, comments, formulas and other tabs |
 
@@ -23,7 +23,7 @@ Try this once before you need it. It changes nothing in Buoy.
 
 1. Choose a day. From then on nobody changes records in Buoy.
 2. As the owner, open **Backups** and download the [seven company files](/docs/backups#take-your-records-to-another-product). Any spreadsheet program opens them.
-3. Start with `people`. **Asked for no mail** has to hold in the new sheet too.
+3. Start with `people`. **Asked for no mail** and **Asked for no surveys** have to hold in the new sheet too.
 4. Compare the number of customers, and the yearly total for each currency, with Buoy.
 5. Save an installation archive too. It holds the history and the approvals, and only another Buoy can open it.
 
@@ -102,7 +102,7 @@ Local and Business approvals appear in one history, labelled **approved by** or 
 
 ## Approve a plan an agent prepared
 
-An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and under **Differences** every customer by name with the last covered day and notice period that would arrive, and who asked for no mail. Every move from another product shows them this way, also one uploaded by hand. The owner approves or discards the plan. The agent cannot apply, undo or erase an import. Applying a plan from ChurnZero, Planhat or a spreadsheet also keeps every no-mail request in it. The owner lifts one, when that person asks for mail again, under **Renewals, Customer messages**.
+An agent with the owner's [signed delegation](/docs/agents#move-a-company-from-another-product) can prepare a plan and send its review link, `/app/imports?upload=…&source=…`. The owner sees the same counts, rejections and fingerprint, and under **Differences** every customer by name with the last covered day and notice period that would arrive, and who asked for no mail or no surveys. Every move from another product shows them this way, also one uploaded by hand. The owner approves or discards the plan. The agent cannot apply, undo or erase an import. Applying a plan from ChurnZero, Planhat or a spreadsheet also keeps every no-mail request in it, and from Planhat or a spreadsheet every request for no surveys. The owner lifts a no-mail request, when that person asks for mail again, under **Renewals, Customer messages**.
 
 ## Undo an import
 

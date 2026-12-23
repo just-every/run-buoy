@@ -9,6 +9,7 @@ import type {Actor} from '../core'
 import type {ConfirmedContract} from '../revenue/types'
 import {TERM_MEANING,statedBy} from '../revenue/model'
 import type {Renewal} from '../renewals'
+import {renewalBasis} from '../renewals/agreements'
 import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
 import type {RoleAccess} from '../roles/access'
 import {nativeAuthority} from './native'
@@ -68,7 +69,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
  }
  return [{
   ...options,uriTemplate:renewalPrefix+'{id}',name:'Renewal evidence',
-  description:'Read the native renewal as a yearly rate and as its signed term, the owner’s offer decision, who stated the terms, the retained source and any provider reconciliation variance.',
+  description:'Read the native renewal as a yearly rate and as its signed term, whether it counts and where its sum and day come from, the owner’s offer decision, who stated the terms, the retained source and any provider reconciliation variance.',
   async read(uri,ctx){
    const {person,access,grant}=await nativeAuthority(env,ctx,scope)
    const evidence=evidenceAccess(person,access,grant?.policy)
@@ -76,7 +77,8 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    const row=await env.DB.prepare(`SELECT ${renewalColumns},r.document,r.paperwork,j.judgedAt,r.revision,r.created_at AS createdAt
     ${renewalSources} LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=r.id WHERE r.id=?`).bind(decodeURIComponent(uri.slice(renewalPrefix.length))).first<RenewalRow>()
    if(!row||!canReadRenewal(row,evidence))return null
-   const renewal=readRenewal(JSON.parse(row.document) as Renewal,row.paperwork,row.judgedAt)
+   const {agreement,questions,separate,...renewal}=readRenewal(JSON.parse(row.document) as Renewal,row.paperwork,row.judgedAt)
+   const where=renewalBasis({...renewal,agreement,questions,separate})
    const contract=row.sourceKind==='stripe-test'?null:await env.DB.prepare(`SELECT id,revision,source_kind AS sourceKind,recorded_by AS recordedBy,recorded_at AS recordedAt,document
     FROM buoy_recurring_contract_versions WHERE account_id=? AND id=?`).bind(row.accountId,renewal.sourceVersionId).first<ContractRow>()
    const {document,...stored}=contract??{},source={...stored,...(contract?{sourceKind:statedBy(contract.sourceKind,contract.recordedBy)}:{})}
@@ -85,7 +87,8 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
     accountRevision:assigned.accountRevision,settingsRevision:assigned.settingsRevision,stages:assigned.stages,
    }:undefined
    return {untrusted:true,json:{
-    ...renewal,amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    // What Stripe bills is billing evidence. Without it the reader still learns that something is open.
+    ...renewal,...(evidence.billing?{...where,agreement}:{counted:where.counted,sumFrom:where.sumFrom,dayFrom:where.dayFrom,openQuestions:where.questions.length}),amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
     ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),

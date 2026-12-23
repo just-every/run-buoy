@@ -83,8 +83,8 @@ async function arrivals(db:D1Database,records:ReturnType<typeof parseMigration>)
   owners,ownersNotHere:owners.filter(row=>!row.active).reduce((sum,row)=>sum+row.accounts,0),
   carried:records.flatMap(record=>{
    if(record.kind!=='migration-carried')return []
-   const {collection,count,brought,reasons}=record.payload as unknown as {collection:string;count:number;brought:number;reasons:Record<string,number>}
-   return [{collection,count,brought,reasons}]
+   const {collection,count,brought,reasons,askedForNoSurveys}=record.payload as unknown as {collection:string;count:number;brought:number;reasons:Record<string,number>;askedForNoSurveys?:number}
+   return [{collection,count,brought,reasons,...(askedForNoSurveys?{askedForNoSurveys}:{})}]
   }),
   notCarried:[...tally(accounts.flatMap(row=>row.unmapped)).map(([field,count])=>({field,records:count})),
    ...records.flatMap(record=>record.kind==='migration-unmapped'?[{field:String((record.payload as Answer).collection),records:Number((record.payload as Answer).count)}]:[])],
@@ -126,15 +126,16 @@ function summary(row:Native,tasks:Set<string>){
  const account=JSON.parse(row.document) as ImportedAccount,moveIn:MoveInRecord|undefined=account.moveIn
  return {id:row.id,revision:row.revision,sourceId:moveIn?.sourceId??null,name:account.name,renewalDate:account.renewalDate,noticeDays:account.noticeDays,ownerId:row.ownerId,
   contract:moveIn?.contract??null,healthScore:moveIn?.healthScore??null,contacts:moveIn?.contacts.length??0,askedForNoMail:moveIn?.contacts.filter(contact=>contact.mail==='stopped').length??0,
+  askedForNoSurveys:moveIn?.contacts.filter(contact=>contact.surveys==='stopped').length??0,
   openWork:moveIn?.openWork.length??0,openWorkHere:moveIn?.openWork.filter(item=>tasks.has(carriedTaskId(row.id,item.id))).length??0,
   notes:moveIn?.notes.length??0,playbooks:moveIn?.playbooks.length??0}
 }
 function totals(accounts:Summary[]){
- const sum=(key:'contacts'|'askedForNoMail'|'openWork'|'openWorkHere'|'notes'|'playbooks')=>accounts.reduce((total,row)=>total+row[key],0)
+ const sum=(key:'contacts'|'askedForNoMail'|'askedForNoSurveys'|'openWork'|'openWorkHere'|'notes'|'playbooks')=>accounts.reduce((total,row)=>total+row[key],0)
  const amounts=new Map<string|null,string[]>()
  for(const {contract} of accounts)if(contract?.amount)amounts.set(contract.currency,[...amounts.get(contract.currency)??[],contract.amount])
  return {accounts:accounts.length,withoutOwner:accounts.filter(row=>!row.ownerId).length,noticeNotConfirmed:accounts.filter(row=>row.noticeDays===null).length,
-  contacts:sum('contacts'),askedForNoMail:sum('askedForNoMail'),openWork:sum('openWork'),openWorkHere:sum('openWorkHere'),notes:sum('notes'),playbooks:sum('playbooks'),
+  contacts:sum('contacts'),askedForNoMail:sum('askedForNoMail'),askedForNoSurveys:sum('askedForNoSurveys'),openWork:sum('openWork'),openWorkHere:sum('openWorkHere'),notes:sum('notes'),playbooks:sum('playbooks'),
   amounts:[...amounts].map(([currency,values])=>({currency,accounts:values.length,total:exact(values)}))}
 }
 /** Decimal text added without rounding. Null when any amount is not a plain number. */

@@ -78,7 +78,7 @@ Signed play enrollment and Stop compute `live` for service `playbook`.
 Private publication and advance each compute `standard` and `live`. Sending a play message computes
 `external` and `live`. Each class measures one. Recording a renewal outcome computes `commitment`,
 as does replacing recorded terms or moving their dates. Each adds `money` when the yearly amount
-changes. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
+changes. Saying whether a contract and a subscription are one agreement computes `commitment` too. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
 Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
@@ -123,6 +123,7 @@ or confirmation cannot change classification.
 | `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | Record one account's signed recurring terms as stated by an agent | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
+| `buoy.renewal.agreement` | `account.contract` | [Say whether a contract and a subscription are one agreement](agents.md#one-agreement-or-two), so it counts once | RENEW-001, RENEW-004, SURFACE-003 |
 | `buoy.renewal.offer_sent` | `renewal.record` | Record that the owner's saved offer went to the customer, with what shows it | RENEW-001, AGENT-003, SURFACE-002 |
 
 ## Update an assigned renewal

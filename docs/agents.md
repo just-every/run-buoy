@@ -31,6 +31,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.account.save` uses signed Business scope `account.save` for ACCOUNT-001, RENEW-001, SURFACE-002.
 - `buoy.account.contract` uses signed Business scope `account.contract` for ACCOUNT-001, RENEW-001, SURFACE-003.
 - `buoy.renewal.record` uses signed Business scope `renewal.record` for RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003.
+- `buoy.renewal.agreement` uses signed Business scope `account.contract` for RENEW-001, RENEW-004, SURFACE-003.
 - `buoy.renewal.offer_sent` uses signed Business scope `renewal.record` for RENEW-001, AGENT-003, SURFACE-002.
 - `buoy.renewals.list` uses scope `renewals.list`. Class: standard. Clauses: AGENT-003, RENEW-001, SURFACE-001, SURFACE-007.
 - `buoy.renewals.update` requires separate signed Business scope `renewals.update` for RENEW-001, AGENT-003 and SURFACE-002. It measures one internal renewal update under `standard`.
@@ -138,6 +139,11 @@ whenever a new customer may have signed.
    from the start, however late the correction was signed, and an unanswered
    renewal moves along. Without it a later paper with another first day reads as
    the next terms.
+   Dates that look like the right paper with the wrong year are refused with a
+   question, before anybody is asked to approve them. Read the year on the paper.
+   Send the right dates, or correct the recorded terms if those are wrong. Only if
+   the paper really states that year, repeat the call with `datesConfirmed` true;
+   the approval then says that Buoy asked.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
 4. Before anybody asks the customer, the owner decides whether to offer another
@@ -164,7 +170,8 @@ whenever a new customer may have signed.
    the customer said. When they agreed the next terms too, add them as
    `nextContract`, in the form `buoy.account.contract` takes, and leave
    `resultArrMinor` out. If the signed terms state a notice period, add it as
-   `noticeDays`; left out, the account keeps its own. One recorded decision then
+   `noticeDays`; left out, the account keeps its own. An unlikely year is asked
+   about as in step 2; `datesConfirmed` then goes beside `nextContract`. One recorded decision then
    sets the outcome, the next terms, the renewal date and the notice period
    together, so do not send those separately.
    `approval` in the answer lists each part in words, and whether the terms are
@@ -178,6 +185,29 @@ whenever a new customer may have signed.
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
    new term. Without a reported subscription the recorded decision counts.
+
+### One agreement or two
+
+A customer can have a recorded contract and a Stripe subscription for the same
+agreement. `buoy.account.inspect` gives for each renewal `sumFrom`, `dayFrom` and,
+in words, `basis`. `counted` is false when another renewal stands for it, so add up
+only renewals with `counted` true. That sum agrees with `buoy.renewals.forecast`.
+
+When the sums or the days differ, `questions` asks whether it is one agreement, and
+the working list shows the signal `one-agreement-or-two`. The forecast then counts
+the contract alone and gives the other amount as `inQuestionUsdMinor`. Answer with
+`buoy.renewal.agreement`: the `accountRevision`, the `subscriptionId` of the question,
+`answer` and as `evidence` what shows it.
+
+- `contract`: one agreement, and the recorded sum is right.
+- `stripe`: one agreement, and the billed sum is right.
+- `two`: two agreements, and both count.
+
+Take the answer from the signed order or from the owner, never from equal names or
+near sums. It settles this subscription for good, also for later billing periods, and
+a later answer replaces it. It carries `commitment` at the subscription's yearly
+amount, so company policy may hold it for a person. Without the `account.contract`
+consent, give the question to the owner, who answers it beside the forecast.
 
 ### Read the amounts and labels
 
@@ -246,10 +276,11 @@ export has no people, notes, open work or no-mail requests.
 4. Give the owner the `reviewUrl`. They see the same plan and approve or discard
    it. `buoy.import.read` says which of the two is true.
 5. Prove it. `buoy.import.read` returns every customer as it is here now, with
-   totals of customers, owners, contacts, people who asked for no mail, open
-   work, notes and stated amounts by currency. Compare each with the export.
-   `unchangedSinceImport` is the installation's own check of the same records.
-   `askedForNoMail` counts what the export said and does not change later.
+   totals of customers, owners, contacts, people who asked for no mail or no
+   surveys, open work, notes and stated amounts by currency. Compare each with the
+   export. `unchangedSinceImport` is the installation's own check of the same records.
+   `askedForNoMail` and `askedForNoSurveys` count what the export said and do not
+   change later.
 
 A spreadsheet goes as source `csv`: one line of column names, then one row for
 each customer. Leave out title lines, totals and repeated customers. `renewalDate` is the last
@@ -260,7 +291,8 @@ agent can update its renewal until a person names someone, or you name the perso
 you work for with `owner` in `buoy.account.save`. Map `contactName`, `contactEmail`, `askedForNoMail`, `contractAmount`,
 `contractCurrency` and `note` too, where the sheet has them. A contact needs
 `askedForNoMail`, `true` for everyone who asked for no mail; those stay stopped
-here once the owner applies the plan. `buoy.account.inspect` returns the carried
+here once the owner applies the plan. `askedForNoSurveys` takes the same words for
+people who asked for no surveys. `buoy.account.inspect` returns the carried
 contact, amount and note under `moveIn`.
 
 A renewal date at exactly midnight keeps its calendar day. Any other moment is
@@ -286,6 +318,9 @@ with `source` `planhat`, `format` `json` and these columns:
 - **No-mail requests.** `mailOptOut` is the company's own End User field. Ask which
   one it is. A name that no End User carries is refused. Send `null` only when the
   company says it kept no such list in Planhat.
+- **No-survey requests.** They come from `npsUnsubscribed` by themselves. The plan
+  counts them as `askedForNoSurveys`, and `moveIn.contacts` shows them as `surveys`
+  `stopped`.
 - **Dates.** The running licence that ends first sets the renewal date. Planhat's
   `toDate` is the first day of the next term, so the day before arrives, unless
   `toDateIncluded` is true. Without licences the same rule applies to the company's
@@ -297,8 +332,7 @@ with `source` `planhat`, `format` `json` and these columns:
   Add a customer without an end date by hand once the owner has named the day of
   the next decision.
 - **Not read:** invoices, churn, NPS answers, usage, playbook templates and the
-  recipe of the health score. Keep those files. `npsUnsubscribed` is counted in
-  the answer and not carried.
+  recipe of the health score. Keep those files.
 
 Each licence, with its amount and term, is named in the account's renewal evidence.
 Record it from there with `buoy.account.contract` once the owner has confirmed that
@@ -331,6 +365,13 @@ Customer messages**. No agent tool does. A later export that still carries the
 request puts it back, and a company's mail relay then keeps it for good, so take
 the request out of the export first. `buoy.stops.read` names each moved-in person
 whose address Buoy holds, for the company's other tools.
+
+Someone who asked only for no surveys still gets ordinary mail. No survey
+invitation goes to them, by the same kind of hash: under their address on every
+account, or their name on their own. It also covers people whose company stayed
+behind, and outlives an undo and an erasure. Lifting a request for no mail leaves
+it in place, and Buoy has no way to lift it. A company that moved with a
+version that did not carry these requests can plan its last export once more.
 
 An installation holds up to 500 customers and one export up to 900,000
 characters. A larger export can be sent in parts, each with its own contacts and
@@ -580,6 +621,10 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
 notice period, or the recorded terms end on another day than the account says.
 Correct the wrong date, or the deadline stays unknown.
+
+`one-agreement-or-two` says that a Stripe subscription may be the recorded contract
+again. The row's amount leaves that subscription out until somebody
+[answers](#one-agreement-or-two).
 
 Otherwise, within a priority, more ARR per day left comes first. If a listed currency has
 no exchange rate under **Revenue and retention**, the earliest end comes first

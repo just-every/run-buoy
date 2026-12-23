@@ -25,7 +25,7 @@ export function planhatLists(plus) {
       person(20, 10, 'Maja Sorel', { custom: { 'No newsletters': true }, otherEmails: ['maja@second.example.com'] }),
       person(21, 10, 'Ivo Dahl', { npsUnsubscribed: true }),
       person(22, 11, 'Rosa Novak', { custom: {} }),
-      person(23, 14, 'Lost Person', { custom: { 'No newsletters': true } }),
+      person(23, 14, 'Lost Person', { custom: { 'No newsletters': true }, npsUnsubscribed: true }),
     ],
     licenses: [
       license(30, 10, { arr: 7200, autoRenews: true, noticePeriod: 30, noticeUnit: 'day' }),
