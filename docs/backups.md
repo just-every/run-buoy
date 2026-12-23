@@ -18,7 +18,7 @@ downloads seven CSV files. An owner's signed-in client can read each one at
 | `customers` | Owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from and their ID there |
 | `people` | Contacts recorded here and those brought over, with **Asked for no mail** |
 | `contracts` | Each line of each contract version, with its reference |
-| `renewals` | Every renewal with its decision, evidence, offer and signature |
+| `renewals` | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
 | `work` | Tasks, done and open, and carried work nobody has started |
 | `notes` | Carried notes and health scores, judgements and handovers |
 | `messages` | Messages asked for, whether each was accepted, and the answer |
