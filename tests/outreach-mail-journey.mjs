@@ -127,6 +127,9 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.deepEqual([done.denominator,done.refused,done.unconfirmed,done.responses],[3,0,1,2])
   const records=await api('/outreach')
   assert.equal(records.deliveries.length,5)
+  // Staff recorded another answer first. The page promises a call only when the company was asked for one.
+  await api('/outreach/'+records.deliveries.find(d=>d.accountId==='held').deliveryId+'/answer','POST',{response:'cancelled'})
+  assert.match(await (await press(mails[4],'response=replied')).text(),/already have an answer[\s\S]*Stop these messages/)
   const screen=await (await app.request('/app/renewals',{cookie:app.cookie})).text()
   assert.match(screen,/Customer messages[\s\S]*This installation’s mail service/)
 

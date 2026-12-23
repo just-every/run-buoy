@@ -2688,7 +2688,7 @@
       "executable": false
     },
     "src/buoy/outreach/page.ts": {
-      "sha256": "78e7bb36e3e0f468f360e3caa7ad9f80620305732a8585d0bfdee974abc2060e",
+      "sha256": "e9c1a2abadaf3b772af1e476787aa6c2eee61dfa2e375474e676e9b1d2a3510e",
       "executable": false
     },
     "src/buoy/outreach/permission.ts": {
@@ -6648,7 +6648,7 @@
       "executable": false
     },
     "tests/outreach-mail-journey.mjs": {
-      "sha256": "53cc1508cf70933be7dfda9eb86732e29cbdc508cb0e7b12e52f0b85bcc5a9fc",
+      "sha256": "643fd64a33b9e5738be372c50fff384bff93155afd396d1b21d3c36feaa98f44",
       "executable": false
     },
     "tests/outreach-network.mjs": {
