@@ -5,6 +5,7 @@ import {authority,guard,insist,now,requirePerson,stmt,type Actor} from '../core'
 import {nameKey,plainAddress} from '../migrate/addresses'
 import {reviewedRecords} from '../imports/reviewed'
 import type {ImportedAccount} from '../imports/validation'
+import type {ReviewedRecord} from '../migrate/review'
 import {ownKeys,recordYes,STOP_KIND,stopKeys,STOPS_HELD} from './stops'
 
 // A no-mail request from the previous product joins the installation's own
@@ -13,12 +14,9 @@ import {ownKeys,recordYes,STOP_KIND,stopKeys,STOPS_HELD} from './stops'
 // was taken from elsewhere. Nobody can lift one given to this installation.
 const reason='moved-in'
 
-/** Every request in the reviewed plan, before its first customer arrives. It
- * includes accounts that stay behind and accounts already edited here. */
-export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string,fingerprint:string){
- const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
- if(!plan||plan.job_id)return
- const records=await reviewedRecords(db,planId)
+type Reviewed=Pick<ReviewedRecord,'kind'|'payload'>
+/** Every request an export carries, for no mail and for no surveys, by address and by name. */
+function wishes(records:Reviewed[]){
  const asked=(list:'stops'|'surveyStops',wish:'mail'|'surveys')=>{
   const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as Partial<Record<typeof list,string[]>>)[list]??[]:[]))
   const named=records.flatMap(({kind,payload})=>{
@@ -27,14 +25,29 @@ export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string
    return (account.moveIn?.contacts??[]).filter(contact=>contact[wish]==='stopped'||ownKeys(contact.email).some(key=>stopped.has(key)))
     .map(contact=>nameKey(account.id,contact.name))
   })
-  return JSON.stringify([...stopped,...named])
+  return [...stopped,...named]
  }
+ return {mail:asked('stops','mail'),surveys:asked('surveyStops','surveys')}
+}
+/** Whether an export asks for something that is not in force here: no mail, or no surveys. */
+export async function asksForStop(db:D1Database,records:Reviewed[]){
+ const {mail,surveys}=wishes(records)
+ return !!await stmt(db,`SELECT 1 FROM json_each(?) k WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value)
+  UNION ALL SELECT 1 FROM json_each(?) k WHERE NOT EXISTS(SELECT 1 FROM buoy_survey_stops x WHERE x.key=k.value) LIMIT 1`,JSON.stringify(mail),JSON.stringify(surveys)).first()
+}
+
+/** Every request in the reviewed plan, before its first customer arrives. It
+ * includes accounts that stay behind and accounts already edited here. */
+export async function recordCarriedStops(db:D1Database,owner:D1Sql,planId:string,fingerprint:string){
+ const plan=await stmt(db,'SELECT job_id FROM ik_door_plans WHERE id=? AND fingerprint=? AND complete=1',planId,fingerprint).first<{job_id:string|null}>()
+ if(!plan||plan.job_id)return
+ const {mail,surveys}=wishes(await reviewedRecords(db,planId))
  await db.batch([
   stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
    SELECT DISTINCT k.value,NULL,'${reason}',? FROM json_each(?) k WHERE (${owner.sql})
-   AND NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value AND ${STOP_KIND}='${reason}')`,now(),asked('stops','mail'),...owner.params??[]),
+   AND NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=k.value AND ${STOP_KIND}='${reason}')`,now(),JSON.stringify(mail),...owner.params??[]),
   // A wish for no surveys holds no other mail, so it stands apart.
-  stmt(db,`INSERT OR IGNORE INTO buoy_survey_stops(key,recorded_at) SELECT DISTINCT k.value,? FROM json_each(?) k WHERE (${owner.sql})`,now(),asked('surveyStops','surveys'),...owner.params??[]),
+  stmt(db,`INSERT OR IGNORE INTO buoy_survey_stops(key,recorded_at) SELECT DISTINCT k.value,? FROM json_each(?) k WHERE (${owner.sql})`,now(),JSON.stringify(surveys),...owner.params??[]),
  ])
 }
 
