@@ -123,7 +123,8 @@ whenever a new customer may have signed.
    `renewalId` is null until the term enters the company's renewal lead time.
    Terms that start later leave the running ones in force: `effect` in the answer
    says until when, and `buoy.account.inspect` shows `contract` for what the
-   customer has now and `nextContracts` for what starts when.
+   customer has now and `nextContracts` for what starts when, each with its
+   `lines`.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
 4. Before anybody asks the customer, the owner decides whether to offer another
