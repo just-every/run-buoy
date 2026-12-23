@@ -59,6 +59,11 @@ Renewals set aside this way stay in `summary.count` and in the signed term
 figures. A renewal that is both counts once, as not offered. The end of a
 Stripe billing period sets nothing aside, because the subscription can run on.
 
+An account with both a recorded contract and a reviewed Stripe subscription can
+have a renewal from each, and the forecast counts both. Compare it with
+`buoy.renewals.list` before you tell anybody a sum: two renewals of one account
+for the same term are one amount of money.
+
 A confirmed term with an outcome a person approved, or an agent recorded under
 company policy, supplies its actual. While a subscription reported on the account
 does not show the new term, the actual stays null with `missing_actual`. A Stripe
