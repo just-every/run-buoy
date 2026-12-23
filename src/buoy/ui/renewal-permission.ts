@@ -1,3 +1,4 @@
+import {addresses} from '../migrate/addresses'
 import {button,disclosure,escape,field,form,hidden,valueOf} from './html'
 import type {Fields,State} from './types'
 
@@ -7,11 +8,13 @@ export function permissionPanel(path:string,renewalId:string,account:State['acco
  const mine=fields?.action===action?fields:undefined
  const contacts=(account?.moveIn?.contacts??[]).filter(contact=>contact.email),free=contacts.filter(contact=>contact.mail!=='stopped')
  const stopped=contacts.filter(contact=>contact.mail==='stopped').map(contact=>contact.name)
- const who=free.length
-  ?`<label>Person<select name="person" required><option value="">Choose a person</option>${free.map(({name,email})=>{
-    const value=JSON.stringify([name,email])
-    return `<option value="${escape(value)}"${mine?.person===value?' selected':''}>${escape(name)} · ${escape(email)}</option>`}).join('')}</select></label>`
-  :field('name','Name',valueOf(mine,'name'),'text',true,'maxlength="200"')+field('email','Email address',valueOf(mine,'email'),'email',true,'maxlength="254" autocomplete="off"')
+ // A contact can come over with several addresses. A message goes to one of them.
+ const choices=free.flatMap(({name,email})=>addresses(email).map(address=>[name,address]))
+ const who=(choices.length
+  ?`<label>Person<select name="person"><option value="">Someone else, named below</option>${choices.map(choice=>{
+    const value=JSON.stringify(choice)
+    return `<option value="${escape(value)}"${mine?.person===value?' selected':''}>${escape(choice[0])} · ${escape(choice[1])}</option>`}).join('')}</select></label>`:'')
+  +field('name','Name',valueOf(mine,'name'),'text',!choices.length,'maxlength="200"')+field('email','Email address',valueOf(mine,'email'),'email',!choices.length,'maxlength="254" autocomplete="off"')
  return disclosure('Let Buoy write to someone about this renewal','Say who wants the message and how you know. This sends nothing.',
   (stopped.length?`<p>${escape(stopped.join(', '))} asked for no mail and cannot be chosen.</p>`:'')
   +form(action,path,hidden('action',action)+hidden('renewalId',renewalId)+who

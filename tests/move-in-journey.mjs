@@ -23,6 +23,8 @@ const sum=(rows,currency)=>rows.filter(row=>row.currency===currency).reduce((all
  * proves the move, the owner approves one plan, and the open work goes on here. */
 export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}={}){
  const today=new Date().toISOString().slice(0,10),source=company(today),{truth}=source,mails=[]
+ // One contact of the second customer has two addresses.
+ source.collections.Contact[3].Email+='; zoe@home.example'
  const app=await pairedWorker({clock,mailSink:true,mailRelay:{url:relay,async fetch(request){mails.push(await request.json());return Response.json({messageId:'<m@relay.example.test>'},{status:202})}},
   bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:relay,MAIL_API_KEY:randomUUID()+randomUUID()})}),{api}=app
  try{
@@ -162,6 +164,7 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   }
   const permission=async renewalId=>{
    const resource=JSON.parse((await rpc(app,await app.signed(scope),'resources/read',{uri:'buoy://renewals/'+renewalId})).result.contents[0].text),[found]=resource.outreach.permissions
+   assert.equal(resource.outreach.permit.page,app.origin+'/app/renewals?renewal='+renewalId+'#renewal-permission')
    return {blocked:found.blocked,send:()=>write('outreach.send',{renewalId,renewalRevision:resource.revision,contactRevision:found.contactRevision,template:found.template,templateRevision:found.templateRevision})}
   }
   const asked=await permission(await permit(truth[1],'M. Sorensen','M.Sorensen@advisor.example'))
@@ -180,7 +183,11 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   const theirs=(await api('/renewals')).records.find(row=>row.accountId===target(truth[1].externalId)),page='/app/renewals?renewal='+theirs.id
   const record=person=>app.dispatch(new Request(app.origin+'/app/renewals',{method:'POST',headers:{origin:app.origin,cookie:app.cookie},
    body:new URLSearchParams({action:'renewal-permission',renewalId:theirs.id,template:'review',source:'Asked for it on the phone',...person})}))
-  assert.match(await (await app.request(page,{cookie:app.cookie})).text(),/id="renewal-permission"/)
+  // One choice for each address, and room for a person who did not come over.
+  const form=await (await app.request(page,{cookie:app.cookie})).text(),choices=[...form.matchAll(/<option value="(\[[^"]+\])"/g)].map(([,value])=>value.replaceAll('&quot;','"'))
+  assert.deepEqual(choices.map(value=>JSON.parse(value)[1]),['kontakt1@nl-1002.example','zoe@home.example'])
+  assert.match(form,/id="renewal-permission"[^]+Someone else, named below[^]+name="email" type="email"/)
+  assert.match(await (await record({person:choices[1],name:'Ida Holm'})).text(),/not both/)
   assert.match(await (await record({name:'M. Sorensen',email:'m.sorensen@advisor.example'})).text(),/asked for no mail/)
   for(const time of ['first','repeated'])assert.equal((await record({person:JSON.stringify(['Ida Holm','ida.holm@buyer.example'])})).status,303,time)
   const ida=(await api('/customer-people')).records.filter(person=>person.name==='Ida Holm')
