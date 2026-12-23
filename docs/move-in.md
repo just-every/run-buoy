@@ -86,7 +86,7 @@ Use `null` for either observation when it is absent. Missing billing or support 
 2. Choose the original account snapshot JSON, Gainsight Company CSV, or Planhat Company workbook and select **Upload and review**.
 3. Read the counts, differences, rejections, credential-removal diagnostics and reviewed fingerprint. Planning changes no accounts.
 4. Check the review confirmation and select **Apply reviewed import**.
-5. Select **Reconcile native records**, then return to **Accounts** to inspect the actual evidence.
+5. Select **Reconcile native records** to compare the accounts with the file you reviewed. It changes nothing. Then return to **Accounts** to inspect the actual evidence.
 
 The exact reviewed fingerprint binds apply to this plan. Repeated apply resumes or returns its same durable job. The screen also offers **Continue import** when work remains. Imported accounts are inert: importing does not send mail, approve work or grant access.
 
