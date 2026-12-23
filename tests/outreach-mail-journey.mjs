@@ -69,6 +69,13 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal((await read(first.id)).delivery.response,null)
   assert.equal((await press(mails[0],'List-Unsubscribe=One-Click')).status,200)
   assert.equal((await read(first.id)).delivery.response,'stop')
+  // The working list says it too, so nobody goes on waiting for an answer.
+  const asked=async()=>{
+   const day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
+   const {rows}=(await tool('buoy.renewals.list',{cohort:{metric:'worklist',from:day(0),to:day(60)}})).cohort
+   return rows.flatMap(({name,signals})=>signals.filter(s=>s.kind==='message-answered').map(s=>[name,s.detail.replace(/\d{4}-\d\d-\d\d/,'DAY')]))
+  }
+  assert.deepEqual(await asked(),[['Lab first','On DAY the customer asked for no more messages. Buoy sends them none.']])
   assert.equal((await app.request('/outreach/'+'a'.repeat(72))).status,404)
   // The same person on another account is opted out there as well.
   const second=await customer('second','First@customer.example.test'),blocked=await attempt(second,'opted out elsewhere')
@@ -106,6 +113,7 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   time.now+=1000
   assert.equal((await press(mails[3],'response=replied')).status,200)
   assert.match((await play()).delivery.reason,/customer answered/)
+  assert.deepEqual((await asked()).filter(([name])=>name==='Lab refused'),[['Lab refused','On DAY the customer answered the message of this renewal, or asked you to get in touch.']])
   // A person answers the customer, then records permission again.
   time.now+=1000
   await permit(false)

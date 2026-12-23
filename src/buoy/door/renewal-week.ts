@@ -20,6 +20,8 @@ type Window={from:string;to:string;asOf:string}
 type Signal={kind:string;detail:string}
 type Term=Renewal & {reason?:string;evidence?:string;resultArrMinor?:number;approvedBy?:string}
 const LIMIT=50
+/** What the customer did with this renewal's message. It is no decision on the renewal. */
+const answerWords:Record<string,string>={stop:'asked for no more messages. Buoy sends them none.',replied:'answered the message of this renewal, or asked you to get in touch.',cancelled:'answered the message of this renewal with a cancellation.'}
 
 export const weekDefinitions={
  worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
@@ -39,7 +41,7 @@ function healthSignals(account:Book['accounts'][number],today:string):Signal[]{
 
 export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const today=asOf.slice(0,10),ids=JSON.stringify(book.accounts.map(a=>a.id))
- const [renewals,departures,growth]=await db.batch<Record<string,string>>([
+ const [renewals,departures,growth,answers]=await db.batch<Record<string,string>>([
   stmt(db,`SELECT id,account_id AS accountId,document,paperwork,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id
    WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY json_extract(document,'$.renewalDate'),id`,ids),
   stmt(db,`SELECT h.account_id AS accountId,substr(max(h.recorded_at),1,10) AS day FROM buoy_hierarchy_history h
@@ -47,6 +49,8 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    AND NOT EXISTS(SELECT 1 FROM buoy_stakeholder_roles s WHERE s.account_id=h.account_id AND s.role='champion') GROUP BY h.account_id`,ids),
   stmt(db,`SELECT e.account_id AS accountId,e.stage,n.title FROM buoy_expansions e JOIN buoy_inbox n ON n.id=e.notice_id
    WHERE e.stage NOT IN ('won','lost') AND e.account_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`,ids),
+  stmt(db,`SELECT o.renewal_id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON r.id=o.renewal_id
+   WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?))`,ids),
  ])
  const inputs=await revenueInputs(db,today),rates=revenueRateTable(inputs.value)
  const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>({...readRenewal({...JSON.parse(document),id,accountId} as Term,paperwork,judgedAt),
@@ -55,6 +59,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  for(const row of renewals.results)terms.get(row.accountId)?.push(readTerm(row))
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
  const left=new Map(departures.results.map(r=>[r.accountId,r.day])),revenue=new Map(inputs.accounts.map(r=>[r.accountId,r]))
+ const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
  const rows=book.accounts.flatMap(account=>{
   const {id:accountId,name,revision}=account,read=terms.get(accountId)??[],current=revenue.get(accountId)
@@ -95,10 +100,12 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    if(held)signals.push({kind:held.status==='contradicted'?'billing-contradicts':'awaiting-billing',detail:`Renewal decided on ${term!.approvedAt?.slice(0,10)}, but ${held.reference}, observed ${held.observedAt}, ${held.status==='contradicted'?'shows a cancellation and no new term':'does not show the new term yet'}.`.slice(0,500)})
    const notice=noticeSignals({account,term,dueOn,held:!!held,answered:!!loose,today}),urgent=notice.soon||notice.risks.length>0
    const doubts=term?asked(term).map(({words})=>({kind:'one-agreement-or-two',detail:(words+' Answer it with buoy.renewal.agreement.').slice(0,500)})):[]
-   if(!inWindow&&!signals.length&&!grows.length&&!urgent&&!doubts.length)return []
+   const pressed=answered.get(term?.id??'')
+   if(!inWindow&&!signals.length&&!grows.length&&!urgent&&!doubts.length&&!pressed)return []
    const priority=urgent?1:!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
    signals.push(...notice.risks,...notice.dates,...doubts)
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
+   if(pressed)signals.push({kind:'message-answered',detail:`On ${pressed.day} the customer ${answerWords[pressed.response]}`})
    signals.push(...notice.notes.filter(note=>!signals.some(s=>s.detail===note.detail)))
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
