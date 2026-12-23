@@ -32,6 +32,7 @@ export async function sheetJourney(){
 
   const planned=done(await plan(sheet))
   assert.deepEqual([planned.customers.new,planned.rejected.count,planned.noticeNotConfirmed],[4,1,1])
+  assert.match(planned.rejected.records[0].reason,/^No Date: The source has no date here/,'Nobody finds a customer by the number of a row')
   assert.deepEqual(planned.carried.map(({collection,count,brought})=>[collection,count,brought]),[['Contact',4,3]])
   assert.deepEqual(planned.notCarried,[{field:'Seats',records:4}])
   const lift=async email=>(await app.request('/api/buoy/outreach/lift',{method:'POST',cookie:app.cookie,body:{email,confirmed:true}})).status

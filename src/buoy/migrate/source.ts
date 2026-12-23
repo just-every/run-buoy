@@ -149,7 +149,11 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
     const used = new Set(Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value]).map(String).concat(moveIn&&!sheet?['Id','UserAccountId','TotalContractAmount','PrimaryChurnScoreValue','StartDate','IsActive']:[])), unmapped = Object.keys(row).filter(key=>!used.has(key))
     if(moveIn)sheet?.arrived(moveIn)
     return {kind:KIND,sourceId:id,payload:{account:nativeAccount as unknown as Json,unmapped},pointer}
-   } catch (error) { return rejection(`row-${i+1}`,error instanceof Error ? error.message : 'Invalid migration row.',pointer) }
+   } catch (error) {
+    // The row number counts in this export only. A person finds the customer by its name.
+    const name = String((raw as Record<string,unknown>|null)?.[String(columns.name)] ?? '').trim().slice(0,200)
+    return rejection(`row-${i+1}`,(name ? name+': ' : '')+(error instanceof Error ? error.message : 'Invalid migration row.'),pointer)
+   }
   })
   const people=sheet?.collection()
   if(people){const {name,...entry}=people;records.unshift({kind:'migration-carried',sourceId:'collection-'+name,payload:{collection:name,...entry,...sheet!.asked},pointer:'/csv'})}
