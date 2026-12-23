@@ -597,6 +597,11 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
+`message-answered` says what the customer did with this renewal's message: asked
+for no more messages, or answered it. Tell the person you work for: only an
+answer given on the message's own page sends a notice, and only to the account's
+owner. It decides nothing.
+
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
 notice period, or the recorded terms end on another day than the account says.
 Correct the wrong date, or the deadline stays unknown.
