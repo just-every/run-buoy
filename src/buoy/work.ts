@@ -72,12 +72,11 @@ export async function createPrivateTask(db:D1Database,actor:Actor,accountId:stri
  const taskId=carried?.taskId??id(),revision=id(),at=now()
  const renewal=args.renewalId===undefined?null:await linkedRenewal(db,accountId,args.renewalId)
  insist(!renewal||!carried&&!args.run,'Send renewalId without openWorkId and run.')
- insist(!renewal?.document.outcome,'This renewal is already decided, so it needs no more work.',409)
  const play=args.run?await delegatedStep(db,image,{accountId,run:object(args.run),title,dueDate,taskId,at,revision}):null
  // A risk with reasons on the open renewal counts even where health has no signal.
  if(!play&&!carried&&!renewal&&(await accountHealth(db,current)).status!=='at-risk'&&!await stmt(db,`SELECT 1 FROM buoy_renewals WHERE account_id=? AND json_type(document,'$.outcome')='null'
   AND json_extract(document,'$.forecast')='at-risk' AND json_array_length(document,'$.riskReasons')>0`,accountId).first())
-  throw refusal('native_conflict',{next:'This account has no at-risk signal. '+RISK_EVIDENCE+' If it is work the account brought from another product, pass its openWorkId from account inspection. If it is work for its open renewal, pass that renewalId from buoy.renewals.list. If that renewal is at risk, record it and the reason with buoy.renewals.update. Otherwise leave this follow-up to staff.'})
+  throw refusal('native_conflict',{next:'This account has no at-risk signal. '+RISK_EVIDENCE+' If it is work the account brought from another product, pass its openWorkId from account inspection. If it is work for one of its renewals, open or decided, pass that renewalId from buoy.renewals.list. If that renewal is at risk, record it and the reason with buoy.renewals.update. Otherwise leave this follow-up to staff.'})
  const ownerId=play?.ownerId??carried?.ownerId??image.value.owners.find(row=>row.accountId===accountId)?.ownerId??actor.id
  // Never derive authority from the agent's free-text display label.
  const delegation={agentId:actor.door.agentId,sponsorId:actor.id,clientId:actor.door.clientId}

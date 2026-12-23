@@ -44,7 +44,7 @@ Under **Task reminders and cover** on the Renewals page, an owner or admin sets:
 
 Reminders and escalations appear under **Your reminders** for the person they went to, and are sent by email through your [mail provider](/docs/providers). Each one says what the provider reported: accepted, refused or not confirmed, or not sent when no provider is set up. Buoy never reports that an email was delivered or read.
 
-Private delegated tasks appear under **Follow-up tasks** with agent and sponsor attribution. They stay internal even if linked to a plan. They generate no assignment or handover notice, reminder or escalation. Two kinds are a colleague's own work and do remind and escalate: open work brought over from a previous product, and steps of an open renewal. Approved-task outcome reports exclude all of them.
+Private delegated tasks appear under **Follow-up tasks** with agent and sponsor attribution. They stay internal even if linked to a plan. They generate no assignment or handover notice, reminder or escalation. Two kinds are a colleague's own work and do remind and escalate: open work brought over from a previous product, and steps of a renewal, before or after the decision. Approved-task outcome reports exclude all of them.
 
 Buoy checks for reminders every hour. Each day's reminders and escalations are recorded and emailed by the first check at or after 8:00 am in the installation's time zone. To see who handles each task on a date, read `GET /api/buoy/tasks?on=YYYY-MM-DD`; without a date it uses today there. Saving reminder timing through the API (`PUT /api/buoy/settings/tasks`) sets all three values, and an absent time zone means UTC.
 

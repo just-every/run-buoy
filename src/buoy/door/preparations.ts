@@ -49,7 +49,7 @@ function taskTool(env:Bindings):ToolDefinition{
  const title={...string,maxLength:500},dueDate={type:'string',format:'date'} as const
  return {
   name:'buoy.task.create',scope:'task.create',title:'Create a private follow-up task',
-  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or for the next step of any open renewal by its renewalId, or bring over one openWork item an import carried on the account by its openWorkId with the same title and due date, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
+  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or for the next step of any renewal by its renewalId, also after the decision, such as an unpaid invoice, or bring over one openWork item an import carried on the account by its openWorkId with the same title and due date, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
   readOnly:false,classes:['standard'],clauses:['PLAY-001','PLAY-002','AGENT-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,openWorkId:identifier,renewalId:identifier,
    run:objectSchema({id:identifier,revision:string},['id','revision'])},['accountId','accountRevision','title','dueDate']),

@@ -92,7 +92,7 @@ or confirmation cannot change classification.
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
 | `buoy.outreach.send` | `outreach.send` | Request one permitted template for a renewal at risk or with a saved offer | AGENT-003, EMAIL-002, SURFACE-002 |
-| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any open renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
@@ -327,7 +327,7 @@ Completing the task leaves playbook steps and sends alone. It grants no
 proposal approval, customer contact, risk resolution, renewal outcome or
 ARR credit. The task remains private even when linked to a shared plan.
 It receives no reminders or escalation, unless it is open work brought over
-from a previous product or a step of an open renewal. It cannot enter an
+from a previous product or a step of a renewal. It cannot enter an
 approved-task outcome cohort. Internal workload counts still reflect the completion.
 
 ### Local proof and retained-store rollback
