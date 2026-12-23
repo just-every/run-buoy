@@ -10,7 +10,7 @@ import { preferences, recordHealthAlerts, type NoticeType } from './notify'
 import { escape } from './ui/html'
 import { mailStopped } from './outreach/stops'
 
-export const emailLabel = (status: string) => ({'in-app':'In Buoy','scope-refused':'Email not sent: outside current record scope',dismissed:'Email cancelled: alert dismissed', pending:'Email waiting', reserved:'Email outcome unconfirmed; will not resend automatically', accepted:'Email accepted by the mail provider', failed:'Email refused by the mail provider', uncertain:'Email outcome unconfirmed; will not resend automatically', development:'Email not sent: development mailer', 'no-provider':'Email not sent: no mail provider', 'no-recipient':'Email not sent: person inactive or asked for no more mail', digest:'Email included in digest', none:'Email disabled', queued:'Email waiting for digest'}[status] ?? status)
+export const emailLabel = (status: string) => ({'in-app':'In Buoy','scope-refused':'Email not sent: outside current record scope',dismissed:'Email cancelled: alert dismissed', pending:'Email waiting', reserved:'Email outcome unconfirmed; will not resend automatically', accepted:'Email accepted by the mail provider', failed:'Email refused by the mail provider', uncertain:'Email outcome unconfirmed; will not resend automatically', development:'Email not sent: development mailer', 'no-provider':'Email not sent: no mail provider', 'no-recipient':'Email not sent: person inactive or asked for no more mail', digest:'Email included in digest', none:'Email disabled', queued:'Email waiting for digest', decided:'Email not needed: decided already'}[status] ?? status)
 async function send(env: Bindings, deliveryId: string, personId: string, subject: string, content: string, accountId?:string) {
  const recipient = await stmt(env.DB, "SELECT email FROM oa_operators WHERE id=? AND status='active'", personId).first<{email:string}>()
  if (!recipient || await mailStopped(env, recipient.email)) return 'no-recipient'
@@ -24,6 +24,9 @@ async function send(env: Bindings, deliveryId: string, personId: string, subject
 }
 /** Reserve before the paid edge. A crash/unconfirmed response is never retried. */
 export async function flushNotifications(env: Bindings) {
+ // Nobody is asked for a yes that is given already or no longer needed.
+ await env.DB.prepare(`UPDATE buoy_inbox SET email='decided' WHERE email IN ('pending','queued') AND type='approval' AND source LIKE 'proposal:%'
+  AND NOT EXISTS(SELECT 1 FROM buoy_proposals p WHERE p.id=substr(source,10) AND p.status='prepared')`).run()
  const rows = (await env.DB.prepare("SELECT n.id,n.person_id AS personId,n.type,n.title,n.body,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id WHERE n.email='pending' ORDER BY n.created_at,n.id").all<{id:string;personId:string;type:NoticeType;title:string;body:string;accountId:string;accountName:string}>()).results
  for (const row of rows) {
   const mode = (await preferences(env.DB, row.personId)).modes[row.type]

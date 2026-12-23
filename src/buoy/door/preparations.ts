@@ -7,6 +7,7 @@ import {flushNotifications} from '../notify-mail'
 import {nativeActor,nativeCall} from './native'
 import {visibleAccount} from './reads'
 import {account} from '../accounts'
+import {asOfferedSetting} from '../renewals/as-offered'
 import {outcomeWords} from '../renewals/next-terms'
 import {renewalPreparation} from '../renewals/outcomes'
 import {describeTerms} from '../revenue/change'
@@ -41,7 +42,8 @@ export function preparationTools(env:Bindings):ToolDefinition[]{
    const {actor}=await nativeActor(env,ctx,command,true)
    await current(args,ctx)
    const result=await prepare(env.DB,actor,{accountId:args.accountId,kind,payload:args.payload})
-   await flushNotifications(env)
+   // Papers signed exactly as offered may be recorded next without a yes. The hourly run mails only what still waits.
+   if(kind==='playbook'||!await asOfferedSetting(env.DB))await flushNotifications(env)
    if(kind==='playbook')return {result}
    const record=await account(env.DB,result.accountId),words=await outcomeWords(env.DB,record,{accountRevision:record.revision,payload:result.payload})
    return {result:{...result,...(words?{approval:words}:{})}}
