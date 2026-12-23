@@ -328,7 +328,9 @@ behind, and it outlives an undo of the import and the erasure of the customer. A
 person without an address is stopped by name on their own account. If someone
 asks for mail again, only the owner can lift the request, under **Renewals,
 Customer messages**. No agent tool does. A later export that still carries the
-request puts it back.
+request puts it back, and a company's mail relay then keeps it for good, so take
+the request out of the export first. `buoy.stops.read` names each moved-in person
+whose address Buoy holds, for the company's other tools.
 
 An installation holds up to 500 customers and one export up to 900,000
 characters. A larger export can be sent in parts, each with its own contacts and

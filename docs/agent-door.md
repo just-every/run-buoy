@@ -417,8 +417,9 @@ There are two kinds. A yes to one does not cover the other.
   a new key.
 
 Migration `0103_agent_standing_approvals.sql` must be applied before this
-version runs. Without its table these sends are refused. Version 0.1.32 keeps the
-first yes, a lasting yes and the offer fields of a text as this one does. Version
+version runs. Without its table these sends are refused. Versions 0.1.32 and
+0.1.33 keep the first yes, a lasting yes and the offer fields of a text as this
+one does, and neither has the [stops calls](#stops-from-every-tool). Version
 0.1.31 keeps the first yes and a lasting yes too, but it cannot fill the offer
 fields of a text and would send the word `undefined` in their place. Take those
 fields out of the saved texts, or turn both **Customer messages** boxes off,
@@ -559,11 +560,14 @@ and that nothing was sent. Another spelling of the address is the same person.
   by staff, requests moved in with an address, and stops an agent takes. If the
   relay is down, the hourly job tells it later. Buoy asks the relay before each
   letter. A stop there cannot be taken back, so the relay still refuses after the
-  owner lifts one here.
+  owner lifts one here. When a Business is connected later, give the stops taken
+  before once more: Buoy kept only a mark of a person it does not know, and can
+  tell the relay when it reads the address again.
 - **Without a Business**, stops travel with the agent. Before letters go out, and
   at least once each day, call `buoy.stops.take` with the stops of the other tools
   and `since`. The answer also holds what Buoy learned since that mark, without the
-  rows you just gave. Keep the returned `mark` for the next round.
+  rows you just gave. Keep the returned `mark` for the next round. Between two
+  rounds a letter can still leave to somebody who has just told another tool.
 
 Both calls need an owner or admin sponsor and no approval. A local credential can
 carry `stops:read` and `stops:write` too. Up to 1,000 stops fit in one call:

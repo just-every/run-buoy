@@ -8,5 +8,5 @@ export function siteHeader(current?: 'docs'): string {
 }
 
 export function siteFooter(): string {
-  return `<div class="chrome-wrap"><footer class="site-chrome site-footer"><div class="footer-brand">${brand()}<p>Free, open source customer success platform</p></div><nav aria-label="Footer"><a href="/docs">Docs</a><a href="/contract">Contract</a><a href="${run.repository}">Source</a><a href="${run.repository}/blob/main/LICENSE">MIT licensed</a></nav></footer></div>`;
+  return `<div class="chrome-wrap"><footer class="site-chrome site-footer"><div class="footer-brand">${brand()}<p>Free, open source customer success platform<br><a href="https://justevery.com/buoy/">Part of JustEvery</a></p></div><nav aria-label="Footer"><a href="/docs">Docs</a><a href="/contract">Contract</a><a href="${run.repository}">Source</a><a href="${run.repository}/blob/main/LICENSE">MIT licensed</a></nav></footer></div>`;
 }

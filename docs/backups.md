@@ -1,6 +1,7 @@
 # Backup, restore and upgrade
 
-The owner creates an installation archive from the checkout’s command line.
+The owner creates an archive of a local installation from the checkout’s command
+line. A deployed one is [saved with an export](#back-up-the-deployed-database-before-an-update).
 Download a Workspace CSV when you need current rows for a spreadsheet. Use an
 installation archive when you need to restore records, their history and
 configuration. Use the reviewed **Move in** screen for supported JSON source
@@ -34,6 +35,51 @@ stop after its contact was removed is stored only as a one-way hash and cannot
 be listed. Text that a spreadsheet would run as a formula starts with an
 apostrophe. Each download is recorded in the audit log.
 
+## Back up the deployed database before an update
+
+A company's agent can do this itself, from this checkout after `rer install`,
+with the Cloudflare access that belongs to the installation. `rer deploy` names
+the database `buoy-production-db`: the word in the middle is the environment.
+`npx wrangler d1 list` shows the name if yours is another.
+
+The quick way back comes first. Note the bookmark this prints:
+
+```sh
+npx wrangler d1 time-travel info buoy-production-db
+```
+
+It is a point to restore to, not a copy to keep, and Cloudflare keeps it only for
+a limited time. A copy to keep is an export, with the day in its name:
+
+```sh
+mkdir -p exports
+npx wrangler d1 export buoy-production-db --remote --output exports/2026-12-31.sql
+```
+
+- Pick a quiet moment. Buoy answers nothing while the export runs.
+- The export holds every customer record, and sessions and hashed credentials
+  too. Keep the file and the download link that wrangler prints private.
+- Secrets are not in it: `SESSION_SECRET`, `INSTALLATION_KEY`, `SETUP_TOKEN`,
+  `MAIL_API_KEY`, `BUOY_OUTREACH_SECRET`, `BUOY_PLAY_OUTREACH_SECRET` and the keys
+  of a model provider. Keep them in your secret manager. Without the same
+  `INSTALLATION_KEY` and `SESSION_SECRET`, saved provider credentials cannot be read.
+- Buoy keeps no files in object storage, so there is nothing else to fetch.
+- Somebody erased later is still in an older export. Delete old files under your
+  retention rule.
+
+To read or compare an export, put it into an **empty** database, never into the
+one in use:
+
+```sh
+npx wrangler d1 create buoy-restored
+npx wrangler d1 execute buoy-restored --remote --file exports/2026-12-31.sql
+```
+
+This was tried once on a local database: tables, triggers and rows came back the
+same. It has not been tried on a deployed one. To bring the installation itself
+back, use the bookmark under the rules below. Do not connect the app to another
+database by hand.
+
 ## Hosted upgrades and recovery
 
 **Do not return to an earlier Worker using a pre-fix record with hidden
@@ -51,7 +97,8 @@ Rehearse migrations on a restored copy. Pause writes and scheduled work,
 record the serving Worker version and binding names privately and take a
 D1 Time Travel bookmark immediately before upgrading. Use the bookmark
 for hosted preflight. The archive steps below are for local recovery or
-transfer. Keep live D1 exports out of preflight. Restoring a bookmark
+transfer. Take an [export to keep](#back-up-the-deployed-database-before-an-update)
+before the pause, not as part of preflight. Restoring a bookmark
 discards later D1 writes, requires the owner’s authority and excludes R2
 and Durable Objects.
 
