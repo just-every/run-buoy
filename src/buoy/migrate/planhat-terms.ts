@@ -43,7 +43,7 @@ export function planhatTerm(licenses:Row[],companyRenewal:unknown,companyField:s
  const [first]=terms,start=(license:Row)=>present(license.fromDate)?statedDay(license.fromDate,'fromDate',zone):null
  const currencies=new Set(licenses.map(license=>words(license._currency,40)?.toUpperCase()??null)),[currency]=currencies
  const amounts=licenses.map(license=>license.arr),known=currencies.size===1&&amounts.every((value):value is number=>typeof value==='number'&&Number.isFinite(value))
- const lines=terms.map(({license,lastDay})=>`${words(license.product,80)??'Licence'}, ${present(license.arr)?`${license._currency??''} ${license.arr} a year`.trim():'no amount'}, ${start(license)??'start unknown'} to ${lastDay}`)
+ const lines=terms.map(({license,lastDay})=>`${words(license.product,80)??'Licence'}, ${present(license.arr)?`${license._currency??''} ${license.arr} a year`.trim():'no amount'}, ${start(license)??'start unknown'} to ${lastDay}${typeof license.autoRenews==='boolean'?license.autoRenews?', renews by itself':', does not renew by itself':''}`)
  const evidence='Planhat licence'+(lines.length>1?'s':'')+': '+lines.join('; ')
  return {lastDay:first.lastDay,noticeDays:notice(first.license,first.lastDay),evidence:evidence.length>500?evidence.slice(0,499)+'…':evidence,
   contract:{amount:known?String(Math.round(amounts.reduce((sum,value)=>sum+value,0)*100)/100):null,currency:currencies.size===1?currency:null,startDate:start(first.license)}}

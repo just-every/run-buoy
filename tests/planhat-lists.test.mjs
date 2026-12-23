@@ -45,7 +45,7 @@ test('IMPORT-001 AGENT-001 a company leaves Planhat with its people, notes, open
   assert.deepEqual(['Alder Couriers', 'Birch Dental', 'Cobalt Rail'].map(name => { const row = byName.get(name); return [row.renewalDate, row.noticeDays, row.contract.amount, row.contract.currency] }),
     [[plus(39), 30, '7800', 'EUR'], [plus(60), null, '7200', 'USD'], [plus(39), null, null, null]])
   const { moveIn, renewalEvidence } = done(await call('account.inspect', { accountId: byName.get('Alder Couriers').id }))
-  assert.match(renewalEvidence, /Desk, EUR 7200 a year.*Chat, EUR 600 a year/)
+  assert.match(renewalEvidence, /Desk, EUR 7200 a year.*, renews by itself; .*Chat, EUR 600 a year.*, does not renew by itself/)
   assert.deepEqual([moveIn.notes[0].text, moveIn.notes[0].on], ['Tom Reyes: Phone only: Maja wants calls & no mail.', plus(-19)])
   assert.deepEqual([moveIn.openWork[0].dueDate, moveIn.openWork[0].assigneeEmail, moveIn.healthScore], [plus(5), 'ines@tidewright.example.com', '8'])
   assert.deepEqual(moveIn.contacts.map(row => row.mail), ['stopped', 'not-stopped'])
