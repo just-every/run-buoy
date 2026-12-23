@@ -481,6 +481,8 @@ An approval rule holds the exact action until the elected person acts.
 2. For an account with at-risk health, or an open renewal recorded at-risk
    with a reason, call `buoy.task.create` with those fields, a
    `title`, a `dueDate` in YYYY-MM-DD format and a new `idempotency_key`.
+   For the next step of any other open renewal, such as a call to ask for the
+   customer's answer, add its `renewalId` from `buoy.renewals.list`.
    The account owner, or the sponsor if unassigned, owns the task.
 3. To perform a published step instead, inspect with both `account.inspect`
    and `task.create`. Copy the exact `run` object (ID and revision), `title`

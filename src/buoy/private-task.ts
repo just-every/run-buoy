@@ -17,10 +17,10 @@ export function commitPrivateTasks(db:D1Database,approvalBatch:ApprovalBatch,sta
 
 type Task={
  taskId:string;accountId:string;accountRevision:string;revision:string;at:string;current:unknown
- ownerId:string;title:string;dueDate:string;type:'general'|'risk'
+ ownerId:string;title:string;dueDate:string;type:'general'|'risk'|'renewal'
 }
 type Source={experimentId?:string;playRun:string;playStep:number;playTimeZone:string}|
- {delegation:{agentId:string;sponsorId:string;clientId?:string};openWorkId?:string}
+ {delegation:{agentId:string;sponsorId:string;clientId?:string};openWorkId?:string;renewalId?:string}
 
 // Keep the private marker for portal, notification and activity handling.
 // Only ordinary task.create work receives a task.complete delegation.

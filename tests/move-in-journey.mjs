@@ -136,6 +136,11 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
    done(await write('account.contract',{accountId:id,accountRevision:revision,contract:{currency:'EUR',contractStart:plus(row.renewal,-365),contractEnd:row.renewal,
     lines:[{product:'Service',quantity:1,amountMinor:384000,frequency:'annual',entitlements:'As ordered'}],source:{reference:row.reference,confirmedOn:today}}}))
    const renewal=(await api('/renewals')).records.find(item=>item.accountId===id)
+   // A renewal without any risk still needs someone to ask the customer.
+   const next=args=>inspect(id).then(({revision})=>write('task.create',{accountId:id,accountRevision:revision,title:'Ask for the signed order',dueDate:today,...args}))
+   if(id===target(truth[1].externalId))assert.equal(code(await next({})),'native_conflict')
+   const step=done(await next({renewalId:renewal.id}))
+   assert.equal((await api('/state')).tasks.find(task=>task.id===step.id).type,'renewal')
    await api('/renewals/'+renewal.id,'PUT',{revision:renewal.revision,stage:renewal.stage,ownerId:null,forecast:'at-risk',riskReasons:['Usage down since the reorganisation']})
    const made=await api('/customer-people','POST',{kind:'contact',name,accountIds:[id],source:'Account page'})
    const person=(await api('/customer-people')).records.find(item=>item.id===made.id)
