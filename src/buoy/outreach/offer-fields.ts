@@ -5,7 +5,8 @@ import type {RenewalPaperwork} from '../revenue/types'
 
 /** What a renewal message can say about the offer the company saved for that renewal. */
 export const offerFields=['offer.price','offer.start','offer.end']
-export const NO_OFFER='This text names the offer. The owner or an administrator saves the offer for this renewal first.'
+export const NO_OFFER='This text names the offer. The owner or an administrator saves the offer for this renewal first, and again when its terms were corrected since.'
+export const OFFER_LEFT='This message carried the saved offer. Record that with buoy.renewal.offer_sent, or ask staff to: the day of this message, and its delivery ID as the reference.'
 
 export const namesOffer=({subject,body}:EmailTemplate)=>/\{\{\s*offer\./.test(subject+body)
 
@@ -21,6 +22,6 @@ function lastDay(start:string,months:number){
 export function offerValues(offer:RenewalPaperwork['offer'],renewalDate:string):Record<string,string>|null{
  const worth=offer?.decision==='offer'?offerWorth(offer):null
  if(offer?.decision!=='offer'||!worth)return null
- const start=day(Date.parse(renewalDate)+DAY)
+ const start=offer.firstDay??day(Date.parse(renewalDate)+DAY)
  return {'offer.price':spokenAmount(worth.termMinor,offer.currency),'offer.start':start,'offer.end':lastDay(start,offer.months)}
 }

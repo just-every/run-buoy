@@ -28,6 +28,8 @@ export function replacedRenewals(terms:readonly Stated[],renewals:readonly Renew
 // Whatever a person or an agent did on a renewal keeps it. The rest was generated.
 const worked=async(db:D1Database,renewal:RenewalPeriod)=>!renewal.open||!!renewal.paperwork
  ||!!await stmt(db,"SELECT 1 FROM buoy_renewal_history WHERE record_id=? AND actor NOT LIKE 'system:%' LIMIT 1",renewal.id).first()
+ // A permission to write to someone names its renewal by ID.
+ ||!!await stmt(db,"SELECT 1 FROM buoy_customer_values WHERE json_extract(document,'$.renewal_outreach') IN (?||':check-in',?||':review') LIMIT 1",renewal.id,renewal.id).first()
 
 /**
  * The replacing terms can already have a renewal of their own. Two for one term

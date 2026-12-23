@@ -140,9 +140,33 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal(mails.length,before,'A text never leaves without its price')
   const {revision,renewalDate}=(await api('/renewals')).records.find(r=>r.id===happy.id)
   await api('/renewals/'+happy.id+'/paperwork','PUT',{revision,item:'offer',value:{decision:'offer',amountMinor:1250000,frequency:'annual',months:12},reference:'Same plan'})
-  assert.equal((await attempt(happy)).result.status,'accepted')
+  const told=(await attempt(happy)).result
+  assert.equal(told.status,'accepted')
+  assert.match(told.next,/buoy\.renewal\.offer_sent/,'The agent hears to record that the offer went out')
   const start=new Date(Date.parse(renewalDate)+86400000),end=new Date(start);end.setUTCFullYear(end.getUTCFullYear()+1);end.setUTCDate(end.getUTCDate()-1)
   assert.ok(mails.at(-1).text.startsWith(`12,500 USD for ${start.toISOString().slice(0,10)} to ${end.toISOString().slice(0,10)}.`))
+  // Until somebody does, the answer is not told as if the customer had never heard of it.
+  const left=await ask('tools/call',{name:'buoy.renewal.prepare',arguments:{accountId:happy.accountId,payload:{outcome:'churned',reason:'Left',evidence:'Letter',renewalId:happy.id,resultArrMinor:0},idempotency_key:randomUUID()}},'renewal.prepare')
+  assert.match(left.result.structuredContent.approval.join('\n'),/Buoy wrote to the customer about this renewal on /)
+
+  // The customer reads the first day the owner saved. Corrected terms hold the text until the offer is saved for them.
+  const day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
+  const save=async()=>{
+   const {revision}=(await api('/renewals')).records.find(r=>r.id===worried.id)
+   await api('/renewals/'+worried.id+'/paperwork','PUT',{revision,item:'offer',value:{decision:'offer',amountMinor:1250000,frequency:'annual',months:12,firstDay:'2090-03-01'},reference:'Same plan'})
+  }
+  await save()
+  const {revision:known}=(await api('/state')).accounts.find(a=>a.id===worried.accountId)
+  await api('/accounts/'+worried.accountId+'/contract','POST',{revision:known,contract:{currency:'USD',contractStart:day(-300),contractEnd:day(64),corrects:day(-335),
+   lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Corrected order',confirmedOn:day(0)}}})
+  assert.match((await read(worried.id)).permissions[0].blocked,/its terms were corrected/)
+  const kept=mails.length
+  assert.equal(typeof (await attempt(worried,'terms corrected since')).result,'string')
+  assert.equal(mails.length,kept)
+  time.now+=1000
+  await save()
+  assert.equal((await attempt(worried)).result.status,'accepted')
+  assert.ok(mails.at(-1).text.startsWith('12,500 USD for 2090-03-01 to 2091-02-28.'))
   return {mails,notices,screen}
  }finally{await app.close()}
 }

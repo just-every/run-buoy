@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {pairedWorker} from './cohort-journey.mjs'
 import {code,content,rpc} from './retention-fixture.mjs'
+import {csvRows} from '../src/buoy/migrate/csv.ts'
 
 const line=amountMinor=>[{product:'Workspace',quantity:1,amountMinor,frequency:'annual',entitlements:'One workspace'}]
 const terms=(contractStart,contractEnd,amountMinor,confirmedOn,reference)=>({currency:'USD',contractStart,contractEnd,lines:line(amountMinor),source:{reference,confirmedOn}})
@@ -60,6 +61,22 @@ export async function renewedTermsJourney(){
   const page=await (await app.request('/app/accounts/early',{cookie:app.cookie})).text()
   for(const text of ['In force now.','Next terms, from','$1,500 a year'])assert.ok(page.includes(text),text)
 
+  // The company's own files tell the terms apart by the same rule. Two renewals for one corrected term become one, and it is the one that names whom Buoy may write to.
+  const file=async name=>csvRows(await (await app.request('/api/buoy/company-files/'+name+'.csv',{cookie:app.cookie})).text()),states=async id=>(await file('contracts')).filter(r=>r[0]===id).map(r=>r[2]+' '+r[4]).sort()
+  assert.deepEqual(await Promise.all(['early','typo','smaller'].map(states)),[
+   ['2053-04-01 in force','2054-04-01 not started'],['2053-04-01 replaced','2053-07-01 in force'],['2053-04-01 in force','2054-04-01 not started','2054-04-01 replaced']])
+  await customer('twice','2054-03-31')
+  const [[twiceId]]=await open('twice')
+  await app.api('/customer-fields','POST',{key:'renewal_outreach',label:'Permitted renewal and template',type:'text'})
+  const {id:contact}=await app.api('/customer-people','POST',{kind:'contact',name:'Ada',accountIds:['twice'],source:'Order twice'})
+  await app.api('/customer-people/'+contact+'/fields','PUT',{revision:(await api('/customer-people')).records[0].revision,values:{renewal_outreach:twiceId+':check-in'},sourceAccountId:'twice',source:'Order twice'})
+  const other=terms('2054-04-01','2054-05-31',120000,'2054-03-03','Order twice 2')
+  await record('twice',other)
+  assert.equal((await open('twice')).length,2)
+  await record('twice',{...other,corrects:'2053-04-01',source:{...other.source,reference:'Order twice 2, corrected'}})
+  assert.deepEqual(await open('twice'),[[twiceId,'2054-05-31',null]])
+  await app.api('/accounts/twice','DELETE',{confirmation:'Customer twice'})
+
   // Nothing is written on the first day. The new terms count because it has come.
   const {revision}=before
   at=Date.parse('2054-04-05T12:00:00Z')
@@ -87,5 +104,12 @@ export async function renewedTermsJourney(){
    [['unchanged',120000],['expansion',150000]],[['unchanged',120000],['contraction',90000]],[['unchanged',120000],['unchanged',120000]],
    [['unchanged',120000],['churn',0]],[['between-terms',0],['resumed',120000]]])
   for(const id of ['typo','moved'])assert.deepEqual(all(id).map(m=>m.month+' '+m.currencies[0].movement).filter(m=>!m.endsWith('unchanged')),['2053-07 new'],id)
+
+  // An answer from the account page names no renewal. The file finds it by its date.
+  const post=async(path,body)=>(await app.request('/api/buoy/proposals'+path,{method:'POST',cookie:app.cookie,body})).json()
+  const {id:left}=await post('',{accountId:'lost',kind:'renewal',payload:{outcome:'churned',reason:'Chose another tool',evidence:'Letter'}})
+  await post('/'+left+'/approve',{})
+  const [head,...answers]=await file('renewals'),told=id=>answers.filter(r=>r[0]===id).map(r=>['Decision','Decided on','Reason','Offered from','Offered quantities'].map(name=>r[head.indexOf(name)]))
+  assert.deepEqual([told('lost'),told('late')],[[['churned','2054-04-05','Chose another tool','','']],[['not decided','','','','']]])
  }finally{await app.close()}
 }

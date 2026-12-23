@@ -5,7 +5,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,shownMessage,type Outcome,type Recipient} from './mail'
-import {NO_OFFER,namesOffer,offerValues} from './offer-fields'
+import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 
@@ -122,22 +122,26 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
  ])
  const {status,reason,later}:Outcome=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
  await stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId).run()
- const outcome=outcomeName(status,route),next=nextStepFor(outcome,route,reason)
+ // The message is the evidence that the offer went out. Until somebody records it, the renewal reads as never offered.
+ const outcome=outcomeName(status,route),next=outcome==='accepted'&&mail&&namesOffer(mail.approved)?OFFER_LEFT:nextStepFor(outcome,route,reason)
  // A sending limit ends by itself. Any other refusal needs somebody to act.
  return {refused:outcome==='refused'&&!later,result:{deliveryId,renewalId,template,route,status:outcome,...(reason?{reason}:{}),...(next?{next}:{})}}
 }
 
 const merged=async(db:D1Database,renewalId:string,row:{contactId:string},text:EmailTemplate)=>filled(text,await parties(db,renewalId,row))
 type Parties=Awaited<ReturnType<typeof parties>>
-// Null when the text names an offer nobody has saved. A price is never left out or guessed.
-function filled(text:EmailTemplate,{account,renewalDate,contact,paperwork}:Parties){
- const offer=namesOffer(text)?offerValues((paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,renewalDate):{}
+// Null when the text names an offer nobody has saved for these dates. A price is never left out or guessed.
+function filled(text:EmailTemplate,{account,renewalDate,contact,paperwork,moved}:Parties){
+ const offer=!namesOffer(text)?{}:moved?null:offerValues((paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,renewalDate)
  return offer&&fillEmailDraft(text,{name:account,renewalDate},{name:contact},offer)
 }
 async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:string}){
- const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork
+ // A renewal that took corrected dates after its offer was saved: the offer still states a day of the old ones.
+ const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork,
+   EXISTS(SELECT 1 FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key IN ('source','joined') AND h.recorded_at>=json_extract(r.paperwork,'$.offer.confirmedAt')
+    AND json_extract(h.old_value,'$.renewalDate')<>json_extract(h.new_value,'$.renewalDate')) AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
-  .first<{account:string;renewalDate:string;contact:string;paperwork:string|null}>()
+  .first<{account:string;renewalDate:string;contact:string;paperwork:string|null;moved:number}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
  return row
 }

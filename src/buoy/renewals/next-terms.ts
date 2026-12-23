@@ -54,7 +54,7 @@ const noticeWords=(now:number|null,next=now)=>next===now?`The notice period stay
 const ANSWERS:Record<string,string>={renewed:'renewed','renewed-with-expansion':'renewed for more','renewed-with-contraction':'renewed for less',churned:'left',deferred:'deferred the decision'}
 
 /** How the customer's answer compares with what the company had decided to offer. */
-function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,after:number,contract:ConfirmedContract|null){
+function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,after:number,contract:ConfirmedContract|null,wrote:string|null){
  const offer=paperwork.offer
  if(outcome==='deferred')return []
  if(!offer)return outcome==='churned'?[]:['No offer was saved for this renewal, so there is nothing to compare the price with.']
@@ -62,6 +62,7 @@ function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,af
  if(offer.decision==='do-not-offer')return outcome==='churned'?[`${saved} not to offer another term.`]:[`Not what was decided: ${saved} not to offer another term.`]
  const terms=offerTerms(offer)
  if(outcome==='churned')return [offer.sent?`The customer did not take the offer ${saved}: ${terms}. It was sent on ${offer.sent.sentOn}.`
+  :wrote&&wrote>=offer.confirmedAt?`Nobody recorded that the offer ${saved} was sent: ${terms}. Buoy wrote to the customer about this renewal on ${wrote.slice(0,10)}, after it was saved.`
   :`Nothing shows that the customer ever got the offer ${saved}: ${terms}.`]
  if(!contract)return [offeredPrice(offer,renewal,after)?`The yearly rate is that of the offer ${saved}: ${terms}.`:`Not the offer ${saved}: ${terms}.`]
  return [matchWords(saved,offer,offerMatch(offer,renewal,contract,after))]
@@ -87,6 +88,7 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  }else if(payload.outcome==='churned')words.push(`Loses a yearly rate of ${spokenAmount(before,currency)}.`)
  else words.push((after===before?`The yearly rate stays ${spokenAmount(after,currency)}.`:`The yearly rate goes from ${spokenAmount(before,currency)} to ${spokenAmount(after,currency)}${length===null?'':`, which is ${spokenAmount(signedTerm({...renewal,expectedArrMinor:after}).termMinor!,currency)} for another ${months(length)}`}.`)+
   (payload.outcome==='deferred'?'':' This records the answer only, not the next terms or the new renewal date.'))
- return [...words,...offerWords(renewal,paperwork,payload.outcome,after,contract),...last]
+ const wrote=await stmt(db,"SELECT requested_at AS at FROM buoy_outreach WHERE renewal_id=? AND status='accepted'",payload.renewalId).first<string>('at')
+ return [...words,...offerWords(renewal,paperwork,payload.outcome,after,contract,wrote),...last]
 }
 export const resultingArr=(contract:ConfirmedContract)=>annualTotals(contract).arrMinor

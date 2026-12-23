@@ -57,7 +57,7 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
     field('months','Offered term in months',valueOf(draft,'months',prior?.months??termMonths??''),'number',false,'min="1" max="120" step="1"')+offeredScope(draft,prior)+
     field('reference','Offer reason or reference',valueOf(draft,'reference',offer?.reference),'text',true,'maxlength="1000"')+button('Save offer decision')).replace(' data-draft',''),'renewal-offer-editor',!!draft)
   const note=fields?.action==='renewal-paperwork'&&fields.item==='offerSent'?fields:undefined
-  if(prior)body+=disclosure('Record that the offer was sent','Buoy does not send it. Give the day and what shows it, such as the message.',
+  if(prior)body+=disclosure('Record that the offer was sent','Saving this sends nothing. Give the day and what shows it, such as the message.',
    form('renewal-offer-sent',path,hidden('action','renewal-paperwork')+hidden('renewalId',renewal.id)+hidden('item','offerSent')+hidden('revision',renewal.revision)+
     field('sentOn','Sent on',valueOf(note,'sentOn',sent?.sentOn),'date')+field('reference','Evidence that it was sent',valueOf(note,'reference',sent?.reference),'text',true,'maxlength="1000"')+button('Save sent offer')).replace(' data-draft',''),'renewal-offer-sent-editor',!!note)
  }

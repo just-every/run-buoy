@@ -2,6 +2,7 @@ import {carriedTaskId} from '../carried-work'
 import {majorAmount} from '../currencies'
 import {addressKey,plainAddress} from '../migrate/addresses'
 import {nameKey} from '../outreach/carried-stops'
+import {quantityText} from '../renewals/offer-match'
 import {offerWorth} from '../revenue/model'
 import type {CompanyRecords} from './records'
 
@@ -40,12 +41,12 @@ const contracts:Table=records=>[
   line.product,line.quantity,contract.currency,amount(line.amountMinor,contract.currency),line.frequency==='monthly'?'month':'year',line.entitlements,contract.source.reference,contract.source.confirmedOn,recordedAt]))]
 
 const renewals:Table=records=>[
- [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination'],
- ...records.renewals.map(({accountId,term,paperwork,reason,evidence})=>{
+ [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offered from','Offered quantities','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination'],
+ ...records.renewals.map(({accountId,term,paperwork,reason,evidence,answer,answeredAt})=>{
   // A term nobody confirmed stays blank. It is unknown, not a no.
   const {offer,signature,autoRenew,noticeDays,priceUplift,terminationRights}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
-  return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(term.approvedAt),
-   reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,offer?.decision==='offer'?offer.months:null,offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
+  return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(answeredAt??term.approvedAt),
+   reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,...(offer?.decision==='offer'?[offer.months,offer.firstDay,offer.quantities&&quantityText(offer.quantities)]:[null,null,null]),offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
    autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value]
  })]
 
