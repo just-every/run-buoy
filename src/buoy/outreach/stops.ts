@@ -8,22 +8,29 @@ import {readStops,relayStops,RELAY_STOPS,stopAddress,STOPS_AT_ONCE,type Stop} fr
 // plain word from the triggers and the move-in, or a JSON record of the kind,
 // the day and the words. `seq` counts the stops whose address Buoy still holds,
 // in the order it could first name them. Readers and the relay follow that count.
+// Somebody who says stop again later is counted again, after everybody else, and
+// their earlier record leaves the count. A record without a day of its own, such
+// as a moved-in one, never counts as later.
 // `tell` is the address of a stop for somebody Buoy does not know, only until the
 // company's relay has heard of it. `told` marks it from then on.
 const SETTING='mail-stops',YES='mail-yes:',RELAY='The company’s mail relay'
 const document=`iif(json_valid(reason),reason,json_object('from',reason))`
 /** The kind of a stop: a customer's own, taken from elsewhere, moved in, or the relay's. */
 export const STOP_KIND=`json_extract(${document},'$.from')`
+const time=`coalesce(json_extract(${document},'$.at'),recorded_at)`,sure=`(json_extract(${document},'$.at') IS NOT NULL OR ${STOP_KIND}='stop')`
+/** The record that speaks for a person: the latest with a day of its own, or else the first. */
+const LAST=`ORDER BY ${sure} DESC,iif(${sure},${time},'') DESC,rowid LIMIT 1`
+const keptTime=(hash:string)=>`(SELECT ${time} FROM buoy_mail_optouts WHERE address_hash=${hash} ${LAST})`
 const recorded="strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 const words:Record<string,string>={
  stop:'Buoy, an answer to a message','moved-in':'The product used before Buoy',
  ...Object.fromEntries(RELAY_STOPS.map(code=>[code,RELAY])),
 }
 interface Row {id:number;hash:string;contact:string|null;reason:string;recorded:string}
-interface Kept {from:string;at:string;said_to:string;contact:boolean;seq:number|null;tell:string|null}
+interface Kept {from:string;at:string;sure:boolean;said_to:string;contact:boolean;seq:number|null;tell:string|null}
 function kept({reason,recorded}:Pick<Row,'reason'|'recorded'>):Kept{
  const {from,at,said_to,contact,seq,tell}:Partial<Kept>=reason.startsWith('{')?JSON.parse(reason):{from:reason}
- return {from:from!,at:at??recorded,said_to:said_to??words[from!]??'Buoy',contact:!!contact,seq:seq??null,tell:tell??null}
+ return {from:from!,at:at??recorded,sure:!!at||from==='stop',said_to:said_to??words[from!]??'Buoy',contact:!!contact,seq:seq??null,tell:tell??null}
 }
 
 /** Both one-way forms of every address in a field: as SQLite lowers it, and in the one spelling all tools share. */
@@ -33,24 +40,27 @@ export const stopKeys=(field:unknown)=>[...ownKeys(field),...cutAddresses(field)
 /** The records that hold one of these keys, given as a JSON list. */
 export const STOPS_HELD=`SELECT y.rowid FROM json_each(?) k JOIN buoy_mail_optouts y ON y.address_hash=substr(k.value,-64) WHERE k.value=y.address_hash OR ${STOP_KIND}='moved-in'`
 const told=(said:{at:string;said_to:string})=>'They said so on '+said.at.slice(0,10)+': '+said.said_to+'. Nothing was sent.'
-/** When and where this person said stop. The first record keeps its day and words. */
+/** When and where this person said stop, the last time they did. */
 export async function stopWords(db:D1Database,keys:string[],contactId:string|null=null){
- const row=await stmt(db,`SELECT reason,recorded_at AS recorded FROM buoy_mail_optouts WHERE contact_id=? OR rowid IN (${STOPS_HELD}) ORDER BY rowid LIMIT 1`,
+ const row=await stmt(db,`SELECT reason,recorded_at AS recorded FROM buoy_mail_optouts WHERE contact_id=? OR rowid IN (${STOPS_HELD}) ${LAST}`,
   contactId,JSON.stringify(keys)).first<Pick<Row,'reason'|'recorded'>>()
  return row&&told(kept(row))
 }
 
-/** A stop on a message, before its answer is saved. A receiver finds its own address, so such a stop stays with the contact. */
-export const keepAnswer=(db:D1Database,table:string,column:string,deliveryId:string,hash:string|null,at:string,said_to:string)=>
- stmt(db,`INSERT OR IGNORE INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
+/** A stop on a message, before its answer is saved. A receiver finds its own address, so such a stop stays with the contact.
+ * `again`: a person can say it once more on the same message. From a receiver that is only a repeated delivery. */
+export const keepAnswer=(db:D1Database,table:string,column:string,deliveryId:string,hash:string|null,at:string,said_to:string,again:boolean)=>
+ stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
   SELECT coalesce(d.address_hash,?),d.contact_id,json_object('from','stop','at',?,'said_to',?,'contact',iif(d.address_hash IS NULL,1,0)),${recorded}
-  FROM ${table} d WHERE d.${column}=? AND (? IS NULL OR d.reply_hash=?) AND coalesce(d.response,'')<>'stop'`,
-  deliveryKey(deliveryId),at,said_to,deliveryId,hash,hash)
+  FROM ${table} d WHERE d.${column}=? AND (? IS NULL OR d.reply_hash=?) AND (coalesce(d.response,'')<>'stop' OR ? AND d.contact_id IS NOT NULL)
+  ON CONFLICT(address_hash,contact_id) DO UPDATE SET reason=excluded.reason,recorded_at=excluded.recorded_at WHERE json_extract(excluded.reason,'$.at')>${time}`,
+  deliveryKey(deliveryId),at,said_to,deliveryId,hash,hash,again?1:0)
 const deliveryKey=(id:string)=>addressKey('delivery '+id)
 
-interface Named extends Stop {id:number;from:string;seq:number|null;tell:string|null}
-interface Book {stops:(Named&{seq:number})[];untold:{id:number;email:string;at:string}[];unknown:number;last:number;told:number;relay:string|null}
-/** Match the one-way records with the addresses Buoy holds now, and count on for those it can name for the first time. */
+interface Named extends Stop {id:number;from:string;sure:boolean;seq:number|null;tell:string|null}
+interface Book {stops:(Named&{seq:number})[];untold:{id:number;email:string;at:string}[];unnamed:Set<string>;last:number;told:number;relay:string|null}
+const later=(a:Named,b:Named)=>b.sure&&(!a.sure||b.at>a.at)?b:a
+/** Match the one-way records with the addresses Buoy holds now, and count on for those it can name for the first time or who said stop again. */
 async function stopBook(db:D1Database):Promise<Book>{
  for(let turn=0;;turn++){
   const [rows,held,contacts,old,setting]=(await db.batch([
@@ -89,18 +99,25 @@ async function stopBook(db:D1Database):Promise<Book>{
     if(said.tell)untold.push({id:row.id,email:said.tell,at:said.at})
    }
   }
-  const counted=new Set(named.flatMap(({email,seq})=>seq===null?[]:[email]))
-  const fresh=named.filter(({email})=>!counted.has(email)&&counted.add(email)).map(({id})=>id)
+  const people=new Map<string,Named[]>(),fresh:number[]=[]
+  for(const row of named){const records=people.get(row.email);if(records)records.push(row);else people.set(row.email,[row])}
+  for(const records of people.values()){
+   const last=records.reduce(later),counted=records.filter(({seq})=>seq!==null),held=counted.length?counted.reduce(later):null
+   const speaks=held&&!(last.sure&&last.at>held.at)?held:last
+   if(speaks.seq===null)fresh.push(speaks.id)
+   gone.push(...counted.filter(row=>row!==speaks).map(({id})=>id))
+  }
   const known=named.filter(({tell})=>tell).map(({id})=>id)
   if(!missing.length&&!gone.length&&!fresh.length&&!known.length||turn===3)return {untold,
    stops:named.filter((row):row is Named&{seq:number}=>row.seq!==null).sort((a,b)=>a.seq-b.seq),
-   unknown:unnamed.size,last:state.seq??0,told:state.told??0,relay:state.relay??null}
+   unnamed,last:state.seq??0,told:state.told??0,relay:state.relay??null}
   await db.batch([
    stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
     SELECT json_extract(j.value,'$.key'),(SELECT id FROM buoy_customer_people WHERE id=json_extract(j.value,'$.contact')),
      json_object('from','stop','at',json_extract(j.value,'$.at'),'said_to',?,'contact',1),${recorded}
     FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=json_extract(j.value,'$.key'))`,words.stop,JSON.stringify(missing)),
    // An address that left Buoy, as with an erased person, leaves only its mark. Words an agent brought along go too.
+   // The same goes for the earlier record of somebody who said stop again.
    stmt(db,`UPDATE buoy_mail_optouts SET reason=iif(${STOP_KIND}='taken',json_set(json_remove(reason,'$.seq'),'$.said_to','Said elsewhere'),json_remove(reason,'$.seq'))
     WHERE json_valid(reason) AND rowid IN (SELECT value FROM json_each(?))`,JSON.stringify(gone)),
    forgetAddress(db,known),
@@ -118,44 +135,56 @@ const saveState=(db:D1Database,value:string,...params:unknown[])=>stmt(db,`INSER
   SELECT '${SETTING}',${value},'system:stops',? FROM (SELECT coalesce((SELECT value FROM buoy_settings WHERE key='${SETTING}'),'{}') AS value) WHERE true
   ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,...params,now())
 
-/** The stops since a mark, without those the caller just gave. The mark covers these too. */
-async function since(db:D1Database,value:string,given:ReadonlySet<string>=new Set()){
+/** The stops since a mark, without those the caller just gave. The mark covers these too. A later one than they gave is news to them. */
+async function since(db:D1Database,value:string,given:ReadonlyMap<string,string>=new Map()){
  insist(/^\d{0,15}$/.test(value),'Use the mark from this tool’s last answer, or leave since out.')
- const {stops,unknown,last}=await stopBook(db)
+ const {stops,unnamed,last}=await stopBook(db)
  // A restored older copy counts from earlier than the mark: read it all again.
  const from=Number(value)>last?0:Number(value)
- const next=stops.filter(({seq,email})=>seq>from&&!given.has(email)),page=next.slice(0,STOPS_AT_ONCE),more=next.length>page.length
- return {stops:page.map(({email,at,said_to}):Stop=>({email,at,said_to})),mark:String(more?page.at(-1)!.seq:last),more,address_unknown:unknown}
+ const next=stops.filter(({seq,email,at})=>seq>from&&(given.get(email)??'')<at),page=next.slice(0,STOPS_AT_ONCE),more=next.length>page.length
+ return {stops:page.map(({email,at,said_to}):Stop=>({email,at,said_to})),mark:String(more?page.at(-1)!.seq:last),more,address_unknown:unnamed.size}
 }
 export const readCompanyStops=(db:D1Database,mark='')=>since(db,mark)
 
-/** Stops said elsewhere. This only ever adds: an earlier stop keeps its day and words, and a later yes stays. */
+/** Stops said elsewhere. This only ever adds. One later than the stop kept is a new one, the same or an earlier one changes nothing, and a later yes stays. */
 export async function takeStops(env:Bindings,actor:Actor,input:{stops:unknown[];since?:string}){
- const db=env.DB,{stops,unreadable}=readStops(input.stops,Date.now())
- const relay=!!relayStops(env)
- const rows=JSON.stringify(stops.map(({email,...said})=>({key:addressKey(email),at:said.at,reason:{from:'taken',...said,...(relay?{tell:email}:{})}})))
- const later=`FROM json_each(?) j JOIN buoy_settings y ON y.key='${YES}'||json_extract(j.value,'$.key') AND json_extract(y.value,'$')>json_extract(j.value,'$.at')`
+ const db=env.DB,moment=Date.now(),{stops,unreadable}=readStops(input.stops,moment)
+ const relay=!!relayStops(env),{unnamed}=await stopBook(db)
+ // Today, given as a day alone, is kept as of now. `until` is its last moment, so the same day given again is known.
+ // A day that has begun nowhere on earth is a mistake. It holds, but is never later than a stop already kept.
+ const whole=new Map(readStops(input.stops,Infinity).stops.map(({email,at})=>[email,at])),begun=new Date(moment+38*3600000).toISOString()
+ const rows=JSON.stringify(stops.map(({email,...said})=>{
+  const key=addressKey(email),until=whole.get(email)!
+  return {key,at:said.at,until,sure:until<=begun,unnamed:unnamed.has(key),reason:{from:'taken',...said,...(until>said.at?{until}:{}),...(relay?{tell:email}:{})}}
+ }))
+ const given=(name:string)=>`json_extract(j.value,'$.${name}')`,known=`FROM buoy_mail_optouts x WHERE x.address_hash=${given('key')}`
+ // An erased person was counted once and has no number now. No words about them are written down again.
+ const erased=`${given('unnamed')} AND EXISTS(SELECT 1 ${known} AND json_valid(reason) AND json_extract(reason,'$.seq') IS NULL AND (${STOP_KIND}<>'taken' OR json_extract(reason,'$.said_to')='Said elsewhere'))`
+ const yesAfter=`FROM json_each(?) j JOIN buoy_settings y ON y.key='${YES}'||json_extract(j.value,'$.key') AND json_extract(y.value,'$')>json_extract(j.value,'$.at')`
  const [,added,,yes]=await db.batch<{hash:string;at:string}>([
   authority(db,actor,false,'stops:write'),
   stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
-   SELECT json_extract(j.value,'$.key'),NULL,json_extract(j.value,'$.reason'),${recorded} FROM json_each(?) j
-   WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=json_extract(j.value,'$.key'))
-    AND json_extract(j.value,'$.key') NOT IN (SELECT json_extract(j.value,'$.key') ${later}) RETURNING address_hash AS hash`,rows,rows),
+   SELECT ${given('key')},NULL,iif(${erased},json_set(${given('reason')},'$.said_to','Said elsewhere'),${given('reason')}),${recorded} FROM json_each(?) j
+   WHERE (NOT EXISTS(SELECT 1 ${known}) OR ${given('sure')} AND ${keptTime(given('key'))}<${given('at')}
+     AND NOT EXISTS(SELECT 1 ${known} AND json_extract(${document},'$.until')=${given('until')}))
+    AND ${given('key')} NOT IN (SELECT ${given('key')} ${yesAfter}) RETURNING address_hash AS hash`,rows,rows),
   stmt(db,`INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at)
    SELECT ?,?,'outreach.stops-taken','installation:outreach',changes()||' people who said stop elsewhere are written to no more.',? WHERE changes()>0`,crypto.randomUUID(),identity(actor),now()),
-  stmt(db,`SELECT json_extract(j.value,'$.key') AS hash,json_extract(y.value,'$') AS at ${later}
-   WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts x WHERE x.address_hash=json_extract(j.value,'$.key'))`,rows),
+  stmt(db,`SELECT ${given('key')} AS hash,json_extract(y.value,'$') AS at ${yesAfter} WHERE NOT EXISTS(SELECT 1 ${known})`,rows),
+  // Of the stops taken from elsewhere only the last one stays.
+  stmt(db,`DELETE FROM buoy_mail_optouts WHERE ${STOP_KIND}='taken' AND address_hash IN (SELECT ${given('key')} FROM json_each(?) j)
+   AND rowid<(SELECT max(x.rowid) FROM buoy_mail_optouts x WHERE x.address_hash=buoy_mail_optouts.address_hash AND ${STOP_KIND}='taken')`,rows),
   stmt(db,'DELETE FROM buoy_assertions'),
   // A stop for somebody Buoy does not know, kept before a relay was connected, is only a mark. Given once more, it can be told.
   ...relay?[stmt(db,`UPDATE buoy_mail_optouts SET reason=json_set(${document},'$.tell',g.email)
    FROM (SELECT json_extract(value,'$.key') AS hash,json_extract(value,'$.reason.tell') AS email FROM json_each(?)) g
-   WHERE address_hash=g.hash AND ${STOP_KIND} IN ('taken','moved-in') AND json_extract(${document},'$.seq') IS NULL AND json_extract(${document},'$.told') IS NULL`,rows)]:[],
+   WHERE buoy_mail_optouts.rowid=(SELECT rowid FROM buoy_mail_optouts WHERE address_hash=g.hash ${LAST}) AND ${STOP_KIND} IN ('taken','moved-in') AND json_extract(${document},'$.seq') IS NULL AND json_extract(${document},'$.told') IS NULL`,rows)]:[],
  ])
  await tellStops(env)
  const yesAt=new Map(yes.results.map(row=>[row.hash,row.at])),taken=added.results.length
  const newer_yes=stops.flatMap(({email})=>{const yes_at=yesAt.get(addressKey(email));return yes_at?[{email,yes_at}]:[]})
  return {taken,already:stops.length-taken-newer_yes.length,newer_yes,unreadable,
-  ...(input.since===undefined?{}:await since(db,input.since,new Set(stops.map(({email})=>email))))}
+  ...(input.since===undefined?{}:await since(db,input.since,new Map(stops.map(({email,at})=>[email,at]))))}
 }
 
 /** The owner recorded that this person asked for mail again. Kept by the same one-way hash. */
@@ -194,7 +223,7 @@ export async function askRelay(env:Bindings,field:string):Promise<string|null>{
  if(yes&&(!said||yes>said))return 'The company’s mail relay holds a stop'+(said?' this person gave on '+said.slice(0,10):' from this person')+
   '. It cannot be taken back there, so the relay refuses this message. Nothing was sent. Their later request for mail stays recorded here.'
  await stmt(db,`INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at)
-  SELECT ?,NULL,json_object('from','relay','at',?,'said_to',?),${recorded} WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts WHERE address_hash=?)`,key,said??now(),RELAY,key).run()
+  SELECT ?,NULL,json_object('from','relay','at',?,'said_to',?),${recorded} WHERE NOT EXISTS(SELECT 1 FROM buoy_mail_optouts WHERE address_hash=?) OR ${keptTime('?')}<?`,key,said,RELAY,key,key,said).run()
  return 'stopped'
 }
 

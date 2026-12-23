@@ -577,7 +577,9 @@ carry `stops:read` and `stops:write` too. Up to 1,000 stops fit in one call:
 {"stops":[{"email":"ada@example.test","at":"2026-03-31","said_to":"Platter, the stop link in a message"}],"since":"","idempotency_key":"<operation>"}
 ```
 
-The first record of a stop keeps its day and words. `newer_yes` lists people for
+The same or an earlier stop given again changes nothing, and a later one replaces
+the day and words, counts as `taken` and is listed again after every earlier mark,
+so a tool with a yes in between hears of it. `newer_yes` lists people for
 whom the owner lifted a stop after that time: their yes stays. Buoy keeps a one-way
 hash and names only an address it still holds. `address_unknown` counts the others,
 such as an erased person. With a Business it keeps the address of somebody it does
