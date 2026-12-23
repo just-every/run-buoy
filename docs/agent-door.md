@@ -431,8 +431,8 @@ address. It uses the mail service that already sends sign-in links
    enter the contact, the address, how they agreed and why the renewal is at
    risk. This one form records the address in the customer field `email`, the
    permission in `renewal_outreach` and the at-risk forecast. It sends nothing
-   and does not lift an opt-out. The agent links to it as
-   `/app/renewals?renewal=<renewal-id>#outreach-permit-panel`.
+   and does not lift an opt-out. The agent gives them the link in
+   `outreach.permit.page`.
 3. The agent copies `templateRevision` with the other values from
    `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
    are the exact words the contact would read. An approval request shows them

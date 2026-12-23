@@ -57,7 +57,8 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
  }))
  return {route:routeView(route),delivery:prior?.delivery??null,permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
-   by:'Only staff can record permission, on a linked customer contact with this account as its source. The renewal must be forecast at-risk.'}}
+   page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#outreach-permit-panel',
+   by:'Only staff can record permission, on a linked customer contact with this account as its source. The renewal must be forecast at-risk. One form at page records all of it.'}}
 }
 
 async function approvedText(env:Bindings,template:Template,revision:unknown){

@@ -137,7 +137,9 @@ export async function outreachMailJourney({show=()=>{},root}={}){
    await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'USD',contractStart:day(-335),contractEnd:day(30),
     lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed order',confirmedOn:day(-335)}}})
    const row=(await api('/renewals')).records.find(r=>r.accountId===id)
-   assert.match(await (await app.request('/app/renewals?renewal='+row.id,{cookie:app.cookie})).text(),/Allow a message about this renewal/)
+   // The agent is told where the form is, and the owner finds it there.
+   const page=new URL((await read(row.id)).permit.page)
+   assert.match(await (await app.request(page.pathname+page.search,{cookie:app.cookie})).text(),new RegExp('id="'+page.hash.slice(1)+'"'))
    const post=fields=>app.dispatch(new Request(app.origin+'/app/renewals',{method:'POST',redirect:'manual',headers:{origin:app.origin,cookie:app.cookie,'content-type':'application/x-www-form-urlencoded'},
     body:new URLSearchParams({action:'outreach-permit',renewalId:row.id,accountId:id,revision:row.revision,name:'Ada '+id,email,template:'check-in',source:'Said yes by phone',reason:'No answer since May',agreed:'on',...fields})}))
    return {renewal:{id:row.id},status:(await post(extra)).status,post}
