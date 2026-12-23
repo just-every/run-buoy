@@ -351,7 +351,9 @@ the licences are what was signed.
 
 Agree one moment for the change:
 
-1. Stop editing in the old product and take the last export.
+1. Stop editing in the old product and take the last export. While colleagues
+   still write in an old sheet, load it again before each mail to customers: a
+   request for no mail that stands only there does not reach Buoy.
 2. Plan it. A second plan from the same product updates the first import.
    Customers already edited or worked on here keep what they have and are
    listed. A later export no longer updates them. `kept.exportSays` names what the

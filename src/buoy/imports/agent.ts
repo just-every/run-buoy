@@ -55,7 +55,7 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
  }
  if(input.replacePlanId)await call('cancel',{planId:input.replacePlanId})
  const {head}=await lineage(env.DB,source),catchup=!!head&&await comparable(env.DB,head)
- const plan=await call('plan',{uploadId,...(catchup?{catchup}:{})}) as {planId:string;fingerprint:string;summary:{sourceRecords:number;unchanged:number};differences:Record<'additions'|'replacements'|'unchanged'|'gone'|'conflicts',string[]>;rejected:{sourceId:string;reason:string}[]}
+ const plan=await call('plan',{uploadId,...(catchup?{catchup}:{})}) as {planId:string;fingerprint:string;summary:{sourceRecords:number;unchanged:number};differences:Record<'additions'|'replacements'|'unchanged'|'gone'|'conflicts',string[]>;rejected:{kind:string;sourceId:string;reason:string}[]}
  // The plan also lists collections and refused rows. Only customers count here.
  const customers=(change:keyof typeof plan.differences)=>plan.differences[change].map(key=>JSON.parse(key) as [string,string]).filter(([kind])=>kind==='customer-account').map(([,id])=>id)
  const added=customers('additions'),changed=customers('replacements'),unchanged=customers('unchanged'),edited=customers('conflicts'),gone=customers('gone')
@@ -73,11 +73,15 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
  const nothingNew=catchup&&!plan.differences.additions.length&&!plan.differences.replacements.length&&!await asksForStop(env.DB,parsed)
  if(nothingNew)await call('cancel',{planId:plan.planId})
  const differences=await keptDifferences(env.DB,plan.differences.conflicts,parsed)
+ // A customer worked on here is under kept. A row that brought nobody is rejected in each later export too, until it is mended.
+ const refused=plan.rejected.filter(({kind,reason})=>kind!=='customer-account'||reason!=='Native edit conflict; previous imported targets preserved.')
+ const left=[...refused,...parsed.filter(({kind,sourceId})=>kind==='migration-rejected'&&!refused.some(row=>row.kind===kind&&row.sourceId===sourceId))
+  .map(({kind,sourceId,payload})=>({kind,sourceId,reason:String((payload as Answer).reason)}))]
  return {source,...(nothingNew?{planId:null,uploadId:null,fingerprint:null,state:'nothing-new',reviewUrl:null}
    :{planId:plan.planId,uploadId,fingerprint:plan.fingerprint,state:'waiting-for-owner',reviewUrl:reviewUrl(env,source,uploadId!)}),updatesEarlierImport:catchup,
   customers:{new:added.length,changed:changed.length,unchanged:unchanged.length,absentButKept:gone.length,editedHereAndKept:edited.length},
   kept:{absent:gone.slice(0,shown),editedHere:edited.slice(0,shown),exportSays:[...differences].slice(0,shown).map(([record,differs])=>({record,differs}))},
-  rejected:{count:plan.rejected.length,records:plan.rejected.slice(0,shown).map(({sourceId,reason})=>({record:sourceId,reason}))},
+  rejected:{count:left.length,records:left.slice(0,shown).map(({sourceId,reason})=>({record:sourceId,reason}))},
   ...await arrivals(env.DB,parsed)}
 }
 /** What the owner needs to know before approving, read by the parser that applies it. */
