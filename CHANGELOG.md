@@ -10,6 +10,8 @@ A company that moves from a sheet hears every last notice day in time. A renewal
 
 A stop said again later now reaches your other tools. It replaces the day and words, and buoy.stops.read lists it again, so a tool where that person said yes in between hears of it. A wish for no mail heard by phone can be recorded by any colleague on the account page, and is a stop like any other: it is read out, told to the mail relay, and counts again when said again. When an export still carries a wish for no mail from somebody whose yes the owner recorded here, the yes stays and the plan names that person. A stop that came with a move has no sure day, so it never counts as the later one. When an erased person stops again while the mail relay is away, the address is kept until the relay has heard the stop, then removed.
 
+The home page and the front page of the docs now say only what Buoy does.
+
 New rights. There is no new scope, so no existing grant gains one. One consent you may already have given reaches further: account.contract now also lets an agent say whether a contract and a subscription are one agreement, which counts as a commitment at the subscription’s yearly amount, so your company policy can hold it for a person. Take the consent away from an agent that should not. Clients list the tools again to see the new call and the new fields.
 
 There is one migration, 0104_buoy_one_renewal.sql. It adds the answers and the requests for no surveys, and rebuilds the table of customer messages with every message in it.
