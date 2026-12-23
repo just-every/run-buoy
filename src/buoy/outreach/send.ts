@@ -1,9 +1,11 @@
 import type {Bindings} from '../../auth.server'
 import type {StandingGuard} from '../../modules/agent-door/index.ts'
 import {accountAudit} from '../audit-records'
+import type {RenewalPaperwork} from '../revenue/types'
 import {authority,guard,id,insist,now,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {blockedReasons,mailChannel,outcomeName,outreachRoute,recipientCheck,routeView,shownMessage,type Outcome,type Recipient} from './mail'
+import {NO_OFFER,namesOffer,offerValues} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 
@@ -17,7 +19,7 @@ const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision A
  JOIN buoy_customer_values v ON v.person_id=p.id
  JOIN buoy_customer_value_sources s ON s.person_id=p.id AND s.field_key='renewal_outreach' AND s.account_id=r.account_id
  WHERE r.id=? AND r.revision=? AND json_extract(v.document,'$.renewal_outreach') IN (r.id||':check-in',r.id||':review')
- AND json_extract(r.document,'$.forecast')='at-risk' AND json_extract(r.document,'$.outcome') IS NULL
+ AND (json_extract(r.document,'$.forecast')='at-risk' OR json_extract(r.paperwork,'$.offer.decision')='offer') AND json_extract(r.document,'$.outcome') IS NULL
  AND json_extract(r.document,'$.renewalDate')>=?
  AND NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
    WHERE d.account_id=r.account_id AND d.outcome IN ('renewed','churned')
@@ -53,11 +55,11 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
   if(route.route!=='mail')return {template,contactRevision,...(reason?{blocked:blockedReasons[reason]}:{})}
   const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):null
   return {template,contactRevision,templateRevision:approved?.revision??null,subject:text?.subject??null,body:text?.body??null,
-   blocked:!approved?'The owner has not approved the '+template+' text.':reason?blockedReasons[reason]:null}
+   blocked:!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason?blockedReasons[reason]:null}
  }))
  return {route:routeView(route),delivery:prior?.delivery??null,permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
-   by:'Only staff can record permission, on a linked customer contact with this account as its source. The renewal must be forecast at-risk.'}}
+   by:'Only staff can record permission, on the page of this renewal under "Let Buoy write to someone about this renewal", or on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term.'}}
 }
 
 async function approvedText(env:Bindings,template:Template,revision:unknown){
@@ -89,6 +91,7 @@ async function ready(env:Bindings,renewalId:string,revision:string,contactRevisi
  const to=await recipientCheck(db,recipient(renewalId,template,row),route)
  insist(!to.blocked,blockedReasons[to.blocked??''],409)
  const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
+ insist(!mail||content,NO_OFFER,409)
  const channel=content?await mailChannel(env,to.email!,deliveryId,content):await receiver(env)
  return {stamp,deliveryId,mail,params,row,route,to,names,content,channel}
 }
@@ -126,11 +129,15 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
 
 const merged=async(db:D1Database,renewalId:string,row:{contactId:string},text:EmailTemplate)=>filled(text,await parties(db,renewalId,row))
 type Parties=Awaited<ReturnType<typeof parties>>
-const filled=(text:EmailTemplate,row:Parties)=>fillEmailDraft(text,{name:row.account,renewalDate:row.renewalDate},{name:row.contact})
+// Null when the text names an offer nobody has saved. A price is never left out or guessed.
+function filled(text:EmailTemplate,{account,renewalDate,contact,paperwork}:Parties){
+ const offer=namesOffer(text)?offerValues((paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,renewalDate):{}
+ return offer&&fillEmailDraft(text,{name:account,renewalDate},{name:contact},offer)
+}
 async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:string}){
- const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact
+ const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
-  .first<{account:string;renewalDate:string;contact:string}>()
+  .first<{account:string;renewalDate:string;contact:string;paperwork:string|null}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
  return row
 }

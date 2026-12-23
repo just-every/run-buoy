@@ -9,7 +9,9 @@ import type { ImportDoorRawSource, ImportDoorRawUpload } from '../../modules/imp
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
 import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
-import { migrationMapping, migrationNamespace, migrationTarget } from './source'
+import { refuseNoCustomer } from './planhat-records'
+import { reviewedCustomers } from './review'
+import { migrationMapping, migrationNamespace, migrationTarget, parseMigration } from './source'
 
 const maxRows = 2000
 const maxColumns = 256
@@ -82,7 +84,17 @@ function renewalDate(value: Json): string {
 
 const cellValue = (cell: CellValue | null): Json => cell instanceof Date ? cell.toISOString() : cell
 
+/** An agent's export of the API arrives as a JSON bundle, never as a zip package. */
+function readBundle(bytes: Uint8Array): ParsedRecord[] {
+  const bundle = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { exportText?: unknown }
+  // The kept original would hold a credential of any list, also one that is not mapped.
+  const kept = typeof bundle.exportText === 'string' ? { ...bundle, exportText: JSON.parse(bundle.exportText.replace(/^\uFEFF/, '')) } : bundle
+  if (removeCredentials(kept as unknown as Json).secrets.length) throw new DoorError('source_credential', 422)
+  return parseMigration(bundle as unknown as Json, 'planhat')
+}
+
 async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Promise<ParsedRecord[]> {
+  if (bytes[0] === 0x7b) return readBundle(bytes)
   const { stored, links } = workbookParts(bytes)
   const workbook = await readWorkbook(stored, { trim: false })
   if (workbook.length !== 1) throw new Error('Export one Planhat Company worksheet.')
@@ -108,6 +120,7 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
   const counts = new Map<string, number>()
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   const unmapped = headers.filter(name => ![idColumn, nameColumn, renewalColumn].includes(name))
+  const statusColumn = headers.find(name => name.toLowerCase() === 'status')
   const renewalIndex = headers.indexOf(renewalColumn)
   const rejectedTargets = new Set<string>()
   const records = accounts.map((row, index): ParsedRecord => {
@@ -119,6 +132,7 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
     try {
       if (!accountId) throw new Error('Source ID must be nonempty text or an exact integer of at most 200 characters.')
       if (counts.get(id) !== 1) throw new Error('Duplicate source ID; every occurrence is rejected.')
+      if (statusColumn) refuseNoCustomer(row[statusColumn])
       const renewalCell = rows[index][renewalIndex]
       const account = parseAccount({ id: accountId, name: row[nameColumn],
         renewalDate: renewalCell instanceof Date ? renewalCell.toISOString().slice(0, 10) : renewalDate(row[renewalColumn]),
@@ -148,5 +162,6 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
 export const planhatSource = (db: D1Database) => ({
   format: 'raw', namespace: migrationNamespace('planhat'), mapping: migrationMapping,
   readRaw: (upload: ImportDoorRawUpload) => readPlanhat(upload, db),
+  describePreview: source => ({ customers: reviewedCustomers(source) }),
   limits: { maxBytes: 2_000_000, maxRecords: maxRows, maxRecordBytes: 2_000_000 },
 } satisfies ImportDoorRawSource & { namespace: string; limits: Record<string, number> })

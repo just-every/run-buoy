@@ -20,7 +20,7 @@ for(let i=2;i<process.argv.length;i+=2) {
 const source=flags.get('--source'), input=flags.get('--input'), output=flags.get('--output'), dateOrder=flags.get('--date-order')??'iso'
 const zone=timeZone(flags.get('--time-zone')),placed=zone?{timeZone:zone}:{}
 if(flags.has('--source-format')&&(source!=='churnzero'||!input||!['csv','json'].includes(flags.get('--source-format'))))throw new Error('--source-format selects csv or json for a ChurnZero input file only.')
-if(!['csv','vitally','velaris','totango','churnzero'].includes(source)||(!input&&!flags.has('--api-query'))||(input&&flags.has('--api-query'))||!output||!['iso','day-first','month-first'].includes(dateOrder))throw new Error('Choose csv, totango, churnzero, vitally or velaris, input and output files, and an explicit date order.')
+if(!['csv','vitally','velaris','totango','churnzero','planhat'].includes(source)||(!input&&!flags.has('--api-query'))||(input&&flags.has('--api-query'))||!output||!['iso','day-first','month-first'].includes(dateOrder))throw new Error('Choose csv, totango, churnzero, planhat, vitally or velaris, input and output files, and an explicit date order.')
 let references
 if(flags.has('--references')){
  if(source!=='totango')throw new Error('--references requires --source totango.')
@@ -65,11 +65,11 @@ const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
 const csvSource=source==='csv'||source==='totango'||source==='churnzero'&&flags.get('--source-format')!=='json'
 const header=csvSource?csvRows(text)[0]:null
 if(!csvSource){
- if(source==='churnzero')parseJson(text.replace(/^\uFEFF/,''),{artifact:'ChurnZero export',pointer:''})
+ if(source==='churnzero'||source==='planhat')parseJson(text.replace(/^\uFEFF/,''),{artifact:'Export',pointer:''})
  else JSON.parse(text.replace(/^\uFEFF/,''))
 }
 let columns=flags.has('--columns')?JSON.parse(flags.get('--columns')):undefined
-if(source==='churnzero'&&!csvSource&&!columns)throw new Error('ChurnZero JSON preparation requires explicit --columns mappings.')
+if((source==='planhat'||source==='churnzero'&&!csvSource)&&!columns)throw new Error('ChurnZero and Planhat JSON preparation requires explicit --columns mappings.')
 if(csvSource&&!columns) {
  if(!process.stdin.isTTY)throw new Error('Pass --columns JSON when no interactive terminal is available.')
  const terminal=createInterface({input:process.stdin,output:process.stdout}); columns={}

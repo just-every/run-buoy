@@ -4,12 +4,15 @@ import {rejectedResponse} from '../../base/rejected-response'
 import {themeFrame} from '../../base/theme-frame'
 import branding from '../../branding.json'
 import {insist,Problem} from '../core'
+import {businessSettings} from '../door/business'
 import {button,escape,field} from '../ui/html'
 import {answerInvitation,findInvitation,invitationHash,localNps,npsPath} from './invitations'
 
-export async function document(title:string,body:string,status:number,method:string){
- const frame=await themeFrame({href:'/rer-theme.css',productName:'Buoy',accentColor:branding.primaryColor})
- const html=`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Buoy</title>${fontHead}${frame.head}</head><body><main>${frame.brand}<h1>${escape(title)}</h1>${body}</main></body></html>`
+/** A page a customer opens. It carries the company's name, the only one they know. */
+export async function document(env:Bindings,title:string,body:string,status:number,method:string){
+ const name=String(await businessSettings(env).resolve('display_name',branding.name))
+ const frame=await themeFrame({href:'/rer-theme.css',productName:name,accentColor:branding.primaryColor})
+ const html=`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · ${escape(name)}</title>${fontHead}${frame.head}</head><body><main>${frame.brand}<h1>${escape(title)}</h1>${body}</main></body></html>`
  return new Response(method==='HEAD'?null:html,{status,headers:{
   'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin',
   'x-content-type-options':'nosniff','x-robots-tag':'noindex',
@@ -43,7 +46,7 @@ async function submittedScore(request:Request){
 export async function surveyReplyPage(request:Request,env:Bindings){
  const url=new URL(request.url),method=request.method
  if(!url.pathname.startsWith('/survey/'))return null
- const render=async(title:string,body:string,status=200)=>rejectedResponse(request,await document(title,body,status,method))
+ const render=async(title:string,body:string,status=200)=>rejectedResponse(request,await document(env,title,body,status,method))
  const match=npsPath.exec(url.pathname)
  try{
   insist(localNps(env)&&match,'This survey link is unavailable or has expired.',404)

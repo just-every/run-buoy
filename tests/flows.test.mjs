@@ -430,10 +430,12 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    assert.deepEqual(await handlers(day(-1)),{[soon.id]:[B,B],[kept.id]:[M,M]})
    for(const on of [local,day(1)])assert.deepEqual(await handlers(on),{[soon.id]:[B,A],[kept.id]:[M,M]},'the cover handles the away person’s tasks for the away period')
    assert.deepEqual(await handlers(day(2)),{[soon.id]:[B,B],[kept.id]:[M,M]},'and they return the day after it')
-   const fresh=await create('PLAY-002 away-week check-in',day(1))
+   const wordy='PLAY-002 away-week check-in'+' with everyone who uses the shared inbox'.repeat(6)
+   const fresh=await create(wordy,day(1))
    assert.equal(fresh.ownerId,B);assert.equal(fresh.handlerId,A)
    await scheduled()
-   assert.ok((await inbox(casey)).some(n=>n.kind==='due-soon'&&n.title==='PLAY-002 away-week check-in'),'while Blair is away the reminder goes to the cover')
+   assert.equal((await inbox(casey)).find(n=>n.kind==='due-soon'&&n.title===wordy)?.email,'accepted','while Blair is away the reminder goes to the cover, also with a long title')
+   assert.ok(mailsFor('casey@example.test').find(m=>m.text.includes(wordy)).subject.length<=200,'the mail holds the whole title, and Business refuses a longer subject')
    assert.equal(mailsFor('blair@example.test').length,0)
    const home=await (await request('/app',{cookie:casey})).text()
    assert.match(home,/Your reminders/);assert.match(home,/Due today<\/strong>: <a href="\/app\/accounts\/harbour#tasks">PLAY-002 usage recap<\/a> for Harbour Software/)
@@ -634,6 +636,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     ['POST','/trust/stripe'],
     ['POST','/trust/synthetic-buoy-7514/undo'],
     ['PUT','/renewals/synthetic-buoy-2191/paperwork'],
+    ['POST','/renewals/synthetic-buoy-2191/permission'],
    ]
    for(const [method,path] of unauthenticatedWrites){
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)

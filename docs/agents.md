@@ -213,8 +213,10 @@ None of these calls bills, messages or proves payment by the customer.
 
 The owner can sponsor an agent with `import.plan` and `import.read`. The agent
 does everything except the one decision that is the owner's: approving the exact
-plan. ChurnZero, Totango, Vitally, Velaris and a mapped CSV go through these
-tools. Gainsight and Planhat files are uploaded by the owner on the same screen.
+plan. ChurnZero, Planhat, Totango, Vitally, Velaris and a mapped CSV go through
+these tools. Gainsight files and Planhat's Excel export are uploaded by the owner
+on the same screen. From Planhat, take [the API lists](#from-planhat): the Excel
+export has no people, notes, open work or no-mail requests.
 
 1. Export. For ChurnZero read every page of `Account`, `Contact`,
    `UserAccount`, `Task`, `Note`, `Journey`, `JourneyMilestone`,
@@ -247,6 +249,38 @@ are both rejected. Export `MarketingEmailUnsubscribed` with every contact;
 without it the plan is refused. Stated contract amounts stay beside the account and count as no ARR until
 someone records the terms from the signed order with `buoy.account.contract`.
 
+### From Planhat
+
+Read these lists of the [Planhat API](https://docs.planhat.com/) to their last
+page and join them into one JSON object under the same names: `companies`,
+`users`, `endusers`, `licenses`, `conversations`, `tasks` and `workflows`. Send it
+with `source` `planhat`, `format` `json` and these columns:
+
+```json
+{"id":"_id","name":"name","renewalDate":"customerTo","mailOptOut":"custom.Marketing opt-out"}
+```
+
+- **No-mail requests.** `mailOptOut` is the company's own End User field. Ask which
+  one it is. A name that no End User carries is refused. Send `null` only when the
+  company says it kept no such list in Planhat.
+- **Dates.** The running licence that ends first sets the renewal date. Planhat's
+  `toDate` is the first day of the next term, so the day before arrives, unless
+  `toDateIncluded` is true. Without licences the same rule applies to the company's
+  own date.
+- **Notice.** The licence's notice period arrives in days when it renews by itself.
+  Otherwise it is not confirmed.
+- **Left out, with the reason:** companies marked lost, prospect or coming, a
+  licence without an end date, earlier licences, done tasks and synced messages.
+  Add a customer without an end date by hand once the owner has named the day of
+  the next decision.
+- **Not read:** invoices, churn, NPS answers, usage, playbook templates and the
+  recipe of the health score. Keep those files. `npsUnsubscribed` is counted in
+  the answer and not carried.
+
+Each licence, with its amount and term, is named in the account's renewal evidence.
+Record it from there with `buoy.account.contract` once the owner has confirmed that
+the licences are what was signed.
+
 Agree one moment for the change:
 
 1. Stop editing in the old product and take the last export.
@@ -259,7 +293,7 @@ Agree one moment for the change:
    product's plays, mail and synchronisation.
 4. Only then start work here. For each `moveIn.openWork` item without a
    `taskId`, call `buoy.task.create` with its `openWorkId`, title and due date.
-   It can be brought once, and goes to the colleague who had it. Mail stays off
+   It can be brought once, goes to the colleague who had it, and reminds them. Mail stays off
    until the owner turns it on.
 
 Someone who asked the old product for no mail stays stopped here on every
@@ -466,6 +500,9 @@ An approval rule holds the exact action until the elected person acts.
 2. For an account with at-risk health, or an open renewal recorded at-risk
    with a reason, call `buoy.task.create` with those fields, a
    `title`, a `dueDate` in YYYY-MM-DD format and a new `idempotency_key`.
+   For the next step of any other renewal, such as a call to ask for the
+   customer's answer, add its `renewalId` from `buoy.renewals.list`. A decided
+   renewal takes steps too, such as an unpaid invoice or money to give back.
    The account owner, or the sponsor if unassigned, owns the task.
 3. To perform a published step instead, inspect with both `account.inspect`
    and `task.create`. Copy the exact `run` object (ID and revision), `title`
@@ -510,7 +547,9 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
-Within a priority, more ARR per day left comes first. Overdue terms stay until
+Within a priority, more ARR per day left comes first. If a listed currency has
+no exchange rate under **Revenue and retention**, the earliest end comes first
+and `reason` names that currency. Overdue terms stay until
 they are decided. A decided renewal shows `awaiting-billing` at priority 4 until its
 date, then at priority 1. `billing-contradicts` is priority 1. `unlisted` counts
 the accounts that need nothing today. A `decisionDraft` of `waiting-for-approval`

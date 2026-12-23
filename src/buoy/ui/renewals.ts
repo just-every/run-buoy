@@ -2,6 +2,7 @@ import {button,date,disclosure,escape,field,form,hidden,money,personSelect,secti
 import {majorAmount} from '../currencies'
 import {asOfferedSection,offeredScope,scopeText,type AsOfferedPage} from './as-offered'
 import {approvalParts} from './band'
+import {permissionPanel} from './renewal-permission'
 import {awaitsApproval,canManage,personName,type Fields,type State} from './types'
 import type {RenewalReadiness} from '../renewals/readiness'
 import type {offerView} from '../revenue/model'
@@ -45,7 +46,7 @@ function offerPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  let body=`<p>Whether to offer this customer another term, and at what price, is the company’s own decision. It sends nothing and is not the customer’s answer.</p><dl><dt>Decision</dt><dd>${decided}${by}</dd>${reached}<dt>For comparison</dt><dd>${escape(same)}.</dd></dl>`
  if(manage&&open){
   const draft=fields?.action==='renewal-paperwork'&&fields.item==='offer'?fields:undefined,prior=offer?.decision==='offer'?offer:undefined
-  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??'monthly')
+  const decision=valueOf(draft,'decision',offer?.decision??''),frequency=valueOf(draft,'frequency',prior?.frequency??(termMinor===null?'monthly':'term'))
   const recovery=draft&&draft.revision!==renewal.revision
    ?`<p><a href="${path}?renewal=${encodeURIComponent(renewal.id)}#renewal-offer">Reload this renewal to review the current offer decision</a></p>`:''
   body+=disclosure(offer?'Change the decision':'Decide the offer','Offer another term with its price, or decide not to offer one.',
@@ -126,7 +127,7 @@ export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview
    +(manage&&!selected.outcome?disclosure('Edit renewal pipeline','Stage, forecast, owner and explicit risk reasons.',form('renewal-edit',path,hidden('action','renewal-edit')+base+select('stage','Renewal stage',data.settings.stages,v('stage',selected.stage))+select('forecast','Forecast category',['not-judged','commit','likely','at-risk'],v('forecast',selected.forecast))+personSelect('ownerId','Renewal owner',state.people,v('ownerId',selected.ownerId),'No owner',false)+textarea('riskReasons','Risk reasons (one per line)',v('riskReasons',selected.riskReasons.join('\n')),false,'aria-label="Risk reasons (one per line)"')+button('Save renewal pipeline')),'renewal-edit-panel',mine?.action==='renewal-edit'):'')
    +(!selected.outcome?disclosure('Prepare a renewal outcome','A person must separately review and approve. This changes no billing terms.',form('renewal-outcome',path,hidden('action','renewal-outcome')+base+hidden('accountId',selected.accountId)+select('outcome','Renewal outcome',['renewed','renewed-with-expansion','renewed-with-contraction','churned','deferred'],v('outcome','renewed'))+field('resultArrMinor','Expected outcome ARR (yearly rate, native minor units)',v('resultArrMinor',selected.expectedArrMinor),'number',true,'min="0" step="1"')+field('reason','Outcome reason code',v('reason'))+textarea('evidence','Outcome evidence',v('evidence'))+button('Prepare renewal outcome')),'renewal-outcome-panel',mine?.action==='renewal-outcome'):'')
    +(record?fieldValues(record,data.fields.definitions):''),'renewal-record')
-  body+=offerPanel(selected,manage,mine)+paperworkPanel(selected,manage,mine)
+  body+=offerPanel(selected,manage,mine)+(manage&&!selected.outcome?permissionPanel(path,selected.id,account,mine):'')+paperworkPanel(selected,manage,mine)
   if(selected.readiness)body+=readinessSections(selected.readiness,selected.currency)
   if(manage&&record){const current=Object.fromEntries(data.fields.definitions.filter(d=>d.type!=='formula').map(d=>[d.key,record.values[d.key]??null]));body+=disclosure('Edit renewal custom fields','All typed values retain their source and history.',form('renewal-values',path,hidden('action','renewal-values')+hidden('renewalId',selected.id)+hidden('revision',valueOf(mine,'revision',record.revision))+textarea('values','Renewal values (JSON object)',v('values',json(current)),true,'aria-label="Renewal values (JSON object)" spellcheck="false"')+field('source','Renewal field source reference',v('source'))+'<p>Use the same text, number, ISO currency/minor units, dates, picklist, multi-select, boolean and read-only formula types as account fields. Omitted manual keys clear. No currency conversion occurs.</p>'+button('Save renewal field values')),'renewal-values-panel',mine?.action==='renewal-values')}
   body+=section('Renewal field and source history','<ol class="journal">'+data.fields.history.filter(h=>h.recordId===selected.id).map(h=>'<li class="record"><h3>'+escape(h.key)+'</h3><p>Previous: <code>'+escape(json(h.oldValue))+'</code></p><p>New: <code>'+escape(json(h.newValue))+'</code></p><p>'+escape(h.actor)+' · '+escape(h.recordedAt)+' UTC · '+escape(h.source)+'</p></li>').join('')+'</ol>','renewal-history')

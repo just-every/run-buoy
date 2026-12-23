@@ -6,6 +6,34 @@ installation archive when you need to restore records, their history and
 configuration. Use the reviewed **Move in** screen for supported JSON source
 formats. [Export current rows from a saved view](https://github.com/just-every/run-buoy/blob/main/docs/fields.md#list-search-and-export-values).
 
+## Take your records to another product
+
+The archive restores Buoy and nothing else reads it. To go on in another
+product, or back in the one you came from, the owner opens **Backups** and
+downloads seven CSV files. An owner's signed-in client can read each one at
+`GET /api/buoy/company-files/<name>.csv`. Each row names the customer by ID.
+
+| File | Holds |
+| --- | --- |
+| `customers` | Whether a contract is in force today, owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from and their ID there |
+| `people` | Contacts recorded here and those brought over, with **Asked for no mail** |
+| `contracts` | Each line of each contract version, with its reference. Only lines **in force** are today's income |
+| `renewals` | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
+| `work` | Tasks, done and open, and carried work nobody has started |
+| `notes` | Carried notes and health scores, judgements and handovers |
+| `messages` | Messages asked for, whether each was accepted, and the answer |
+
+Hand over `people` first: a request for no mail has to hold in the next
+product too. The last covered day is still covered, so a product that keeps a
+renewal date as the first day of the next term needs the day after.
+
+These stay behind: payments one by one, which Buoy does not record, custom
+fields, segments, playbook definitions, approvals and the audit log. Workspace
+views export custom fields. The archive keeps the rest. An address that said
+stop after its contact was removed is stored only as a one-way hash and cannot
+be listed. Text that a spreadsheet would run as a formula starts with an
+apostrophe. Each download is recorded in the audit log.
+
 ## Hosted upgrades and recovery
 
 **Do not return to an earlier Worker using a pre-fix record with hidden

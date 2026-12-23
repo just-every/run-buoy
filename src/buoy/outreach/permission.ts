@@ -1,0 +1,38 @@
+import {insist,requirePerson,stmt,text,type Actor} from '../core'
+import {addressKey,plainAddress} from '../migrate/addresses'
+import {savePerson} from '../people/records'
+import {savePersonField,savePersonValues} from '../people/fields'
+import {peopleImage} from '../people/snapshot'
+import {nameKey} from './carried-stops'
+import {templates,type Template} from './receiver'
+
+const fields=[['email','Email address'],['renewal_outreach','Permitted renewal and template']] as const
+const contactOf=async(db:D1Database,accountId:string,name:string,email:string)=>(await peopleImage(db)).value.records
+ .find(person=>person.kind==='contact'&&person.accountIds.includes(accountId)&&(person.manual?.email===email||person.name===name&&!person.manual?.email))
+
+/** One named customer contact may get one renewal text. It records the same contact,
+ * address and permission values as Customer contacts and users, and sends nothing. */
+export async function permitRenewalMessage(db:D1Database,actor:Actor,renewalId:string,input:Record<string,unknown>){
+ requirePerson(actor)
+ insist(Object.keys(input).every(key=>['name','email','template','source'].includes(key)),'Give the name, the address, the text and how you know.')
+ const name=text(input.name,'Contact name',200),source=text(input.source,'How you know that this person wants the message',1000)
+ const email=plainAddress(input.email),template=input.template as Template
+ insist(email,'Enter one email address, with nothing else.')
+ insist(templates.includes(template),'Choose the check-in or the review text.')
+ const renewal=await stmt(db,"SELECT account_id AS accountId,json_extract(document,'$.outcome') AS outcome FROM buoy_renewals WHERE id=?",renewalId).first<{accountId:string;outcome:string|null}>()
+ insist(renewal,'Renewal not found.',404)
+ insist(!renewal.outcome,'The customer’s answer is already recorded.',409)
+ const {accountId}=renewal
+ insist(!await stmt(db,'SELECT 1 FROM buoy_mail_optouts WHERE address_hash IN (?,?)',addressKey(email),nameKey(accountId,name)).first(),
+  name+' asked for no mail. Phone them or meet them instead.',409)
+ // Each step can be repeated: a definition or contact that is there already is kept.
+ const {definitions}=(await peopleImage(db)).value
+ for(const [key,label] of fields)if(!definitions.some(field=>field.key===key))await savePersonField(db,actor,{key,label,type:'text'})
+ if(!await contactOf(db,accountId,name,email))await savePerson(db,actor,{kind:'contact',name,accountIds:[accountId],source})
+ const person=(await contactOf(db,accountId,name,email))!
+ // Saving values names one account as the source of all of them.
+ insist(person.accountIds.length===1,'This person belongs to several customers. Record the permission under Customer contacts and users.',409)
+ await savePersonValues(db,actor,person.id,{revision:person.revision,sourceAccountId:accountId,source,
+  values:{...person.manual,email,renewal_outreach:renewalId+':'+template}})
+ return {contactId:person.id,name:person.name,email,template}
+}

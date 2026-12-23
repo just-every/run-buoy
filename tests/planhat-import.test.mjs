@@ -76,6 +76,8 @@ test('Planhat Company workbook reviews, preserves exact bytes and replays in iso
   }
   await page.locator('#import-rejections').getByText(/row 4: Rewrite slash-date text/).waitFor()
   await page.locator('#import-diagnostics').getByText(/Description/).first().waitFor()
+  // The owner approves customers they recognise, not record numbers.
+  await page.locator('#import-differences').getByText(/^Sortline, "North America" · last day 2027-04-05/).waitFor()
   const door = planhatDoor(app)
   assert.equal((await door.send('apply', { planId: plan.planId, reviewedFingerprint: '0'.repeat(64) })).status, 403)
   assert.equal((await door.send('apply', { planId: plan.planId, reviewedFingerprint: plan.fingerprint }, { headers: { origin: other.origin } })).status, 403)
@@ -169,6 +171,11 @@ test('Planhat refuses credential-bearing worksheets and bounds sparse sheet coor
   t.after(() => app.close())
   const before = await accounts(app)
   const door = planhatDoor(app)
+  const former = await (await planWorkbook(door, editPart(workbook, 'xl/sharedStrings.xml', xml =>
+    xml.replace('<t>Phase</t>', '<t>Status</t>').replace('<t>Live</t>', '<t>Lost</t>')))).json()
+  assert.ok(former.rejected.some(row => /row 2: Planhat calls this company lost/.test(row.reason)), 'A lost customer never arrives as a live one: ' + JSON.stringify(former))
+  assert.ok(former.counts.mapped < 11)
+  await app.db.prepare('DELETE FROM ik_door_chunks').run()
   const credentialColumn = editPart(workbook, 'xl/sharedStrings.xml', xml => xml.replace('Description', 'API Token'))
   const refused = await planWorkbook(door, credentialColumn)
   assert.equal(refused.status, 422)

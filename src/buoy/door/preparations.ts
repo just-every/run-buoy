@@ -50,14 +50,14 @@ function taskTool(env:Bindings):ToolDefinition{
  const title={...string,maxLength:500},dueDate={type:'string',format:'date'} as const
  return {
   name:'buoy.task.create',scope:'task.create',title:'Create a private follow-up task',
-  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or bring over one openWork item an import carried on the account by its openWorkId with the same title and due date, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
+  description:'Create one internal task on an account with at-risk health or an open renewal recorded at-risk with a reason, or for the next step of any renewal by its renewalId, also after the decision, such as an unpaid invoice, or bring over one openWork item an import carried on the account by its openWorkId with the same title and due date, or supply the exact delegated playbook run and step details from account inspection. No proposal approval, customer confirmation or send.',
   readOnly:false,classes:['standard'],clauses:['PLAY-001','PLAY-002','AGENT-001','SURFACE-002'],untrusted:true,
-  inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,openWorkId:identifier,
+  inputSchema:objectSchema({accountId:identifier,accountRevision:string,title,dueDate,openWorkId:identifier,renewalId:identifier,
    run:objectSchema({id:identifier,revision:string},['id','revision'])},['accountId','accountRevision','title','dueDate']),
   outputSchema:objectSchema({id:identifier,accountId:identifier,title,dueDate,ownerId:identifier,status:{const:'open'}},['id','accountId','title','dueDate','ownerId','status']),
   target:(args,ctx)=>nativeCall(async()=>({kind:'account',id:(await admit(args,ctx)).account.id})),
   classify:(args,ctx)=>nativeCall(async()=>{await admit(args,ctx);return [{class:'standard',facts:{measure:1}}]}),
-  summary:args=>({target:{id:String(args.accountId)},items:['Private task',String(args.title),String(args.dueDate),String(args.accountRevision),...(args.openWorkId?['Open work '+args.openWorkId+' from the previous product']:[]),...(args.run?['Run '+JSON.stringify(args.run)]:[])]}),
+  summary:args=>({target:{id:String(args.accountId)},items:['Private task',String(args.title),String(args.dueDate),String(args.accountRevision),...(args.openWorkId?['Open work '+args.openWorkId+' from the previous product']:[]),...(args.renewalId?['For renewal '+args.renewalId]:[]),...(args.run?['Run '+JSON.stringify(args.run)]:[])]}),
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor,account}=await admit(args,ctx)
    if(args.accountRevision!==account.revision)throw refusal('revision_conflict')

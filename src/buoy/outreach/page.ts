@@ -28,7 +28,7 @@ async function choice(request:Request){
 export async function outreachReplyPage(request:Request,env:Bindings){
  const url=new URL(request.url),method=request.method
  if(!url.pathname.startsWith('/outreach/'))return null
- const render=async(title:string,body:string,status=200)=>rejectedResponse(request,await document(title,body,status,method))
+ const render=async(title:string,body:string,status=200)=>rejectedResponse(request,await document(env,title,body,status,method))
  try{
   const match=path.exec(url.pathname)
   insist(match&&url.origin===env.AUTH_ORIGIN,gone,404)
@@ -50,8 +50,10 @@ export async function outreachReplyPage(request:Request,env:Bindings){
   }
   const button=(value:string,label:string)=>'<form method="post"><input type="hidden" name="response" value="'+value+'"><button type="submit">'+escape(label)+'</button></form>'
   if(response==='stop')return render('You are opted out','<p>We will not send you more of these messages.</p>')
-  if(response)return render('Thank you','<p>Your answer is recorded. We will get in touch.</p>'+button('stop','Stop these messages'))
-  return render('Your answer','<p>Choose what you would like.</p>'+button('replied','Ask us to get in touch')+button('stop','Stop these messages'))
+  // The two opposite answers never sit side by side.
+  const stop='<p><br>If you want no more of these messages, press this instead.</p>'+button('stop','Stop these messages')
+  if(response)return render('Thank you','<p>Your answer is recorded. We will get in touch.</p>'+stop)
+  return render('Your answer','<p>Would you like to talk about the message we sent you?</p>'+button('replied','Ask us to get in touch')+stop)
  }catch(error){
   if(error instanceof Problem)return render('Link unavailable','<p>'+escape(error.message)+'</p>',error.status)
   console.error('Outreach answer failed',error instanceof Error?error.name:'Error')

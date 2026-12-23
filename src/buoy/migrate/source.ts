@@ -3,6 +3,7 @@ import {churnzeroApiRows} from './churnzero-api'
 import {parseJson} from '../../modules/import-kit/src/readers/json.ts'
 import {churnzeroHealth,healthFields} from './churnzero-health'
 import {churnzeroRecords,stated} from './churnzero-records'
+import {planhatMigration} from './planhat-records'
 import {calendarDay,provenOrder,timeZone} from './dates'
 import { csvRows } from './csv'
 import {totangoApiRows} from './totango-api'
@@ -14,7 +15,7 @@ import { KIND } from '../imports/source'
 import { minorUnitDigits } from '../currencies'
 export const migrationSources = ['vitally', 'velaris', 'csv', 'totango', 'churnzero', 'gainsight', 'planhat'] as const
 export type MigrationSource = typeof migrationSources[number]
-type BundledMigrationSource = Exclude<MigrationSource, 'gainsight' | 'planhat'>
+type BundledMigrationSource = Exclude<MigrationSource, 'gainsight'>
 export const migrationNamespace = (source: MigrationSource) => `buoy-migrate-${source}-v1`
 export const migrationSource = (value: string | null): MigrationSource | undefined => migrationSources.find(source => source === value)
 export const migrationTarget = (source: MigrationSource, id: string) => 'migration_' + sha256(JSON.stringify([source, id])).slice(0, 40)
@@ -61,6 +62,10 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
   const zone=timeZone(bundle.timeZone)
   if(bundle.references!==undefined&&source!=='totango')throw new Error('Reference files are supported only for Totango account bundles.')
   const references=referenceRecords(bundle.references)
+  if(source==='planhat'){
+   if(typeof bundle.exportText!=='string'||sha256(bundle.exportText)!==bundle.originalSha256||[bundle.csv,bundle.data,bundle.api].some(value=>value!==undefined))throw new Error('Send the lists of the Planhat API as one JSON object, with their digest. For the Excel export, the owner uploads the workbook under Imports.')
+   return planhatMigration(object(parseJson(bundle.exportText.replace(/^\uFEFF/,''),{artifact:'Planhat export',pointer:''})),object(bundle.columns),zone,id=>migrationTarget(source,id))
+  }
   let rows: Record<string,unknown>[], columns: Record<string,unknown>, pointers: string[]
   let exportData: Record<string,unknown> | undefined
   if(bundle.api!==undefined){
@@ -154,7 +159,7 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
   return [...records,...references]
  } catch (error) { return [rejection('bundle',error instanceof Error ? error.message : 'Invalid migration bundle.','')] }
 }
-const lookups=['UserAccount','Journey','JourneyMilestone']
+const lookups=['UserAccount','Journey','JourneyMilestone','users']
 function carriedSummary(payload: Record<string,unknown>): string {
  if (lookups.includes(String(payload.collection))) return `${payload.count} source records: used to name owners, assignees and playbook steps.`
  return [`${payload.count} source records: ${payload.brought} arrive on their customer`,...Object.entries(payload.reasons as Record<string,number>).map(([reason,count])=>`${count} left out, ${reason}`)].join('; ')+'.'

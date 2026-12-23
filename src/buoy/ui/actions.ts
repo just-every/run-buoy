@@ -9,6 +9,7 @@ import {contractForm} from './revenue';
 import {scorecardFormConfig,type ScorecardPreview} from './scorecards';
 import {mutateInapp,type InappCredential} from './inapp';
 import {mutateCustomerPeople} from './customer-people';
+import {permissionInput} from './renewal-permission';
 import type {CustomerFieldPreview} from './customer-people';
 import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
@@ -233,6 +234,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     }
     if(action==='renewal-settings'){await send('/api/buoy/renewals/settings',{revision:fields.revision,leadDays:Number(fields.leadDays),stages:fields.stages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:path,message:'Renewal configuration saved.',saved:'renewal-settings'}}
     if(action==='renewal-edit'){await send(record,{revision:fields.revision,stage:fields.stage,forecast:fields.forecast,ownerId:fields.ownerId||null,riskReasons:fields.riskReasons.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)},'PUT');return {redirect:target,message:'Renewal pipeline saved.',saved:'renewal-edit'}}
+    if(action==='renewal-permission'){
+      const {name}=await send<{name:string}>(record+'/permission',permissionInput(fields));
+      return {redirect:target+'#renewal-permission',message:`Recorded. ${name} may get one message about this renewal. Nothing is sent yet.`};
+    }
     if(action==='renewal-paperwork'){
       const {revision,item,value,reference,documentUrl,signedOn}=fields;
       const input: {revision:string;item:string;value:unknown;reference?:string}={revision,item,value,reference};

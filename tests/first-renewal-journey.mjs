@@ -4,7 +4,7 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {code,rpc} from './retention-fixture.mjs'
 
 const key=()=>crypto.randomUUID()
-const scopes='renewals.list account.inspect account.save account.contract renewal.prepare renewal.record renewals.retention'
+const scopes='renewals.list account.inspect account.save account.contract renewal.prepare renewal.record renewals.retention task.create'
 const blocked={...autonomousPolicy(),rules:[{id:'deny',class:'*',do:'blocked'}]}
 
 // A new installation, one signed agent and no staff data entry: the agent
@@ -191,6 +191,8 @@ export async function firstRenewalJourney(policy){
   const renewed=await inspect('fern')
   assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
   assert.equal(!!renewed.decisions[0].approvedBy,held)
+  // Money comes in after the signature, so a decided renewal still takes a colleague's step.
+  await write('task.create',{accountId:'fern',accountRevision:renewed.revision,renewalId:short.renewalId,title:'Ask when the invoice is paid',dueDate:day(30)})
   if(held){
    // Erasure clears the customer's words from reviews and approvals and closes a pending call.
    const pending=await call('account.save',{accountId:'northwind',accountRevision:next.revision,renewalDate:day(400),idempotency_key:key()})

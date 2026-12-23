@@ -91,8 +91,8 @@ or confirmation cannot change classification.
 | `buoy.renewals.update` | `renewals.update` | Update one assigned renewal's internal stage, forecast and risk reasons | RENEW-001, AGENT-003, SURFACE-002 |
 | `buoy.renewals.forecast` | `renewals.forecast` | [Read private UTC renewal ARR and closed forecast error](renewal-forecast.md) within the sponsor’s current forecast scope | RENEW-004, SURFACE-001 |
 | `buoy.renewals.retention` | `renewals.retention` | [Reconcile current decisions on terms due in a UTC window](renewal-retention.md) within the sponsor's financial report scope | RENEW-001, REPORT-001, SURFACE-001, SURFACE-007 |
-| `buoy.outreach.send` | `outreach.send` | Request one permitted template for an at-risk renewal | AGENT-003, EMAIL-002, SURFACE-002 |
-| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.outreach.send` | `outreach.send` | Request one permitted template for a renewal at risk or with a saved offer | AGENT-003, EMAIL-002, SURFACE-002 |
+| `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
@@ -327,8 +327,9 @@ prose out of operation keys and observe the door custody limits below.
 Completing the task leaves playbook steps and sends alone. It grants no
 proposal approval, customer contact, risk resolution, renewal outcome or
 ARR credit. The task remains private even when linked to a shared plan.
-It receives no reminders or escalation and cannot enter an approved-task
-outcome cohort. Internal workload counts still reflect the completion.
+It receives no reminders or escalation, unless it is open work brought over
+from a previous product or a step of a renewal. It cannot enter an
+approved-task outcome cohort. Internal workload counts still reflect the completion.
 
 ### Local proof and retained-store rollback
 
@@ -426,11 +427,17 @@ address. It uses the mail service that already sends sign-in links
 1. The owner opens **Renewals, Customer messages**, writes the check-in or
    review text and saves it. Saving approves that exact wording. The text can
    use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
+   `{{offer.price}}`, `{{offer.start}}` and `{{offer.end}}` give the offer saved
+   on that renewal: the price of the whole term, its first and its last day. One
+   text then serves every customer. Without a saved offer it is not sent.
    Sign with the company name and postal address, and say how to answer.
    Renewal and playbook messages have separate switches.
-2. Staff record the address, with nothing else, in a manual text customer field keyed `email`, and
-   permission as described in step 2 of the receiver route. Both cite the
-   account as their source.
+2. An owner or admin opens the renewal and uses **Let Buoy write to someone about
+   this renewal**: the person, the text and how they know. People brought over from another
+   product are listed there, without those who asked for no mail. It records the contact,
+   its address in the text field `email` and the permission of step 2 of the receiver
+   route, with the account as their source. The same values can be kept by hand under
+   **Customer contacts and users**.
 3. The agent copies `templateRevision` with the other values from
    `outreach.permissions`. An entry's `blocked` says what holds it. `subject` and `body`
    are the exact words the contact would read. An approval request shows them
@@ -478,7 +485,8 @@ send windows and daily caps are not tracked here.
    The receiver must resolve the native contact, enforce current permission,
    suppression and send windows, deduplicate by delivery ID and use the
    corresponding approved, immutable template. Use a no-charge receiver.
-2. On a current confirmed contract, record the at-risk forecast. For a linked
+2. On a current confirmed contract, record the at-risk forecast or save the
+   offer of another term. For a linked
    customer contact with permission, record the exact value
    `<renewal-id>:check-in` or `<renewal-id>:review` in a manual text customer
    field keyed `renewal_outreach`. Cite the source and select the matching
