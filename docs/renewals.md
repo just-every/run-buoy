@@ -169,7 +169,8 @@ and keeps other recorded risks. An installation archive carries the paperwork an
 its confirmation history.
 
 Open a renewal to see its **Renewal readiness checklist** and **Draft customer
-timeline**. The default pipeline opens 120 UTC days before renewal. If your
+timeline**. The default pipeline opens 120 UTC days before renewal. A longer notice
+period can end before that: such a renewal opens 30 days before its last notice day. If your
 company configured another lead time, the checklist opens within those 120 days
 as soon as the opportunity exists. Owners and admins can follow the links to
 notice terms, current stakeholder roles, pending success goals, linked work and

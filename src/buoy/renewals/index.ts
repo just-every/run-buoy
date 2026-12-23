@@ -33,6 +33,12 @@ export async function saveRenewalSettings(db:D1Database,actor:Actor,input:Record
  const used=(await db.prepare("SELECT DISTINCT json_extract(document,'$.stage') AS stage FROM buoy_renewals").all<{stage:string}>()).results;insist(used.every(row=>stages.includes(row.stage)),'A renewal still uses a removed stage. Move it first.',409)
  await db.batch([authority(db,actor,true),guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',current.revision),guard(db,"NOT EXISTS(SELECT 1 FROM buoy_renewals WHERE json_extract(document,'$.stage') NOT IN(SELECT value FROM json_each(?)))",JSON.stringify(stages)),stmt(db,'UPDATE buoy_renewal_settings SET document=?,revision=? WHERE singleton=1',JSON.stringify({leadDays:input.leadDays,stages}),id()),auditRecord(db,actor,'renewal.settings-changed','renewal-settings'),stmt(db,'DELETE FROM buoy_assertions')]);return {status:'saved'}
 }
+const daysBefore=(day:string,days:number)=>new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10)
+/** A last notice day that comes before the lead time opens its renewal a month ahead of it, while an offer can still be made. */
+function isOpen(on:string,end:string,noticeDeadline:string|null,leadDays:number){
+ const opensOn=daysBefore(end,leadDays)
+ return on>=opensOn||noticeDeadline!==null&&noticeDeadline<opensOn&&noticeDeadline>=on&&on>=daysBefore(noticeDeadline,30)
+}
 /** Declared hourly Cron and successful source writes use the same idempotent door. */
 export async function generateRenewals(db:D1Database,at=new Date()){
  const on=at.toISOString().slice(0,10),settings=await renewalSettings(db),source=await db.prepare('SELECT ('+GENERATION_SQL+') AS snapshot').first<{snapshot:string}>();insist(source,'Recurring source image unavailable.',503)
@@ -47,14 +53,14 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   links.set(row.id,agreementLinks(standing,book.billed(row.id,renewals),book.answers(row.id)))
   return standing.map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1,left:replaced.get(versionId)??[]}))
  })){
-  const account=JSON.parse(row.document) as Account,opensOn=new Date(Date.parse(contract.contractEnd)-settings.leadDays*86400000).toISOString().slice(0,10)
+  const account=JSON.parse(row.document) as Account
   const renewals=byAccount.get(row.id)??[],key=periodKey(contract),period=(key:string)=>renewals.find(r=>r.periodKey===key),exact=period(key)
   // An end recorded as the day after the last covered day and answered since keeps that answer, and gets no second renewal beside it.
-  const late=period(periodKey({...contract,contractEnd:new Date(Date.parse(contract.contractEnd)+86400000).toISOString().slice(0,10)}))
+  const late=period(periodKey({...contract,contractEnd:daysBefore(contract.contractEnd,-1)}))
   const linked=[...links.get(row.id)!.values()].filter(link=>link.version===versionId),same=renewals.filter(r=>linked.some(link=>!link.why&&link.billed.key===r.periodKey))
   const own=exact??left[0],terms=contractPairing(contract,linked,book.answers(row.id),own?stored(own):null)
   // A subscription of the same agreement has no renewal of its own. What stood on one goes to the contract's.
-  const opens=!followed&&on>=opensOn&&!late,answered=same.find(r=>{const {outcome,renewalDate,currency}=stored(r);return outcome&&endsTogether(contract,renewalDate)&&currency===terms.currency})
+  const opens=!followed&&!late&&isOpen(on,contract.contractEnd,renewalNoticeDeadline(contract.contractEnd,account,own?.confirmedNoticeDays),settings.leadDays),answered=same.find(r=>{const {outcome,renewalDate,currency}=stored(r);return outcome&&endsTogether(contract,renewalDate)&&currency===terms.currency})
   const [first,second]=[...(exact?[exact]:[]),...left,...(exact||opens?same.filter(r=>r.open):[]),...(exact?.open&&answered?[answered]:[])]
   if(second){
    joins.push(...await joinRenewals(db,row.id,first,second))
@@ -62,10 +68,9 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   }
   // The renewal of terms that were corrected goes with the ones in their place, whatever the lead time.
   const prior=first,moved=!!prior&&!exact,previous=prior?asContract(stored(prior)):null
-  if(!prior&&late)continue
   // Terms already followed by the next ones open no renewal. One that is open keeps its own terms' corrections.
+  if(!prior&&!opens)continue
   const settled=!!previous&&(!!previous.outcome||followed&&previous.sourceVersionId===versionId)
-  if(!prior&&(followed||on<opensOn))continue
   const sourceData={name:account.name+' renewal',accountId:row.id,renewalDate:contract.contractEnd,noticeDeadline:renewalNoticeDeadline(contract.contractEnd,account,prior?.confirmedNoticeDays),contractStart:contract.contractStart,sourceVersionId:versionId,sourceReference:contract.source.reference,...terms}
   const risks=noticeRisks(previous?.riskReasons,sourceData.noticeDeadline,account,contractNoticeRisk)
   // An answered renewal keeps its dates and its sum. What is still asked about it is always the present question.

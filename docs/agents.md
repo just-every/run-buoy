@@ -129,7 +129,8 @@ whenever a new customer may have signed.
    minor units and the signed source. `contractEnd` is the last covered day, not
    the first day after it: three months from 1 October end on 31 December.
    Compare `termMinor` in the answer with the total the customer signed.
-   `renewalId` is null until the term enters the company's renewal lead time.
+   `renewalId` is null until the term enters the company's renewal lead time, or
+   30 days before a last notice day that comes sooner.
    Terms that start later leave the running ones in force: `effect` in the answer
    says until when, and `buoy.account.inspect` shows `contract` for what the
    customer has now and `nextContracts` for what starts when, each with its
