@@ -148,7 +148,7 @@ async function apply() {
       notice(data.job.state === 'completed' ? 'Import completed. Reconcile the native records or choose Undo.' : 'The import stopped. Check its saved status.')
       await history(); return
     }
-    notice(`Applying batch ${batch + 1}…`)
+    notice(`Applying batch ${batch + 1}… Stay on this page until it says the import is completed.`)
   }
   notice('Progress saved. Continue import to apply the next batches.')
 }
