@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/providers.md": {
-      "sha256": "174048feef35a1fcec1b5f6d1fa14ce160ec079e37ab857d9709b98da21677eb",
+      "sha256": "7136f7044edcce28e04bad3d96141169f2717ce2d70d93278b44c24a58f3dd90",
       "executable": false
     },
     "docs/renewal-forecast.md": {
@@ -1880,7 +1880,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "44116a0e3c94d9243c48a1fc9eff10031bac47cf203200dd5cc100cd9c39873a",
+      "sha256": "a599df5c5b68351f2de7b2303d66256b181933ba470267fe08a96a4b991c75f4",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -2264,7 +2264,7 @@
       "executable": false
     },
     "src/buoy/door/business.ts": {
-      "sha256": "72c27f121476a4d0409e5502c0968d013ecd01d0d99f47552f9d3945209c0dbe",
+      "sha256": "b35b60b27477eca5fa6425a5799567f987032d653e32e173d37947289bddbdd2",
       "executable": false
     },
     "src/buoy/door/check-ins.ts": {
@@ -2544,7 +2544,7 @@
       "executable": false
     },
     "src/buoy/migrate/addresses.ts": {
-      "sha256": "64e63f6aa4a6a5e44642893e827dbb48185a344f3bb5a2214e928365c0d34ecd",
+      "sha256": "0ddb1728af33450f78e50cc909a1ab373497b376a1ec124643c5ca48138fadc0",
       "executable": false
     },
     "src/buoy/migrate/carried.ts": {
@@ -2656,11 +2656,11 @@
       "executable": false
     },
     "src/buoy/outreach/carried-stops.ts": {
-      "sha256": "027a8500e1cbba0ffe969fe5b2cafb00719362b12c1543341b3ca221172ceb36",
+      "sha256": "63db11bb504c952b9f4d2b98494e4ecb29f63380381ed348ae5524acadd5a74c",
       "executable": false
     },
     "src/buoy/outreach/company-stops.ts": {
-      "sha256": "343676d9d935b3f2ef4047ed274c923a99b532a95a1352548ba51e429fc84e59",
+      "sha256": "5f9a9fbaf61afef1b045c138660df6590600b9c00801f040f3675770c7187a82",
       "executable": false
     },
     "src/buoy/outreach/mail.ts": {
@@ -2696,7 +2696,7 @@
       "executable": false
     },
     "src/buoy/outreach/stops.ts": {
-      "sha256": "b4122f037586a114c6f86148b26e00e2152059f06ef7099e33f2d0f0f64c37e5",
+      "sha256": "048ba89c779ca30f72b3105143fb2cd8bace68045061b0ea70eca3ae3f6eabaf",
       "executable": false
     },
     "src/buoy/people/fields.ts": {
@@ -3624,11 +3624,11 @@
       "executable": false
     },
     "src/mail.server.d.mts": {
-      "sha256": "2e3eaa0588f12f6f04b565b948a0b8b823c201f349cdf9dd75c42c2d2413732b",
+      "sha256": "d6011622227998cca70947fe5059a2820396098963d1d822df24db2d5871d832",
       "executable": false
     },
     "src/mail.server.mjs": {
-      "sha256": "fb7c0a14b58656cf3bc172d9e5df73bac8d662d9798aab48e8a0fc844e2bfcfa",
+      "sha256": "667dfafd67a2b2e22f7182eb9dcd34d83fdc0e009b3968ebe7b191f5bf52e2ff",
       "executable": false
     },
     "src/modules/agent-access-revocation/index.ts": {
@@ -6308,7 +6308,7 @@
       "executable": false
     },
     "tests/company-stops-journey.mjs": {
-      "sha256": "2ed1a1447530aea7b00a5bb2e046ae0e85121e97d329121d5f5d26d0f3209ed9",
+      "sha256": "ad29318fbd7f75d3216d512ae23d0ee0816a7a379920e95667fc6c3dc8e331f4",
       "executable": false
     },
     "tests/configuration-browser.mjs": {
@@ -6600,7 +6600,7 @@
       "executable": false
     },
     "tests/outreach-mail-fixture.mjs": {
-      "sha256": "3d85cfd5e064b89891ec059a5ece8ca9487e4e39623b0a1baed94553be0d9848",
+      "sha256": "c4f110e2266d4532cbf28045dc2312d1562755a993aa673a75bd27667fbb7083",
       "executable": false
     },
     "tests/outreach-mail-journey.mjs": {

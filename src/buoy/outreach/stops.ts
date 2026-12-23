@@ -1,7 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import {identity} from '../audit-records'
 import {authority,insist,now,stmt,type Actor} from '../core'
-import {addresses,addressKey,nameKey} from '../migrate/addresses'
+import {addresses,addressKey,cutAddresses,nameKey} from '../migrate/addresses'
 import {readStops,relayStops,RELAY_STOPS,stopAddress,STOPS_AT_ONCE,type Stop} from './company-stops'
 
 // Everybody who said stop, in buoy_mail_optouts, by one-way hash. `reason` is a
@@ -27,7 +27,9 @@ function kept({reason,recorded}:Pick<Row,'reason'|'recorded'>):Kept{
 }
 
 /** Both one-way forms of every address in a field: as SQLite lowers it, and in the one spelling all tools share. */
-export const stopKeys=(field:unknown)=>addresses(field).flatMap(email=>[addressKey(email),addressKey(stopAddress(email)??email)])
+export const ownKeys=(field:unknown)=>addresses(field).flatMap(email=>[addressKey(email),addressKey(stopAddress(email)??email)])
+/** Everything that holds a letter to this field, also a stop once kept under a cut address. */
+export const stopKeys=(field:unknown)=>[...ownKeys(field),...cutAddresses(field).map(addressKey)]
 const told=(said:{at:string;said_to:string})=>'They said so on '+said.at.slice(0,10)+': '+said.said_to+'. Nothing was sent.'
 /** When and where this person said stop. The first record keeps its day and words. */
 export async function stopWords(db:D1Database,keys:string[],contactId:string|null=null){
@@ -65,17 +67,18 @@ async function stopBook(db:D1Database):Promise<Book>{
   // A stop from before Buoy kept these records, on a message without an address of its own.
   const missing=old.map(({id,...rest})=>({key:deliveryKey(id),...rest})).filter(({key})=>!hashes.has(key))
 
-  const byHash=new Map<string,string>(),byPerson=new Map<string,string>()
+  const byHash=new Map<string,string>(),byCut=new Map<string,string>(),byPerson=new Map<string,string>()
   for(const {person,email:field} of held)for(const written of addresses(field)){
    const email=stopAddress(written)
    if(!email)continue
-   for(const key of stopKeys(written))byHash.set(key,email)
+   for(const key of ownKeys(written))byHash.set(key,email)
+   for(const cut of cutAddresses(written))byCut.set(addressKey(cut),email)
    if(person&&!byPerson.has(person))byPerson.set(person,email)
   }
   const nameHolds=new Set(rows.length?contacts.map(({account,name})=>nameKey(account,name)):[])
   const named:Named[]=[],untold:Book['untold']=[],unnamed=new Set<string>(),gone:number[]=[]
   for(const row of rows){
-   const {contact,...said}=kept(row),email=byHash.get(row.hash)??(contact&&row.contact?byPerson.get(row.contact):undefined)
+   const {contact,...said}=kept(row),email=byHash.get(row.hash)??(said.from==='moved-in'?byCut.get(row.hash):undefined)??(contact&&row.contact?byPerson.get(row.contact):undefined)
    if(email)named.push({id:row.id,email,...said})
    else{
     // The same person by name on one account is held here, and is not one more address.

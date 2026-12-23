@@ -19,7 +19,7 @@ export async function outreachMail({show=()=>{},root,bindings={},policy=mailAllo
   if(request.url!==url)return outside(new URL(request.url).pathname.split('/').at(-1),body)
   assert.ok(!('attachments' in body))
   ;(body.to==='owner@example.test'?notices:mails).push(body)
-  return relay.answer()
+  return relay.answer(body)
  }}
  const paired=await pairedWorker({...options,root,mailRelay,mailSink:true,clock:()=>time.now,initialPolicy:policy,
   bindings:()=>({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:url,MAIL_API_KEY:key,...bindings})})

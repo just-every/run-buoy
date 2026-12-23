@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {publishPlay} from './signed-play-publication.mjs'
@@ -114,6 +114,20 @@ export async function companyStopsJourney(){
   assert.ok(!stranger.stops.some(row=>row.email.startsWith('stranger@')))
   await customer('stranger')
   assert.deepEqual((await readStops(stranger.mark)).stops.map(row=>row.email),['stranger@customer.example.test'])
+
+  // An apostrophe is part of an address like any other letter.
+  const apostrophe="pat.o'brien@customer.example.test",pat=await plan(await customer('pat',apostrophe)),letterCount=mails.length
+  assert.equal((await take([{email:apostrophe,...said}])).taken,1)
+  assert.equal((await readStops()).stops.at(-1).email,apostrophe)
+  assert.match(why(await sendAs(pat)),/no more messages.*2026-03-31.*Nothing was sent/)
+  assert.equal(mails.length,letterCount)
+  // An older Buoy kept a moved-in stop under what it read behind the apostrophe. It still holds.
+  const kim=await plan(await customer('kim',"kim.o'neil@customer.example.test"))
+  await app.db.prepare("INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at) VALUES(?,NULL,'moved-in','2026-01-02T03:04:05.000Z')")
+   .bind(createHash('sha256').update('mail-address:neil@customer.example.test').digest('hex')).run()
+  assert.equal((await readStops()).stops.at(-1).email,"kim.o'neil@customer.example.test")
+  assert.match(why(await sendAs(kim)),/no more messages.*2026-01-02: The product used before Buoy.*Nothing was sent/)
+  assert.equal(mails.length,letterCount)
 
   // An erased person stays stopped, by a one-way mark alone.
   await erase(held.contactId,'Ada held')
@@ -291,5 +305,22 @@ export async function relayStopsJourney(){
   const total=told.length
   await app.scheduled()
   assert.equal(told.length,total)
+
+  // The relay refuses a letter to somebody who stopped, and only mail marked as sign-in passes. So a colleague who stopped still gets in.
+  const team=['colleague@example.test','owner@example.test'],passed=[]
+  relay.answer=mail=>{
+   if(team.includes(mail.to)&&mail.kind!=='auth')return Response.json({code:'business_mail_recipient_opted_out'},{status:403})
+   passed.push([mail.to,mail.kind])
+   return Response.json({messageId:'<t@relay.example.test>'},{status:202})
+  }
+  await take(team.map(email=>({email,at:'2026-04-03',said_to:'By phone'})))
+  const invited=await app.request('/auth/invite',{method:'POST',cookie:app.cookie,body:{email:team[0],displayName:'A colleague',role:'member'}})
+  assert.ok(invited.ok,await invited.text())
+  assert.equal((await app.request('/auth/magic-link',{method:'POST',body:{email:team[1]}})).status,202)
+  await until(()=>passed.length===2,'The invitation and the sign-in link pass the relay')
+  assert.deepEqual(passed,team.map(email=>[email,'auth']))
+  // A customer letter never carries that mark.
+  assert.equal((await attempt(await customer('seventh'))).result.status,'accepted')
+  assert.ok(mails.filter(mail=>mail.to.endsWith('@customer.example.test')).every(mail=>!('kind' in mail)))
  }finally{await app.close()}
 }

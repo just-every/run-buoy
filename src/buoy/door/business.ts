@@ -1,5 +1,5 @@
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
-import { operatorMail } from '../../mail.server.mjs'
+import { signInMail } from '../../mail.server.mjs'
 import { createBusinessSettings, type BusinessManifest, type Guard, type ManagedMember, type TeamAdapter } from '../../modules/business-settings/index.ts'
 // These copied OA internals have no declaration files; keep their typed seam here.
 // @ts-expect-error OA runtime module has no declarations.
@@ -84,7 +84,7 @@ export function businessTeam(original: Bindings): TeamAdapter {
     deliveries.push(async () => {
      const issued = await db.prepare(`SELECT 1 FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id JOIN oa_operators i ON i.id=t.issuer_id WHERE t.id=? AND t.revoked_at IS NULL AND t.consumed_at IS NULL AND t.expires_at>? AND o.status='invited' AND o.version=t.operator_version AND i.status='active' AND i.role='owner' AND i.version=t.issuer_version`).bind(tokenId, Date.now()).first()
      if (!issued) return
-     const sender = operatorMail(env), url = new URL('/auth/confirm', env.AUTH_ORIGIN)
+     const sender = signInMail(env), url = new URL('/auth/confirm', env.AUTH_ORIGIN)
      url.searchParams.set('token', token)
      try {
       if (!sender || !config.MAIL_FROM) throw new Error('mail_unavailable')
