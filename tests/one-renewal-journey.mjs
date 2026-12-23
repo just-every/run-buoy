@@ -125,7 +125,17 @@ export async function oneRenewalJourney({show=()=>{}}={}){
 
   // Erasing a customer closes an answer that waits for a person, and clears its words.
   await app.refresh(heldPolicy())
-  assert.equal(code(await answer('birch','contract')),'approval_required')
+  // The owner's Today shows whom each held call is about and what it says, a confirmed year included.
+  const waits=async(held,title,subject,...words)=>{
+   assert.equal(code(held),'approval_required')
+   const {tool,arguments:request}=held.result._meta['com.runeditrun/error'].business_request
+   const {ask:shown}=await app.pull('native-approval-read',{manager:request.actor,approval:request.id,decision:request.decision})
+   assert.deepEqual([tool,shown.title,shown.subject],['native_approval.reference',title,subject])
+   const said=[shown.text,...shown.lines].join('\n')
+   for(const text of words)assert.ok(said.includes(text),text+' in '+said)
+  }
+  await waits(await answer('birch','contract'),'Say whether a contract and a subscription are one agreement','Lab birch','The sum in the recorded contract is right.','Order birch, page 2')
+  await waits(await call('account.contract',{...await recording('heath',plus(end,1),months(end,12),710000),datesConfirmed:true}),'Record signed recurring terms','Lab heath','whoever sent these terms confirmed it')
   const copies=async()=>(await app.db.prepare("SELECT count(*) AS kept FROM (SELECT saved FROM agent_door_approvals UNION ALL SELECT saved FROM agent_door_reviews) WHERE instr(saved,'Order birch, page 2')>0").first()).kept
   assert.ok(await copies()>0)
   await api('/accounts/birch','DELETE',{confirmation:'Lab birch'})

@@ -37,7 +37,10 @@ export function preparationTools(env:Bindings):ToolDefinition[]{
    if(!completed&&kind==='renewal'&&payload.nextContract&&payload.renewalId)await renewalPreparation(env.DB,String(record.id),payload)
    return [{class:'standard',facts:{measure:1}}]
   }),
-  summary:(args,ctx)=>nativeCall(async()=>{const record=await current(args,ctx),payload=args.payload as Record<string,unknown>;return {target:{id:String(record.id),name:String(record.name??record.id)},items:[kind==='playbook'?String(payload.title):String(payload.outcome),...(kind==='renewal'?[String(payload.reason),String(payload.evidence),...(payload.renewalId?[String(payload.renewalId),...(payload.nextContract?['Next terms '+describeTerms(confirmedContract(payload.nextContract))]:['Outcome ARR, a yearly rate in minor units, '+payload.resultArrMinor])]:[])]:[String(payload.dueDate)])]}}),
+  summary:(args,ctx)=>nativeCall(async()=>{const record=await current(args,ctx),payload=args.payload as Record<string,unknown>
+   // Whoever approves this reads that the year of the next terms was asked about, and why.
+   const asked=payload.nextContract&&payload.renewalId?(await renewalPreparation(env.DB,String(record.id),payload)).yearConfirmed:undefined
+   return {target:{id:String(record.id),name:String(record.name??record.id)},items:[kind==='playbook'?String(payload.title):String(payload.outcome),...(kind==='renewal'?[String(payload.reason),String(payload.evidence),...(payload.renewalId?[String(payload.renewalId),...(payload.nextContract?['Next terms '+describeTerms(confirmedContract(payload.nextContract)),...(asked?[asked]:[])]:['Outcome ARR, a yearly rate in minor units, '+payload.resultArrMinor])]:[])]:[String(payload.dueDate)])]}}),
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor}=await nativeActor(env,ctx,command,true)
    await current(args,ctx)

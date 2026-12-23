@@ -146,7 +146,7 @@ function contractTool(env:Bindings):ToolDefinition{
   classify:(args,ctx,completed)=>nativeCall(async()=>termClasses((await admit(args,ctx,!!completed)).change)),
   summary:(args,ctx)=>nativeCall(async()=>{
    const {account:{id},contract,yearConfirmed,change}=await admit(args,ctx)
-   return {target:{id},items:['Recurring terms recorded by an agent',describeTerms(contract),`Source ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...(yearConfirmed?[yearConfirmed]:[]),...changeWords(change)]}
+   return {target:{id,name:(await account(db,id)).name},items:['Recurring terms recorded by an agent',describeTerms(contract),`Source ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...(yearConfirmed?[yearConfirmed]:[]),...changeWords(change)]}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor,person,account:{id,revision},contract,change}=await admit(args,ctx)
