@@ -30,6 +30,7 @@ import {linkedIssues,linkIssue,releaseIssue} from './issues'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
+import {leaveApi} from './leave'
 import {meetingsApi,supportsScopedMeetings} from './meetings'
 import {renewalsApi,generateRenewals} from './renewals'
 import {expansionsApi} from './expansions'
@@ -189,6 +190,7 @@ buoyApi.route('/',forecastApi)
 buoyApi.route('/',renewalsApi)
 buoyApi.route('/',expansionsApi)
 buoyApi.route('/',workspaceApi)
+buoyApi.route('/',leaveApi)
 buoyApi.route('/',meetingsApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)

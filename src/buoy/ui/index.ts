@@ -58,6 +58,7 @@ import type { riskChecklist } from '../risk-evidence';
 import type { HealthHistory } from './health-history';
 import { ApiError, apiCall, mutate } from './actions';
 import { escape, section } from './html';
+import { companyFilesPanel } from './company-files';
 import { backupsPage, importsPage, importsStyle } from './imports';
 import { shell } from './shell';
 import { canManage, type Api, type Fields, type Job, type State } from './types';
@@ -207,7 +208,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
       status = 503;
     }
   } else if (path === '/app/backups') {
-    title = 'Backups'; body = backupsPage(state.operator.role === 'owner');
+    title = 'Backups'; body = (state.operator.role === 'owner' ? companyFilesPanel() : '') + backupsPage(state.operator.role === 'owner');
   } else if (account) {
     const before = url.searchParams.get('healthBefore'), selection = url.searchParams.get('healthCalculation');
     const historyQuery = new URLSearchParams();

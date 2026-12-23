@@ -1,0 +1,73 @@
+import {carriedTaskId} from '../carried-work'
+import {majorAmount} from '../currencies'
+import {addressKey,plainAddress} from '../migrate/addresses'
+import {nameKey} from '../outreach/carried-stops'
+import {offerWorth} from '../revenue/model'
+import type {CompanyRecords} from './records'
+
+type Table=(records:CompanyRecords)=>unknown[][]
+const day=(at:unknown)=>typeof at==='string'?at.slice(0,10):null
+const amount=(minor:number|null|undefined,currency:string|undefined)=>minor==null||!currency?null:majorAmount(minor,currency)
+/** Each file starts with the customer, by the ID they had in the previous product too when there was one. */
+const customer=({named}:CompanyRecords,id:string|null)=>[id,named.get(id!)??null]
+const first=['Customer ID','Customer']
+
+const customers:Table=({accounts})=>[
+ [...first,'Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
+  'Open support tickets','Urgent tickets','Support seen on'],
+ ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
+  billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,
+  support?.openTickets,support?.urgentTickets,support?.observedAt])]
+
+// A no-mail request must survive the way out as it survived the way in.
+const people:Table=records=>{
+ const refused=(accountId:string,name:string,email:string|null)=>records.stops.has(nameKey(accountId,name))||!!email&&records.stops.has(addressKey(email))
+ const seen=new Set<string>(),rows:unknown[][]=[]
+ const add=(accountId:string,name:string,address:string|null,stopped:boolean,source:string)=>{
+  const email=plainAddress(address),key=JSON.stringify([accountId,name.toLowerCase(),email])
+  if(seen.has(key))return
+  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||refused(accountId,name,email)?'yes':'no',source])
+ }
+ for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,'Recorded in Buoy')
+ for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,contact.mail==='stopped',moveIn!.source)
+ return [[...first,'Person','Email','Asked for no mail','Source'],...rows]
+}
+
+const contracts:Table=records=>[
+ [...first,'First day','Last covered day','Latest record','Product','Quantity','Currency','Amount','Amount is per','Entitlements','Reference','Confirmed on','Recorded at'],
+ ...records.contracts.flatMap(({accountId,contract,latest,recordedAt})=>contract.lines.map(line=>[...customer(records,accountId),contract.contractStart,contract.contractEnd,latest?'yes':'no',
+  line.product,line.quantity,contract.currency,amount(line.amountMinor,contract.currency),line.frequency==='monthly'?'month':'year',line.entitlements,contract.source.reference,contract.source.confirmedOn,recordedAt]))]
+
+const renewals:Table=records=>[
+ [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offer','Offered for the term','Offered months','Offer sent on','Signed on','Signed document'],
+ ...records.renewals.map(({accountId,term,paperwork,reason,evidence})=>{
+  const {offer,signature}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
+  return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(term.approvedAt),
+   reason,evidence,term.forecast,term.riskReasons.join('; '),offer?.decision,offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,offer?.decision==='offer'?offer.months:null,offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl]
+ })]
+
+const work:Table=records=>{
+ const here=new Set(records.tasks.map(task=>task.id))
+ return [[...first,'Task','Due','Person','State','Done on','Result','Evidence'],
+  ...records.tasks.map(({accountId,title,dueOn,owner,completedAt,outcome,evidence})=>[...customer(records,accountId),title,dueOn,owner,completedAt?'done':'open',day(completedAt),outcome,evidence]),
+  // Work the previous product had open and nobody has turned into a task yet.
+  ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.openWork??[]).filter(item=>!here.has(carriedTaskId(id,item.id)))
+   .map(item=>[...customer(records,id),item.title,item.dueDate,item.assignee,'open, only in the record from '+moveIn!.source,null,null,item.detail])),
+  ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.playbooks??[]).flatMap(play=>[...play.done.map(step=>[step,'done'] as const),...play.remaining.map(step=>[step,'open'] as const)]
+   .map(([step,state])=>[...customer(records,id),play.name+': '+step,null,null,state+', playbook step from '+moveIn!.source,null,null,null])))]
+}
+
+const notes:Table=records=>[
+ [...first,'Date','Kind','Text','By'],
+ ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.notes??[]).map(note=>[...customer(records,id),note.on,'Note from '+moveIn!.source,note.text,null])),
+ ...records.accounts.flatMap(({id,moveIn})=>moveIn?.healthScore==null?[]:[[...customer(records,id),null,'Health score from '+moveIn.source,moveIn.healthScore,null]]),
+ ...records.judgements.map(({accountId,at,rating,reason,by})=>[...customer(records,accountId),day(at),'Judgement: '+rating,reason,by]),
+ ...records.handovers.map(({accountId,at,note,giver,taker})=>[...customer(records,accountId),day(at),`Handed from ${giver??'nobody'} to ${taker??'nobody'}`,note,null])]
+
+const messages:Table=records=>[
+ [...first,'Asked to send','Message','Person','Route','State','Cause','Answer','Answered at'],
+ ...records.messages.map(({accountId,requestedAt,message,person,route,status,reason,response,respondedAt})=>[...customer(records,accountId),requestedAt,message,person,route,status,reason,response,respondedAt])]
+
+/** Everything a company needs to go on in another product, one table a file. */
+export const companyFiles={customers,people,contracts,renewals,work,notes,messages} satisfies Record<string,Table>
+export type CompanyFile=keyof typeof companyFiles

@@ -4,6 +4,7 @@ import type {Bindings} from '../auth.server'
 import {jsonBody} from './access'
 import {accountAudit,auditRecord} from './audit-records'
 import {authority,date,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from './core'
+import {csvText} from './csv'
 import {snapshot,evaluated} from './segments/snapshot'
 import {segmentFields} from './segments'
 import {matches,segmentInput,type Rules,type Values} from './segments/rules'
@@ -40,11 +41,6 @@ export async function workspaceState(db:D1Database,actor:Actor,viewId?:string){
  staff(actor);const image=await listImage(db),views=await readableViews(db,actor);const selected=viewId?views.find(v=>v.id===viewId):undefined;insist(!viewId||selected,'View not found.',404);const view=selected??{name:'All accounts',kind:'account',shared:false,rules:{match:'all',conditions:[]},columns:['name','health.status','renewalDate','ownerId'],sort:{field:'renewalDate',direction:'asc'}} as ViewInput
  return {views,selected:selected??null,view,records:list(view,image),catalog:image.catalog,playbooks:['owner','admin'].includes(actor.role)?(await db.prepare("SELECT id,revision,json_extract(document,'$.name') AS name FROM buoy_playbooks WHERE enabled=1 ORDER BY published_at,id").all<{id:string;revision:string;name:string}>()).results:[],staticSegments:image.value.segments.map(s=>({id:s.id,...JSON.parse(s.document) as {name:string;mode:string}})).filter(s=>s.mode==='static').map(s=>({id:s.id,name:s.name})),interpretation:'Views save definitions, not copied records or new access rights. Personal views belong to their creator; sharing publishes the definition to current staff. Only the creator edits a view. Filters and results use current records. Missing sorts last in either direction; equal values use native ID. Related multi-values sort as their displayed JSON. Current owner/admin approval is required for every bulk change; ROLE-001 inherits record/field scope before its new roles ship.'}
 }
-function workspaceCsvCell(value:unknown){
- const content=value==null?'':typeof value==='object'?JSON.stringify(value):String(value)
- const protect=typeof value==='string'&&/^[\t\r\n]|^\s*[=+@-]/u.test(content.normalize('NFKC'))
- return '"'+(protect?"'":'')+content.replaceAll('"','""')+'"'
-}
 async function exportView(db:D1Database,actor:Actor,key:string,headOnly:boolean){
  insist(actor.kind==='person'&&['owner','admin'].includes(actor.role),'Only an owner or administrator can export Workspace views.',403)
  const access=await roleAccess(db,actor)
@@ -53,7 +49,7 @@ async function exportView(db:D1Database,actor:Actor,key:string,headOnly:boolean)
  if(headOnly)return ''
  const image=await listImage(db)
  const rows=[['Record ID','Record name',...view.columns],...list(view,image).map(record=>[record.id,record.name,...view.columns.map(column=>record.values[column])])]
- const csv=rows.map(row=>row.map(workspaceCsvCell).join(',')).join('\r\n')+'\r\n'
+ const csv=csvText(rows)
  await db.batch([
   roleFence(db,actor,access),
   guard(db,'EXISTS(SELECT 1 FROM buoy_workspace_views WHERE id=? AND revision=? AND (owner_id=? OR shared=1))',key,view.revision,actor.id),

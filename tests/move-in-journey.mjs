@@ -5,6 +5,7 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {importClient} from './import-door-client.mjs'
 import {afterTheMove} from './move-in-after.mjs'
 import {code,rpc} from './retention-fixture.mjs'
+import {csvRows} from '../src/buoy/migrate/csv.ts'
 
 const target=id=>'migration_'+createHash('sha256').update(JSON.stringify(['churnzero',id])).digest('hex').slice(0,40)
 const columns={id:'ExternalId',name:'Name',renewalDate:'NextRenewalDate',noticeDays:'Cf/NoticeDays',renewalEvidence:'Cf/ContractReference',contractCurrency:'Cf/Currency'}
@@ -173,6 +174,17 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   for(const time of ['first','repeated'])assert.equal((await record({person:JSON.stringify(['Ida Holm','ida.holm@buyer.example'])})).status,303,time)
   const ida=(await api('/customer-people')).records.filter(person=>person.name==='Ida Holm')
   assert.deepEqual(ida.map(({accountIds,values:{email,renewal_outreach}})=>[accountIds,{email,renewal_outreach}]),[[[theirs.accountId],{email:'ida.holm@buyer.example',renewal_outreach:theirs.id+':review'}]])
+  // The way out: every customer, and nobody who asked for no mail loses that.
+  const file=async(name,cookie=app.cookie)=>app.request('/api/buoy/company-files/'+name+'.csv',{cookie}),rows=async name=>csvRows(await (await file(name)).text())
+  const [customers,contacts,work]=await Promise.all(['customers','people','work','renewals','notes'].map(rows)),stopped=contacts.filter(row=>/sorensen/i.test(row[3]))
+  assert.equal(customers.length-1,(await api('/state')).accounts.length)
+  assert.equal(new Set(customers.slice(1).map(row=>row[0])).size,customers.length-1)
+  assert.ok(stopped.length&&stopped.every(row=>row[4]==='yes'),'The request for no mail goes along')
+  assert.equal(contacts.find(row=>row[3]==='ida.holm@buyer.example')[4],'no')
+  assert.ok(work.some(row=>row[5].startsWith('open')))
+  assert.deepEqual(await Promise.all(['contracts','messages'].map(async name=>(await file(name)).status)),[200,200])
+  assert.equal((await file('customers',null)).status,401)
+  assert.equal((await file('constructor')).status,404)
   await afterTheMove({app,api,signIn,call,done,said,write,plan,ready,read,inspect,owner,target,truth,today,mails,permit,permission,columns})
   await next?.({app,api,call,done,said,write,inspect,read,target,source,today,truth})
  }finally{await app.close()}
