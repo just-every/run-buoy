@@ -47,7 +47,7 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   assert.equal(monday.omitted,0)
   assert.match(JSON.stringify(row(monday,'ashgrove').signals),/3 urgent open support.*Noor Haddad is angry/)
   assert.match(row(monday,'tolland').signals[0].detail,/Weekly use down 30% or more.*-0\.667/)
-  assert.deepEqual(row(monday,'marram').signals.map(s=>s.kind),['growth'])
+  assert.deepEqual(row(monday,'marram').signals.map(s=>s.kind),['notice-passed','growth'])
   assert.equal(row(monday,'gannet-works').priority,4)
   assert.ok(trace.at(-1).bytes<30000,'The morning answer stays readable')
   for(const [id,reason] of [['ashgrove','Rota export keeps failing'],['tolland','Two of three regular users stopped'],['quillon','Two of three regular users stopped'],['oakmere','One of three regular users stopped']])await forecast(row(monday,id),'at-risk',reason)
@@ -110,6 +110,11 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   assert.match(notice.signals[0].detail,/Last day to give notice is .+, in 1 day, with no decision\./)
   assert.ok(!row(warned,'past-notice')&&!row(warned,'far-notice'))
   assert.equal(order(warned)[0],'late-notice','No amount is known yet, and it still leads')
+  // Whoever ends in the asked days is told apart when that day has gone by, without moving up.
+  await api('/accounts','POST',{id:'gone-by',name:'gone-by',renewalDate:shift(day,27),noticeDays:30,renewalEvidence:'Signed order gone-by',billing:null,support:null})
+  const goneBy=row(await cohort('worklist',day,shift(day,31)),'gone-by')
+  assert.deepEqual([goneBy.priority,goneBy.noticeDeadline,goneBy.signals.map(s=>s.kind)],[3,shift(day,-3),['notice-passed']])
+  assert.match(goneBy.signals[0].detail,/^The last day to give notice was .+, with no decision\.$/)
   // Silence after an offer is a risk once the notice day has passed. Terms that end on another day than the account says keep their notice day in sight.
   for(const [id,ends,noticeDays] of [['silent',60,62],['shifted',61,57]]){
    const {revision}=await api('/accounts','POST',{id,name:id,renewalDate:shift(day,ends),noticeDays,renewalEvidence:'Signed order '+id,billing:null,support:null})
