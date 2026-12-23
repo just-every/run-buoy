@@ -45,6 +45,7 @@ generated opportunities and makes no inference about cash or collections.
 | `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
 | `summary.notOfferedCount`, `summary.notOfferedUsdMinor` | Unanswered renewals the owner decided not to offer another term, and their ARR. They bring zero to expected, worst and at-risk ARR |
 | `summary.endedCount`, `summary.endedUsdMinor` | Unanswered renewals whose recorded terms already ended, and their ARR. They bring zero to the same figures until an outcome is recorded |
+| `summary.inQuestionCount`, `summary.inQuestionUsdMinor` | Subscriptions that may be the same agreement as a recorded contract, and their ARR. They are in no other figure until somebody [answers](renewals.md#one-agreement-counted-once) |
 | `summary.worstUsdMinor` | Downside using commits plus known closed actuals |
 | `summary.atRiskUsdMinor` | Open at-risk ARR, already included in expected ARR |
 | `summary.actualCount`, `summary.actualUsdMinor` | Count with a USD actual and the total only when all have one |
@@ -54,6 +55,12 @@ generated opportunities and makes no inference about cash or collections.
 Renewals set aside this way stay in `summary.count` and in the signed term
 figures. A renewal that is both counts once, as not offered. The end of a
 Stripe billing period sets nothing aside, because the subscription can run on.
+
+One agreement is in every figure once, also when a contract and a subscription
+both state it. `inQuestionCount` above zero means that the total can still
+rise by `inQuestionUsdMinor`. This tool names no customer: find the questions
+in the working list and answer them with `buoy.renewal.agreement`, which needs
+the `account.contract` consent, or give them to the owner.
 
 A confirmed term with an outcome a person approved, or an agent recorded under
 company policy, supplies its actual. While a subscription reported on the account

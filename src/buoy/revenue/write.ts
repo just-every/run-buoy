@@ -4,7 +4,9 @@ import {accountAudit,identity} from '../audit-records'
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {namedTerms,recordedTerms} from './change'
 import {confirmedContract,calculateRevenue,statedBy} from './model'
+import {standingTerms} from './terms'
 import type {ConfirmedContract} from './types'
+import {confirmedYear} from './year'
 
 /** What adds these terms to an account's record. The caller's batch brings authority, the account revision and the audit. No actor only checks. */
 export async function contractWrites(db:D1Database,actor:Actor|null,accountId:string,contract:ConfirmedContract,stamp=now()){
@@ -24,12 +26,14 @@ export async function contractWrites(db:D1Database,actor:Actor|null,accountId:st
 
 export async function saveContract(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>,approvalBatch?:ApprovalBatch){
  if(!actor.door)requirePerson(actor)
- const body=object(input);insist(Object.keys(body).every(key=>['revision','contract'].includes(key)),'Unsupported recurring contract save property.')
+ const body=object(input);insist(Object.keys(body).every(key=>['revision','contract','datesConfirmed'].includes(key)),'Unsupported recurring contract save property.')
  const revision=text(body.revision,'Account revision',200),contract=confirmedContract(body.contract),stamp=now()
- const prior=await stmt(db,'SELECT revision FROM buoy_accounts WHERE id=?',accountId).first<{revision:string}>()
+ const prior=await stmt(db,"SELECT revision,json_extract(document,'$.renewalDate') AS renewalDate FROM buoy_accounts WHERE id=?",accountId).first<{revision:string;renewalDate:string}>()
  insist(prior,'Account not found.',404)
  insist(prior.revision===revision,'Account changed. Reload before saving recurring terms.',409)
- namedTerms(await recordedTerms(db,accountId),contract)
+ const versions=await recordedTerms(db,accountId)
+ namedTerms(versions,contract)
+ confirmedYear(body.datesConfirmed,standingTerms(versions).map(v=>v.contract),prior.renewalDate,contract,stamp.slice(0,10))
  const {writes,versionId,contractRevision,recordedBy,sourceKind}=await contractWrites(db,actor,accountId,contract,stamp),nextRevision=id()
  await commitPrivateTasks(db,approvalBatch,[...(actor.door?accountAuthority(db,actor,'account.contract',accountId,revision):[authority(db,actor,true)]),
   guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',accountId,revision),

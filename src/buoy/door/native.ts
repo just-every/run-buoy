@@ -6,6 +6,7 @@ import {roleAccess, type RoleAccess} from '../roles/access'
 import {COMMANDS,requireCommand} from '../agent-policy/policy'
 import type {DoorCommand} from './authority'
 import {localAgentGrant} from './credentials'
+import {UnsureYear} from '../revenue/year'
 
 export async function nativeAuthority(env:Bindings,ctx:Pick<ToolContext,'person'|'agent'|'consent'>,command:DoorCommand,write=false) {
  const person:Actor={id:ctx.person.id,role:ctx.person.role,displayName:ctx.person.name,kind:'person'}
@@ -37,6 +38,7 @@ export async function nativeActor(env:Bindings,ctx:ToolContext,command:DoorComma
 
 export async function nativeCall<T>(call:()=>Promise<T>):Promise<T>{
  try{return await call()}catch(error){
+  if(error instanceof UnsureYear)throw new ToolRefusal('invalid_arguments',error.message,{next:'Read the year on the signed paper, or ask whoever has it. If the dates are wrong, send the right ones. If recorded terms have the wrong year, send these with buoy.account.contract and corrects set to the contractStart those are recorded with. Only if the paper really states this year, repeat the call with datesConfirmed true.'})
   // A rejected value or state carries its reason, so the agent can correct the call.
   if(error instanceof Problem&&error.status===409)throw new ToolRefusal('native_conflict',error.message,{next:nativeAnswers.native_conflict.next})
   if(error instanceof Problem&&error.status===400)throw new ToolRefusal('invalid_arguments',error.message)

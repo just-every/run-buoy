@@ -3,6 +3,7 @@ import {permit} from './outreach-fixture.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {personApi} from './agent-door-http.mjs'
+import {billingFixtureKey} from './billing-fixture.mjs'
 
 const tenureKey = 'door_customer_since'
 
@@ -57,7 +58,7 @@ export default async function prepare(context) {
   name: `Door cohort ${stamp.slice(0, 8)}`, mode: 'static', rules: {match: 'all', conditions: []},
   accountIds: ids, tier: null, stage: null, playbook: null,
  }, 201)
- const offered=await offeredFixture(call,today,firstEnd)
+ const offered=await offeredFixture(call,today,firstEnd),billed=await billedFixture(call,today,firstEnd)
  const outreach=await permit(call,ids[0])
  const contact=await call('/customer-people','POST',{kind:'contact',name:'Implementation lead',accountIds:[ids[1]],source:'Synthetic directory'},201)
  const state = await call('/state'), account = state.accounts.find(row => row.id === ids[0])
@@ -74,7 +75,7 @@ export default async function prepare(context) {
     support:{observedAt:today,reference:'Export fails',openTickets:2,urgentTickets:1},
     billing:{observedAt:today,reference:'Synthetic invoice',currency:'USD',totalMinor:7000,creditsMinor:0,allocatedMinor:7000,dueDate:today}},
    contract:firstTerms(4,7000),changed:firstTerms(5,8000)},
-  offered,
+  offered,billed,
   account,outreach,work:{id:ids[1],contact:contact.id,dueDate},
   playbook: {title: 'Review the cited incident with the customer', dueDate},
   renewal: {outcome: 'deferred', reason: 'Recovery evidence still needs review', evidence: `Synthetic incident review ${account.id}`},
@@ -96,6 +97,20 @@ async function offeredFixture(call,today,contractEnd){
  const until=new Date(firstDay);until.setUTCFullYear(until.getUTCFullYear()+1)
  return {accountId,renewalId:renewal.id,accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision,sentOn:today,
   nextContract:{currency:'USD',contractStart:firstDay,contractEnd:new Date(until-86400000).toISOString().slice(0,10),lines:lines(60000),source:{reference:'Offered lab renewal',confirmedOn:today}}}
+}
+
+// Stripe bills another sum than the recorded contract for the same days, so somebody has to say whether it is one agreement.
+async function billedFixture(call,today,contractEnd){
+ const accountId='billed-'+randomUUID(),customerId=`door-${new Date(Date.parse(contractEnd)+86400000).toISOString().slice(0,10)}-${randomUUID()}`
+ const {revision}=await call('/accounts','POST',{id:accountId,name:'Billed lab',renewalDate:contractEnd,noticeDays:3,renewalEvidence:'Synthetic signed term',billing:null,support:null},201)
+ await call('/accounts/'+accountId+'/contract','POST',{revision,contract:{currency:'USD',contractStart:today,contractEnd,source:{reference:'Billed lab order',confirmedOn:today},
+  lines:[{product:'Workspace',quantity:3,amountMinor:50000,frequency:'annual',entitlements:'3 seats'}]}},201)
+ const billing='/billing/'+(await call('/connections','POST',{name:'Billed lab',key:billingFixtureKey},201)).id
+ await call(billing+'/bindings','POST',{token:(await call(billing+'/bindings/preview','POST',{customerId,accountId})).token},201)
+ await call(billing+'/sync','POST',{})
+ const [renewal,...others]=(await call('/renewals')).records.filter(r=>r.accountId===accountId&&r.counted)
+ assert.deepEqual([others.length,renewal.expectedArrMinor,renewal.questions.map(q=>q.billed.arrMinor)],[0,50000,[65000]])
+ return {accountId,subscriptionId:renewal.questions[0].subscriptionId,accountRevision:(await call('/state')).accounts.find(a=>a.id===accountId).revision}
 }
 
 // Separate from the contact permission and matched experiment cohort.

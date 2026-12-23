@@ -23,7 +23,7 @@ const published=`FROM buoy_playbooks p JOIN buoy_playbook_versions v ON v.id=p.r
 const unused=`NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
  WHERE r.account_id=? AND r.version_id=? AND d.delivery_id IS NOT NULL
  AND NOT (d.route='mail' AND d.status='http-error' AND d.response IS NULL))`
-export const unsuppressed=`NOT EXISTS(SELECT 1 FROM buoy_outreach x JOIN buoy_renewals n ON n.id=x.renewal_id
+export const unsuppressed=`NOT EXISTS(SELECT 1 FROM buoy_outreach x JOIN buoy_renewals n ON n.id IN (x.renewal_id,x.joined_id)
  WHERE n.account_id=? AND x.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id
  WHERE r.account_id=? AND d.response='stop')`

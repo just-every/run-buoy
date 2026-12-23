@@ -7,7 +7,7 @@ import {content,fixture,managerBook,rpc} from './retention-fixture.mjs'
 import {fromResource,grants,hold,pipelineLab,read,update} from './pipeline-lab.mjs'
 import {compare,forecast,holdForecast,january,name,refused,scope,staff} from './forecast-lab.mjs'
 
-const noneSetAside={notOfferedCount:0,notOfferedUsdMinor:0,endedCount:0,endedUsdMinor:0}
+const noneSetAside={notOfferedCount:0,notOfferedUsdMinor:0,endedCount:0,endedUsdMinor:0,inQuestionCount:0,inQuestionUsdMinor:0}
 export async function signedForecastJourney(){
  let time=Date.parse('2054-01-31T23:59:58Z')
  const app=await pairedWorker({clock:()=>time}),{api,signed,origin,cookie}=app

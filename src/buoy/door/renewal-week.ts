@@ -8,6 +8,7 @@ import {convertMinor,selectedRate} from '../revenue/fx'
 import {revenueInputs,revenueRateTable} from '../revenue/snapshot'
 import {TERM_MEANING,annualTotals} from '../revenue/model'
 import type {Renewal} from '../renewals'
+import {renewalBasis} from '../renewals/agreements'
 import {JUDGED_SQL,readRenewal} from '../renewals/judged'
 import type {RenewalPaperwork} from '../revenue/types'
 import {SOON,daysUntil,noticeSignals} from './notice-signals'
@@ -21,7 +22,7 @@ type Term=Renewal & {reason?:string;evidence?:string;resultArrMinor?:number;appr
 const LIMIT=50
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
  decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
 }
 
@@ -56,7 +57,10 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const left=new Map(departures.results.map(r=>[r.accountId,r.day])),revenue=new Map(inputs.accounts.map(r=>[r.accountId,r]))
  const unrated=new Set<string>()
  const rows=book.accounts.flatMap(account=>{
-  const {id:accountId,name,revision}=account,all=terms.get(accountId)??[],current=revenue.get(accountId)
+  const {id:accountId,name,revision}=account,read=terms.get(accountId)??[],current=revenue.get(accountId)
+  // One agreement is one row. An open question stands on the contract's renewal, or on the billed one until that opens.
+  const asked=(term:typeof read[number])=>renewalBasis(term).questions,onContract=new Set(read.filter(r=>!r.apart&&!r.outcome).flatMap(asked).map(question=>question.subscriptionId))
+  const all=read.filter(r=>!r.apart||r.apart==='question'&&!onContract.has(r.sourceSubscriptionId!))
   // The next answer is due at the end of the last terms agreed, not of the running ones.
   const agreed=current?.upcoming.at(-1)?.contract,contractEnd=(agreed??current?.contract)?.contractEnd??account.renewalDate
   // A deferred term still needs an answer until a later contract replaces it.
@@ -87,9 +91,10 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    const waiting=held?.status==='awaiting'&&daysLeft!>0&&!signals.length
    if(held)signals.push({kind:held.status==='contradicted'?'billing-contradicts':'awaiting-billing',detail:`Renewal decided on ${term!.approvedAt?.slice(0,10)}, but ${held.reference}, observed ${held.observedAt}, ${held.status==='contradicted'?'shows a cancellation and no new term':'does not show the new term yet'}.`.slice(0,500)})
    const notice=noticeSignals({account,term,dueOn,held:!!held,answered:!!loose,today}),urgent=notice.soon||notice.risks.length>0
-   if(!inWindow&&!signals.length&&!grows.length&&!urgent)return []
+   const doubts=term?asked(term).map(({words})=>({kind:'one-agreement-or-two',detail:(words+' Answer it with buoy.renewal.agreement.').slice(0,500)})):[]
+   if(!inWindow&&!signals.length&&!grows.length&&!urgent&&!doubts.length)return []
    const priority=urgent?1:!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
-   signals.push(...notice.risks,...notice.dates)
+   signals.push(...notice.risks,...notice.dates,...doubts)
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
    signals.push(...notice.notes.filter(note=>!signals.some(s=>s.detail===note.detail)))
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
@@ -130,8 +135,10 @@ export async function decisions(db:D1Database,book:Book,{from,to,asOf}:Window){
    AND json_extract(p.payload,'$.renewalId') IS NULL ORDER BY d.recorded_at,d.id`,ids,from,to),
  ])
  const totals=new Map<string,Record<typeof measures[number],{terms:number;arrMinor:number}>>()
- const rows=decided.results.map(({id,accountId,document,risk})=>{
-  const term=JSON.parse(document) as Term,{currency,expectedArrMinor:before,outcome}=term
+ // An answer on a subscription that is, or may be, the recorded contract again counts on the contract alone.
+ const answers=decided.results.map(({id,accountId,risk,document})=>({id,accountId,risk,term:JSON.parse(document) as Term})),doubted=answers.some(({term})=>term.apart==='question')
+ const rows=answers.filter(({term})=>!term.apart).map(({id,accountId,term,risk})=>{
+  const {currency,expectedArrMinor:before,outcome}=term
   const after=outcome==='deferred'?before:term.resultArrMinor??0,subscription=subscriptions.get(accountId),held=heldByBilling(term,subscription)
   const renewed=outcome!.startsWith('renewed')&&!held,saved=renewed&&risk!==null
   let total=totals.get(currency)
@@ -145,9 +152,9 @@ export async function decisions(db:D1Database,book:Book,{from,to,asOf}:Window){
   return {accountId,name:names.get(accountId)!,renewalId:id,uri:renewalUri(id),dueOn:term.renewalDate,approvedAt:term.approvedAt!,outcome:outcome!,currency,
    beforeArrMinor:before,afterArrMinor:after,billing:term.sourceKind==='stripe-test'?null:billingConfirmation(outcome!,term.renewalDate,subscription)?.status??null,saved,recordedRisks:risk?JSON.parse(risk) as string[]:[],reason:term.reason??'',evidence:term.evidence??''}
  })
- const partial=to>asOf.slice(0,10)||unlinked.results.length>0||[...totals.values()].some(total=>total.awaitingBilling.terms)
+ const partial=to>asOf.slice(0,10)||unlinked.results.length>0||doubted||[...totals.values()].some(total=>total.awaitingBilling.terms)
  return {rows,native:[...totals].map(([currency,total])=>({currency,...total})),unlinked:unlinked.results.map(r=>({...r,name:names.get(r.accountId)!})),
-  coverage:partial?'partial':'complete',reason:partial?'The window is unfinished, some decisions name no renewal or reported billing does not show a renewed term.':'Every decision in the window.'}
+  coverage:partial?'partial':'complete',reason:partial?'The window is unfinished, some decisions name no renewal'+(doubted?', a decided subscription may be the recorded contract again':'')+' or reported billing does not show a renewed term.':'Every decision in the window.'}
 }
 
 const text={type:'string'},count={type:'integer',minimum:0},nullable={type:['string','null']},money={type:['integer','null'],minimum:0}

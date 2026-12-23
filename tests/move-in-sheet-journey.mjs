@@ -4,14 +4,14 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {importClient} from './import-door-client.mjs'
 import {code,rpc} from './retention-fixture.mjs'
 
-const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats,Ours\n'
-const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks',ownerEmail:'Ours'}
+const heading='No.,Company,Last day,Notice,Contact,Email,No mail,Per year,Money,Remarks,Seats,Ours,No surveys\n'
+const columns={id:'No.',name:'Company',renewalDate:'Last day',noticeDays:'Notice',contactName:'Contact',contactEmail:'Email',askedForNoMail:'No mail',askedForNoSurveys:'No surveys',contractAmount:'Per year',contractCurrency:'Money',note:'Remarks',ownerEmail:'Ours'}
 const sheet=heading+
- '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4,Owner@Example.test\n'+
- '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2,\n'+
- '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,\n'+
- '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,\n'+
- '5,No Person,31/08/2027,0,,,false,50,GBP,,1,\n'
+ '1,Harbour Vets,31/03/2027,30,Mira Holt,Mira@harbour.example,,1200.50,eur,"Asked for a call, twice",4,Owner@Example.test,true\n'+
+ '2,Stone Dental,30/06/2027,,Oren Pike,oren@stone.example,TRUE,900,EUR,,2,,\n'+
+ '3,Phone Only,31/07/2027,60,Lena Marsh,,true,300,EUR,Never write,1,,\n'+
+ '4,No Date,,30,Pia Reed,pia@nodate.example,true,100,GBP,,1,,\n'+
+ '5,No Person,31/08/2027,0,,,false,50,GBP,,1,,\n'
 const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10)
 
 /** A company comes from a sheet. Its people, prices, remarks and every wish for no mail come along. */
@@ -37,14 +37,16 @@ export async function sheetJourney(){
   const review=await owner.planUpload(new URL(planned.reviewUrl).searchParams.get('upload'))
   const words=Object.values(review.sourceReview.customers)
   assert.deepEqual(words.flatMap(text=>/ · asked for no mail: ([^·]+?)(?: ·|$)/.exec(text)?.[1]??[]),['Oren Pike','Lena Marsh'],'The owner reads who asked for no mail before the yes')
-  assert.equal(words[0],'Harbour Vets · last day 2027-03-31 · 30 days notice · owner@example.test · 1 contact · 1 note')
+  assert.equal(words[0],'Harbour Vets · last day 2027-03-31 · 30 days notice · owner@example.test · 1 contact · asked for no surveys: Mira Holt · 1 note')
   await owner.apply(review)
 
   const here=done(await call('import.read',{source:'csv'})),{totals}=here
   assert.deepEqual([totals.accounts,totals.contacts,totals.askedForNoMail,totals.notes],[4,3,2,2])
   assert.deepEqual(totals.amounts.map(({currency,total})=>[currency,total]).sort(),[['EUR','2400.50'],['GBP','50']])
   const harbour=here.accounts.find(row=>row.name==='Harbour Vets'),{moveIn}=done(await call('account.inspect',{accountId:harbour.id}))
-  assert.deepEqual(moveIn.contacts,[{id:'1',name:'Mira Holt',email:'mira@harbour.example',mail:'not-stopped'}])
+  assert.deepEqual(moveIn.contacts,[{id:'1',name:'Mira Holt',email:'mira@harbour.example',mail:'not-stopped',surveys:'stopped'}])
+  // Her address and her name, apart from the requests for no mail below.
+  assert.equal(await app.db.prepare('SELECT count(*) AS n FROM buoy_survey_stops').first('n'),2)
   assert.equal(moveIn.notes[0].text,'Asked for a call, twice')
   // The colleague the sheet names looks after the customer, so their agent can work the renewal.
   assert.equal(totals.withoutOwner,3);assert.ok(harbour.ownerId)

@@ -3,7 +3,7 @@ import {section} from './html'
 
 const files:Record<CompanyFile,string>={
  customers:'Customers, who looks after them, their last covered day, latest invoice and support tickets',
- people:'People at your customers, and who asked for no mail',
+ people:'People at your customers, and who asked for no mail or no surveys',
  contracts:'What each customer pays, with every earlier version',
  renewals:'Every renewal: won, lost and still open, with offers and signatures',
  work:'Tasks, done and open',

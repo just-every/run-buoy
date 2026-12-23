@@ -56,7 +56,7 @@ export async function scopedWorkspaceHome(db:D1Database,actor:Actor,target=actor
     AND json_extract((SELECT fingerprint FROM buoy_alert_state WHERE account_id=n.account_id),'$[1]')='at-risk'
     AND n.id=(SELECT n2.id FROM buoy_inbox n2 WHERE n2.person_id=n.person_id AND n2.account_id=n.account_id AND n2.type='signal' AND n2.source LIKE 'health:%' ORDER BY n2.created_at DESC,n2.id DESC LIMIT 1)))
    AND (d.until IS NULL OR d.until<=?) ORDER BY n.created_at DESC,n.id`,targetId,ids,stamp,stamp),
-  stmt(db,"SELECT id,account_id AS accountId,json_extract(document,'$.renewalDate') AS renewalDate FROM buoy_renewals WHERE account_id IN(SELECT value FROM json_each(?)) ORDER BY id",ids),
+  stmt(db,"SELECT id,account_id AS accountId,json_extract(document,'$.renewalDate') AS renewalDate FROM buoy_renewals WHERE json_extract(document,'$.apart') IS NULL AND account_id IN(SELECT value FROM json_each(?)) ORDER BY id",ids),
   stmt(db,'DELETE FROM buoy_assertions'),
  ])
  const safePerson=({id,displayName}:{id:string;displayName:string})=>({id,displayName})

@@ -133,6 +133,12 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     if(action==='dashboard-create'){const saved=await send<{id:string}>('/api/buoy/dashboards',{name:fields.name,reportIds:split(fields.reportIds),sharedRoles:split(fields.sharedRoles)});return {redirect:path+'?dashboard='+encodeURIComponent(saved.id),message:'Dashboard saved.',saved:'dashboard-create'};}
     throw new ApiError('This report action is unavailable.');
   }
+  if(action==='renewal-agreement'&&['/app/forecast','/app/renewals'].includes(path)){
+    const {accountId,revision,subscriptionId,answer,evidence}=fields;
+    const {effect}=await send<{effect:string}>('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/agreements',{revision,subscriptionId,answer,evidence});
+    const back=new URLSearchParams(fields.returnQuery??'');for(const key of [...back.keys()])if(!['period','start','on','ownerId','teamId','segmentId','snapshotId','renewal'].includes(key))back.delete(key);
+    return {redirect:path+'?'+back+(path==='/app/forecast'?'#forecast-totals':'#renewal-record'),message:'Answer saved. '+effect};
+  }
   if(path==='/app/forecast'){
     if(action==='forecast-override')await send('/api/buoy/renewals/'+encodeURIComponent(fields.renewalId)+'/forecast-override',{revision:fields.revision,category:fields.category,reason:fields.reason});
     else if(action==='forecast-snapshot')await send('/api/buoy/renewals/forecast/snapshots',{});

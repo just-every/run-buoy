@@ -25,7 +25,7 @@ export async function seedQuestionEvidence({api}){
   const current=(await api('/state')).accounts.find(a=>a.id===row.id)
   const document={id:row.id,name:row.name,renewalDate:row.renewalDate,noticeDays:30,renewalEvidence:row.reference,billing:{observedAt:'2026-10-25',reference:row.reference+' invoice',currency:'USD',totalMinor:row.totalMinor,creditsMinor:0,allocatedMinor:0,dueDate:'2026-10-24'},support:{observedAt:'2026-10-25',reference:row.reference+' tickets',openTickets:row.openTickets,urgentTickets:row.urgentTickets}}
   await api('/accounts'+(current?'/'+row.id:''),current?'PUT':'POST',{...document,...(current?{revision:current.revision}:{})})
-  await api('/accounts/'+row.id+'/contract','POST',{revision:(await api('/state')).accounts.find(a=>a.id===row.id).revision,contract:{currency:'USD',contractStart:'2026-01-01',contractEnd:'2027-12-31',source:{reference:row.reference,confirmedOn:'2026-10-25'},lines:[{product:'Recorded subscription',quantity:1,amountMinor:row.amountMinor,frequency:'annual',entitlements:row.reference}]}})
+  await api('/accounts/'+row.id+'/contract','POST',{revision:(await api('/state')).accounts.find(a=>a.id===row.id).revision,datesConfirmed:true,contract:{currency:'USD',contractStart:'2026-01-01',contractEnd:'2027-12-31',source:{reference:row.reference,confirmedOn:'2026-10-25'},lines:[{product:'Recorded subscription',quantity:1,amountMinor:row.amountMinor,frequency:'annual',entitlements:row.reference}]}})
  }
  return rows
 }

@@ -7,6 +7,7 @@ import {stopKeys,stopWords} from '../outreach/stops'
 import {advance,surveyFollowupPlan} from '../play/engine'
 import {nativePerson} from '../roles/access'
 import {recalculateScorecards} from '../scorecards'
+import {surveyStopped} from './stops'
 import type {SurveyResponse} from './types'
 import {responseWrites} from './write'
 
@@ -36,6 +37,7 @@ export async function inviteContact(env:Bindings,actor:Actor,accountId:string,in
  insist(await stmt(db,contactMembership,personId,accountId).first(),'Choose a contact currently linked to this account.',409)
  const said=await stopWords(db,stopKeys(email),personId)
  insist(!said,'This person asked for no more messages. '+said,409)
+ insist(!await surveyStopped(db,personId,email),'This person asked for no surveys in the product used before Buoy. Nothing was sent.',409)
  insist(!await stmt(db,recentSend,personId,cutoff).first(),alreadyInvited,409)
  const enabledBook='SELECT revision FROM buoy_playbooks WHERE id=? AND enabled=1'
  const book=await stmt(db,enabledBook,playbookId).first<{revision:string}>()

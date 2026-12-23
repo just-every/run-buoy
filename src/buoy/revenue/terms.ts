@@ -13,9 +13,10 @@ const confirmed=(a:Stated,b:Stated)=>b.contract.source.confirmedOn.localeCompare
 
 type Dates=Pick<ConfirmedContract,'contractStart'|'contractEnd'>
 const days=(from:string,to:string)=>(Date.parse(to)-Date.parse(from))/DAY+1
-const shared=(a:Dates,b:Dates)=>days(a.contractStart>b.contractStart?a.contractStart:b.contractStart,a.contractEnd<b.contractEnd?a.contractEnd:b.contractEnd)
+/** Days that both cover, zero or less when they share none. */
+export const sharedDays=(a:Dates,b:Dates)=>days(a.contractStart>b.contractStart?a.contractStart:b.contractStart,a.contractEnd<b.contractEnd?a.contractEnd:b.contractEnd)
 /** Two versions of one agreement cover mostly the same days. A renewal follows on, or takes over from running terms part way. */
-export const sameDays=(a:Dates,b:Dates)=>shared(a,b)*2>Math.min(days(a.contractStart,a.contractEnd),days(b.contractStart,b.contractEnd))
+export const sameDays=(a:Dates,b:Dates)=>sharedDays(a,b)*2>Math.min(days(a.contractStart,a.contractEnd),days(b.contractStart,b.contractEnd))
 /** Whether a later confirmation takes an earlier one's place from the start, as a correction does, instead of following it. */
 function replaces(later:Stated,earlier:Stated){
  const a=later.contract,b=earlier.contract
@@ -63,7 +64,7 @@ export function inPlaceOf<Version extends Stated>(versions:readonly Version[],da
   if(found)return found
   seen.add(start)
  }
- return standing.filter(v=>shared(v.contract,dates)>0).sort((a,b)=>shared(b.contract,dates)-shared(a.contract,dates))[0]??null
+ return standing.filter(v=>sharedDays(v.contract,dates)>0).sort((a,b)=>sharedDays(b.contract,dates)-sharedDays(a.contract,dates))[0]??null
 }
 
 type Priced=Stated&{contract:ConfirmedContract}

@@ -55,6 +55,7 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
  if(rows('endusers').length&&optOut===undefined)throw new Error('Name the End User field that marks a person who asked for no mail in columns.mailOptOut, such as "custom.Marketing opt-out". Send null only if the company says it kept no such list in Planhat.')
  if(optOut&&!rows('endusers').some(row=>optOutOf(row,optOut)))throw new Error(`No End User has the field ${optOut}, so a person who asked for no mail would be missed. Check its name.`)
  const stopped=(row:Row)=>{const found=optOut?optOutOf(row,optOut):null;return !!found&&stated(found.holder,found.name)}
+ const noSurveys=(row:Row)=>stated(row,'npsUnsubscribed')
  const mailboxes=(row:Row)=>[...new Set([row.email,...Array.isArray(row.otherEmails)?row.otherEmails:[]].flatMap(addresses))]
 
  const report=new Map<List,Count>(planhatLists.filter(name=>data[name]!==undefined&&name!=='companies').map(name=>[name,{collection:name,count:rows(name).length,brought:0,reasons:{}}]))
@@ -103,7 +104,7 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
     source:'planhat',sourceId:id,owner:owner?.email?{name:owner.name,email:owner.email}:null,
     healthScore:typeof company.h==='number'?String(company.h):null,contract:term.contract,
     contacts:take('endusers',(row):CarriedContact=>({id:key(row._id)!,name:words(row.name)??words([row.firstName,row.lastName].filter(Boolean).join(' '))??'Contact '+row._id,
-     email:mailboxes(row).join(', ')||null,mail:stopped(row)?'stopped':'not-stopped'})),
+     email:mailboxes(row).join(', ')||null,mail:stopped(row)?'stopped':'not-stopped',...(noSurveys(row)?{surveys:'stopped'}:{})})),
     openWork:take('tasks',(row):CarriedWork=>{
      const assignee=person(row.ownerId)
      // Planhat moved the due date from startTime to endTime in 2026.
@@ -129,11 +130,11 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
   if(arrived.has(company)){report.get(name)!.brought+=list.length;continue}
   for(const row of list)left(name,name==='endusers'&&stopped(row)?'asked for no mail and belongs to a company that does not arrive; the address stays stopped here':'belongs to a company that does not arrive')
  }
- const surveys=rows('endusers').filter(row=>row.npsUnsubscribed===true&&!stopped(row)).length
- if(surveys)report.get('endusers')!.reasons['asked for no surveys, which is not carried: note them before anyone sends one']=surveys
- const stops=[...new Set(rows('endusers').filter(stopped).flatMap(mailboxes).map(addressKey))]
+ const keys=(asked:(row:Row)=>boolean)=>[...new Set(rows('endusers').filter(asked).flatMap(mailboxes).map(addressKey))]
+ const stops=keys(stopped),surveyStops=keys(noSurveys),askedForNoSurveys=rows('endusers').filter(noSurveys).length
  return [
-  ...[...report.values()].map((entry):ParsedRecord=>({kind:'migration-carried',sourceId:'collection-'+entry.collection,pointer:'/data/'+entry.collection,payload:{...entry,...(entry.collection==='endusers'&&stops.length?{stops}:{})}})),
+  ...[...report.values()].map((entry):ParsedRecord=>({kind:'migration-carried',sourceId:'collection-'+entry.collection,pointer:'/data/'+entry.collection,
+   payload:{...entry,...(entry.collection==='endusers'?{...(stops.length?{stops}:{}),...(askedForNoSurveys?{askedForNoSurveys,surveyStops}:{})}:{})}})),
   ...accounts,
   ...Object.entries(data).filter(([name])=>!(planhatLists as readonly string[]).includes(name)).map(([name,list]):ParsedRecord=>({kind:'migration-unmapped',sourceId:'collection-'+name,pointer:'/data/'+name.replaceAll('~','~0').replaceAll('/','~1'),
    payload:{collection:name,count:Array.isArray(list)?list.length:1,reason:'This record kind is not mapped. No native records or automation are created.'}})),
