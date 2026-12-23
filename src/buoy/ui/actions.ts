@@ -21,8 +21,8 @@ import { mutateTeam } from './team-actions';
 import type { TeamPreview } from './team';
 import { onboardingMessages } from './onboarding';
 import { accountBody } from './account-form';
-import {typedAmount} from '../currencies';
-import {typedQuantities} from './as-offered';
+import {typedOffer} from './offer-inputs';
+import {answerLetter,letterPath} from './offer-letter';
 import { RISK_TEAMS } from '../risk-evidence';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customRecordFormId,customRecordValues} from './custom-objects';
@@ -221,6 +221,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     },'PUT');
     return {redirect:expansionLink(fields.expansionId),message:'Expansion opportunity saved.',saved:'expansion-edit-'+fields.expansionId};
   }
+  if(path===letterPath&&action==='offer-letter')return answerLetter(send,fields);
   if(path==='/app/renewals'){
     const record='/api/buoy/renewals/'+encodeURIComponent(fields.renewalId??'');
     const target=path+(fields.renewalId?'?renewal='+encodeURIComponent(fields.renewalId):'');
@@ -257,12 +258,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
         return {redirect:target+'#renewal-offer',message:'Recorded that the offer was sent.'};
       }
       if(item==='offer'){
-        const whole=(text?:string)=>text?.trim()?Number(text):undefined;
-        const amountMinor=typedAmount(fields.amount??'',fields.currency??'');
-        if(fields.decision==='offer'&&amountMinor===undefined)throw new ApiError('Enter the offered price as an amount, such as 420 or 1,260.50.');
-        const quantities=typedQuantities(fields.quantities??'');
-        if(!quantities)throw new ApiError('Write each offered product on its own line with its quantity first, such as 10 x Workspace.');
-        input.value=fields.decision==='offer'?{decision:'offer',amountMinor,frequency:fields.frequency,months:whole(fields.months),...(fields.firstDay?{firstDay:fields.firstDay}:{}),...(quantities.length?{quantities}:{})}:{decision:fields.decision};
+        input.value=fields.decision==='offer'?typedOffer(fields):{decision:fields.decision};
         await send(record+'/paperwork',input,'PUT');
         return {redirect:target+'#renewal-offer',message:'Offer decision saved.'};
       }

@@ -155,7 +155,13 @@ whenever a new customer may have signed.
    and `quantities` such as `10 x Workspace`, only when they differ from the
    running term. The link fills in the form and saves nothing, and it ends when
    the renewal changes. They save the decision under **Offer for the next term**
-   on that page. Then read `offer`, with its price, length, quantities and first day, and
+   on that page. If you also know who should get the offer, give them the link in
+   `outreach.permit.letter` instead. It opens [one page](/docs/renewals#offer-it-and-write-to-the-customer-in-one-step)
+   with the offer, the person, the sum and every word, and one press saves the offer,
+   records the permission and sends the message. You then need no approval and no
+   `buoy.renewal.offer_sent`: read `outreach.delivery` afterwards. Say truthfully how
+   it is known that the person wants the message, or leave that value empty for the
+   owner to fill in. Then read `offer`, with its price, length, quantities and first day, and
    work from it. Buoy sends no offer by itself, and the decision is not the
    customer's answer. Once the offer went to the customer, call
    `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day

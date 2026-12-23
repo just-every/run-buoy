@@ -763,7 +763,8 @@ Follow the MCP resource links in `buoy.renewals.list` using `resources/read`.
 `buoy://renewals/{id}` carries the renewal revision, expected ARR as a yearly
 rate in native currency, `amounts` with the signed term's own worth, the owner's
 `offer` decision with its `offerHref` and the `suggestOfferHref` that
-[fills in the form](/docs/agents#from-an-empty-installation-to-a-decided-renewal), and the exact confirmed contract version or linked Stripe observation
+[fills in the form](/docs/agents#from-an-empty-installation-to-a-decided-renewal), the link
+`outreach.permit.letter` to one page for the offer and its message, and the exact confirmed contract version or linked Stripe observation
 used to compute it. If a subsequent Stripe observation was used to reconcile an
 approved outcome, the renewal includes that observation's URI alongside the
 expected amount, observed amount, and difference. The comparison URI is null

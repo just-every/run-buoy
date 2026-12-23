@@ -24,3 +24,6 @@ export const offerHref=(renewalId:string)=>'/app/renewals?renewal='+encodeURICom
 /** The same form with an offer filled in, for an agent to complete. A changed renewal ends the suggestion. */
 export const suggestOfferHref=(renewalId:string,revision:string)=>'/app/renewals?renewal='+encodeURIComponent(renewalId)+'&revision='+encodeURIComponent(revision)
  +'&amountMinor={amountMinor}&frequency={monthly|annual|term}&months={months}&reference={reference}#renewal-offer-editor'
+/** One page for the offer, the person, the sum and every word, with one answer. It shows what is true when it opens. */
+export const letterLink=(renewalId:string)=>'/app/renewals/letter?renewal='+encodeURIComponent(renewalId)
+ +'&amountMinor={amountMinor}&frequency={monthly|annual|term}&months={months}&reference={reference}&name={name}&email={email}&template={check-in|review}&source={how you know they want it}'

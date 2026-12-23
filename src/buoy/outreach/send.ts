@@ -7,22 +7,13 @@ import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {accountStop,mailChannel,outcomeName,outreachRoute,recipientCheck,recipientNow,routeView,shownMessage,type Outcome,type Recipient} from './mail'
 import {messageOf,namedBy} from './joined'
 import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
+import {letterLink} from '../renewals/judged'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 import {giveBack,makeRoom,messagesAbout,noneSent,secondCheck} from './turns'
 
-// Consent is manual, source-backed and held on the exact opportunity. Old
-// opportunities stay readable after a new contract replaces the active one.
-const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision AS contactRevision,
-  substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) AS template,json_extract(v.document,'$.renewal_outreach') AS permission FROM buoy_renewals r
- JOIN buoy_recurring_contract_current c ON c.account_id=r.account_id AND c.version_id=json_extract(r.document,'$.sourceVersionId')
- JOIN buoy_customer_memberships m ON m.account_id=r.account_id
- JOIN buoy_customer_people p ON p.id=m.person_id AND p.kind='contact'
- JOIN buoy_customer_values v ON v.person_id=p.id
- JOIN buoy_customer_value_sources s ON s.person_id=p.id AND s.field_key='renewal_outreach' AND s.account_id=r.account_id
- WHERE r.id=? AND r.revision=? AND substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) IN ('check-in','review')
- AND substr(json_extract(v.document,'$.renewal_outreach'),1,instr(json_extract(v.document,'$.renewal_outreach'),':')-1) IN (${namedBy('r.id')})
- AND (json_extract(r.document,'$.forecast')='at-risk' OR json_extract(r.paperwork,'$.offer.decision')='offer') AND json_extract(r.document,'$.outcome') IS NULL
+// Nobody has answered this renewal of the current contract, and nobody there asked for no more messages.
+const unanswered=`json_extract(r.document,'$.outcome') IS NULL
  AND json_extract(r.document,'$.renewalDate')>=?
  AND NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
    WHERE d.account_id=r.account_id AND d.outcome IN ('renewed','churned')
@@ -31,6 +22,21 @@ const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision A
    WHERE past.account_id=r.account_id AND o.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id
    WHERE p.account_id=r.account_id AND d.response='stop')`
+const current=`JOIN buoy_recurring_contract_current c ON c.account_id=r.account_id AND c.version_id=json_extract(r.document,'$.sourceVersionId')`
+export const stillOpen=`SELECT 1 FROM buoy_renewals r ${current} WHERE r.id=? AND r.revision=? AND ${unanswered}`
+
+// Consent is manual, source-backed and held on the exact opportunity. Old
+// opportunities stay readable after a new contract replaces the active one.
+const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision AS contactRevision,
+  substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) AS template,json_extract(v.document,'$.renewal_outreach') AS permission FROM buoy_renewals r
+ ${current}
+ JOIN buoy_customer_memberships m ON m.account_id=r.account_id
+ JOIN buoy_customer_people p ON p.id=m.person_id AND p.kind='contact'
+ JOIN buoy_customer_values v ON v.person_id=p.id
+ JOIN buoy_customer_value_sources s ON s.person_id=p.id AND s.field_key='renewal_outreach' AND s.account_id=r.account_id
+ WHERE r.id=? AND r.revision=? AND substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) IN ('check-in','review')
+ AND substr(json_extract(v.document,'$.renewal_outreach'),1,instr(json_extract(v.document,'$.renewal_outreach'),':')-1) IN (${namedBy('r.id')})
+ AND (json_extract(r.document,'$.forecast')='at-risk' OR json_extract(r.paperwork,'$.offer.decision')='offer') AND ${unanswered}`
 
 const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND template=?`
 
@@ -66,6 +72,8 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
   ...(earlier.length?{earlierDeliveries:earlier}:{}),permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
    page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-permission',
+   ...(route.route==='mail'?{letter:env.AUTH_ORIGIN+letterLink(renewalId),
+    letterUse:'One page for one answer: the owner or an administrator reads the offer, the person, the sum and every word there, and one press saves the offer, records the permission and sends the message. Fill in the link and give it to them. Nothing is saved or sent until they press, and you need no approval of your own.'}:{}),
    by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term. After the first message a second one can go to another person there, with permission recorded since. Nobody gets two, and there is no third.'}}
 }
 

@@ -166,6 +166,22 @@ shows it. The renewal then says that no answer is recorded yet, until an outcome
 Saving another offer starts this over. An agent that may record the customer's answer
 may record this too, whoever owns the account or the renewal.
 
+### Offer it and write to the customer in one step
+
+**Offer it and write to the customer in one step**, on the renewal, opens one page
+with the offered price and term, today's terms, the person, how you know they want
+the message, and every word they will read. An agent can give you the link with
+everything filled in. One button answers all of it: Buoy saves the offer, records
+that this person may get this message, sends it once through this installation's
+mail service, and records that the offer went out once the mail service took it.
+
+Nothing is saved or sent before you press. If the price, the text, the person or the
+renewal changed since the page opened, the answer does not count and the page shows
+the new state. The approved text has to name the offer. Someone who asked for no mail
+cannot be written to here either. When the mail service refuses the message, the offer
+stays saved and the page says that nothing went out. Only the owner or an
+administrator can answer, and the customer has agreed to nothing by it.
+
 ### Let renewals signed exactly as offered go without asking
 
 Under **Renewals signed exactly as offered**, an owner can let an agent record a
