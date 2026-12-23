@@ -2,6 +2,19 @@
 
 Bring your own account snapshots into Buoy. Review the dry run for your upload before applying it.
 
+## A spreadsheet kept by hand
+
+Let your agent prepare it, as described under [Move a company from another product](/docs/agents#move-a-company-from-another-product), and approve the plan with the link it sends you. Without an agent, use the [CSV command](/docs/migrations).
+
+| Comes along | Does not come along |
+| --- | --- |
+| Name, last covered day, notice period in days | Customers without a renewal date, until you know it |
+| One contact with their address, and who asked for no mail | Seats, agreed increases and “renews by itself”, except as a remark |
+| Yearly amount and currency, as the sheet states them | Contract terms. Someone records them afterwards from the signed order, and only then do renewals open and recurring revenue count |
+| One remark for each customer, and who here looks after them | Calendar entries, colours, comments, formulas and other tabs |
+
+Before you approve, settle the rows that need a person: a missing or impossible date, a customer listed twice, a notice period nobody wrote down. A blank notice period stays not confirmed.
+
 ## Gainsight CS Company CSV
 
 In Gainsight NXT Data Designer, create a dataset from the **Company** object. In **Explore**, select **GS ID** (also accepted as **GSID**), **Name** and **Renewal Date** without grouping, then choose **Download → Download Data** and save the UTF-8 CSV. Buoy accepts ISO dates and US month-first dates such as `12/31/2026` or `12-31-2026`. If Gainsight displays localized dates, choose US English before exporting. [Gainsight Company fields](https://support.gainsight.com/v1/docs/gainsight-company-object) · [Gainsight Data Designer download](https://support.gainsight.com/v1/docs/explore-details-in-data-designer)
