@@ -83,8 +83,11 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    const signals=healthSignals(account,today)
    if(!held&&term?.forecast==='at-risk')signals.push(...(term.riskReasons.length?term.riskReasons:['Forecast at-risk with no reason recorded.']).map(detail=>({kind:'recorded-risk',detail})))
    if(term?.outcome==='deferred')signals.push({kind:'deferred',detail:`This decision was deferred on ${term.approvedAt?.slice(0,10)}.`})
-   const loose=term&&book.decisions.find(d=>d.accountId===accountId&&d.renewalDate===term.renewalDate&&!String(d.recordedBy).startsWith('agent:'))
-   if(loose&&!term.outcome)signals.push({kind:'unlinked-decision',detail:`A person approved "${loose.outcome}" on ${String(loose.recordedAt).slice(0,10)} without naming this renewal, so its amount is not recorded.`})
+   const loose=dueOn===null?undefined:book.decisions.find(d=>d.accountId===accountId&&d.renewalDate===dueOn&&!String(d.recordedBy).startsWith('agent:'))
+   // Without recorded terms there is no renewal to name, so a loss a person approved is the whole answer.
+   const termless=!term&&!agreed&&!current?.contract
+   if(termless&&loose?.outcome==='churned')return []
+   if(loose&&!term?.outcome)signals.push({kind:'unlinked-decision',detail:`A person approved "${loose.outcome}" on ${String(loose.recordedAt).slice(0,10)} ${termless?'before any terms were recorded, so the renewal and its amount are':'without naming this renewal, so its amount is'} not recorded.`})
    if(left.has(accountId))signals.push({kind:'champion-left',detail:`Champion departure confirmed ${left.get(accountId)}. No current champion.`})
    const grows=growth.results.filter(r=>r.accountId===accountId).map(r=>({kind:'growth',detail:`${r.title} (${r.stage})`}))
    // Billing cannot show the new term before it starts, so waiting alone is not urgent.

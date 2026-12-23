@@ -141,6 +141,14 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   assert.deepEqual(after.native[0].deferred,{terms:1,arrMinor:2400000})
   assert.deepEqual(after.native[0].renewed,money.renewed)
 
+  // A customer who left before any terms were recorded has no renewal. The loss a person approved is the answer.
+  await api('/accounts','POST',{id:'gone',name:'gone',renewalDate:shift(day,-39),noticeDays:null,renewalEvidence:'Remark in the old list',billing:null,support:null})
+  const leavers=()=>cohort('worklist',day,shift(day,31))
+  assert.match(row(await leavers(),'gone').signals.at(0).detail,/Ended 39 days ago with no decision/)
+  await approve(content(await write('renewal.prepare',{accountId:'gone',payload:{outcome:'churned',reason:'Left for another product',evidence:'Remark in the old list'}})))
+  assert.ok(!row(await leavers(),'gone'))
+  assert.deepEqual((await cohort('decisions',week.from,week.to)).unlinked.map(r=>[r.accountId,r.outcome]),[['burnell','renewed'],['gone','churned']])
+
   // A held read keeps its saved answer until the customer is erased.
   await app.refresh(hold)
   const held=await call('renewals.list',{cohort:{metric:'decisions',...week}}),id=held.result._meta['com.runeditrun/error'].approval.id,path='/agents/api/approvals/'+id
