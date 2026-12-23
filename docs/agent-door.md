@@ -415,8 +415,9 @@ There are two kinds. A yes to one does not cover the other.
   a new key.
 
 Migration `0103_agent_standing_approvals.sql` must be applied before this
-version runs. Without its table these sends are refused. Version 0.1.31 keeps
-the first yes and a lasting yes as this one does, but it cannot fill the offer
+version runs. Without its table these sends are refused. Version 0.1.32 keeps the
+first yes, a lasting yes and the offer fields of a text as this one does. Version
+0.1.31 keeps the first yes and a lasting yes too, but it cannot fill the offer
 fields of a text and would send the word `undefined` in their place. Take those
 fields out of the saved texts, or turn both **Customer messages** boxes off,
 before going back.
