@@ -648,6 +648,10 @@ for no more messages, or answered it. Tell the person you work for: only an
 answer given on the message's own page sends a notice, and only to the account's
 owner. It decides nothing.
 
+`notice-passed` says that the last day for notice went by with no decision, for
+example before the customer was moved in. The row keeps its place. Name such days
+to the person you work for once.
+
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
 notice period, or the recorded terms end on another day than the account says.
 Correct the wrong date, or the deadline stays unknown.
