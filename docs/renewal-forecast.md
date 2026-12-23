@@ -34,12 +34,16 @@ and approval receipts.
 
 ## Read the totals
 
-Amounts are USD cents, converted per renewal with its renewal-date rate
-and native half-up rounding. Counts are renewals. The report covers
+`summary.currencies` has one entry for each currency the customers pay in, in
+its own minor units. It needs no exchange rate, so a company that keeps none
+reads its forecast there. The entries are never added up. Fields named `Usd` are
+USD cents, converted per renewal with its renewal-date rate
+and native half-up rounding, and null while a rate is missing. Counts are renewals. The report covers
 generated opportunities and makes no inference about cash or collections.
 
 | Field | Interpretation |
 | --- | --- |
+| `summary.currencies` | For each `currency`: `count`, `expectedMinor`, `worstMinor`, `atRiskMinor`, `actualCount`, `actualMinor`, `signedTermCount`, `signedTermMinor`, `inQuestionCount`, `inQuestionMinor`, `notOfferedMinor` and `endedMinor`, by the same rules as the USD figures below |
 | `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting. Every ARR here is a yearly rate: USD 420.00 a month signed for three months counts 504000 |
 | `summary.signedTermUsdMinor`, `summary.signedTermCount` | What the signed terms are worth in all, 126000 in that example, and how many renewals it covers. Compare the count with `summary.count` |
 | `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
@@ -58,7 +62,8 @@ Stripe billing period sets nothing aside, because the subscription can run on.
 
 One agreement is in every figure once, also when a contract and a subscription
 both state it. `inQuestionCount` above zero means that the total can still
-rise by `inQuestionUsdMinor`. This tool names no customer: find the questions
+rise by `inQuestionUsdMinor`. `inQuestionMinor` names the same sum in the currency
+the subscription bills, also without an exchange rate. This tool names no customer: find the questions
 in the working list and answer them with `buoy.renewal.agreement`, which needs
 the `account.contract` consent, or give them to the owner.
 
