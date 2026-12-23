@@ -445,7 +445,10 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
    const page=await (await request('/app/accounts/harbour',{cookie})).text()
    assert.match(page,/Urgent priority · Risk · Owner Blair CSM/);assert.match(page,/Owner Blair CSM · Covered today by Casey CSM/)
    assert.equal((await call(`/tasks/${soon.id}/complete`,'POST',{evidence:'Call notes CN-4'})).status,400,'completion needs an outcome reason')
-   await json(await call(`/tasks/${soon.id}/complete`,'POST',{outcome:'Renewal terms confirmed on the call',evidence:'Call notes CN-4'}))
+   const finished={outcome:'Renewal terms confirmed on the call',evidence:'Call notes CN-4'}
+   assert.equal((await call(`/tasks/${soon.id}/complete`,'POST',finished,{cookie:morgan})).status,403,'a colleague cannot finish what is not theirs today')
+   assert.match(await (await request('/app/accounts/harbour',{cookie:casey})).text(),new RegExp('id="complete-'+soon.id))
+   await json(await call(`/tasks/${soon.id}/complete`,'POST',finished,{cookie:casey}))
    const done=(await json(await call('/state'))).tasks.find(t=>t.id===soon.id)
    assert.deepEqual([done.outcome,done.evidence,!!done.completedAt],['Renewal terms confirmed on the call','Call notes CN-4',true])
    assert.match(await (await request('/app/accounts/harbour',{cookie})).text(),/Outcome: Renewal terms confirmed on the call/)
