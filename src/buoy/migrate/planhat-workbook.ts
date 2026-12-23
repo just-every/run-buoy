@@ -10,6 +10,7 @@ import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
 import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
 import { refuseNoCustomer } from './planhat-records'
+import { reviewedCustomers } from './review'
 import { migrationMapping, migrationNamespace, migrationTarget, parseMigration } from './source'
 
 const maxRows = 2000
@@ -161,5 +162,6 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
 export const planhatSource = (db: D1Database) => ({
   format: 'raw', namespace: migrationNamespace('planhat'), mapping: migrationMapping,
   readRaw: (upload: ImportDoorRawUpload) => readPlanhat(upload, db),
+  describePreview: source => ({ customers: reviewedCustomers(source) }),
   limits: { maxBytes: 2_000_000, maxRecords: maxRows, maxRecordBytes: 2_000_000 },
 } satisfies ImportDoorRawSource & { namespace: string; limits: Record<string, number> })

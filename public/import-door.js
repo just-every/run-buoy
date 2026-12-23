@@ -1,5 +1,6 @@
 // Adapted from Base default-seed/public/import-door.js. One owner-session door
 // handles original upload bytes, reviewed plans, native reconciliation and undo.
+import { diagnostics as diagnosticLines, differences, label, rejections, summarize } from './import-review.js'
 const element = id => document.getElementById('import-' + id)
 const storageKey = 'buoy:import:plan'
 let plan, busy = false, settingsLoaded = false
@@ -33,10 +34,6 @@ const notice = text => { element('notice').textContent = text }
 function items(id, values) {
   element(id).replaceChildren(...values.map(value => { const li = document.createElement('li'); li.textContent = value; return li }))
 }
-function summarize(value) {
-  return value !== null && typeof value === 'object' ? Object.entries(value).map(([key, item]) => `${key}: ${summarize(item)}`).join(', ') : String(value)
-}
-const label = key => key.replace(/([A-Z])/g, ' $1').replace(/^./, letter => letter.toUpperCase())
 function showError(error) {
   element('error').hidden = false
   element('error-message').textContent = failureMessage(error.message)
@@ -58,13 +55,11 @@ function showPlan(next) {
     term.textContent = label(key); detail.textContent = summarize(value)
     return [term, detail]
   }))
-  items('differences', Object.entries(next.differences).map(([key, values]) => `${label(key)}: ${values.length}${values.length ? ' · ' + values.map(value => {
-    try { const [kind, id] = JSON.parse(value); return `${kind}: ${id}` } catch { return String(value) }
-  }).join(', ') : ''}`))
-  items('rejections', next.rejected?.length ? next.rejected.map(summarize) : ['No rejected records.'])
+  differences(element('differences'), next)
+  items('rejections', next.rejected?.length ? rejections(next.rejected) : ['No rejected records.'])
   const diagnostics = next.diagnostics || []
-  element('mapping-review').hidden = !next.sourceReview
-  if (next.sourceReview) {
+  element('mapping-review').hidden = !next.sourceReview?.fieldMappings
+  if (next.sourceReview?.fieldMappings) {
     const { fieldMappings, unmappedColumns } = next.sourceReview
     const mappings = Object.entries(fieldMappings).map(([column, field]) => `${column} → ${field}`)
     items('field-mappings', mappings.length ? mappings : ['No mapped columns in this file.'])
@@ -73,7 +68,7 @@ function showPlan(next) {
   const credentials = diagnostics.filter(item => item.code === 'CREDENTIAL_REMOVED')
   items('credentials', credentials.length ? credentials.map(summarize) : ['No credential removals reported.'])
   const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED')
-  items('diagnostics', other.length ? other.map(summarize) : ['No other diagnostics reported.'])
+  items('diagnostics', other.length ? diagnosticLines(other) : ['No other diagnostics reported.'])
   notice('Review the counts, differences, rejections and diagnostics. Nothing has been imported yet.')
 }
 async function history() {
