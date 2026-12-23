@@ -2960,7 +2960,7 @@
       "executable": false
     },
     "src/buoy/revenue/change.ts": {
-      "sha256": "39e619f4f5171e03577378d1a7aabe1124b5bf87498af86fbd6dad17f0ed8c20",
+      "sha256": "7ba30cb3f382102ca6e25cfa6ff176c8e7dbdfc021fc0cf9c1a81d4e360dc419",
       "executable": false
     },
     "src/buoy/revenue/corrections.ts": {
@@ -6800,7 +6800,7 @@
       "executable": false
     },
     "tests/renewed-terms-journey.mjs": {
-      "sha256": "824b8e1f2744b8c78302f40efc1931b261ee450ccd6b519c4593ab014380d379",
+      "sha256": "591dbc1881317ad0ea72b6c881bff27839bab961abdb38a2f3e8194d108a1b86",
       "executable": false
     },
     "tests/reopen-worker.mjs": {

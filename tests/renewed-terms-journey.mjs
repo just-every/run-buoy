@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {pairedWorker} from './cohort-journey.mjs'
 import {code,content,rpc} from './retention-fixture.mjs'
 import {csvRows} from '../src/buoy/migrate/csv.ts'
+import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 
 const line=amountMinor=>[{product:'Workspace',quantity:1,amountMinor,frequency:'annual',entitlements:'One workspace'}]
 const terms=(contractStart,contractEnd,amountMinor,confirmedOn,reference)=>({currency:'USD',contractStart,contractEnd,lines:line(amountMinor),source:{reference,confirmedOn}})
@@ -111,5 +112,15 @@ export async function renewedTermsJourney(){
   await post('/'+left+'/approve',{})
   const [head,...answers]=await file('renewals'),told=id=>answers.filter(r=>r[0]===id).map(r=>['Decision','Decided on','Reason','Offered from','Offered quantities'].map(name=>r[head.indexOf(name)]))
   assert.deepEqual([told('lost'),told('late')],[[['churned','2054-04-05','Chose another tool','','']],[['not decided','','','','']]])
+
+  // The agreed next terms sent once more change nothing and need nobody. As a correction of the running ones they end those, which is a commitment.
+  await customer('running','2055-03-31')
+  const next=terms('2055-04-01','2056-03-31',90000,'2054-04-05','Order running 2')
+  await record('running',next)
+  await app.refresh({...autonomousPolicy(),rules:[{id:'work',class:'standard',do:'autonomous'},{id:'rest',class:'*',do:'approval',approver:['sponsor'],wait:'PT1H'}]})
+  token=await app.signed(scopes)
+  await record('running',next)
+  assert.equal(code(await raw('account.contract',await recording('running',{...next,corrects:'2053-04-01'}))),'approval_required')
+  assert.equal((await inspect('running')).contract.contractEnd,'2055-03-31')
  }finally{await app.close()}
 }
