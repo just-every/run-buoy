@@ -10,6 +10,6 @@ const files:Record<CompanyFile,string>={
  notes:'Notes, judgements and handovers',
  messages:'Messages to customers, and their answers',
 }
-export const companyFilesPanel=()=>section('Take your records to another product','<p>Seven files that a spreadsheet or another product can read, with the records as they are now. Changing or deleting a file changes nothing here.</p><ul>'
- +Object.entries(files).map(([name,holds])=>`<li><a href="/api/buoy/company-files/${name}.csv">${holds} (CSV)</a></li>`).join('')
- +'</ul><p>Give whoever takes over the people file first, so that nobody who asked for no mail hears from you again. Money received stays with your bank or billing service: Buoy holds the latest invoice of each customer, not payments one by one.</p>','company-files')
+export const companyFilesPanel=()=>section('Take your records to another product','<p>Seven files that a spreadsheet or another product can read, with the records as they are now. Changing or deleting a file changes nothing here.</p>'
+ +Object.entries(files).map(([name,holds])=>`<p><a href="/api/buoy/company-files/${name}.csv">${holds} (CSV)</a></p>`).join('')
+ +'<p>Give whoever takes over the people file first, so that nobody who asked for no mail hears from you again. Money received stays with your bank or billing service: Buoy holds the latest invoice of each customer, not payments one by one.</p>','company-files')
