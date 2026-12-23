@@ -527,7 +527,9 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
-Within a priority, more ARR per day left comes first. Overdue terms stay until
+Within a priority, more ARR per day left comes first. If a listed currency has
+no exchange rate under **Revenue and retention**, the earliest end comes first
+and `reason` names that currency. Overdue terms stay until
 they are decided. A decided renewal shows `awaiting-billing` at priority 4 until its
 date, then at priority 1. `billing-contradicts` is priority 1. `unlisted` counts
 the accounts that need nothing today. A `decisionDraft` of `waiting-for-approval`

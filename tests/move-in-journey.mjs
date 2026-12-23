@@ -156,6 +156,10 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
   }
   const asked=await permission(await permit(truth[1],'M. Sorensen','M.Sorensen@advisor.example'))
   assert.match(asked.blocked,/asked for no more/)
+  // Without an exchange rate a euro amount is unknown in dollars, not the smallest.
+  const unrated=done(await call('renewals.list',{cohort:{metric:'worklist',from:today,to:plus(today,60)}})).cohort
+  assert.match(unrated.reason,/no exchange rate is entered for EUR/)
+  assert.deepEqual(unrated.rows.map(row=>[row.priority,row.daysLeft]),unrated.rows.map(row=>[row.priority,row.daysLeft]).toSorted((a,b)=>a[0]-b[0]||a[1]-b[1]))
   const refused=await asked.send()
   show('mail to the person who said stop',said(refused))
   assert.equal(code(refused),'native_conflict');assert.ok(!mails.some(mail=>mail.to.includes('advisor.example')))
