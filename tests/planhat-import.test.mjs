@@ -169,6 +169,11 @@ test('Planhat refuses credential-bearing worksheets and bounds sparse sheet coor
   t.after(() => app.close())
   const before = await accounts(app)
   const door = planhatDoor(app)
+  const former = await (await planWorkbook(door, editPart(workbook, 'xl/sharedStrings.xml', xml =>
+    xml.replace('<t>Phase</t>', '<t>Status</t>').replace('<t>Live</t>', '<t>Lost</t>')))).json()
+  assert.ok(former.rejected.some(row => /row 2: Planhat calls this company lost/.test(row.reason)), 'A lost customer never arrives as a live one: ' + JSON.stringify(former))
+  assert.ok(former.counts.mapped < 11)
+  await app.db.prepare('DELETE FROM ik_door_chunks').run()
   const credentialColumn = editPart(workbook, 'xl/sharedStrings.xml', xml => xml.replace('Description', 'API Token'))
   const refused = await planWorkbook(door, credentialColumn)
   assert.equal(refused.status, 422)

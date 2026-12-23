@@ -16,6 +16,10 @@ export const planhatColumns=['id','name','renewalDate','mailOptOut'] as const
 const most=200,longest=2000
 /** Company states that are no customer. Any other state arrives and is reviewed. */
 const closed=['lost','prospect','coming']
+export function refuseNoCustomer(status:unknown):void{
+ const state=typeof status==='string'?status.trim().toLowerCase():''
+ if(closed.includes(state))throw new Error(`Planhat calls this company ${state}, so it does not arrive as a customer.`)
+}
 /** Conversations the product recorded by itself, which are no note by a colleague. */
 const messages=['email','chat','ticket']
 
@@ -86,8 +90,7 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
   const id=ids[index],native=natives[index],pointer='/data/companies/'+index
   try{
    if(!id||id.length>200||/[\u0000-\u001f]/.test(id))throw new Error('Source ID must be nonempty text of at most 200 characters.')
-   const state=String(company.status??'').trim().toLowerCase()
-   if(closed.includes(state))throw new Error(`Planhat calls this company ${state}, so it does not arrive as a customer.`)
+   refuseNoCustomer(company.status)
    if(idCounts.get(id)!==1||!native||nativeCounts.get(native)!==1)throw new Error('Duplicate source ID; every occurrence is rejected.')
    const take=<T>(name:keyof typeof joined,map:(row:Row)=>T):T[]=>{
     const list=joined[name].get(native)??[]

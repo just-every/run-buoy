@@ -9,6 +9,7 @@ import type { ImportDoorRawSource, ImportDoorRawUpload } from '../../modules/imp
 import type { Json, ParsedRecord } from '../../modules/import-kit/src/types'
 import { DESTINATION, KIND } from '../imports/source'
 import { parseAccount } from '../imports/validation'
+import { refuseNoCustomer } from './planhat-records'
 import { migrationMapping, migrationNamespace, migrationTarget, parseMigration } from './source'
 
 const maxRows = 2000
@@ -118,6 +119,7 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
   const counts = new Map<string, number>()
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   const unmapped = headers.filter(name => ![idColumn, nameColumn, renewalColumn].includes(name))
+  const statusColumn = headers.find(name => name.toLowerCase() === 'status')
   const renewalIndex = headers.indexOf(renewalColumn)
   const rejectedTargets = new Set<string>()
   const records = accounts.map((row, index): ParsedRecord => {
@@ -129,6 +131,7 @@ async function readPlanhat({ bytes }: ImportDoorRawUpload, db: D1Database): Prom
     try {
       if (!accountId) throw new Error('Source ID must be nonempty text or an exact integer of at most 200 characters.')
       if (counts.get(id) !== 1) throw new Error('Duplicate source ID; every occurrence is rejected.')
+      if (statusColumn) refuseNoCustomer(row[statusColumn])
       const renewalCell = rows[index][renewalIndex]
       const account = parseAccount({ id: accountId, name: row[nameColumn],
         renewalDate: renewalCell instanceof Date ? renewalCell.toISOString().slice(0, 10) : renewalDate(row[renewalColumn]),
