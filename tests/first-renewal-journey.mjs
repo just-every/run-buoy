@@ -170,6 +170,7 @@ export async function firstRenewalJourney(policy){
   assert.deepEqual([next.arrMinor,next.renewalId,next.status],[150000,null,'scheduled'])
   const {arrMinor,contract:running,nextContracts}=await inspect('northwind')
   assert.deepEqual([arrMinor,running.contractEnd,running.status,nextContracts.map(c=>[c.contractStart,c.arrMinor])],[120000,day(40),'active',[[day(41),150000]]])
+  assert.deepEqual(nextContracts[0].lines,terms.lines,'What was bought can be read back as it was recorded')
 
   // The customer took the saved offer: one yes records the answer, the next terms and the renewal date.
   const start=late,months=new Date(start);months.setUTCMonth(months.getUTCMonth()+6)

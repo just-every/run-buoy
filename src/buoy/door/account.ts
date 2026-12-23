@@ -48,7 +48,8 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
  const terms=full?(await revenueInputs(db)).accounts.find(a=>a.accountId===id):null,money=terms?.revenue
  const stated=({contract,sourceKind,recordedBy,recordedAt}:{contract:ConfirmedContract;sourceKind:RevenueSourceKind|null;recordedBy:string|null;recordedAt:string|null},status:string)=>{
   const {contractStart,contractEnd,currency,source}=contract,arrMinor=annualTotals(contract).arrMinor
-  return {status,contractStart,contractEnd,currency,arrMinor,...signedTerm({contractStart,renewalDate:contractEnd,expectedArrMinor:arrMinor}),source,sourceKind,...(manager?{recordedBy,recordedAt}:{})}
+  const lines=contract.lines.map(({product,quantity,amountMinor,frequency,entitlements})=>({product,quantity,amountMinor,frequency,entitlements}))
+  return {status,contractStart,contractEnd,currency,lines,arrMinor,...signedTerm({contractStart,renewalDate:contractEnd,expectedArrMinor:arrMinor}),source,sourceKind,...(manager?{recordedBy,recordedAt}:{})}
  }
  // Keep forecasts, verified decisions and current contracted ARR independent.
  const renewals=manager?(await stmt(db,`SELECT id,revision,document,paperwork,judgedAt FROM buoy_renewals

@@ -125,7 +125,8 @@ whenever a new customer may have signed.
    `renewalId` is null until the term enters the company's renewal lead time.
    Terms that start later leave the running ones in force: `effect` in the answer
    says until when, and `buoy.account.inspect` shows `contract` for what the
-   customer has now and `nextContracts` for what starts when.
+   customer has now and `nextContracts` for what starts when, each with its
+   `lines`.
    When a paper corrects terms already recorded, add `corrects` with the
    `contractStart` they are recorded with now. The new terms then take their place
    from the start, however late the correction was signed, and an unanswered
