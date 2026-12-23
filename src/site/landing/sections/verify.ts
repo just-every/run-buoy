@@ -1,6 +1,6 @@
-// 05 VERIFY · TUE OCT 6 → WED OCT 14 (page-05, page-05-390): the page's one failure and recovery. The agent's
-// finding card (sources as plain caps labels, no logos), the remedy to three owners, and the timeline that closes the
-// risk only on Cascade's own data and words.
+// 05 VERIFY · TUE OCT 6 → WED OCT 14 (page-05, page-05-390): the page's one failure and recovery. The open risk a
+// person recorded (sources as plain caps labels, no logos), its remedy for three owners, and the timeline that closes
+// it only on Cascade's own data and words.
 import { day, line, linear, n } from '../chart'
 import { at, check, copy, cursor, initials, links, sep, spark, stage } from '../parts'
 
@@ -18,33 +18,32 @@ function sparkline(w: number, h: number): string {
 }
 
 const steps: [string, string, string][] = [
-  ['red', 'Tue Oct 6 · 8:52 am', `#48213 reopened by Elena Marsh ${sep} 3 tickets linked to ENG-912 ${check}`],
-  ['plum', 'Tue Oct 6 · 9:30 am', `ENG-912 moved into sprint 41 by Sam Whitaker ${check}`],
-  ['plum', 'Fri Oct 9 · 9:00 am', `Agent chased: ENG-912 in code review ${sep} Jordan's status note to Rob sent ${check}`],
-  ['green', 'Mon Oct 12 · 4:40 pm', `Fix merged ${check}`],
-  ['green', 'Tue Oct 13 · 6:00 pm', `4.18.2 shipped ${check} ${sep} “tell your customer” tasks for 4 CSMs`],
+  ['plum', 'Tue Oct 6 · 8:40 am', `Jordan approves three tasks, each with an owner and a due date ${check}`],
+  ['red', 'Tue Oct 6 · 8:52 am', `Elena Marsh finishes the Support task: #48213 reopened ${check}`],
+  ['plum', 'Tue Oct 6 · 9:30 am', `ENG-912 linked in Buoy ${sep} 4 accounts, $391,500 ARR ${check}`],
+  ['green', 'Mon Oct 12 · 4:40 pm', `Sam Whitaker finishes the Product task: fix ready ${check}`],
+  ['green', 'Tue Oct 13 · 6:00 pm', `Sam records 4.18.2 shipped ${check} ${sep} a “tell your customer” task for each linked account`],
   ['green', 'Wed Oct 14 · 3:00 pm PT', `212 route exports today (weekday average 208) ${check}`],
-  ['green', 'Wed Oct 14 · 3:12 pm PT', 'Rob Tanaka: “Drivers had routes this morning. Thanks for staying on it.”'],
+  ['green', 'Wed Oct 14 · 3:12 pm PT', 'Rob Tanaka, in the customer portal: “Drivers had routes this morning. Thanks for staying on it.”'],
   ['done', 'Wed Oct 14 · 6:15 pm', `Risk resolved ${check} ${sep} confirmed by usage and by Rob Tanaka`],
 ]
 
 export function verify(): string {
   const source = (name: string, text: string, extra = '') => `<div class="src-row"><dt>${name}</dt><dd><p>${text}</p>${extra}</dd></div>`
-  const body = `<article class="card finding place" style="${at(118, 68, 676, -1)}"><h3 class="card-title">Buoy agent ${sep} Tue Oct 6, 7:10 am ${sep} Cascade Freight</h3><dl class="sources">`
-    + source('Zendesk', `#48213 ${sep} urgent ${sep} ‘Route exports fail’ ${sep} solved Fri Oct 2, 4:30 pm by Bree Collins ${sep} macro: clear cache and retry`)
+  const body = `<article class="card finding place" style="${at(118, 68, 676, -1)}"><h3 class="card-title">Open risk ${sep} Cascade Freight ${sep} Tue Oct 6, 7:10 am</h3><p class="card-sub">opened by Jordan Hale</p><dl class="sources">`
     + source('Segment', `Route Exported ${sep} 0 since Wed Sep 30 ${sep} weekday average 208 (Sep 14–25)`, sparkline(170, 40))
-    + source('Jira', `ENG-912 ${sep} Route export fails with custom carrier codes after 4.18 ${sep} open ${sep} matches #48213, #48219, #48224`)
-    + source('Stripe', `Oct 1 invoice paid ${sep} billing is not the cause`)
-    + source('Email', `Tony Alvarez, dispatch lead ${sep} Mon Oct 5, 6:52 am PT: “Still hand-keying routes into our carrier portal.”`)
-    + `</dl><p class="verdict"><span class="dot red"></span><span><b>Unresolved</b> ${sep} same cause as ENG-912</span></p>`
+    + source('Support snapshot', `3 urgent tickets ${sep} #48213 recorded as solved Fri Oct 2, but exports still fail`)
+    + source('Linked issue', `ENG-912 ${sep} 4 accounts linked ${sep} $391,500 combined ARR`)
+    + source('Closes when', `all three tasks are done, route exports are back and Cascade confirms`)
+    + `</dl><p class="verdict"><span class="dot red"></span><span><b>Unresolved</b> ${sep} exports have not come back</span></p>`
     + `<div class="remedy"><h4>Remedy ${sep} three owners</h4><ul>`
-    + `<li>${initials('EM', 'plum')}<p><b>Support</b><span>Elena Marsh: reopen #48213 and link all three tickets to ENG-912</span></p></li>`
-    + `<li>${initials('SW', 'blue')}<p><b>Engineering</b><span>Sam Whitaker: ENG-912 into this sprint (4 accounts linked ${sep} $391,500 ARR)</span></p></li>`
-    + `<li>${initials('JH', 'green')}<p><b>CS</b><span>Jordan Hale: a daily status note to Cascade until exports return</span></p></li>`
-    + `</ul><p class="drafted">Drafted by Buoy ${sep} sent by Jordan 8:40 am</p></div></article>`
-    + copy('Verify · Tue Oct 6 → Wed Oct 14', 'Marked solved.', 'Proven fixed.', "Zendesk said solved. Cascade's exports still read zero. The agent checked every source, lined up three owners and closed the risk only on Cascade's own data and words.", at(848, 52, 640))
+    + `<li>${initials('EM', 'plum')}<p><b>Support</b><span>Elena Marsh: reopen #48213 and note all three tickets</span></p></li>`
+    + `<li>${initials('SW', 'blue')}<p><b>Product</b><span>Sam Whitaker: fix ENG-912 and record the release date</span></p></li>`
+    + `<li>${initials('JH', 'green')}<p><b>Commercial</b><span>Jordan Hale: a daily status note to Cascade until exports return</span></p></li>`
+    + `</ul></div></article>`
+    + copy('Verify · Tue Oct 6 → Wed Oct 14', 'Marked solved.', 'Proven fixed.', "The ticket said solved. Cascade's exports still read zero. Jordan lined up three owners, and Buoy closed the risk only on Cascade's own data and words.", at(848, 52, 640))
     + `<ol class="timeline place" style="${at(880, 382, 612)}">${steps.map(([tone, when, what]) => `<li class="${tone}"><span class="tl-dot" aria-hidden="true">${tone === 'done' ? '✓' : ''}</span><p><b>${when}</b><span>${what}</span></p></li>`).join('')}</ol>`
-    + `<p class="exporting place" style="${at(78, 925, 1382)}"><span class="check-disc">✓</span><span><b>4 of 4 linked accounts exporting again ${check}</b> <span class="sep">·</span> Cascade Freight, Ridgeline Haulers, Bayside Produce, Cold Spring Logistics</span></p>`
+    + `<p class="exporting place" style="${at(78, 925, 1382)}"><span class="check-disc">✓</span><span><b>4 linked accounts, a “tell your customer” task for each ${check}</b> <span class="sep">·</span> Cascade Freight, Ridgeline Haulers, Bayside Produce, Cold Spring Logistics</span></p>`
     + cursor('Jordan', at(618, 836))
     + [at(74, 60, 40, -30), at(1420, 186, 34, 85), at(86, 514, 34, -90), at(740, 852, 30, 60), at(38, 926, 30, -70), at(1472, 924, 30, 70)].map(spark).join('')
     + links('verify', 1536, 1024, ['M776 524C812 480 806 400 868 378'])

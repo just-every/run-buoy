@@ -1802,31 +1802,31 @@ alone is not a passing conformance or field receipt.
 | # | Claim | Clauses |
 | --- | --- | --- |
 | 1 | Spot the risk. Save the renewal. | HEALTH-001, SIGNAL-001, RENEW-001 |
-| 2 | Joins CRM, billing, support and usage data for every account. | ACCOUNT-002, CRM-001, CRM-002, BILLING-001, SUPPORT-001, USAGE-001 |
-| 3 | Explains account health, runs playbooks and reconciles renewals to billing. | HEALTH-001, PLAY-001, RENEW-001, REPORT-001 |
+| 2 | Keeps billing, support and usage evidence beside every renewal. | ACCOUNT-002, BILLING-001, USAGE-001, DATA-001 |
+| 3 | Explains each account’s health, runs playbooks and records the renewal decision. | HEALTH-001, PLAY-001, RENEW-001 |
 | 4 | 100% free and open source alternative to Gainsight, ChurnZero and Totango; MIT licensed. | BOUNDARY-005 |
 | 5 | Account health recovers when the account’s evidence recovers. | HEALTH-001, AGENT-001 |
 | 6 | Every point in the configured weighted scorecard is explained with its source and freshness. | HEALTH-001, DATA-001 |
-| 7 | Risk alerts reach Slack; Salesforce and Zendesk show the same health. | SIGNAL-001, CHAT-001, CRM-001, SUPPORT-003 |
-| 8 | The agent checks support, usage, engineering issues, billing and email before calling a problem fixed. | AGENT-001, PRODUCT-001, ACCOUNT-002 |
-| 9 | A remedy has three owners, overdue steps are chased and the risk closes on customer data and words. | AGENT-001, PLAY-002 |
+| 7 | A risk alert reaches the account owner’s Buoy inbox with its reasons, and by email once a mail service is connected. | SIGNAL-001, NOTIFY-001 |
+| 8 | A risk keeps usage, the support snapshot and the linked issue together, and a solved ticket alone does not close it. | HEALTH-001, PRODUCT-001, ACCOUNT-002 |
+| 9 | A remedy has three owning teams and the risk closes on customer data and words. | AGENT-001, PLAY-002 |
 | 10 | A released fix creates tell-your-customer tasks for the linked CSMs. | PRODUCT-001 |
-| 11 | Champion-change playbooks find existing contacts, book introductions and capture meeting commitments. | PLAY-001, MEET-001, MEET-002, AI-002 |
+| 11 | Champion-change playbooks start when a person confirms the departure and keep each step, meeting and accepted task. | PLAY-001, MEET-001, AI-002 |
 | 12 | In-app onboarding walkthroughs target identified users and record completion. | INAPP-001, JOURNEY-001 |
 | 13 | Onboarding projects track customer and internal tasks, dependencies and go-live risk. | ONBOARD-001, PORTAL-001 |
-| 14 | Plain-English portfolio questions return accounts, citations and missing evidence, then draft introductions. | AI-001, AI-005, EMAIL-001 |
+| 14 | Plain-English portfolio questions return accounts, citations and missing evidence. | AI-001, AI-005 |
 | 15 | Six Q4 renewals with no executive contact can be found across the permitted portfolio. | AI-001, ACCOUNT-001, RENEW-001 |
-| 16 | Utilization growth opens an expansion; an unhappy NPS reply starts a playbook. | ADOPT-001, SIGNAL-001, RENEW-002, SURVEY-001, PLAY-001 |
-| 17 | NPS is computed by segment and detractors reach the responsible CSM. | SURVEY-001, NOTIFY-001 |
-| 18 | A DocuSign renewal is linked to Salesforce and Stripe, with no silent mismatch. | RENEW-005, RENEW-003, AGENT-003 |
-| 19 | Retention figures reconcile to Stripe to the cent and expose exceptions. | REPORT-001 |
+| 16 | Utilization growth opens an expansion; a recorded unhappy NPS score starts a playbook. | ADOPT-001, SIGNAL-001, RENEW-002, SURVEY-001, PLAY-001 |
+| 17 | NPS is computed for each account from recorded responses. | SURVEY-001 |
+| 18 | A signed renewal is recorded with its signing date and a link to the signed document. | RENEW-001, RENEW-005 |
+| 19 | Retention figures open their confirmed terms and list accounts without them as exceptions. | REPORT-001 |
 | 20 | Quarterly NRR and GRR retain their starting cohort, movement and source rows. | REPORT-001, BILLING-003 |
 | 21 | The renewal runway shows owners, stages, risks and notice dates. | RENEW-001, ACCOUNT-003 |
 | 22 | QBR decks summarize account evidence with editable slides and linked source figures. | REVIEW-001 |
 | 23 | Success plans and customer outcomes feed the review and renewal work. | PLAN-001, PORTAL-001, REVIEW-001 |
-| 24 | Buoy takes over incumbent-written Salesforce fields on their existing scales without blanking reports and dashboards. | CRM-004, MIGRATE-006 |
-| 25 | Move-in carries companies, 52 weeks of health, contacts, tasks, playbooks, success plans, NPS, activities and custom objects. | MIGRATE-001, MIGRATE-007, ACCOUNT-006 |
-| 26 | Also moves in from ChurnZero, Totango, Planhat, Vitally and Velaris. | MIGRATE-002, MIGRATE-003, MIGRATE-004, MIGRATE-005 |
+| 24 | A Gainsight Company import shows its mapping and every rejected row, and changes nothing before approval. | IMPORT-001, MIGRATE-001 |
+| 25 | Move-in from Gainsight brings companies, renewal dates and, where the export has them, notice periods. | IMPORT-001, MIGRATE-001 |
+| 26 | Accounts also move in from ChurnZero, Totango, Planhat, Vitally and Velaris with an agent’s help. | MIGRATE-002, MIGRATE-003, MIGRATE-004, MIGRATE-005 |
 | 27 | Run Buoy on your own computer, with source and data under your control. | BOUNDARY-005, RESTORE-001 |
 | 28 | Illustrated Cascade renewal is signed six weeks early with retained terms and source evidence. | RENEW-001, RENEW-005, AGENT-003 |
 

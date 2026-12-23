@@ -20,19 +20,16 @@
 .margin-note { display: flex; align-items: center; gap: calc(8 * var(--u)); }
 .margin-note svg { width: calc(30 * var(--u)); height: calc(13 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .trend-card { padding: calc(26 * var(--u)) calc(32 * var(--u)) calc(22 * var(--u)); }
-.trend-heads { display: grid; grid-template-columns: 878fr 431fr; color: #5c5f6c; font-size: calc(17 * var(--u)); }
+.trend-heads { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; color: #5c5f6c; font-size: calc(17 * var(--u)); }
 .trend-heads b { color: #2b2c38; font-weight: 650; }
-.trend-heads p + p b { font-style: italic; }
 .history.desk-only { margin-top: calc(12 * var(--u)); }
-.chart .hist { fill: none; stroke: #9a9cab; stroke-width: 1.6; }
 .chart .hp { fill: #fff; stroke: #8e90a0; stroke-width: 1.6; } .chart .hp.last { fill: #8e90a0; }
 .chart .hend { fill: #2b2c38; font-size: calc(var(--t) * 0.98); font-weight: 650; }
 .chart .cut { stroke: #8a2eae; stroke-width: 1.5; stroke-dasharray: 5 5; }
 .chart .cutt { fill: var(--buoy-plum-deep); font-size: calc(var(--t) * 0.92); font-weight: 600; }
-.chart .split { stroke: #c9cbd6; stroke-dasharray: 4 5; }
-.chart .bl { stroke: #8a2eae; stroke-width: 2.6; fill: none; } .chart .bl.fall { stroke: #c23d72; }
+.chart .bl { stroke: #8a2eae; stroke-width: 2.6; stroke-linejoin: round; fill: none; } .chart .bl.fall { stroke: #c23d72; }
 .chart .bp { fill: var(--buoy-plum); stroke: #fff; stroke-width: 2; } .chart .bp.red { fill: var(--buoy-red); }
-.chart .bv { fill: var(--buoy-plum-deep); font-size: calc(var(--t) * 0.98); font-weight: 750; } .chart .bv.red { fill: var(--buoy-red-ink); } .chart .bv.grey { fill: #2b2c38; }
+.chart .bv { fill: var(--buoy-plum-deep); font-size: calc(var(--t) * 0.98); font-weight: 750; } .chart .bv.red { fill: var(--buoy-red-ink); }
 .trend-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: calc(18 * var(--u)); }
 .trend-foot .legend { gap: calc(8 * var(--u)) calc(30 * var(--u)); }
 .scorecard { padding: calc(11 * var(--u)) calc(20 * var(--u)); border: 1px solid var(--buoy-line); border-radius: calc(10 * var(--u)); background: var(--buoy-panel); color: #4b4e5b; font-size: calc(15 * var(--u)); }
@@ -58,6 +55,7 @@
   .total .lead-sep { display: none; }
   .margin-note { display: none; }
   .trend-card { padding: 18px 16px; }
+  .trend-heads { font-size: 14px; }
   .history.phone-only { max-width: 520px; margin: 0 auto; }
   .trend-foot { flex-direction: column; align-items: flex-start; }
   .trend-foot .legend { gap: 6px 18px; font-size: 14px; }

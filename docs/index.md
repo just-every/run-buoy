@@ -28,7 +28,7 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 
 ## One installation, one team
 
-All team members can read the installation’s accounts. Owners and admins create and refresh accounts, import records, approve proposals and record task completion. Members can read and prepare proposals. The owner alone erases accounts and creates or revokes agent credentials.
+All team members can read the installation’s accounts, unless you give them a role that narrows it. Owners and admins create and refresh accounts, import records, approve proposals and record task completion. Members can read and prepare proposals. The owner alone erases accounts and creates or revokes agent credentials.
 
 Buoy stores human-supplied billing and support snapshots with references to the evidence in your existing systems. It does not fetch those references or move money. It writes to a customer only by a route the owner has set up, with an approved renewal text or a message of a published playbook. An agent’s first renewal message by each route waits for the owner’s yes, unless company policy already names customer messages. Health follows defined evidence rules; it is not a churn prediction.
 
