@@ -8,6 +8,7 @@ import type {ConfirmedContract,RenewalPaperwork} from '../revenue/types'
 import {contractWrites} from '../revenue/write'
 import type {Renewal} from './index'
 import {matchWords,offerMatch,offerTerms,offeredPrice} from './offer-match'
+import {outcomeName} from './outcome-names'
 
 type Payload=Record<string,string>
 /** The terms the customer agreed to with their answer, when the prepared outcome carries them. */
@@ -51,7 +52,7 @@ export async function nextTermsWrites(db:D1Database,actor:Actor,account:Account,
 const months=(count:number)=>count+(count===1?' month':' months')
 const notice=(days:number|null)=>days===null?'not confirmed':days+(days===1?' day':' days')
 const noticeWords=(now:number|null,next=now)=>next===now?`The notice period stays ${notice(now)}.`:`The notice period goes from ${notice(now)} to ${notice(next)}.`
-const ANSWERS:Record<string,string>={renewed:'renewed','renewed-with-expansion':'renewed for more','renewed-with-contraction':'renewed for less',churned:'left',deferred:'deferred the decision'}
+const ANSWERS:Record<string,string>={churned:'left',deferred:'deferred the decision'}
 
 /** How the customer's answer compares with what the company had decided to offer. */
 function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,after:number,contract:ConfirmedContract|null,wrote:string|null){
@@ -70,7 +71,7 @@ function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,af
 
 /** Everything one yes to a prepared outcome does, as sentences. Null when the draft is outdated and can no longer be approved. */
 export async function outcomeWords(db:D1Database,account:Account&{revision:string},proposal:{accountRevision:string;payload:Payload}):Promise<string[]|null>{
- const {payload}=proposal,answer=ANSWERS[payload.outcome]??payload.outcome
+ const {payload}=proposal,answer=ANSWERS[payload.outcome]??outcomeName(payload.outcome)
  if(proposal.accountRevision!==account.revision)return null
  const last=['Reason: '+payload.reason,'Evidence: '+payload.evidence,'A recorded outcome cannot be undone.']
  if(!payload.renewalId)return [`Records that ${account.name} ${answer}. No renewal is named, so renewal reports do not count it.`,...last]
