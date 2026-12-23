@@ -85,6 +85,8 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
   const change=termChange(await recordedTerms(db,account.id),contract)
   words.push(...(change.unchanged?['The next terms are already recorded: '+describeTerms(contract)]:['Records the next terms: '+describeTerms(contract),`Their source: ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...changeWords(change)]),
    `Moves the renewal date of the account from ${account.renewalDate} to ${contract.contractEnd}. ${noticeWords(account.noticeDays,nextNotice(payload))}`)
+  // The note names the source of the date, so it moves with the date. Whoever kept more in it must see that first.
+  if(account.renewalEvidence!==contract.source.reference)words.push(`Replaces the renewal evidence on the account, now “${account.renewalEvidence}”, with “${contract.source.reference}”. Keep anything else it says in a note.`)
  }else if(payload.outcome==='churned')words.push(`Loses a yearly rate of ${spokenAmount(before,currency)}.`)
  else words.push((after===before?`The yearly rate stays ${spokenAmount(after,currency)}.`:`The yearly rate goes from ${spokenAmount(before,currency)} to ${spokenAmount(after,currency)}${length===null?'':`, which is ${spokenAmount(signedTerm({...renewal,expectedArrMinor:after}).termMinor!,currency)} for another ${months(length)}`}.`)+
   (payload.outcome==='deferred'?'':' This records the answer only, not the next terms or the new renewal date.'))

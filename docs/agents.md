@@ -112,7 +112,8 @@ whenever a new customer may have signed.
 1. `buoy.renewals.list` returns an empty `accounts` list on a new installation.
    For each customer call `buoy.account.save` with your own stable `accountId`,
    `name`, `renewalDate`, `noticeDays` and the `renewalEvidence` that proves the
-   date. `renewalDate` is the last day the customer is covered. Send
+   date. The next terms replace that text with their own source, so keep contacts
+   and remarks out of it. `renewalDate` is the last day the customer is covered. Send
    `noticeDays` as null when the source states no notice period. Add `support` with ticket counts and a `reference` naming the complaint,
    and `billing` for one invoice, with `failedPayment` when a payment on it failed.
    For a large or existing book, ask the owner to
