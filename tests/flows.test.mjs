@@ -634,6 +634,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     ['POST','/trust/stripe'],
     ['POST','/trust/synthetic-buoy-7514/undo'],
     ['PUT','/renewals/synthetic-buoy-2191/paperwork'],
+    ['POST','/renewals/synthetic-buoy-2191/permission'],
    ]
    for(const [method,path] of unauthenticatedWrites){
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)
