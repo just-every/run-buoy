@@ -1,6 +1,7 @@
-/** What a sheet can also say about a customer: one contact, their no-mail
- * wish, the yearly amount and a note. All of it is kept as the sheet says it. */
-export const sheetFields=['contactName','contactEmail','askedForNoMail','contractAmount','contractCurrency','note'] as const
+/** What a sheet can also say about a customer: the colleague who looks after
+ * them, one contact, their no-mail wish, the yearly amount and a note. All of
+ * it is kept as the sheet says it. */
+export const sheetFields=['ownerEmail','contactName','contactEmail','askedForNoMail','contractAmount','contractCurrency','note'] as const
 
 /** What the old product said about one customer, kept read-only on the account
  * so the people and agents who take over can see it and act on it. Amounts are
