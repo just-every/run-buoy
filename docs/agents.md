@@ -241,12 +241,16 @@ export has no people, notes, open work or no-mail requests.
    accounts have no colleague here. Nothing has changed yet.
 3. Settle what it names. Drop a duplicate, ask for a missing date, have the
    owner invite the colleagues with the same email address. Then plan again with
-   `replacePlanId`.
+   `replacePlanId`. A colleague counts as here once they have signed in. The move
+   need not wait for them: customers it names for someone who signs in later become
+   theirs within the hour, unless a person gave them to somebody else.
 4. Give the owner the `reviewUrl`. They see the same plan and approve or discard
    it. `buoy.import.read` says which of the two is true.
 5. Prove it. `buoy.import.read` returns every customer as it is here now, with
    totals of customers, owners, contacts, people who asked for no mail, open
-   work, notes and stated amounts by currency. Compare each with the export.
+   work, notes and stated amounts by currency. Compare each with the export. A moved
+   customer has an `id` of its own here, which every other tool takes. The id your
+   export gave is `sourceId`.
    `unchangedSinceImport` is the installation's own check of the same records.
    `askedForNoMail` counts what the export said and does not change later.
 

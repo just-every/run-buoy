@@ -8,6 +8,7 @@ import {recalculateScorecards} from './buoy/scorecards'
 import {dispatchHealthWebhooks} from './buoy/integration/webhook-delivery'
 import { scheduledConnections } from './buoy/connectors/sync'
 import { importDoorResponse } from './buoy/imports/door'
+import {giveNamedAccounts} from './buoy/imports/late-owners'
 import { agentDoorResponse } from './buoy/door'
 import { legacyCommands } from './buoy/door/legacy'
 import { scheduledSegments } from './buoy/segments'
@@ -79,6 +80,7 @@ export default withDemo({
     const at = new Date(controller.scheduledTime)
     await scheduledConnections(runtimeBindings(env))
     await reconcileBilling(runtimeBindings(env))
+    await giveNamedAccounts(env.DB)
     await generateRenewals(env.DB,at)
     await snapshotForecast(env.DB,at)
     await recalculateScorecards(env.DB,at)

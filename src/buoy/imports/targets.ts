@@ -19,13 +19,13 @@ function target(row: NativeRow): TargetRow {
 // An owner named by the old product keeps the account when that person already
 // works here with room for it. A later assignment by a person always stands.
 const imported = '(SELECT created_at FROM buoy_accounts WHERE id=?)'
-const capacity = "(SELECT json_extract(value,'$.capacity') FROM buoy_team_settings,json_each(document,'$.capacities') WHERE json_extract(value,'$.personId')=o.id)"
+export const ownerCapacity = "(SELECT json_extract(value,'$.capacity') FROM buoy_team_settings,json_each(document,'$.capacities') WHERE json_extract(value,'$.personId')=o.id)"
 function carriedOwner(id: string, value: unknown): D1Sql[] {
   const email = (value as ImportedAccount).moveIn?.owner?.email
   if (!email) return []
   return [sql(`INSERT INTO buoy_account_owners(account_id,owner_id,assigned_at) SELECT ?,o.id,${imported} FROM oa_operators o
     WHERE lower(o.email)=? AND o.status='active' AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)
-    AND coalesce((SELECT count(*) FROM buoy_account_owners a WHERE a.owner_id=o.id)<${capacity},1)
+    AND coalesce((SELECT count(*) FROM buoy_account_owners a WHERE a.owner_id=o.id)<${ownerCapacity},1)
     ON CONFLICT(account_id) DO UPDATE SET owner_id=excluded.owner_id WHERE buoy_account_owners.assigned_at=excluded.assigned_at`, id, id, email)]
 }
 export const accountTargets: D1TargetAdapter = {
