@@ -499,7 +499,9 @@ Rows come in the suggested order, with the native ARR (a yearly rate), the
 signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 `signals`, open tasks and the renewal `uri`:
 
-- Priority 1 has a risk signal or ends undecided within seven days.
+- Priority 1 has a risk signal, ends undecided within seven days, or has its last
+  notice day within seven days. The signal `notice-ends` names that day, also for
+  a term that ends after your dates.
 - Priority 2 has an open growth opportunity.
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.

@@ -102,6 +102,14 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   say(money);say('February forecast',february);for(const r of left.rows.filter(r=>r.priority<4))say(`${r.dueOn} ${r.name} ${r.arrMinor/100} ${r.forecast}`)
   assert.equal(february.expectedUsdMinor,left.rows.filter(r=>r.dueOn>='2054-02-01'&&r.dueOn<'2054-03-01'&&r.renewalId).reduce((sum,r)=>sum+r.arrMinor,0))
 
+  // A last notice day comes up first, even when the term itself ends long after the asked month.
+  for(const [id,lead] of [['late-notice',1],['past-notice',-1],['far-notice',8]])
+   await api('/accounts','POST',{id,name:id,renewalDate:shift(day,90+lead),noticeDays:90,renewalEvidence:'Signed order '+id,billing:null,support:null})
+  const warned=await cohort('worklist',day,shift(day,31)),notice=row(warned,'late-notice')
+  assert.deepEqual([notice.priority,notice.noticeDeadline,notice.signals.map(s=>s.kind)],[1,shift(day,1),['notice-ends']])
+  assert.match(notice.signals[0].detail,/Last day to give notice is .+, in 1 day, with no decision\./)
+  assert.ok(!row(warned,'past-notice')&&!row(warned,'far-notice'))
+
   // Decisions that leave work behind stay visible: one names no renewal, one is only put off.
   await approve(content(await write('renewal.prepare',{accountId:'burnell',payload:{outcome:'renewed',reason:'Said yes on the phone',evidence:'Call note, 9 January'}})))
   await approve(await draft(row(friday,'quillon'),'deferred',2400000,'Budget holder is away until the 19th','Email from Priya Nair, 9 January'))

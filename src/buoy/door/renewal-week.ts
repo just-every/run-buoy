@@ -19,7 +19,7 @@ type Term=Renewal & {reason?:string;evidence?:string;resultArrMinor?:number;appr
 const DAY=86400000,SOON=7,LIMIT=50
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal. Priority 1 has a risk signal or is due within ${SOON} days, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Within a priority, ARR at the renewal-date USD rate divided by days left, largest first. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Within a priority, ARR at the renewal-date USD rate divided by days left, largest first. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
  decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
 }
 
@@ -82,8 +82,13 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    // Billing cannot show the new term before it starts, so waiting alone is not urgent.
    const waiting=held?.status==='awaiting'&&daysLeft!>0&&!signals.length
    if(held)signals.push({kind:held.status==='contradicted'?'billing-contradicts':'awaiting-billing',detail:`Renewal decided on ${term!.approvedAt?.slice(0,10)}, but ${held.reference}, observed ${held.observedAt}, ${held.status==='contradicted'?'shows a cancellation and no new term':'does not show the new term yet'}.`.slice(0,500)})
-   if(!inWindow&&!signals.length&&!grows.length)return []
-   const priority=!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
+   // The notice day is the last day either side can still act, often months before the term ends.
+   const noticeDeadline=term?term.noticeDeadline??null:dueOn===account.renewalDate?noticeDate(account):null
+   const noticeLeft=held||noticeDeadline===null||noticeDeadline===dueOn?null:Math.round((Date.parse(noticeDeadline)-Date.parse(today))/DAY)
+   const noticeSoon=noticeLeft!==null&&noticeLeft>=0&&noticeLeft<=SOON
+   if(!inWindow&&!signals.length&&!grows.length&&!noticeSoon)return []
+   const priority=noticeSoon?1:!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3
+   if(noticeSoon)signals.push({kind:'notice-ends',detail:`Last day to give notice is ${noticeDeadline}, ${noticeLeft?`in ${noticeLeft} ${noticeLeft===1?'day':'days'}`:'today'}, with no decision.`})
    if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
    // Said on every listed row without raising its priority: the date itself is still the recorded one.
    if(!held&&dueOn!==null&&account.noticeDays===null&&!term?.noticeDeadline&&!signals.some(s=>s.detail===NOTICE_UNCONFIRMED))signals.push({kind:'notice-not-confirmed',detail:NOTICE_UNCONFIRMED})
@@ -91,7 +96,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
    const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
    return [{weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{
-    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline:term?term.noticeDeadline??null:dueOn===account.renewalDate?noticeDate(account):null,
+    priority,accountId,name,renewalId:term?.id??null,uri:term?renewalUri(term.id):null,dueOn,daysLeft,noticeDeadline,
     currency,arrMinor,termMonths:term?.termMonths??null,termMinor:term?.termMinor??null,offer:term?.offer?.decision??null,stage:term?.stage??null,forecast:term?.forecast??null,health:account.health.status,signals:[...signals,...grows],
     openTasks:tasks.length,nextTaskDue:tasks.length?String(tasks[0].dueDate):null,
     decisionDraft:!draft?null:draft.accountRevision===revision?'waiting-for-approval':'out-of-date',
