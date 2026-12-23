@@ -67,6 +67,7 @@ import { teamPage, type TeamPage, type TeamPreview } from './team';
 import { notificationsPage, type InboxPage } from './notifications';
 import { workPage } from './work';
 import { companySection } from './company';
+import { noticeDaysPanel } from './notice-days';
 
 /** Server-rendered product documents use the same authenticated public API as
  * other clients. No database access or independent authentication lives here. */
@@ -148,7 +149,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   } else if(path==='/app/roles'){title='Roles and permissions';body=rolesPage(await apiCall<RolesPage>(api,request,'/api/buoy/roles'),fields);
   } else if(path==='/app/revenue'){title='Revenue and retention';const rates=canManage(state)?await apiCall<RatePage>(api,request,'/api/buoy/revenue/rates'):undefined;try{const query=new URLSearchParams([...url.searchParams].filter(([k,v])=>!['success','saved'].includes(k)&&v!==''));body=reportingPage(query,await apiCall<RetentionPage>(api,request,'/api/buoy/revenue/retention?'+query.toString()),rates,fields)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=reportingPage(url.searchParams,undefined,rates,fields,caught instanceof Error?caught.message:'Unable to load retention. Try again.')}
   } else if(path==='/app/search'){title='Search';try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams.toString()):undefined)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=searchPage(url.searchParams,undefined,caught instanceof Error?caught.message:'Unable to read search results. Try again.')}
-  } else if(path==='/app/workspace'){title='Your workspace';try{body=workspacePage(await apiCall<WorkspacePage>(api,request,'/api/buoy/workspace'+(url.searchParams.has('view')?'?view='+encodeURIComponent(url.searchParams.get('view')!):'')),await apiCall<CsmHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')),state,fields,workspaceListPreview,workspaceBulkPreview)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Workspace unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload to read your workspace.')+'</p><p><a href="/app/workspace">Open your own workspace</a></p>')}
+  } else if(path==='/app/workspace'){title='Your workspace';try{body=await noticeDaysPanel(api,request)+workspacePage(await apiCall<WorkspacePage>(api,request,'/api/buoy/workspace'+(url.searchParams.has('view')?'?view='+encodeURIComponent(url.searchParams.get('view')!):'')),await apiCall<CsmHome>(api,request,'/api/buoy/workspace/home'+(url.searchParams.has('person')?'?person='+encodeURIComponent(url.searchParams.get('person')!):'')),state,fields,workspaceListPreview,workspaceBulkPreview)}catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Workspace unavailable','<p>'+escape(caught instanceof Error?caught.message:'Reload to read your workspace.')+'</p><p><a href="/app/workspace">Open your own workspace</a></p>')}
   } else if(path==='/app/renewals'){title='Renewal pipeline';body=renewalsPage(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals'+(url.searchParams.has('quarter')?'?quarter='+encodeURIComponent(url.searchParams.get('quarter')!):'')),state,fields??suggestedOffer(url.searchParams),renewalFieldPreview,url.searchParams.get('renewal')??fields?.renewalId);
     if(canManage(state))body+=outreachPanel(await apiCall<OutreachSettings>(api,request,'/api/buoy/outreach'),state,fields);
   } else if(path==='/app/expansions'){
@@ -263,7 +264,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
     body+=section('Product usage evidence',usage.sources.length?`<ul class="records">${usage.sources.map(s=>`<li class="record"><h3>${escape(s.name)}</h3><p>${s.eventCount} observations · ${escape(s.freshness)} · stale after ${s.staleDays} UTC days</p><p>Source: ${escape(s.sourceSystem)} · reference: ${escape(s.sourceReference)}</p><p>Last observed ${escape(s.observedAt)} · received ${escape(s.receivedAt)}</p></li>`).join('')}</ul>`:'<p>Missing: no usage observation has an explicitly reviewed mapping to this account.</p>','product-usage');
   } else {
     ({ head, body, style } = workPage(state, fields, open, today));
-    body = company + body;
+    body = company + await noticeDaysPanel(api, request) + body;
     if (url.searchParams.get('intro') === 'hidden') body = body.replace('<div data-introduction>', '<div data-introduction hidden>');
     body+=section('Your workspace','<p><a href="/app/workspace">Open today’s work, live account/user lists and saved views</a>.</p>');
     body+=section('Revenue and retention','<p><a href="/app/revenue">Open revenue and retention reporting</a> from confirmed terms and explicit reporting rates.</p>');

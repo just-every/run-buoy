@@ -612,6 +612,18 @@ owner. It decides nothing.
 example before the customer was moved in. The row keeps its place. Name such days
 to the person you work for once.
 
+Once a week read the last notice days themselves, from today to two weeks ahead:
+
+```json
+{"cohort":{"metric":"notice_days","from":"2027-01-04","to":"2027-01-18"}}
+```
+
+Buoy mails this list to its people every week, each their own customers. `goesTo`
+names the person, and `told` who was mailed about that day, when, and what the mail
+service said. An empty `told` means nobody has heard of the day from Buoy: name it
+to the person you work for. Start `from` earlier to see days that went by while the
+terms still run. [What people get](/docs/renewals#hear-of-the-last-days-to-give-notice).
+
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
 notice period, or the recorded terms end on another day than the account says.
 Correct the wrong date, or the deadline stays unknown.

@@ -1,0 +1,28 @@
+import type {JsonSchema} from '../../modules/agent-door/index.ts'
+import type {state} from '../accounts'
+import {listNoticeDays} from '../notice/days'
+import {noticeReaders} from '../notice/readers'
+import {noticesTold} from '../notice/told'
+import {openTerms} from '../renewals/open-terms'
+import {NOTICE_AHEAD} from './notice-signals'
+import {identifier,objectSchema} from './schema'
+
+const LIMIT=50
+export const noticeDefinition=`Last days to give notice in [from,to) on terms that have not ended and have no recorded answer, nearest first, then those already gone by. Once a week each person is mailed the days of the next ${NOTICE_AHEAD} days for the customers they look after. goesTo is who that is, and why says so when they do not look after the customer themselves. told is who was mailed about that day, when, and what the mail service said. An empty told means no mail named the day to anybody, so name it to your owner yourself. yearlyMinor is a yearly rate. amountConfirmed false means only the sheet the customer was moved in with states it. periodConfirmed false means the notice period on the account is assumed for these terms. renewsItself null means nobody confirmed what the terms do when nobody acts.`
+/** The list of the weekly mail as an agent reads it, for the days it asks about. */
+export async function noticeRows(db:D1Database,book:Awaited<ReturnType<typeof state>>,{from,to,asOf}:{from:string;to:string;asOf:string}){
+ const today=asOf.slice(0,10),{rows}=await openTerms(db,book.accounts,book.decisions,today)
+ const days=listNoticeDays(rows,await noticesTold(db),(day,_,endsOn)=>day>=from&&day<to&&endsOn>=today),{readers}=await noticeReaders(db,days,today)
+ const goesTo=new Map(readers.flatMap(({person,days})=>days.map(({accountId,day,why})=>[accountId+' '+day,{goesTo:person.name,why}] as const)))
+ return {rows:days.slice(0,LIMIT).map(({accountId,name,renewalId,day,left,endsOn,assumed,yearly,autoRenew,offer,told})=>({accountId,name,renewalId,day,daysLeft:left,endsOn,periodConfirmed:!assumed,
+  currency:yearly?.currency??null,yearlyMinor:yearly?.minor??null,amountConfirmed:yearly?.confirmed??null,renewsItself:autoRenew,offerSentOn:offer?.sentOn??null,
+  goesTo:null,why:null,...goesTo.get(accountId+' '+day),told:told.map(({name,on,mail})=>({name,on,mail}))})),
+  omitted:Math.max(days.length-LIMIT,0),coverage:'complete',reason:'Every visible account with a known notice period assessed. One without a notice period has no such day until somebody records it.'}
+}
+const text={type:'string'},nullable={type:['string','null']},flag={type:['boolean','null']}
+const fields=(properties:Record<string,JsonSchema>)=>objectSchema(properties,Object.keys(properties))
+export const noticeFields={rows:{type:'array',maxItems:LIMIT,items:fields({
+ accountId:identifier,name:text,renewalId:nullable,day:text,daysLeft:{type:'integer'},endsOn:text,periodConfirmed:{type:'boolean'},
+ currency:nullable,yearlyMinor:{type:['integer','null'],minimum:0},amountConfirmed:flag,renewsItself:flag,offerSentOn:nullable,goesTo:nullable,why:nullable,
+ told:{type:'array',items:fields({name:text,on:text,mail:text})},
+})},omitted:{type:'integer',minimum:0}}

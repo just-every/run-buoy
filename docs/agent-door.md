@@ -560,13 +560,14 @@ an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 
 ```json
 {"cohort":{"metric":"worklist","from":"2026-01-01","to":"2026-02-01"}}
+{"cohort":{"metric":"notice_days","from":"2026-01-01","to":"2026-01-15"}}
 {"cohort":{"metric":"decisions","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"renewals","from":"2026-01-01","to":"2026-01-10"}}
 {"cohort":{"metric":"churn","from":"2026-01-01","to":"2026-01-10"}}
 ```
 
-- **Worklist** and **decisions** return account rows for a day's work and a
-  period report. See [a week of renewals](agents.md#work-a-week-of-renewals).
+- **Worklist**, **notice_days** and **decisions** return account rows for a day's
+  work, the last days to give notice with who was told, and a period report. See [a week of renewals](agents.md#work-a-week-of-renewals).
   They need an owner or admin sponsor. Local grants need all four data classes.
   Decisions include outcomes recorded under company policy and are selected by approval date and the other cohorts by due date.
   Account erasure removes saved answers that name the account.

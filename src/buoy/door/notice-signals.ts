@@ -2,6 +2,8 @@ import {NOTICE_UNCONFIRMED,noticeDate,type Account} from '../health'
 import type {readRenewal} from '../renewals/judged'
 
 export const SOON=7
+/** Today and the 13 days after it: what the weekly mail and its list name, so every day known a week ahead is named at least a week ahead. */
+export const NOTICE_AHEAD=14
 export const daysUntil=(day:string,today:string)=>Math.round((Date.parse(day)-Date.parse(today))/86400000)
 type Term=Pick<ReturnType<typeof readRenewal>,'noticeDeadline'|'outcome'|'offer'|'sourceKind'>&{renewsItself:boolean}
 type Asked={account:Account;term:Term|null;dueOn:string|null;held:boolean;answered:boolean;today:string}
@@ -19,7 +21,7 @@ export function noticeSignals({account,term,dueOn,held,answered,today}:Asked){
  const sent=term&&!term.outcome&&!answered?term.offer?.sent:undefined
  const silent=!!sent&&left!==null&&left<=SOON&&!(left<0&&term!.renewsItself)
  const by=other?' by the notice period on the account':''
- return {deadline,left,soon,
+ return {deadline,day,assumed:other,left,soon,
   risks:silent?[signal('no-answer',`Offer sent on ${sent.sentOn}, no answer recorded yet. The last day to give notice ${left<0?'was':'is'} ${day}${by}.`)]:[],
   dates:[
    ...(soon?[signal('notice-ends',`Last day to give notice is ${day}${by}, ${left?`in ${left} ${left===1?'day':'days'}`:'today'}, with no decision.`)]:[]),

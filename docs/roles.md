@@ -134,7 +134,8 @@ Existing immediate internal notices and task reminder emails apply the recipient
 current account scope before sending. An assigned profile receives only the
 permitted account name, a generic update and a link to that account; original
 task titles, source text, notes and exact commercial values never enter its email
-subject or body. A notice outside current scope, or with an invalidated native
+subject or body. The weekly mail about last days to give notice also names those
+days and the end of the terms, without amounts or offers. A notice outside current scope, or with an invalidated native
 assignment, is not sent. Native unassigned recipients retain their existing mail
 content. Aggregate digest reports remain unported and are excluded for assigned
 profiles.

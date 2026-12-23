@@ -30,6 +30,7 @@ import {linkedIssues,linkIssue,releaseIssue} from './issues'
 import {setScorecardAssignment} from './scorecards/assignments'
 import {hierarchyApi} from './hierarchy'
 import {workspaceApi} from './workspace'
+import {noticeApi} from './notice/page'
 import {leaveApi} from './leave'
 import {meetingsApi,supportsScopedMeetings} from './meetings'
 import {renewalsApi,generateRenewals} from './renewals'
@@ -147,6 +148,7 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/state')return c.json(await projectState(c.env.DB,actor,await state(c.env.DB,actor),profile))
   if(c.req.method==='GET'&&['/api/buoy/revenue/retention','/api/buoy/revenue/retention.csv'].includes(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/workspace/home')return c.json(await scopedWorkspaceHome(c.env.DB,actor,c.req.query('person'),profile))
+  if(c.req.method==='GET'&&c.req.path==='/api/buoy/notice-days')return next()
   if(c.req.method==='POST'&&/^\/api\/buoy\/notifications\/[^/]+\/dismiss$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/champion-departures\/[^/]+$/.test(c.req.path))return next()
   if(c.req.method==='GET'&&c.req.path==='/api/buoy/search')return c.json(await scopedSearch(c.env.DB,actor,new URL(c.req.url).searchParams,profile))
@@ -196,6 +198,7 @@ buoyApi.route('/',meetingsApi)
 buoyApi.route('/',hierarchyApi)
 buoyApi.route('/',playApi)
 buoyApi.route('/',usageAdmin)
+buoyApi.route('/',noticeApi)
 buoyApi.route('/',inappAdmin)
 buoyApi.route('/',connectionsApi)
 buoyApi.route('/',billingApi)
