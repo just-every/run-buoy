@@ -281,7 +281,9 @@ export has no people, notes, open work or no-mail requests.
    owner invite the colleagues with the same email address. Then plan again with
    `replacePlanId`. A colleague counts as here once they have signed in. The move
    need not wait for them: customers it names for someone who signs in later become
-   theirs within the hour, unless a person gave them to somebody else.
+   theirs within the hour, unless a person gave them to somebody else. That changes
+   their open renewals, so read them again and send a new `suggestOfferHref` for
+   each offer the owner has not saved yet.
 4. Give the owner the `reviewUrl`. They see the same plan and approve or discard
    it. `buoy.import.read` says which of the two is true.
 5. Prove it. `buoy.import.read` returns every customer as it is here now, with
@@ -304,7 +306,10 @@ you work for with `owner` in `buoy.account.save`. Map `contactName`, `contactEma
 `askedForNoMail`, `true` for everyone who asked for no mail; those stay stopped
 here once the owner applies the plan. `askedForNoSurveys` takes the same words for
 people who asked for no surveys. `buoy.account.inspect` returns the carried
-contact, amount and note under `moveIn`.
+contact, amount and note under `moveIn`. A customer who has left stays out when
+you leave its `renewalDate` blank. Keep the row all the same when somebody on it
+asked for no mail or no surveys: the plan lists it as rejected, and the request
+still holds.
 
 A renewal date at exactly midnight keeps its calendar day. Any other moment is
 read in the `timeZone`, and refused without one. A notice period that the export
