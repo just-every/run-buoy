@@ -167,7 +167,7 @@ export async function outreachSettings(env:Bindings,actor:Actor){
    SELECT o.id AS deliveryId,r.account_id AS accountId,'Renewal '||o.template AS message,o.route,o.status,o.reason,o.requested_at AS requestedAt,o.response,o.responded_at AS respondedAt
     FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
    UNION ALL SELECT d.delivery_id,p.account_id,'Playbook message',d.route,d.status,d.reason,d.requested_at,d.response,d.responded_at
-    FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.delivery_id IS NOT NULL) m LEFT JOIN buoy_contact_answers x ON x.delivery_id=m.deliveryId AND m.response='replied'
+    FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.delivery_id IS NOT NULL) m LEFT JOIN buoy_contact_answers x ON x.delivery_id=m.deliveryId AND x.asked_at=m.respondedAt AND m.response='replied'
   ORDER BY requestedAt DESC,deliveryId LIMIT 50`).all<Delivery>()).results
  return {mail:{renewals,playbooks,templates:value.templates},sender:env.MAIL_FROM??null,mailProblem:await mailProblem(env),routes,
   deliveries:deliveries.map(d=>{

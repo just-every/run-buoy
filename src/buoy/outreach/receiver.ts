@@ -81,13 +81,14 @@ export async function recordAnswer(db:D1Database,actor:Actor,deliveryId:string,i
  requirePerson(actor)
  const {response}=input
  insist(Object.keys(input).length===1&&typeof response==='string'&&['replied','cancelled','stop'].includes(response),'Choose replied, cancelled or stop.')
- const {table}=ledger(deliveryId)
+ const {table,column}=ledger(deliveryId)
  const row=await stmt(db,table==='buoy_outreach'?`SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.id=?`
   :'SELECT r.account_id AS accountId FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id WHERE d.delivery_id=?',deliveryId).first<{accountId:string}>()
  insist(row,'Unknown delivery.',404)
  // Whoever records this already heard the customer. Only the customer's own answer leaves a request for contact open.
- const heard=response==='replied'?[stmt(db,'INSERT INTO buoy_contact_answers(delivery_id,account_id,done,answered_by,answered_at) SELECT ?,?,?,?,? WHERE changes()=1',
-  deliveryId,row.accountId,'Staff recorded an answer given elsewhere.',`person:${actor.id}:${actor.displayName}`,now())]:[]
+ const heard=response==='replied'?[stmt(db,`INSERT INTO buoy_contact_answers(id,delivery_id,asked_at,account_id,contact_id,done,answered_by,answered_at)
+  SELECT ?,${column},responded_at,?,contact_id,?,?,? FROM ${table} WHERE ${column}=? AND changes()=1`,
+  id(),row.accountId,'Staff recorded an answer given elsewhere.',`person:${actor.id}:${actor.displayName}`,now(),deliveryId)]:[]
  const result=await respond(db,deliveryId,response,null,'Buoy, an answer that staff recorded',true,heard)
  insist(result!=='conflict','Response already recorded.',409)
  if(result==='recorded')await db.batch(accountAudit(db,actor,row.accountId,'outreach.answer-recorded',response))

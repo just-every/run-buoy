@@ -85,8 +85,8 @@ exact name. A changed revision requires reloading and reviewing again. Admins,
 members and agent credentials cannot perform these requests.
 
 The JSON export includes current memberships, typed values/history, received
-surveys, reviewed source-user usage across groups, in-app/license custody and
-linked stakeholder/view history. Buoy records an opaque export receipt without
+surveys, reviewed source-user usage across groups, in-app/license custody,
+linked stakeholder/view history and what was done when they asked for contact. Buoy records an opaque export receipt without
 retaining the downloaded contents. Erasure removes this current custody and
 recalculates surviving aggregates, preserving unrelated records. Source-scoped
 user digests refuse erased usage replay; no raw identity is kept in that fence.

@@ -3,6 +3,7 @@ import {playConfig} from './play-fixture.mjs'
 import {billingSource} from './billing-journey.mjs'
 import {billingFixtureKey} from './billing-fixture.mjs'
 import {seedBillingPortability,billingPortabilityImage,assertBillingArchiveRows,assertBillingPortability,assertBillingAwareAccounts,assertBillingAwareRevenue,assertBillingAwareScorecardHistory,billingAwareRecordImage,billingAwareAccountCatalog} from './billing-portability.mjs'
+import {contactRequestRows,assertContactRequests} from './contact-request-portability.mjs'
 import {seedRecordPortability,recordPortabilityImage,assertRecordPortability} from './record-portability.mjs'
 import {productInstance} from './custom-objects-journey.mjs'
 import {portableConfigurationCard,seedConfigurationPortability,assertConfigurationBacktest,assertConfigurationArchive} from './configuration-portability.mjs'
@@ -438,6 +439,11 @@ try{
  assert.equal(healthHistoryBefore.comparison.selected.id,configurationHistory.selected.id)
  assert.equal(healthHistoryBefore.comparison.previous.id,configurationHistory.uuidWinner.id,'Account health history compares with the preceding write at the same timestamp')
  await running.close();running=null
+ const contactRenewal=recordImage.renewals.records.find(row=>row.accountId===recordIds.child)
+ execFileSync(process.execPath,[join(root,'node_modules/wrangler/bin/wrangler.js'),'d1','execute','DB','--local',
+  '--config',join(source,'dist/server/wrangler.json'),'--persist-to',join(source,'.wrangler/state'),
+  '--command',contactRequestRows({renewal:contactRenewal,personId:usagePerson.id}),
+ ],{cwd:source,stdio:['ignore','pipe','pipe'],env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}})
  // Each export snapshots first, then records its own action for the next archive.
  const firstArchive=join(parent,'first.rer')
  await command(source,['export','--output',firstArchive])
@@ -617,6 +623,7 @@ try{
  assert.ok(Date.parse(bootstrapTime)>=bootstrapStarted&&Date.parse(bootstrapTime)<=bootstrapFinished,'The destination bootstrap records its actual sign-in instant')
  await reconcileAuditScreen(browser,running,restored)
  console.log('AUDIT-001 reconciled '+beforeAudit.length+' complete source tuples, both export snapshots and '+restored.length+' restored tuples across every API and rendered page.')
+ await assertContactRequests(call,running,archiveRows,contactRenewal.accountId)
  assert.match(await (await running.request('/app/audit?action=data.exported',{cookie:running.cookie})).text(),/portability:direct/)
  assert.deepEqual((await call('/surveys')).responses,surveysBefore.responses,'Recorded survey response values, source references and immutable history restore exactly');
  assert.ok(restored.some(e=>e.action==='survey.response-recorded'),'Recorded survey audit restores');

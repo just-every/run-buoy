@@ -36,9 +36,9 @@ export async function outreachReplyPage(request:Request,env:Bindings){
   insist(match&&url.origin===env.AUTH_ORIGIN,gone,404)
   insist(['GET','HEAD','POST'].includes(method),'Choose an allowed request method.',405)
   const hash=await digest(match[1])
-  const row=await stmt(env.DB,`SELECT s.*,EXISTS(SELECT 1 FROM buoy_contact_answers x WHERE x.delivery_id=s.id) AS answered FROM (
-    SELECT o.id,r.account_id AS accountId,o.response FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.reply_hash=?
-    UNION ALL SELECT d.delivery_id,p.account_id,d.response FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.reply_hash=?) s`,hash,hash)
+  const row=await stmt(env.DB,`SELECT s.*,EXISTS(SELECT 1 FROM buoy_contact_answers x WHERE x.delivery_id=s.id AND x.asked_at=s.askedAt) AS answered FROM (
+    SELECT o.id,r.account_id AS accountId,o.response,o.responded_at AS askedAt FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.reply_hash=?
+    UNION ALL SELECT d.delivery_id,p.account_id,d.response,d.responded_at FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.reply_hash=?) s`,hash,hash)
    .first<{id:string;accountId:string;response:string|null;answered:number}>()
   insist(row,gone,404)
   let {response}=row,answered=!!row.answered

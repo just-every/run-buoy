@@ -27,6 +27,7 @@ Each version links to its full notes.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.38](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0138-2026-12-24) | 0108 | One consent reaches further: see [Rights](#rights). After the update, an owner or admin goes once through **Customers who asked you to get in touch** in the Inbox | Every customer who asked for contact is listed until somebody says what was done, also when nobody looks after the account. Requests from before the update are listed at once, and with them each reply that staff recorded. Nobody is assigned and nothing is sent |
 | [0.1.37](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0137-2026-12-24) | 0105, 0106, 0107 | Tell your colleagues that a mail will come. If you want none, set **Weekly mail about last notice days** to off before 8 am, under **Task reminders and cover** | **Buoy mails each colleague the last notice days of their own customers, every week.** The first mail also holds days that went by while the terms still run, [up to 100 in all](/docs/renewals#hear-of-the-last-days-to-give-notice). One other person at a customer can get a second message, with a new permission and a yes of its own. A stop given to a message that was sent before 0.1.27 now also holds that person at every other customer. A mail relay is told these stops too |
 | [0.1.36](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0136-2026-12-24) | none | After the update, go through **Look once** in its notes with the owner: records made before it are not changed for you | Corrections only. Customers who can sign in leave every list of colleagues and can be given no work. Profiles that do not cover amounts no longer see currency fields in your own objects. An agent’s correction that would end other agreed terms counts as a commitment, so your policy can hold it. Erasing a person also takes them out of the record from a previous product |
 | [0.1.35](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0135-2026-12-23) | 0104 | One consent reaches further: see [Rights](#rights). After the first hour, answer what stands under **Sums in doubt** in the forecast | A contract and a subscription that are one agreement count once, and each currency has its own totals, so forecasts can change. A renewal opens 30 days before its last notice day. A colleague named in a sheet gets their customers within an hour of the first sign-in |
@@ -60,7 +61,9 @@ Sign-ins, agent consents, keys and shared customer pages stay valid. List each a
   (0.1.32). The account consent also gives a customer without an owner to the person who
   consented, and the import consent also covers people, prices and requests for no mail (0.1.33).
   `account.contract` also lets an agent say whether a contract and a subscription are one
-  agreement (0.1.35).
+  agreement (0.1.35). The task consent also lets an agent record that a customer who asked for
+  contact was answered, and the consents for the list of renewals and for one account also show
+  who asked (0.1.38). None of them lets an agent write to anyone.
 - A lasting yes to first customer messages does not cover a second one (0.1.37). That waits for
   the owner until they answer it, unless your policy already lets customer messages go.
 
@@ -89,6 +92,9 @@ If the old version runs on the updated data, even for a short time:
 - **Agents stop when you go back to a version before 0.1.24.** Every call is answered
   `policy_stale` until the owner sends the company policy again: they save it once more in
   your Business.
+- Before 0.1.38, only an active owner of the account hears that a customer asked for contact, and
+  nothing shows what was done. Answer the list before you go back. Requests made in between
+  are listed after you update again.
 - Before 0.1.37, Buoy mails nobody about a last notice day. Read the renewals yourself, or have
   your agent name the days. The switch for that mail returns to on when the old version
   saves the reminder times, so look at it after you update again.

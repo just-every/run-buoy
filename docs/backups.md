@@ -21,8 +21,8 @@ downloads seven CSV files. An owner's signed-in client can read each one at
 | contracts | Each line of each contract version, with its reference. Only lines **in force** are today's income |
 | renewals | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
 | work | Tasks, done and open, and carried work nobody has started |
-| notes | Carried notes and health scores, judgements and handovers |
-| messages | Messages asked for, whether each was accepted, and the answer |
+| notes | Carried notes and health scores, judgements, handovers, and what was done for a customer who asked for contact |
+| messages | Messages asked for, whether each was accepted, the answer, and when a wish for contact was dealt with |
 
 Hand over `people` first: a request for no mail or no surveys has to hold in the
 next product too. The last covered day is still covered, so a product that keeps a

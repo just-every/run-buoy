@@ -72,11 +72,12 @@ const notes:Table=records=>[
  ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.notes??[]).map(note=>[...customer(records,id),note.on,'Note from '+moveIn!.source,note.text,null])),
  ...records.accounts.flatMap(({id,moveIn})=>moveIn?.healthScore==null?[]:[[...customer(records,id),null,'Health score from '+moveIn.source,moveIn.healthScore,null]]),
  ...records.judgements.map(({accountId,at,rating,reason,by})=>[...customer(records,accountId),day(at),'Judgement: '+rating,reason,by]),
- ...records.handovers.map(({accountId,at,note,giver,taker})=>[...customer(records,accountId),day(at),`Handed from ${giver??'nobody'} to ${taker??'nobody'}`,note,null])]
+ ...records.handovers.map(({accountId,at,note,giver,taker})=>[...customer(records,accountId),day(at),`Handed from ${giver??'nobody'} to ${taker??'nobody'}`,note,null]),
+ ...records.answers.map(({accountId,at,done,by})=>[...customer(records,accountId),day(at),'Done for a customer who asked for contact',done,by])]
 
 const messages:Table=records=>[
- [...first,'Asked to send','Message','Person','Route','State','Cause','Answer','Answered at'],
- ...records.messages.map(({accountId,requestedAt,message,person,route,status,reason,response,respondedAt})=>[...customer(records,accountId),requestedAt,message,person,route,status,reason,response,respondedAt])]
+ [...first,'Asked to send','Message','Person','Route','State','Cause','Answer','Answered at','Dealt with at'],
+ ...records.messages.map(({accountId,requestedAt,message,person,route,status,reason,response,respondedAt,dealtWithAt})=>[...customer(records,accountId),requestedAt,message,person,route,status,reason,response,respondedAt,dealtWithAt])]
 
 /** Everything a company needs to go on in another product, one table a file. */
 export const companyFiles={customers,people,contracts,renewals,work,notes,messages} satisfies Record<string,Table>

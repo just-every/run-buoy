@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
+import {csvRows} from '../src/buoy/migrate/csv.ts'
 import {code,rpc} from './retention-fixture.mjs'
 import {mailAllowed,outreachMail} from './outreach-mail-fixture.mjs'
 import {publishPlay} from './signed-play-publication.mjs'
@@ -129,6 +130,11 @@ export async function contactRequestJourney(){
   assert.equal((await answer(boss,nobody)).status,409,'An answer to the earlier request does not close the new one')
   const both=await Promise.all([answer(boss,again),answer(csm.call,again)])
   assert.deepEqual(both.map(row=>row.status).sort().map(status=>status===200),[true,false],'Two people at once leave one record')
+  // Both notes stay, on the way out too. What still waits has no day in the last column.
+  const file=async name=>csvRows(await (await app.request('/api/buoy/company-files/'+name+'.csv',{cookie:app.cookie})).text())
+  assert.deepEqual((await file('notes')).filter(row=>row[0]==='nobody'&&row[3].startsWith('Done for')).map(row=>row[4]),['Phoned Ada, meeting on Tuesday','Phoned them'])
+  const [head,...messages]=await file('messages'),dealt=id=>messages.find(row=>row[0]===id).at(-1)
+  assert.deepEqual([head.at(-1),dealt('nobody')>=again.askedAt,dealt('restricted')],['Dealt with at',true,''])
 
   // An answer that staff wrote down is no waiting request. The customer's own press afterwards is.
   const phoned=(await api('/outreach')).deliveries.find(d=>d.accountId==='phoned')
@@ -197,19 +203,55 @@ export async function contactRequestJourney(){
   assert.ok(await one('played'))
   assert.equal((await (await app.request(path+'/approve',{method:'POST',cookie:app.cookie,body:{revision,summary_sha256}})).json()).approval.state,'executed')
   assert.equal(await one('played'),undefined)
+  // Two more wait for the owner while their customers leave.
+  await tick();await press(sent.assigned,replied)
+  const leaving=[]
+  for(const accountId of ['restricted','assigned']){
+   const {id,askedAt}=await one(accountId),wait=await close({accountId,requestId:id,askedAt,done:'Ada '+accountId+' wants a call',idempotency_key:randomUUID()})
+   assert.equal(code(wait),'approval_required');leaving.push(wait.result._meta['com.runeditrun/error'].approval.id)
+  }
   await app.refresh(mailAllowed())
-  const [call]=await inspect('phoned'),free={...args,accountId:'phoned',requestId:call.requestId,askedAt:call.askedAt,idempotency_key:randomUUID()}
+  const [call]=await inspect('phoned'),free={...args,accountId:'phoned',requestId:call.requestId,askedAt:call.askedAt,done:'Called Ada back',idempotency_key:randomUUID()}
   const done=await close(free)
   assert.equal(code(done),undefined,JSON.stringify(done.result?.content))
   assert.equal(done.result.structuredContent.status,'answered')
   assert.deepEqual((await close(free)).result.structuredContent,done.result.structuredContent,'The same key returns the same receipt')
   assert.equal(code(await close({...free,idempotency_key:randomUUID()})),'native_conflict')
-  assert.match((await app.db.prepare('SELECT answered_by AS by FROM buoy_contact_answers WHERE delivery_id=?').bind(call.requestId).first()).by,/^agent:.+\[person:.+\]$/)
+  const notes=async id=>(await app.db.prepare('SELECT done,answered_by AS by FROM buoy_contact_answers WHERE delivery_id=? ORDER BY asked_at').bind(id).all()).results
+  assert.match((await notes(call.requestId)).at(-1).by,/^agent:.+\[person:.+\]$/)
 
-  // Erasing the contact takes out the words about them. The open request of an erased person still counts, without a name.
-  await app.db.batch(['phoned','restricted'].map(name=>app.db.prepare('DELETE FROM buoy_customer_people WHERE id=?').bind(renewals[name].contactId)))
-  assert.equal(await app.db.prepare('SELECT done FROM buoy_contact_answers WHERE delivery_id=?').bind(call.requestId).first('done'),'')
+  // One person's export holds what was done for them. Erasing them takes the words out of the notes and of every copy
+  // the door kept, and a request that still waits for the owner ends. Another person's name in a note is a choice.
+  const kept=async words=>{
+   const {results:tables}=await app.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").all(),found=[]
+   for(const {name} of tables)if(JSON.stringify((await app.db.prepare('SELECT * FROM "'+name+'"').all()).results).includes(words))found.push(name)
+   return found
+  }
+  const privacy=async(id,name,also=()=>false)=>{
+   const path='/customer-people/'+id+'/privacy/',{revision}=(await lab.people()).records.find(p=>p.id===id)
+   const request={verificationMethod:'verified-offline',receivedDate:day(0),requesterReference:randomUUID()},given={revision,confirmation:name,request}
+   const {records}=await api(path+'export','POST',given),{fingerprint,matches}=await api(path+'preview','POST',{revision,emails:[]})
+   await api(path+'erase','POST',{...given,fingerprint,emails:[],redactions:matches.filter(also).map(match=>match.id)})
+   return {notes:records.contactAnswers.map(row=>row.done),matches}
+  }
+  assert.deepEqual(await kept('phoned the lead'),['agent_door_approvals','buoy_contact_answers'])
+  assert.deepEqual((await privacy(lead,'Lab lead')).notes,['The owner phoned the lead'])
+  assert.deepEqual(await kept('phoned the lead'),[])
+  assert.deepEqual((await notes(play.requestId)).map(row=>row.done),[''],'It stays recorded that somebody dealt with it')
+  assert.deepEqual((await privacy(renewals.phoned.contactId,'Ada phoned')).notes.sort(),['Called Ada back','Staff recorded an answer given elsewhere.'])
+  await tick();await press(sent.nobody,replied)
+  await answer(boss,await one('nobody'),'Ada restricted took the call')
+  const other=await privacy(renewals.restricted.contactId,'Ada restricted',match=>match.recordKind==='contact-answer')
+  assert.deepEqual(other.matches.filter(match=>match.recordKind==='contact-answer').map(match=>match.after),['[redacted] took the call'])
+  assert.deepEqual(await kept('Ada restricted'),[])
+  const state=async id=>app.db.prepare('SELECT state FROM agent_door_approvals WHERE id=?').bind(id).first('state')
+  assert.deepEqual([await state(leaving[0]),await state(leaving[1])],['expired','pending'])
+  // The open request of an erased person still counts, without a name.
   assert.equal((await one('restricted')).contactName,null)
+  // An erased account leaves nothing at all.
+  assert.deepEqual(await kept('Ada assigned wants'),['agent_door_approvals'])
+  await api('/accounts/assigned','DELETE',{confirmation:'Lab assigned'})
+  assert.deepEqual([await kept('Ada assigned'),await state(leaving[1]),await one('assigned')],[[],'expired',undefined])
   await app.scheduled()
   assert.ok(notices.some(m=>/asked you to get in touch/.test(m.subject)),'The active owner still hears by mail')
   assert.deepEqual(mails.slice(count).filter(m=>m.to.endsWith('@customer.example.test')),[],'No customer was written to')

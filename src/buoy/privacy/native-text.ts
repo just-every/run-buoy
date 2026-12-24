@@ -21,6 +21,7 @@ const stores:Store[]=[
  {kind:'decision',table:'buoy_decisions',columns:['reason','evidence'],jsonColumn:null,fields:[]},
  {kind:'sentiment',table:'buoy_sentiments',columns:['reason'],jsonColumn:null,fields:[]},
  {kind:'handover',table:'buoy_handovers',columns:['note'],jsonColumn:null,fields:[]},
+ {kind:'contact-answer',table:'buoy_contact_answers',columns:['done'],jsonColumn:null,fields:[]},
  {kind:'onboarding-project',table:'buoy_onboarding_projects',columns:['document'],jsonColumn:'document',fields:['name'],versioned:true},
  {kind:'proposal-source',table:'buoy_proposals',columns:['snapshot'],jsonColumn:'snapshot',fields:evidenceFields},
  {kind:'account-source',table:'buoy_accounts',columns:['document'],jsonColumn:'document',fields:evidenceFields,accountColumn:'id'},

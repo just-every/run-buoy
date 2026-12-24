@@ -33,8 +33,9 @@ export function contactAnsweredTool(env:Bindings):ToolDefinition{
    return [{class:'standard',facts:{measure:1}}]
   }),
   summary:(args,ctx)=>nativeCall(async()=>{
-   const {request:{accountId,askedAt}}=await open(args,ctx)
-   return {target:{id:accountId,name:(await account(db,accountId)).name},items:[`The customer asked for contact on ${askedAt.slice(0,10)}`,'What was done: '+String(args.done),'Contacts nobody and allows no new message']}
+   const {request:{id,accountId,askedAt}}=await open(args,ctx)
+   // Erasing the contact finds this copy of the words by the request in the first item. See 0108.
+   return {target:{id:accountId,name:(await account(db,accountId)).name},items:[`The customer asked for contact on ${askedAt.slice(0,10)} (${id})`,'What was done: '+String(args.done),'Contacts nobody and allows no new message']}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
    const {actor,request}=await open(args,ctx),{at,writes}=answerWrites(db,actor,request,args.done)

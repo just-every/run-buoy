@@ -10,6 +10,7 @@ import {today} from '../sentiment'
 export type Row=Record<string,string|null>
 const list=(sql:string)=>(db:D1Database)=>db.prepare(sql).all<Row>().then(({results})=>results)
 const person=(id:string)=>`(SELECT display_name FROM oa_operators WHERE id=${id})`
+const dealtWith=(id:string,row:string)=>`(SELECT x.answered_at FROM buoy_contact_answers x WHERE x.delivery_id=${id} AND x.asked_at=${row}.responded_at AND ${row}.response='replied')`
 
 const reads={
  accounts:list(`SELECT a.id,a.document,p.display_name AS owner,p.email AS ownerEmail FROM buoy_accounts a
@@ -35,9 +36,11 @@ const reads={
  surveyStops:list('SELECT key FROM buoy_survey_stops'),
  judgements:list(`SELECT account_id AS accountId,recorded_at AS at,rating,reason,recorded_by AS by FROM buoy_sentiments ORDER BY recorded_at,id`),
  handovers:list(`SELECT account_id AS accountId,recorded_at AS at,note,${person('from_id')} AS giver,${person('to_id')} AS taker FROM buoy_handovers ORDER BY recorded_at,id`),
- messages:list(`SELECT r.account_id AS accountId,o.requested_at AS requestedAt,'Renewal '||o.template AS message,p.name AS person,o.route,o.status,o.reason,o.response,o.responded_at AS respondedAt
+ // What was done for each customer who asked for contact, also for an earlier request of the same message.
+ answers:list(`SELECT account_id AS accountId,answered_at AS at,done,answered_by AS by FROM buoy_contact_answers ORDER BY answered_at,id`),
+ messages:list(`SELECT r.account_id AS accountId,o.requested_at AS requestedAt,'Renewal '||o.template AS message,p.name AS person,o.route,o.status,o.reason,o.response,o.responded_at AS respondedAt,${dealtWith('o.id','o')} AS dealtWithAt
   FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} LEFT JOIN buoy_customer_people p ON p.id=o.contact_id
-  UNION ALL SELECT r.account_id,d.requested_at,'Playbook message',p.name,d.route,d.status,d.reason,d.response,d.responded_at
+  UNION ALL SELECT r.account_id,d.requested_at,'Playbook message',p.name,d.route,d.status,d.reason,d.response,d.responded_at,${dealtWith('d.delivery_id','d')}
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id LEFT JOIN buoy_customer_people p ON p.id=d.contact_id WHERE d.delivery_id IS NOT NULL ORDER BY 2`),
 }
 

@@ -725,8 +725,7 @@ test('ERASE-002 owner customer export and erasure, source replay, aggregates and
 test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP',memberCohortJourney)
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('AGENT-005 EMAIL-002 approved messages leave once through the installation’s own mail service',()=>outreachMailJourney())
-test('AGENT-005 EMAIL-002 the first customer message waits for the owner and a lasting yes can be taken back',()=>firstSendJourney())
-test('AGENT-005 EMAIL-002 a customer who asks for contact is found and answered, whoever owns the account',()=>contactRequestJourney())
+test('AGENT-005 EMAIL-002 the first customer message waits for the owner, and a customer who asks for contact is found and answered, whoever owns the account',async()=>{await firstSendJourney();await contactRequestJourney()})
 test('AGENT-005 EMAIL-002 a refused message names its reason and an opt-out stays with the address',()=>outreachRefusalsJourney())
 
 test('AGENT-005 EMAIL-002 a stop said to another tool of the company holds every letter here',()=>companyStopsJourney())

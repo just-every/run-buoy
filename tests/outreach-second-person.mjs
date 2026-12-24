@@ -139,6 +139,7 @@ export async function secondPerson(lab){
  const renewals=async()=>(await api('/renewals')).records.filter(r=>r.accountId==='merged')
  assert.equal((await permit(early,'Cy')).status,201)
  assert.equal((await send(await args(early,'Ada'))).result.status,'accepted')
+ const adaMail=mails.at(-1)
  await terms()
  const next=(await renewals()).find(r=>r.id!==early.id)
  await api('/renewals/'+next.id,'PUT',{revision:next.revision,stage:next.stage,ownerId:null,forecast:'at-risk',riskReasons:['Buyer left']})
@@ -164,4 +165,20 @@ export async function secondPerson(lab){
  const {delivery,earlierDeliveries}=await read(joined.id)
  assert.deepEqual([delivery.status,earlierDeliveries.map(d=>d.status)],['accepted',['accepted']])
  assert.equal((await permit(joined,'Eve')).status,409)
+
+ // Both people ask for contact, Ada through the link from before the two renewals became one. Each request waits once
+ // and ends by itself. Bo's stop by telephone is Bo's alone, and asking opens no third message.
+ const sentMails=mails.length,requests=async()=>(await api('/contact-requests?accountId=merged')).requests
+ for(const mail of [adaMail,mails.at(-1),adaMail]){later();await app.request('/health');assert.match(await (await press(mail,'response=replied')).text(),/Your request is recorded/)}
+ const [asked,last,...others]=await requests()
+ assert.deepEqual([asked.contactName,last.contactName,asked.stopped,last.stopped,others],['Ada merged','Di merged',false,false,[]])
+ const answer=({id,askedAt})=>api('/contact-requests/'+id+'/answered','POST',{askedAt,done:'Phoned'})
+ await answer(asked)
+ assert.deepEqual((await requests()).map(row=>row.id),[last.id])
+ later();await app.request('/health');await press(adaMail,'response=replied')
+ assert.deepEqual((await requests()).map(row=>row.contactName),['Di merged','Ada merged'])
+ for(const row of await requests())await answer(row)
+ assert.deepEqual(await requests(),[])
+ assert.equal((await permit(joined,'Eve')).status,409)
+ assert.equal(mails.length,sentMails)
 }

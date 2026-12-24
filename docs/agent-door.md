@@ -600,16 +600,27 @@ staff record the permission again, and an opt-out stays. A customer who asks aga
 the mark is listed again with the new time. Pressing twice before it makes one request.
 `409` means that the customer asked again or a colleague was faster: read the list again.
 
-**After the update from 0.1.36, once.** Requests made before it are listed at once, also
+What was done is kept for each time the customer asked. It is in the company files `notes`
+and `messages`, in the export of that one person, and in an installation archive. Erasing the
+person or the account takes the words out here, and out of an agent's request that still
+waits for a yes. That request ends.
+
+A company's own receiver repeats an answer without a time, so Buoy cannot tell a repeat from
+a new wish. When such a customer asks again after the mark, the request is **not** listed
+again. Watch the receiver for it, and give a colleague a task.
+
+**After the update to 0.1.38, once.** Requests made before it are listed at once, also
 those that nobody was told about. An owner or admin opens the Inbox, answers what is
-still open and marks the rest. The old release did not keep whether a customer pressed the
+still open and marks the rest. Older releases did not keep whether a customer pressed the
 button or staff recorded a reply, so both are listed. No new grant is needed.
 
 **Going back.** The update adds one table, `buoy_contact_answers`. Take the usual
-database backup first. Release 0.1.36 runs on the updated database and ignores the
-table. It tells only an active owner about a request, so go through the list before
-you go back. After another update the marks are still there, and requests made in between are
-listed. `node tests/contact-request-undo.mjs PREVIOUS_BUILD` proves this on one store.
+database backup first. Release 0.1.37 runs on the updated database and ignores the
+table. It tells only an active owner about a request and shows no mark, so go through the
+list before you go back. A mark that an agent asked for and that waits for a yes is refused
+there and records nothing. After another update the marks are still there, and requests made
+in between are listed. `node tests/contact-request-undo.mjs PREVIOUS_BUILD [OLDER_BUILD]`
+proves this on one store.
 
 ### Stops from every tool
 

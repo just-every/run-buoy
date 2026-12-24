@@ -37,7 +37,7 @@ A message from Buoy has a link where the customer can press **Ask us to get in t
 
 Contact the customer yourself, write down what you did and select **Mark as answered**. Later messages stay held until you record the permission again. If the entry says **No more messages**, phone or meet them and do not write.
 
-After the update from 0.1.36, an owner or admin goes through this list once. It also holds the requests made before the update. [Who sees what, agents and going back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
+After the update to 0.1.38, an owner or admin goes through this list once. It also holds the requests made before the update. [Who sees what, agents and going back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
 
 ## Keep the original terms
 

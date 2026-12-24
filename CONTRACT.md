@@ -1268,7 +1268,7 @@ The primary journey: move the incumbent book in, join customer evidence, explain
 
 Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every call.
 
-**Current native subset.** `agent-surface.json` declares thirty-seven tools and
+**Current native subset.** `agent-surface.json` declares thirty-nine tools and
 templates for retained renewals, Stripe observations and experiment reports.
 The current copy record pins agent-door to Base
 `rer-v0.2.278` (`8a5c7310c9b7404551e078050b19ea5224831b74`),

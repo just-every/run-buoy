@@ -1,5 +1,5 @@
 import {accountAudit} from '../audit-records'
-import {guard,insist,now,object,stmt,text,type Actor} from '../core'
+import {guard,id,insist,now,object,stmt,text,type Actor} from '../core'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from '../roles/access'
 import {mayEditScopedAccount} from '../roles/account-edit'
 import {taskAttribution} from '../task-completion'
@@ -16,7 +16,7 @@ const SAID=`SELECT o.id,r.account_id AS accountId,o.contact_id AS contactId,'ren
   FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.response IS NOT NULL
  UNION ALL SELECT d.delivery_id,p.account_id,d.contact_id,'playbook',d.response,d.responded_at
   FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id WHERE d.response IS NOT NULL`
-const ANSWERED='EXISTS(SELECT 1 FROM buoy_contact_answers x WHERE x.delivery_id=s.id)'
+const ANSWERED='EXISTS(SELECT 1 FROM buoy_contact_answers x WHERE x.delivery_id=s.id AND x.asked_at=s.askedAt)'
 const OPEN=`s.response='replied' AND NOT ${ANSWERED}`
 const LIMIT=100
 
@@ -84,7 +84,8 @@ export function answerWrites(db:D1Database,actor:Actor,request:{id:string;accoun
  const words=text(done,'What was done',500),at=now()
  return {at,writes:[
   guard(db,`EXISTS(SELECT 1 FROM (${SAID}) s WHERE s.id=? AND s.accountId=? AND s.askedAt=? AND ${OPEN})`,request.id,request.accountId,request.askedAt),
-  stmt(db,'INSERT INTO buoy_contact_answers(delivery_id,account_id,done,answered_by,answered_at) VALUES(?,?,?,?,?)',request.id,request.accountId,words,taskAttribution(actor),at),
+  stmt(db,`INSERT INTO buoy_contact_answers(id,delivery_id,asked_at,account_id,contact_id,done,answered_by,answered_at)
+   SELECT ?,s.id,s.askedAt,s.accountId,s.contactId,?,?,? FROM (${SAID}) s WHERE s.id=?`,id(),words,taskAttribution(actor),at,request.id),
   ...accountAudit(db,actor,request.accountId,'outreach.request-answered'),
   stmt(db,'DELETE FROM buoy_assertions'),
  ]}
@@ -110,12 +111,10 @@ export async function answerRequest(db:D1Database,actor:Actor,id:string,input:Re
 }
 
 /** The customer presses the button again after somebody dealt with the first request: it is open once more, from now.
- * While it is still open, another press changes nothing. */
+ * While it is still open, another press changes nothing. What was done for the first request stays recorded. */
 export async function askAgain(db:D1Database,deliveryId:string,hash:string){
  const {table,column}=ledger(deliveryId),at=now()
- const [asked]=await db.batch([
-  stmt(db,`UPDATE ${table} SET responded_at=? WHERE ${column}=? AND reply_hash=? AND response='replied' AND EXISTS(SELECT 1 FROM buoy_contact_answers WHERE delivery_id=?)`,at,deliveryId,hash,deliveryId),
-  stmt(db,'DELETE FROM buoy_contact_answers WHERE delivery_id=? AND changes()=1',deliveryId),
- ])
+ const asked=await stmt(db,`UPDATE ${table} SET responded_at=? WHERE ${column}=? AND reply_hash=? AND response='replied'
+  AND EXISTS(SELECT 1 FROM buoy_contact_answers x WHERE x.delivery_id=${table}.${column} AND x.asked_at=${table}.responded_at)`,at,deliveryId,hash).run()
  return asked.meta.changes?at:null
 }
