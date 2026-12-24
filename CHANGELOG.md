@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.38 (2026-12-24)
+
+A customer who asks you to get in touch stays in sight until somebody says what was done. Every request stands under Customers who asked you to get in touch in the Inbox and on the account, the longest wait first, and the first page says how many wait. That holds when nobody looks after the account, when its owner no longer works here, and when the account changes hands. Buoy assigns nobody, mails nobody about it and writes nothing to the customer, so open the Inbox.
+
+Whoever did something writes down what, and selects Mark as answered. Owners and administrators can do that for any request, the current owner of the account for theirs, and a colleague with an assigned profile for the accounts they may edit. Who can read an account does not change. A mark ends that one request and nothing else: later messages stay held until staff record the permission again, and a request for no more mail stays. Where the customer also asked for no more mail, the list says so: phone or meet them.
+
+A customer who asks again after the mark is listed again, and what was done the first time is kept. Pressing twice before it makes one request. Two people at one customer make two, also when two renewals became one. The page behind the message now says that the request is recorded and that no call or time is arranged yet.
+
+What was done follows the rules of the account. It is in the export of that one person, in the preview before you erase somebody, in the company files notes and messages, and in an installation archive. Erasing the person or the account takes the words out, also out of an agent’s request that still waits for a yes. That request ends.
+
+What an agent can now do: name who waits, for how long and whether the account has an active owner, from buoy://renewals/week, buoy.renewals.list and buoy.account.inspect, and record with buoy.outreach.answered what a person did about it. It cannot answer the customer with that, and it gets no new way to write to anyone.
+
+Rights. There is no new scope, so no existing grant gains one. But three consents reach further than when you gave them. The task consent, task.complete, also lets an agent record that a request was answered. The consents for the list of renewals and for one account also show who asked. Take one back if you do not want that. Your company policy still decides each call. Clients list the tools again to see buoy.outreach.answered.
+
+Once, after this update. Requests made before it are listed at once, also those nobody was told about. Older versions did not keep whether the customer pressed the button or a colleague recorded a reply, so replies that staff recorded are listed as well. An owner or administrator goes through the list, answers what is still open, and marks the rest.
+
+There is one migration, 0108_buoy_contact_answers.sql. It keeps what was done for each request. It changes no message, answer, stop or permission. This version contains everything of 0.1.37. If you come from an older one, read Update Buoy, docs/updating.md, first: 0.1.37 starts a weekly mail to your colleagues, and 0.1.36 asks you to look once at four things.
+
+Still yours to do by hand: save a copy of the database before the update, go through the list once, get in touch with each customer yourself, write down what was done, record the permission again before a later message, lift a stop when somebody asks for mail again, and answer whatever your company policy asks you.
+
+Known limits. Nobody is mailed when a customer asks for contact, and only an active owner of the account gets an entry of their own in the Inbox. If you run your own receiver for messages, it repeats an answer without a time, so a customer who asks again through it after the mark is not listed again: watch the receiver, and give a colleague a task. The list shows the 100 longest waits and says how many more there are. After a person is erased, their request about a renewal can still stand there without a name: mark it. The limits listed for 0.1.37 still hold.
+
+Known faults that can lose a record, a stop or money. None is known in what is new here. Those listed for 0.1.37, each with what to do about it, still hold. The one listed for 0.1.36, that nobody is told when a customer without an owner asks you to get in touch, is corrected here.
+
+Going back to v0.1.37. Go through the list first, because that version tells only an active owner about a request and shows no mark. It opens the updated database and nothing has to be changed in it. Requests, answers and stops read as before, it takes new ones, and erasing a person or an account there also takes out what was done for them. A mark that an agent asked for and that waits for a yes is refused there and records nothing: ask for it again after you return. When you update again, what was marked is still marked, and requests made in between are listed.
+
+This was tested with invented customers on a local installation, from 0.1.36 through 0.1.37 to this version, back to 0.1.37 and forward again, not with a real provider, relay or live installation.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Before the pause, save a copy of the database as Back up the deployed database before an update says there. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+Apply 0108_buoy_contact_answers.sql once, after 0107 and before the new Worker code serves. No new settings or bindings. Preserve the ledger through 0108, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues, receipts and import journals. There is one new tool, buoy.outreach.answered, under the existing scope task.complete, and no new scope. Tell the owner that this consent now reaches it. List each client’s tools again. After the update, read contactRequests in buoy://renewals/week and name each customer who waits to the owner, first those with ownerActive false. Record buoy.outreach.answered only after a person says what they did, and never write to the customer because of a request. Coming from an older version than 0.1.37, read docs/updating.md first.
+
+Before an undo, go through the open requests with the owner, and note each waiting agent request and whether the weekly mail is switched off. For isolated health checks only, switch Worker code to signed v0.1.37 on the same frozen stores and leave 0108 applied. Approve nothing there, load no export and send nothing to customers from it. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.37 (2026-12-24)
 
 No last day to give notice goes by without a person being told. Every Monday from 8 am, each colleague gets one mail with the customers they look after whose last day to give notice comes within 14 days and who have no recorded answer: the day, what the terms are worth in their own currency, what they do if nobody acts, and where the offer stands. While a colleague is away their cover gets it. The owner gets the customers nobody looks after, and those of a colleague who asked for no mail. A day that becomes known during the week and cannot wait is mailed at the next hourly check. The same list stands on the first page of each person, with who was mailed and when. No agent is needed for this.
