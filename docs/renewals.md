@@ -159,8 +159,9 @@ before 8 am or while mail is off.
 
 A notice period that nobody recorded gives no day, so Buoy cannot name it. The
 mail goes to colleagues only. A customer's stop does not hold it, and nothing is
-sent to a customer. A colleague with an [assigned profile](/docs/roles) gets the
-customer's name and the dates, without amounts or the offer.
+sent to a customer. A colleague with an
+[assigned profile](https://github.com/just-every/run-buoy/blob/main/docs/roles.md)
+gets the customer's name and the dates, without amounts or the offer.
 
 The same list stands on top of the accounts page and of **Your workspace**, with
 who was mailed and when. The owner and administrators also see what goes to each

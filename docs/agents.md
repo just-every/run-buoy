@@ -169,7 +169,7 @@ whenever a new customer may have signed.
    the `renewal.record` consent and no assigned owner. It proves no delivery.
    `buoy.outreach.send` writes to one person once for each renewal. If someone
    else there takes over, staff can permit them after that message, and one
-   [second message](agent-door.md#renewal-outreach) can go to them. Any later mail
+   [second message](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#renewal-outreach) can go to them. Any later mail
    about it, also to the first person, a colleague sends themselves.
 5. When something changes, inspect the account and call `buoy.account.save` with
    its `accountRevision` and only the changed fields. Billing facts

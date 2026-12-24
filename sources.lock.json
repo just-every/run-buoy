@@ -148,7 +148,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "d8343f550e1b3064bff5260fa363dc6789fe410591bfa5d0627d29157879d676",
+      "sha256": "5fc29c7697a1b8d526ab71209685532eb6935c8a590aaa10b8e88f328a946b47",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -240,7 +240,7 @@
       "executable": false
     },
     "docs/playbooks.md": {
-      "sha256": "7a822956f9811d93e3cebab80d954f533037c7fd3925d777f522f1195f0bba83",
+      "sha256": "685e19cd7def0714a78536efc57b34ba56bae4221189b83110039fe803bd6a40",
       "executable": false
     },
     "docs/private-reentry-checks.md": {
@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "a5a11b9d004615e6b33edd1c2a9ac03eb8022c1ad943e6e732ad158e1b9b64c8",
+      "sha256": "71b52ae1d72ccf2084b06b729aeec8adcf0e0e572ff9420e5dc84059781a55b1",
       "executable": false
     },
     "docs/reports.md": {
