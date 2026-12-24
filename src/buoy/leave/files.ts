@@ -1,7 +1,9 @@
 import {carriedTaskId} from '../carried-work'
 import {majorAmount} from '../currencies'
 import {nameKey,plainAddress} from '../migrate/addresses'
-import {stopKeys} from '../outreach/stops'
+import {stoppedNow} from '../outreach/recorded-stops'
+import {ownKeys} from '../outreach/stops'
+import {renewalBasis} from '../renewals/agreements'
 import {quantityText} from '../renewals/offer-match'
 import {offerWorth} from '../revenue/model'
 import type {CompanyRecords} from './records'
@@ -15,24 +17,26 @@ const first=['Customer ID','Customer']
 
 const customers:Table=({accounts,contracts})=>[
  [...first,'Contract','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
-  'Open support tickets','Urgent tickets','Support seen on'],
+  'Open support tickets','Urgent tickets','Support seen on','Contract amount there','Currency there'],
  ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
   (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
   billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,
-  support?.openTickets,support?.urgentTickets,support?.observedAt])]
+  // Until signed terms are recorded, this is the only price Buoy holds for a customer.
+  support?.openTickets,support?.urgentTickets,support?.observedAt,moveIn?.contract?.amount,moveIn?.contract?.currency])]
 
-// A no-mail request must survive the way out as it survived the way in.
+// A request for no mail or no surveys must survive the way out as it survived the way in.
 const people:Table=records=>{
- const refused=(accountId:string,name:string,address:string|null)=>[nameKey(accountId,name),...stopKeys(address)].some(key=>records.stops.has(key))
+ const noSurveys=(accountId:string,name:string,address:string|null)=>[nameKey(accountId,name),...ownKeys(address)].some(key=>records.surveyStops.has(key))
  const seen=new Set<string>(),rows:unknown[][]=[]
- const add=(accountId:string,name:string,address:string|null,stopped:boolean,source:string)=>{
+ const add=(accountId:string,name:string,address:string|null,stopped:boolean,mail:string|undefined,source:string)=>{
   const email=plainAddress(address),key=JSON.stringify([accountId,name.toLowerCase(),email])
   if(seen.has(key))return
-  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||refused(accountId,name,address)?'yes':'no',source])
+  seen.add(key);rows.push([...customer(records,accountId),name,address,stopped||stoppedNow(records.stops,records.yes,accountId,{name,email:address,mail})?'yes':'no',noSurveys(accountId,name,address)?'yes':'no',source])
  }
- for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,'Recorded in Buoy')
- for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,contact.mail==='stopped',moveIn!.source)
- return [[...first,'Person','Email','Asked for no mail','Source'],...rows]
+ // An opt-out on a message here stands whatever was recorded since. The export's own word gives way to a later yes.
+ for(const {accountId,name,email,stopped} of records.people)add(accountId!,name!,email,!!stopped,undefined,'Recorded in Buoy')
+ for(const {id,moveIn} of records.accounts)for(const contact of moveIn?.contacts??[])add(id,contact.name,contact.email,false,contact.mail,moveIn!.source)
+ return [[...first,'Person','Email','Asked for no mail','Asked for no surveys','Source'],...rows]
 }
 
 const contracts:Table=records=>[
@@ -41,13 +45,15 @@ const contracts:Table=records=>[
   line.product,line.quantity,contract.currency,amount(line.amountMinor,contract.currency),line.frequency==='monthly'?'month':'year',line.entitlements,contract.source.reference,contract.source.confirmedOn,recordedAt]))]
 
 const renewals:Table=records=>[
- [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offered from','Offered quantities','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination'],
+ [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offered from','Offered quantities','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination','Counted','Sum comes from','Day comes from','Open question','Sum in doubt'],
  ...records.renewals.map(({accountId,term,paperwork,reason,evidence,answer,answeredAt})=>{
   // A term nobody confirmed stays blank. It is unknown, not a no.
   const {offer,signature,autoRenew,noticeDays,priceUplift,terminationRights}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
+  const {counted,sumFrom,dayFrom,questions}=renewalBasis(term),from={contract:'recorded contract',stripe:'Stripe'}
   return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(answeredAt??term.approvedAt),
    reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,...(offer?.decision==='offer'?[offer.months,offer.firstDay,offer.quantities&&quantityText(offer.quantities)]:[null,null,null]),offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
-   autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value]
+   autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value,
+   counted?'yes':'no',from[sumFrom],from[dayFrom],questions.map(({words})=>words).join(' ')||null,questions.map(({billed})=>`${billed.currency} ${majorAmount(billed.arrMinor,billed.currency)}`).join('; ')||null]
  })]
 
 const work:Table=records=>{

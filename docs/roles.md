@@ -158,7 +158,7 @@ scope still applies. Inspecting a person never adopts that person's privileges.
 Another person's wholly outside-scope book is refused; a partly permitted book
 contains only its permitted accounts.
 
-The read-only home shows open tasks handled by the selected person and due today
+The read-only home shows open tasks handled by the selected person and late or due today
 on the installation calendar, including current away cover; current unread alerts
 with dismissed alerts excluded; and renewal dates through both endpoints of the
 next 90 days. Its book uses the safe account/commercial projection. Task and alert

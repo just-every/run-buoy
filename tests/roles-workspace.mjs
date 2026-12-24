@@ -28,6 +28,8 @@ export async function roleWorkspaceJourney(){
   assert.deepEqual(mine.book.map(row=>row.id),[a,b]);assert.deepEqual(mine.tasks.map(row=>row.id),[due.id]);assert.equal(mine.alerts.length,2);assert.equal(mine.renewals.length,2);assert.equal(mine.renewals.find(row=>row.accountId===a).opportunities.length,1)
   assert.deepEqual(mine.meetings,{status:'available',timeZone:'UTC',records:[]});assert.deepEqual(managed.meetings,mine.meetings);assert.equal(executive.meetings.status,'unavailable')
   for(const field of ['book','tasks','alerts','renewals']){assert.deepEqual(managed[field],mine[field],'A manager sees the target’s same scoped '+field);assert.deepEqual(executive[field],mine[field],'A finance reader sees the target’s same scoped '+field)}
+  await app.db.prepare("UPDATE buoy_tasks SET due_date=date(due_date,'-1 day') WHERE id=?").bind(due.id).run()
+  assert.deepEqual((await home(csm)).tasks.map(row=>[row.id,row.title]),[[due.id,'Task late']],'A late task stays on the home')
   assert.equal(executive.readOnly,true)
   for(const reader of [csm,peer])assert.equal((await request('/workspace/home?person='+manager.id,'GET',undefined,{cookie:reader.cookie})).status,403,'A CSM cannot inspect another home')
   assert.doesNotMatch(JSON.stringify(managed),/synthetic-buoy-2402|synthetic-buoy-249[0-5]/,'A book home does not disclose outside accounts or source/task free text')

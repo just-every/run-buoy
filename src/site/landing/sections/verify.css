@@ -1,4 +1,4 @@
-/* 05 The agent proves a solved ticket unresolved (page-05; page-05-390 at phone width). */
+/* 05 A ticket marked solved, proved unresolved (page-05; page-05-390 at phone width). */
 #verify .lede { font-size: calc(22 * var(--u)); }
 .finding { padding: calc(30 * var(--u)) calc(28 * var(--u)) calc(22 * var(--u)) calc(30 * var(--u)); z-index: 2; }
 .finding .card-title { font-size: calc(21.5 * var(--u)); }
@@ -15,7 +15,6 @@
 .remedy li { display: flex; align-items: center; gap: calc(16 * var(--u)); padding: calc(10 * var(--u)) 0; border-bottom: 1px solid var(--buoy-line); }
 .remedy li p { display: grid; align-content: start; gap: calc(2 * var(--u)); font-size: calc(14.5 * var(--u)); color: #3d3f4b; }
 .remedy li b { color: var(--buoy-ink); font-size: calc(16.5 * var(--u)); font-weight: 650; }
-.drafted { margin-top: calc(14 * var(--u)); color: #6b6e7c; font-size: calc(16 * var(--u)); }
 .timeline { position: relative; }
 .timeline::before { content: ""; position: absolute; left: calc(18 * var(--u)); top: calc(12 * var(--u)); bottom: calc(30 * var(--u)); width: calc(3 * var(--u)); border-radius: 3px; background: #d9dbe4; }
 .timeline li { position: relative; display: flex; gap: calc(26 * var(--u)); min-height: calc(64 * var(--u)); padding-bottom: calc(6 * var(--u)); }
@@ -41,7 +40,6 @@
   .verdict { font-size: 17px; padding: 10px 14px; }
   .remedy li p { font-size: 15px; }
   .remedy li b { font-size: 16px; }
-  .drafted { font-size: 14px; }
   .timeline { margin-top: 8px; }
   .timeline::before { left: 9px; }
   .timeline li { gap: 18px; min-height: 0; padding-bottom: 16px; }

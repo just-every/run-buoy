@@ -1,5 +1,5 @@
 // 09 SIGNALS · MON OCT 12 – WED OCT 21 (page-09): Juniper Labs filling its 250 seats on Monday ticks with 240 on
-// Wed Oct 21, and the Q4 survey's 183 / 90 / 39 bar drawn to scale with the Harbor Point detractor called back.
+// Wed Oct 21, and NPS account by account from recorded scores with the Harbor Point detractor called back.
 import { day, label, line, linear, n } from '../chart'
 import { at, check, copy, cursor, dot, initials, sep, spark, stage } from '../parts'
 
@@ -19,20 +19,21 @@ function seatsChart({ w, h, t, phone }: { w: number; h: number; t: number; phone
 }
 
 export function signals(): string {
-  const total = 312, parts: [number, string, string][] = [[183, 'promoters', 'pro'], [90, 'passives', 'pas'], [39, 'detractors', 'det']]
-  const body = copy('Signals · Mon Oct 12 – Wed Oct 21', 'Growth spotted.', 'Detractor called.', 'Signals cut both ways. Juniper Labs filled its seats and an expansion opened; one unhappy NPS reply started a playbook within a minute.', at(0, 42, 1536), 'center')
+  // NPS is worked out one account at a time: name, responses, score from -100 to 100.
+  const nps: [string, string, number][] = [['Juniper Labs', '3 responses', 67], ['Northfield Clinics', '2 responses', 50], ['Cascade Freight', '2 responses', 0], ['Harbor Point Distribution', '1 response', -100]]
+  const score = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0'
+  const bar = (value: number) => `<span class="nps-bar" aria-hidden="true"><i class="${value < 0 ? 'det' : 'pro'}" style="left:${value < 0 ? 50 + value / 2 : 50}%;width:${Math.abs(value) / 2}%"></i></span>`
+  const body = copy('Signals · Mon Oct 12 – Wed Oct 21', 'Growth spotted.', 'Detractor called.', 'Signals cut both ways. Juniper Labs filled its seats and an expansion opened; one unhappy NPS score, recorded by Maya, started a playbook.', at(0, 42, 1536), 'center')
     + `<article class="card signal juniper place" style="${at(68, 348, 720, -1.8)}"><h3 class="big-title">Juniper Labs</h3><p class="card-sub">Austin, TX ${sep} CSM Nina Castillo</p><p class="chart-title"><b>Seats used of 250</b> ${sep} weekly</p>`
     + `<div class="seats-wrap"><p class="signal-chip">Signal: utilization above 90% → Nina Castillo</p>${seatsChart({ w: 640, h: 230, t: 14.5, phone: false })}${seatsChart({ w: 340, h: 210, t: 13, phone: true })}</div>`
-    + `<p class="adopt"><span class="people-icon" aria-hidden="true"></span><span><b>New team adopting:</b> Returns ${sep} 31 new users since Thu Oct 1 ${sep} Segment</span></p>`
+    + `<p class="adopt"><span class="people-icon" aria-hidden="true"></span><span><b>Active people</b> 219 → 240 since Mon Oct 5 ${sep} Segment</span></p>`
     + `<p class="expansion"><span class="check-disc">✓</span><span><b>96% of 250 seats used ${sep} expansion opened in Buoy ${sep} $36,000 expected ARR</b> ${sep} Wed Oct 21 ${sep} CSM Nina Castillo ${sep} CS-sourced</span></p>`
     + `<p class="said">${initials('NC', 'plum')}<span>“Their returns team joined; they asked for 50 more seats.”</span></p></article>`
-    + `<article class="card signal survey place" style="${at(813, 348, 657, 1.8)}"><h3 class="big-title">Q4 relationship survey</h3><p class="card-sub">Thu Oct 1 – Fri Oct 16</p><p class="survey-sum">Sent 1,140 ${sep} 312 responses (27%) ${sep} NPS +46</p>`
-    + `<div class="nps" role="img" aria-label="183 promoters, 90 passives and 39 detractors of 312 responses">${parts.map(([k, , c]) => `<span class="${c}" style="width:${(k / total * 100).toFixed(2)}%"></span>`).join('')}</div>`
-    + `<p class="nps-labels" aria-hidden="true">${parts.map(([k, word, c]) => `<span class="${c}">${k} ${word}</span>`).join('')}</p>`
-    + `<div class="detractor"><p>${dot('red')}<span><b>New detractor</b> ${sep} Harbor Point Distribution ${sep} Savannah, GA ${sep} score 3 ${sep} Thu Oct 15, 2:48 pm</span></p><p class="quote">“Our Monday report lands after the 7 am standup.”</p></div>`
-    + `<ol class="callback"><li><b>Playbook:</b> Detractor follow-up ${sep} started 2:49 pm ${check}</li><li><b>Theo Grant</b> called Fri Oct 16, 10:00 am ${check}</li><li>Report moved to 6:00 am ET ${check}</li><li class="done">Mon Oct 19: “Report was there at 6.” ${check}</li></ol>`
-    + `<p class="throttle">Throttle: no contact is surveyed twice within 90 days</p></article>`
-    + cursor('Maya', at(1356, 612))
+    + `<article class="card signal survey place" style="${at(813, 348, 657, 1.8)}"><h3 class="big-title">Q4 relationship survey</h3><p class="card-sub">Scores recorded Thu Oct 1 – Fri Oct 16</p><p class="survey-sum">NPS for each account, from the responses you record</p>`
+    + `<ul class="nps-accounts">${nps.map(([name, count, value]) => `<li><p><b>${name}</b><span>${count}</span></p>${bar(value)}<strong class="${value < 0 ? 'det' : ''}">${score(value)}</strong></li>`).join('')}</ul>`
+    + `<div class="detractor"><p>${dot('red')}<span><b>New detractor</b> ${sep} Harbor Point Distribution ${sep} Savannah, GA ${sep} score 3 ${sep} recorded by Maya, Thu Oct 15, 2:48 pm</span></p></div>`
+    + `<ol class="callback"><li><b>Playbook:</b> Detractor follow-up ${sep} started when the score was recorded ${check}</li><li><b>Theo Grant</b> called Fri Oct 16, 10:00 am ${check}</li><li>Report moved to 6:00 am ET ${check}</li><li class="done">Mon Oct 19: “Report was there at 6.” ${check}</li></ol></article>`
+    + cursor('Maya', at(1330, 396))
     + spark(at(742, 318, 48, 0))
   return stage('signals', 999, 'Growth spotted. Detractor called.', body)
 }

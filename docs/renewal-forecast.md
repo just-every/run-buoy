@@ -34,17 +34,23 @@ and approval receipts.
 
 ## Read the totals
 
-Amounts are USD cents, converted per renewal with its renewal-date rate
-and native half-up rounding. Counts are renewals. The report covers
+`summary.currencies` has one entry for each currency the customers pay in, in
+its own minor units. It needs no exchange rate, so a company that keeps none
+reads its forecast there. The entries are never added up. An offer the owner saved
+changes no amount until its answer is recorded, so a sum at the new prices differs. Fields named `Usd` are
+USD cents, converted per renewal with its renewal-date rate
+and native half-up rounding, and null while a rate is missing. Counts are renewals. The report covers
 generated opportunities and makes no inference about cash or collections.
 
 | Field | Interpretation |
 | --- | --- |
+| `summary.currencies` | For each `currency`: `count`, `expectedMinor`, `worstMinor`, `atRiskMinor`, `actualCount`, `actualMinor`, `signedTermCount`, `signedTermMinor`, `inQuestionCount`, `inQuestionMinor`, `notOfferedMinor` and `endedMinor`, by the same rules as the USD figures below |
 | `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting. Every ARR here is a yearly rate: USD 420.00 a month signed for three months counts 504000 |
 | `summary.signedTermUsdMinor`, `summary.signedTermCount` | What the signed terms are worth in all, 126000 in that example, and how many renewals it covers. Compare the count with `summary.count` |
 | `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
 | `summary.notOfferedCount`, `summary.notOfferedUsdMinor` | Unanswered renewals the owner decided not to offer another term, and their ARR. They bring zero to expected, worst and at-risk ARR |
 | `summary.endedCount`, `summary.endedUsdMinor` | Unanswered renewals whose recorded terms already ended, and their ARR. They bring zero to the same figures until an outcome is recorded |
+| `summary.inQuestionCount`, `summary.inQuestionUsdMinor` | Subscriptions that may be the same agreement as a recorded contract, and their ARR. They are in no other figure until somebody [answers](renewals.md#one-agreement-counted-once) |
 | `summary.worstUsdMinor` | Downside using commits plus known closed actuals |
 | `summary.atRiskUsdMinor` | Open at-risk ARR, already included in expected ARR |
 | `summary.actualCount`, `summary.actualUsdMinor` | Count with a USD actual and the total only when all have one |
@@ -54,6 +60,20 @@ generated opportunities and makes no inference about cash or collections.
 Renewals set aside this way stay in `summary.count` and in the signed term
 figures. A renewal that is both counts once, as not offered. The end of a
 Stripe billing period sets nothing aside, because the subscription can run on.
+
+One agreement is in every figure once, also when a contract and a subscription
+both state it. `inQuestionCount` above zero means that the total can still
+rise by `inQuestionUsdMinor`. `inQuestionMinor` names the same sum in the currency
+the subscription bills, also without an exchange rate. This tool names no
+customer: find the questions in the working list and answer them with
+`buoy.renewal.agreement`, which needs the `account.contract` consent, or give
+them to the owner.
+
+Both count in two cases only: somebody answered that they are two agreements, or
+their terms share no more than one day, as when a contract is over before the
+subscription begins. A weekly snapshot taken before Buoy 0.1.35 keeps what it
+counted then, so `retained` and `accuracy` for such a week can still hold one
+amount twice.
 
 A confirmed term with an outcome a person approved, or an agent recorded under
 company policy, supplies its actual. While a subscription reported on the account

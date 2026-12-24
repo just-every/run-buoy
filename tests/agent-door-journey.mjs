@@ -296,6 +296,11 @@ export async function afterStep(context) {
   assert.deepEqual([termMonths,termMinor],[renewal.termMonths,renewal.termMinor])
   assert.deepEqual(recorded,{id:args.accountId,revision:state.accounts.find(a=>a.id===args.accountId).revision,status:'active',arrMinor:step.id==='first-terms'?84000:96000,currency:'USD',renewalId:renewal.id})
  }
+ if(step.tool==='buoy.renewal.agreement'){
+  const [renewal,...others]=(await call('/renewals')).records.filter(r=>r.accountId===args.accountId)
+  assert.deepEqual([others.length,renewal.expectedArrMinor,renewal.sumFrom,renewal.dayFrom,renewal.questions],[0,65000,'stripe','contract',[]])
+  assert.deepEqual([result.answer,result.revision],['stripe',state.accounts.find(a=>a.id===args.accountId).revision])
+ }
  if(step.tool==='buoy.renewal.offer_sent'){
   const renewal=(await call('/renewals')).records.find(r=>r.id===args.renewalId)
   assert.deepEqual([renewal.offer.sent.sentOn,renewal.offer.sent.reference,renewal.outcome],[args.sentOn,args.reference,null])

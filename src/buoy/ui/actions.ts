@@ -10,6 +10,7 @@ import {scorecardFormConfig,type ScorecardPreview} from './scorecards';
 import {mutateInapp,type InappCredential} from './inapp';
 import {mutateCustomerPeople} from './customer-people';
 import {permissionInput} from './renewal-permission';
+import {noMailAction} from './no-mail';
 import type {CustomerFieldPreview} from './customer-people';
 import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
@@ -132,6 +133,12 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     if(action==='report-edit'){const saved=await send<{id:string}>('/api/buoy/reports',{id:fields.id,revision:fields.revision,spec:parse(fields.spec)});return {redirect:path+'?report='+encodeURIComponent(saved.id),message:'Report saved.',saved:'report-edit-'+fields.id};}
     if(action==='dashboard-create'){const saved=await send<{id:string}>('/api/buoy/dashboards',{name:fields.name,reportIds:split(fields.reportIds),sharedRoles:split(fields.sharedRoles)});return {redirect:path+'?dashboard='+encodeURIComponent(saved.id),message:'Dashboard saved.',saved:'dashboard-create'};}
     throw new ApiError('This report action is unavailable.');
+  }
+  if(action==='renewal-agreement'&&['/app/forecast','/app/renewals'].includes(path)){
+    const {accountId,revision,subscriptionId,answer,evidence}=fields;
+    const {effect}=await send<{effect:string}>('/api/buoy/accounts/'+encodeURIComponent(accountId)+'/agreements',{revision,subscriptionId,answer,evidence});
+    const back=new URLSearchParams(fields.returnQuery??'');for(const key of [...back.keys()])if(!['period','start','on','ownerId','teamId','segmentId','snapshotId','renewal'].includes(key))back.delete(key);
+    return {redirect:path+'?'+back+(path==='/app/forecast'?'#forecast-totals':'#renewal-record'),message:'Answer saved. '+effect};
   }
   if(path==='/app/forecast'){
     if(action==='forecast-override')await send('/api/buoy/renewals/'+encodeURIComponent(fields.renewalId)+'/forecast-override',{revision:fields.revision,category:fields.category,reason:fields.reason});
@@ -445,6 +452,10 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
       const payload = action === 'playbook' ? { title: fields.title, dueDate: fields.dueDate, priority: fields.priority, type: fields.type, ...(fields.ownerId ? { ownerId: fields.ownerId } : {}) } : { outcome: fields.outcome, reason: fields.reason, evidence: fields.evidence };
       await send('/api/buoy/proposals', { accountId, kind: action === 'playbook' ? 'playbook' : 'renewal', payload });
       return { redirect: path, message: 'Proposal prepared and awaiting approval.', saved: action };
+    }
+    if (action === noMailAction) {
+      const {name} = await send<{name:string}>(`${accountPath}/no-mail`, { name: fields.name, email: fields.email });
+      return { redirect: path, message: `Recorded. Buoy writes no mail to ${name}. Mail you write yourself is not stopped.` };
     }
     if (action === 'sentiment') {
       await send(`${accountPath}/sentiment`, { rating: fields.rating, reason: fields.reason, days: Number(fields.days) });

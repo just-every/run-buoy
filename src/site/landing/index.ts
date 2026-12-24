@@ -53,7 +53,7 @@ export const keepSeparators = (html: string) => html.split(/(<style>[\s\S]*?<\/s
 export function landingHtml(): string {
   return keepSeparators(siteHead({
     title: 'Buoy · Spot the risk. Save the renewal.',
-    description: 'Buoy joins CRM, billing, support and usage data for every account, explains its health, runs your playbooks and reconciles renewals to billing. Free and open source.',
+    description: "Buoy keeps billing, support and usage evidence beside every renewal, explains each account's health, runs your playbooks and records the renewal decision. Free and open source.",
     path: '/',
     style: styles.join('\n'),
   }) + `<body class="landing buoy-paper"><a class="skip" href="#main">Skip to content</a>${siteHeader()}<main id="main">${sections.map(section => section()).join('')}</main>${siteFooter()}</body></html>`)

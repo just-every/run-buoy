@@ -15,7 +15,7 @@ Shared or customer-visible plan handover and journey handover remain unfinished.
 ## CSM workspace and live views
 
 Open **CSM workspace** from Accounts. The home shows the selected person’s current
-book, open tasks they handle due today in the installation timezone, unread active
+book, open tasks they handle that are late or due today in the installation timezone, unread active
 alerts and renewal dates through the next 90 days (both endpoints included).
 Customer meetings are explicitly unavailable until calendar capture ships.
 Owners/admins can inspect any book; a named manager sees the same home for a

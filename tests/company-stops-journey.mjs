@@ -120,7 +120,28 @@ export async function companyStopsJourney(){
   assert.equal(stranger.address_unknown,1)
   assert.ok(!stranger.stops.some(row=>row.email.startsWith('stranger@')))
   await customer('stranger')
-  assert.deepEqual((await readStops(stranger.mark)).stops.map(row=>row.email),['stranger@customer.example.test'])
+  const named=await readStops(stranger.mark)
+  assert.deepEqual(named.stops.map(row=>row.email),['stranger@customer.example.test'])
+
+  // They say yes to another tool, and stop again here. Whoever holds the older mark hears of it, once, also when two agents bring it at one moment.
+  const again={email:'stranger@customer.example.test',at:'2026-04-08T10:00:00.000Z',said_to:'Nectar, a reply'}
+  assert.deepEqual((await Promise.all([take([again]),take([again])])).map(({taken,already})=>[taken,already]).sort(),[[0,1],[1,0]])
+  const relisted=await readStops(named.mark)
+  assert.deepEqual(relisted.stops,[again])
+  // So does a tool that brings the first stop in the same call.
+  const {already,stops:news}=await take([{email:again.email,...said}],named.mark)
+  assert.deepEqual([already,news],[1,[again]])
+  assert.deepEqual(await readStops(relisted.mark),{...relisted,stops:[]})
+  assert.equal((await readStops()).stops.filter(row=>row.email===again.email).length,1)
+  // The person's own link counts the same, and today given as a day alone is one stop however often it is brought.
+  const {result:{status}}=await attempt(await customer('twice')),letter=mails.at(-1)
+  assert.equal(status,'accepted')
+  await take([{email:'twice@customer.example.test',...said}])
+  const {mark:once}=await readStops()
+  await press(letter,'response=stop')
+  assert.deepEqual((await readStops(once)).stops.map(row=>[row.email,row.said_to]),[['twice@customer.example.test','Buoy, the stop link in a message']])
+  const phone={email:again.email,at:today(),said_to:'By phone'}
+  assert.deepEqual([(await take([phone])).taken,(await take([phone])).already],[1,1])
 
   // An apostrophe is part of an address like any other letter.
   const apostrophe="pat.o'brien@customer.example.test",pat=await plan(await customer('pat',apostrophe)),letterCount=mails.length
@@ -146,7 +167,9 @@ export async function companyStopsJourney(){
   assert.ok(!gone.stops.some(row=>row.email.startsWith('held@')))
   assert.equal(gone.address_unknown,2,'The erased person and brien@, whom Buoy never knew')
   assert.equal((await take([{email:'held@customer.example.test',...said}])).already,1)
-  assert.ok(!(await kept()).includes('@'))
+  assert.equal((await take([{email:'held@customer.example.test',at:'2026-05-02',said_to:'Ada by phone'}])).taken,1)
+  assert.equal((await readStops()).address_unknown,2)
+  assert.doesNotMatch(await kept(),/@|Ada/)
 
   // The person's own sign-in mail still goes. A reminder by mail does not, and stays in Buoy.
   const offset=((12-new Date().getUTCHours()+36)%24)-12,dueDate=new Date(Date.now()+offset*3600000).toISOString().slice(0,10)
@@ -296,11 +319,29 @@ export async function relayStopsJourney(){
   assert.deepEqual(told.slice(3),[{email:'stranger@elsewhere.example.test',at:'2026-04-02T08:00:00.000Z'}])
   assert.ok(!(await kept()).includes('@'))
   // From before the relay was connected only a mark is left. Given once more, the relay hears it with the first day, and only once.
-  const early={email:'early@elsewhere.example.test',at:'2026-04-05',said_to:'By phone'}
+  const early={email:'early@elsewhere.example.test',at:'2026-01-02',said_to:'By phone'}
   await app.db.prepare("INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at) VALUES(?,NULL,json_object('from','taken','at','2026-01-02T23:59:59.999Z','said_to','Platter'),'2026-01-03T00:00:00.000Z')")
    .bind(createHash('sha256').update('mail-address:'+early.email).digest('hex')).run()
   for(let turn=0;turn<2;turn++)assert.equal((await take([early])).already,1)
   assert.deepEqual(told.splice(4),[{email:early.email,at:'2026-01-02T23:59:59.999Z'}])
+  // A later stop is told again, once, of somebody Buoy knows and of somebody it does not.
+  const more=[early.email,'third@customer.example.test'].map(email=>({email,at:'2026-04-08T10:00:00.000Z',said_to:'Nectar, a reply'}))
+  assert.deepEqual([(await take(more)).taken,(await take(more)).already],[2,2])
+  assert.deepEqual(told.splice(4).map(row=>row.email+row.at).sort(),more.map(row=>row.email+row.at))
+  assert.ok(!(await kept()).includes('@'))
+
+  // What a colleague hears by phone is told the same way: later than the stop before it, and for a caller Buoy does not know.
+  const heard=(name,email)=>api('/accounts/third/no-mail','POST',{name,email},201)
+  await heard('Ada third','')
+  await until(()=>told.length===5,'The relay hears of a stop by phone at once')
+  assert.deepEqual(told.splice(4).map(row=>[row.email,row.at.slice(0,10)]),[['third@customer.example.test',today()]])
+  state.down=true
+  await heard('A caller','Caller@elsewhere.example.test')
+  await app.scheduled()
+  assert.ok((await kept()).includes('caller@elsewhere.example.test'))
+  state.down=false
+  await app.scheduled()
+  assert.deepEqual(told.splice(4).map(row=>row.email),['caller@elsewhere.example.test'])
   assert.ok(!(await kept()).includes('@'))
 
   // Somebody who stopped another tool gets no letter. Buoy keeps the relay's time and does not tell it back.

@@ -6,16 +6,16 @@ import { at, check, copy, cursor, dot, links, sep, spark, stage, sticky } from '
 const scores: [number, number][] = [[day(9, 28), 82], [day(10, 1), 74], [day(10, 2), 66], [day(10, 5), 54], [day(10, 8), 57], [day(10, 13), 62], [day(10, 14), 70], [day(10, 19), 79]]
 const labelled = new Set([day(9, 28), day(10, 1), day(10, 2), day(10, 5), day(10, 14), day(10, 19)])
 const events: [number, string, string][] = [[day(9, 29), 'Tue Sep 29 ·', 'release 4.18'], [day(9, 30), 'Wed Sep 30 ·', 'exports fall to 0'], [day(10, 2), 'Fri Oct 2 ·', '#48213 marked solved']]
-// The ten moments: number, day, time, what happened, tone (3 is the agent's finding, 10 the resolution).
+// The ten moments: number, day, time, what happened, tone (3 is the finding, 10 the resolution).
 const moments: [number, number, string, string, string][] = [
-  [1, day(10, 5), '9:08 am', 'Dana Ruiz left · Salesforce', 'plum'],
-  [2, day(10, 5), '9:12 am', 'Slack alert · Jordan acknowledged 9:20 am', 'plum'],
-  [3, day(10, 6), '7:10 am', 'Agent: #48213 says solved · route exports still 0', 'red'],
-  [4, day(10, 6), '8:52 am', '#48213 reopened · 3 tickets linked to ENG-912', 'plum'],
-  [5, day(10, 6), '10:15 am PT', 'Rob Tanaka books the intro', 'plum'],
+  [1, day(10, 5), '9:08 am', 'Maya confirms Dana Ruiz left', 'plum'],
+  [2, day(10, 5), '10:00 am', 'At-risk alert in Jordan’s Buoy inbox', 'plum'],
+  [3, day(10, 6), '7:10 am', 'Jordan: #48213 says solved · route exports still 0', 'red'],
+  [4, day(10, 6), '8:52 am', 'Issue ENG-912 linked to Cascade', 'plum'],
+  [5, day(10, 6), '10:15 am PT', 'Intro meeting with Rob scheduled', 'plum'],
   [6, day(10, 8), '2:00 pm', 'New sponsor meeting with Rob', 'plum'],
-  [7, day(10, 12), '4:40 pm', 'ENG-912 fix merged', 'plum'],
-  [8, day(10, 13), '6:00 pm', 'Fix shipped in 4.18.2', 'plum'],
+  [7, day(10, 12), '4:40 pm', 'Product task done: fix ready', 'plum'],
+  [8, day(10, 13), '6:00 pm', 'ENG-912 release recorded: 4.18.2', 'plum'],
   [9, day(10, 14), '3:12 pm PT', 'Rob: "Drivers had routes this morning."', 'plum'],
   [10, day(10, 14), '6:15 pm', '212 route exports · risk resolved ✓', 'green'],
 ]

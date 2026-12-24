@@ -149,10 +149,14 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
     const used = new Set(Object.entries(columns).flatMap(([key,value])=>key==='journeyDefinitions'?[journeyColumns(value).column]:value&&typeof value==='object'?Object.values(value):[value]).map(String).concat(moveIn&&!sheet?['Id','UserAccountId','TotalContractAmount','PrimaryChurnScoreValue','StartDate','IsActive']:[])), unmapped = Object.keys(row).filter(key=>!used.has(key))
     if(moveIn)sheet?.arrived(moveIn)
     return {kind:KIND,sourceId:id,payload:{account:nativeAccount as unknown as Json,unmapped},pointer}
-   } catch (error) { return rejection(`row-${i+1}`,error instanceof Error ? error.message : 'Invalid migration row.',pointer) }
+   } catch (error) {
+    // The row number counts in this export only. A person finds the customer by its name.
+    const name = String((raw as Record<string,unknown>|null)?.[String(columns.name)] ?? '').trim().slice(0,200)
+    return rejection(`row-${i+1}`,(name ? name+': ' : '')+(error instanceof Error ? error.message : 'Invalid migration row.'),pointer)
+   }
   })
   const people=sheet?.collection()
-  if(people){const {name,...entry}=people;records.unshift({kind:'migration-carried',sourceId:'collection-'+name,payload:{collection:name,...entry,...(sheet!.stops.length?{stops:sheet!.stops}:{})},pointer:'/csv'})}
+  if(people){const {name,...entry}=people;records.unshift({kind:'migration-carried',sourceId:'collection-'+name,payload:{collection:name,...entry,...sheet!.asked},pointer:'/csv'})}
   if (exportData) {
    const joined=carried?.present?carried.collections():[]
    // First, so the review opens with what comes along and who asked for no mail.
@@ -168,7 +172,8 @@ export function parseMigration(value: Json, source: BundledMigrationSource): Par
 const lookups=['UserAccount','Journey','JourneyMilestone','users']
 function carriedSummary(payload: Record<string,unknown>): string {
  if (lookups.includes(String(payload.collection))) return `${payload.count} source records: used to name owners, assignees and playbook steps.`
- return [`${payload.count} source records: ${payload.brought} arrive on their customer`,...Object.entries(payload.reasons as Record<string,number>).map(([reason,count])=>`${count} left out, ${reason}`)].join('; ')+'.'
+ return [`${payload.count} source records: ${payload.brought} arrive on their customer`,...Object.entries(payload.reasons as Record<string,number>).map(([reason,count])=>`${count} left out, ${reason}`),
+  ...(payload.askedForNoSurveys?[`${payload.askedForNoSurveys} asked for no surveys: this is carried, and no survey goes to them from here`]:[])].join('; ')+'.'
 }
 export const migrationMapping: ImportMapping = {version:'migration-v1',map(record) {
  const payload = object(record.payload)

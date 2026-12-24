@@ -306,7 +306,7 @@ export async function renewalJourney(){
   }
   const linked=await row(data.records[7].id),task=await api('/proposals','POST',{accountId:linked.accountId,kind:'playbook',payload:{title:'Review renewal legal terms',dueDate:day(secondTerm.opens),type:'renewal',renewalId:linked.id}},201)
   await api('/proposals/'+task.id+'/approve','POST',{});assert.equal((await api('/tasks')).tasks.find(t=>t.proposalId===task.id).renewalId,linked.id)
-  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);for(const {quarter} of terms)assert.match(page,new RegExp(quarter))
+  const page=await(await app.request('/app/renewals',{cookie})).text();assert.match(page,/Renewal board/);assert.match(page,/Renewal list/);assert.match(page,/renewed for less/);assert.match(page,/renewed for more/);for(const {quarter} of terms)assert.match(page,new RegExp(quarter))
   await api('/accounts/'+accounts[0],'DELETE',{confirmation:'Renewal customer 0'})
   assert.ok(!(await api('/renewals')).records.some(r=>r.accountId===accounts[0]),'Account erasure owns renewal and field history custody')
   console.log('RENEW-001 twelve confirmed periods, lead-time Cron, quarter board/list, all five approved outcomes, linked work and complete inherited field/segment carrier passed; native terms retain a pending provider reconciliation label.')
@@ -565,13 +565,21 @@ async function readinessJourney(){
   const matched=(await renewal()).readiness,match=check(matched,'billing-arr')
   assert.equal(match.status,'ready')
   assert.equal(match.amounts.actualMinor,144000)
-  assert.equal(billingCheck(await renewal('stripe-test')).status,'ready')
+  assert.equal(await renewal('stripe-test'),undefined,'Now that the sums agree, the subscription and the terms are one renewal')
+  assert.match((await renewal()).basis,/One agreement with Stripe subscription/)
   assert.ok(match.amounts.observedAt>mismatch.amounts.observedAt)
   assert.notEqual(match.evidence[0].href,mismatch.evidence[0].href)
   assert.deepEqual(matched.checklist.filter(item=>item.key!=='billing-arr'),readiness.checklist.filter(item=>item.key!=='billing-arr'))
   assert.deepEqual(matched.timeline,readiness.timeline)
   assert.match(await page(),/Stripe ARR matches expected ARR/)
   assert.doesNotMatch(await page(),/Stripe ARR mismatch/)
+  // Half a year of notice ends long before the lead time. The renewal opens a month ahead of that day, and not sooner.
+  for(const [id,contractEnd] of [['far-soon','2027-06-29'],['far-later','2027-07-15']]){
+   await api('/accounts','POST',{id,name:'Customer '+id,renewalDate:contractEnd,noticeDays:183,renewalEvidence:'Signed order',billing:null,support:null})
+   await api('/accounts/'+id+'/contract','POST',{revision:await revision(id),contract:{...contract,contractEnd}})
+  }
+  const far=(await api('/renewals')).records.filter(r=>r.accountId.startsWith('far-'))
+  assert.deepEqual(far.map(r=>[r.accountId,r.noticeDeadline]),[['far-soon','2026-12-28']])
   const saved={revision:early.settings.revision,leadDays:90,stages:early.settings.stages}
   await api('/renewals/settings','PUT',saved)
   assert.equal((await api('/renewals')).settings.leadDays,90,'An explicitly saved legacy lead time takes precedence over the new default')

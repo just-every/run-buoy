@@ -347,6 +347,19 @@
       ]
     },
     {
+      "name": "buoy.renewal.agreement",
+      "scope": "account.contract",
+      "readOnly": false,
+      "classes": [
+        "commitment"
+      ],
+      "clauses": [
+        "RENEW-001",
+        "RENEW-004",
+        "SURFACE-003"
+      ]
+    },
+    {
       "name": "buoy.renewal.offer_sent",
       "scope": "renewal.record",
       "readOnly": false,
@@ -2135,6 +2148,47 @@
       }
     },
     {
+      "id": "agreement-answer",
+      "tool": "buoy.renewal.agreement",
+      "args": {
+        "accountId": {
+          "$fixture": "billed",
+          "pointer": "/accountId"
+        },
+        "accountRevision": {
+          "$fixture": "billed",
+          "pointer": "/accountRevision"
+        },
+        "subscriptionId": {
+          "$fixture": "billed",
+          "pointer": "/subscriptionId"
+        },
+        "answer": "stripe",
+        "evidence": "Synthetic signed order, page 2"
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 65000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "billed",
+          "pointer": "/accountId"
+        }
+      },
+      "inject": {
+        "answeredBy": "person:owner",
+        "arrMinor": 1
+      }
+    },
+    {
       "id": "offer-sent",
       "tool": "buoy.renewal.offer_sent",
       "args": {
@@ -2280,7 +2334,8 @@
     "network": {
       "module": "tests/outreach-network.mjs",
       "origins": [
-        "https://outreach.example.test"
+        "https://outreach.example.test",
+        "https://api.stripe.com"
       ]
     }
   }

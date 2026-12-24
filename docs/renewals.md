@@ -18,6 +18,8 @@ Owners, admins and members can prepare a decision. A scoped [agent](/docs/agents
 
 An owner or admin reviews the proposal in **Proposals awaiting review and approval history**. Check the outcome, reason, evidence reference and retained snapshot in **Proposal audit**, then select **Approve renewal decision**.
 
+Owners and admins get a notice when a proposal waits, by email if they chose that. For a renewal it names the customer, the answer, the yearly rate before and after, the next terms and who prepared it. The reason and the evidence stay in Buoy.
+
 The approved record appears under **Renewal decisions**, with the outcome, reason, evidence, renewal date, person who recorded it and date of recording. Repeating approval of the same proposal preserves the original approval and does not duplicate the decision.
 
 An approved or recorded renewal is a decision, not proof that the customer renewed. **Billing** beside it says what the account's reported [subscription](/docs/agents#carry-billing-evidence) shows:
@@ -50,8 +52,11 @@ another and keeps the earlier history. A correction stays on the same
 opportunity while the customer has not answered. When no terms carry its dates any
 more, it moves to the terms that replaced them, with its owner, stage, offer and
 history. If those already have an opportunity of their own, the two become one and
-the history says so. Nothing is recorded as won or lost. An answered opportunity
-keeps its date and gets no second one.
+the history says so. It keeps the messages to the customer of both, with their answer
+links, and the remarks, tasks and paperwork of both. A permission to write that named
+the other one holds for the same person, the same text and one message in all.
+Nothing is recorded as won or lost. An answered opportunity keeps its date and gets
+no second one.
 
 The board and list show quarter, stage, owner, forecast, risk reasons, expected ARR
 in the contract’s native minor units. The notice deadline uses confirmed notice
@@ -77,9 +82,41 @@ those terms under **These terms correct recorded ones**, also if the paper was s
 later or the first day changed. The corrected terms then count from the start. Terms
 that already have the next ones recorded open no renewal of their own.
 
+A year is easily mistyped, and terms with the wrong year would count as a second term.
+Buoy therefore asks before it saves anything when the last day is whole years away from
+the renewal date of the account, when whole years after the recorded terms stay without
+terms, when the same source is already recorded for the same days of another year, or
+when a day is ten or more years away. Check the signed paper. Correct the dates, or
+choose the recorded terms under **These terms correct recorded ones** if those have the
+wrong year. If the paper really says so, tick **The year is right**.
+
 A new renewal is **Not judged** until a person, or an agent with that consent,
 sets a forecast. Terms an agent recorded under company policy say so and name the
 agent. They are not shown as confirmed by a person.
+
+### One agreement, counted once
+
+A customer can have a recorded contract and a reviewed Stripe subscription for the
+same agreement. When both state the same currency and the same yearly amount to the
+cent, and a billing period ends where the contract does, now or some periods on, Buoy
+takes them as one. The renewal then says **One agreement with Stripe subscription**,
+where its sum comes from and where its day comes from. The day is always the
+contract's.
+
+When both cover the same days and the sums, the currencies or the days differ, or when
+two subscriptions could be the one contract, Buoy asks: **One agreement or two?** Until somebody
+answers, the forecast counts the contract alone and shows the subscription's amount
+apart, as a sum in doubt. The question stands on the renewal, under **Sums in doubt**
+in the forecast and in the [working list of an agent](/docs/agents#work-a-week-of-renewals).
+An owner or admin answers it there, and so can an agent that may record contracts:
+
+- **One agreement. The sum in the recorded contract is right.**
+- **One agreement. The sum that Stripe bills is right.**
+- **Two agreements. Both count.**
+
+One answer settles it for that subscription, also for its later billing periods and
+for corrected terms. Another answer takes its place at any time. An answer changes no
+contract and no billing. Record the outcome on the contract's renewal, where it counts.
 
 ### Decide whether to offer another term
 
@@ -132,7 +169,8 @@ and keeps other recorded risks. An installation archive carries the paperwork an
 its confirmation history.
 
 Open a renewal to see its **Renewal readiness checklist** and **Draft customer
-timeline**. The default pipeline opens 120 UTC days before renewal. If your
+timeline**. The default pipeline opens 120 UTC days before renewal. A longer notice
+period can end before that: such a renewal opens 30 days before its last notice day. If your
 company configured another lead time, the checklist opens within those 120 days
 as soon as the opportunity exists. Owners and admins can follow the links to
 notice terms, current stakeholder roles, pending success goals, linked work and
@@ -162,7 +200,8 @@ the current account and opportunity revisions. Churn requires zero ARR; expansio
 must exceed the prior expected ARR and contraction must be lower. Replays do not
 create another outcome. Approved outcomes retain their source snapshot.
 
-Confirmed native terms and reviewed Stripe subscription bindings both generate opportunities.
+Confirmed native terms and reviewed Stripe subscription bindings both generate opportunities,
+and [one agreement counts once](#one-agreement-counted-once).
 Stripe opportunities retain their exact subscription period and source observation.
 A successful connected source inside its freshness threshold can refresh an open
 opportunity; failed, stale or disconnected sources cannot generate or reconcile.
@@ -193,6 +232,9 @@ case, never in commit or at risk.
 Two kinds of unanswered renewals count as zero in every forecast figure and are
 listed apart with their yearly amount: those you decided not to offer another term,
 and those whose recorded terms have already ended. Record the outcome to close them.
+**In doubt, not in any total** is the amount of subscriptions that may be the same
+agreement as a recorded contract. Answer under **Sums in doubt** to count it or leave
+it out.
 
 Expected and best-case ARR sum open opportunities plus known closed actuals.
 Commit and worst case include commit opportunities plus those closed actuals;

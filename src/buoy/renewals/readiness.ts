@@ -51,8 +51,9 @@ function billingCheck(renewal:Renewal,billing:StripeEvidence|undefined,today:str
   return unavailable('Awaiting a new Stripe subscription snapshot after approval.')
  if(renewal.sourceKind&&!confirmed)return unavailable('Stripe supplies the expected ARR. Confirm renewal terms to check it independently.')
  const {document,observedAt,snapshotId}=billing
+ const agreed=renewal.agreement?.subscriptions.map(({id})=>id)
  const subscriptions=document.subscriptions.filter(subscription=>
-  subscription.periodStart.slice(0,10)===renewal.contractStart&&subscription.periodEnd.slice(0,10)===renewal.renewalDate
+  (agreed?agreed.includes(subscription.id):subscription.periodStart.slice(0,10)===renewal.contractStart&&subscription.periodEnd.slice(0,10)===renewal.renewalDate)
   &&subscription.lines.some(line=>line.currency===renewal.currency&&line.usageType!=='metered'))
  if(subscriptions.length!==1)return unavailable('No unique Stripe subscription matches this renewal term and currency.')
  const subscription=subscriptions[0]

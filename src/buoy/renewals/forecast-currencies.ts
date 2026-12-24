@@ -1,0 +1,27 @@
+import type {ForecastRecord} from './forecast'
+
+export const rateGap=(currency:string,day:string)=>'No '+currency+' reporting rate for '+day
+type Row=Pick<ForecastRecord,'currency'|'renewalDate'|'nativeArrMinor'|'termMinor'|'category'|'outcome'|'setAside'|'actualNativeMinor'|'gaps'>
+type InDoubt={billed:{arrMinor:number;currency:string}}
+const sum=(values:(number|null)[])=>values.some(value=>value===null)?null:values.reduce<number>((total,value)=>total+value!,0)
+const closed=(row:Row)=>!!row.outcome&&row.outcome!=='deferred'
+
+/** What one renewal brings in its own currency, by the rules of the USD forecast. A missing exchange rate takes nothing from it. */
+function expected(row:Row){
+ if(row.setAside)return 0
+ if(closed(row))return row.actualNativeMinor
+ return row.gaps.some(gap=>gap!==rateGap(row.currency,row.renewalDate))?null:row.nativeArrMinor
+}
+
+/** The forecast in the currencies the customers pay in, for a company that keeps no exchange rates. A sum in doubt is in no other figure. */
+export const currencyTotals=(rows:readonly Row[],questions:readonly InDoubt[])=>[...new Set([...rows.map(row=>row.currency),...questions.map(({billed})=>billed.currency)])].sort().map(currency=>{
+ const own=rows.filter(row=>row.currency===currency),aside=(why:Row['setAside'])=>sum(own.filter(row=>row.setAside===why).map(row=>row.nativeArrMinor))
+ const asked=questions.filter(({billed})=>billed.currency===currency)
+ return {currency,count:own.length,expectedMinor:sum(own.map(expected)),
+  worstMinor:sum(own.filter(row=>closed(row)||row.category==='commit').map(expected)),
+  atRiskMinor:sum(own.filter(row=>!row.outcome&&row.category==='at-risk').map(expected)),
+  actualCount:own.filter(row=>row.actualNativeMinor!==null).length,actualMinor:sum(own.map(row=>row.actualNativeMinor)),
+  signedTermCount:own.filter(row=>row.termMinor!=null).length,signedTermMinor:sum(own.map(row=>row.termMinor??null)),
+  inQuestionCount:asked.length,inQuestionMinor:sum(asked.map(({billed})=>billed.arrMinor)),
+  notOfferedMinor:aside('not-offered'),endedMinor:aside('ended')}
+})

@@ -1,6 +1,6 @@
 import {NEXT_TERMS_SCOPES,accountAuthority,doorAuthority} from './door/authority'
 import {admittedAs,type AsOffered} from './renewals/as-offered'
-import {nextNotice,nextTerms,nextTermsWrites} from './renewals/next-terms'
+import {approvalNotice,nextNotice,nextTerms,nextTermsWrites} from './renewals/next-terms'
 import {refusal} from './door/refusal'
 import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
@@ -51,6 +51,7 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
  const hierarchy=await hierarchyApprovalImage(db,current.id);if(hierarchy.proof)normalized.hierarchyProof=hierarchy.proof
  const connectedBilling=await stmt(db,'SELECT s.id AS snapshotId,s.source_reference AS sourceReference,s.observed_at AS observedAt FROM buoy_billing_current c JOIN buoy_billing_snapshots s ON s.id=c.snapshot_id WHERE c.account_id=?',accountId).first<{snapshotId:string;sourceReference:string;observedAt:string}>()
  const proposalId = id(), at = now()
+ const notice=kind==='renewal'?approvalNotice(current.name,normalized.renewalId?(await linkedRenewal(db,current.id,normalized.renewalId)).document:null,normalized):null
  await commit(db, actor, accountId, `${kind}.prepared`, [
   ...(image?[fence(db,image)]:[]),hierarchyApprovalFence(db,hierarchy),
   guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, current.revision),
@@ -58,7 +59,9 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
   ...(actor.door&&kind==='renewal'?['DELETE FROM buoy_inbox WHERE account_id=? AND source IN (SELECT \'proposal:\'||id','DELETE FROM buoy_proposals WHERE account_id=? AND id IN (SELECT id'].map(remove=>stmt(db,remove+
    " FROM buoy_proposals WHERE account_id=? AND kind='renewal' AND status='prepared' AND substr(prepared_by,1,length(?))=? AND json_extract(payload,'$.renewalId') IS ?)",accountId,accountId,`agent:${actor.door!.agentId}:`,`agent:${actor.door!.agentId}:`,normalized.renewalId??null)):[]),
   stmt(db, "INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at) VALUES(?,?,?,?,?,?,'prepared',?,?)", proposalId, accountId, kind, current.revision, JSON.stringify({...current,...(connectedBilling?{connectedBilling}: {})}), JSON.stringify(normalized), actor.door?`agent:${actor.door.agentId}:${actor.door.label} [person:${actor.id}]`:`${actor.kind}:${actor.id}:${actor.displayName}`, at),
-  ...(actor.door?[stmt(db,"UPDATE buoy_inbox SET body=body||? WHERE source=?",` Prepared by ${actor.door.label}.`,'proposal:'+proposalId)]:[])])
+  // The mail about it carries the title and the body, so an answer to a renewal names itself there.
+  ...(kind==='renewal'?[stmt(db,'UPDATE buoy_inbox SET title=?,body=? WHERE source=?',notice!.title,notice!.body,'proposal:'+proposalId)]:[]),
+  ...(actor.door||kind==='renewal'?[stmt(db,"UPDATE buoy_inbox SET body=body||? WHERE source=?",` Prepared by ${actor.door?.label??actor.displayName}.`,'proposal:'+proposalId)]:[])])
  return {id: proposalId, accountId, kind, payload: normalized, status: 'prepared'}
 }
 // Native tasks require a unique proposal FK. Insert a new, already effective

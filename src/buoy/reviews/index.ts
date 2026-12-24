@@ -34,7 +34,7 @@ export async function generateReview(db:D1Database,actor:Actor,input:Record<stri
  const [decisions,surveys,renewals,adoption,plans]=await Promise.all([
   stmt(db,'SELECT COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.recorded_at AS recordedAt FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id WHERE d.account_id=? AND substr(d.recorded_at,1,10)>=? AND substr(d.recorded_at,1,10)<=? ORDER BY d.recorded_at,d.id',accountId,start,end).all<{outcome:string;reason:string;evidence:string;recordedAt:string}>(),
   stmt(db,'SELECT id,kind,value,reference,observed_at AS observedAt FROM buoy_survey_responses WHERE account_id=? AND substr(observed_at,1,10)>=? AND substr(observed_at,1,10)<=? ORDER BY observed_at,id',accountId,start,end).all<{id:string;kind:string;value:number;reference:string;observedAt:string}>(),
-  stmt(db,`SELECT id,document,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id WHERE account_id=? ORDER BY id`,accountId).all<{id:string;document:string;judgedAt:string|null}>(),
+  stmt(db,`SELECT id,document,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id WHERE account_id=? AND json_extract(document,'$.apart') IS NULL ORDER BY id`,accountId).all<{id:string;document:string;judgedAt:string|null}>(),
   adoptionState(db,actor,new URLSearchParams({accountId})),
   plansState(db,actor,accountId),
  ])

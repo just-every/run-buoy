@@ -1,6 +1,7 @@
 import {importTools} from './imports'
 import {firstUseTools} from './first-use'
 import {offerSentTool} from './offer-sent'
+import {agreementTool} from './agreement'
 import {playTools} from './playbooks'
 import {forecastTool} from './forecast'
 import {pipelineTool} from './pipeline'
@@ -13,4 +14,4 @@ import {readTools} from './reads'
 import {retentionTool} from './retention'
 import {preparationTools} from './preparations'
 import {experimentTools} from './experiments'
-export const buoyTools=(env:Bindings)=>[...playTools(env),...accountTools(env),...firstUseTools(env),offerSentTool(env),...importTools(env),...readTools(env),retentionTool(env),forecastTool(env),pipelineTool(env),...preparationTools(env),taskCompletionTool(env),...experimentTools(env),outreachTool(env),...stopTools(env)]
+export const buoyTools=(env:Bindings)=>[...playTools(env),...accountTools(env),...firstUseTools(env),agreementTool(env),offerSentTool(env),...importTools(env),...readTools(env),retentionTool(env),forecastTool(env),pipelineTool(env),...preparationTools(env),taskCompletionTool(env),...experimentTools(env),outreachTool(env),...stopTools(env)]

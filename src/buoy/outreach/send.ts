@@ -5,6 +5,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {authority,guard,id,insist,now,Problem,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {accountStop,mailChannel,outcomeName,outreachRoute,recipientCheck,recipientNow,routeView,shownMessage,type Outcome,type Recipient} from './mail'
+import {messageOf,namedBy,REOPENED} from './joined'
 import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
@@ -12,52 +13,53 @@ import {receiver,templates,type Template} from './receiver'
 // Consent is manual, source-backed and held on the exact opportunity. Old
 // opportunities stay readable after a new contract replaces the active one.
 const permitted=`SELECT r.account_id AS accountId,p.id AS contactId,p.revision AS contactRevision,
-  substr(json_extract(v.document,'$.renewal_outreach'),length(r.id)+2) AS template FROM buoy_renewals r
+  substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) AS template,json_extract(v.document,'$.renewal_outreach') AS permission FROM buoy_renewals r
  JOIN buoy_recurring_contract_current c ON c.account_id=r.account_id AND c.version_id=json_extract(r.document,'$.sourceVersionId')
  JOIN buoy_customer_memberships m ON m.account_id=r.account_id
  JOIN buoy_customer_people p ON p.id=m.person_id AND p.kind='contact'
  JOIN buoy_customer_values v ON v.person_id=p.id
  JOIN buoy_customer_value_sources s ON s.person_id=p.id AND s.field_key='renewal_outreach' AND s.account_id=r.account_id
- WHERE r.id=? AND r.revision=? AND json_extract(v.document,'$.renewal_outreach') IN (r.id||':check-in',r.id||':review')
+ WHERE r.id=? AND r.revision=? AND substr(json_extract(v.document,'$.renewal_outreach'),instr(json_extract(v.document,'$.renewal_outreach'),':')+1) IN ('check-in','review')
+ AND substr(json_extract(v.document,'$.renewal_outreach'),1,instr(json_extract(v.document,'$.renewal_outreach'),':')-1) IN (${namedBy('r.id')})
  AND (json_extract(r.document,'$.forecast')='at-risk' OR json_extract(r.paperwork,'$.offer.decision')='offer') AND json_extract(r.document,'$.outcome') IS NULL
  AND json_extract(r.document,'$.renewalDate')>=?
  AND NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
    WHERE d.account_id=r.account_id AND d.outcome IN ('renewed','churned')
    AND d.renewal_date=json_extract(r.document,'$.renewalDate') AND json_extract(p.payload,'$.renewalId') IS NULL)
- AND NOT EXISTS(SELECT 1 FROM buoy_outreach o JOIN buoy_renewals past ON past.id=o.renewal_id
+ AND NOT EXISTS(SELECT 1 FROM buoy_outreach o JOIN buoy_renewals past ON ${messageOf('past.id')}
    WHERE past.account_id=r.account_id AND o.response='stop')
  AND NOT EXISTS(SELECT 1 FROM buoy_delegated_plays d JOIN buoy_playbook_runs p ON p.id=d.run_id
    WHERE p.account_id=r.account_id AND d.response='stop')`
 
 const eligible=`SELECT * FROM (${permitted}) WHERE contactRevision=? AND template=?`
 
-// The mail service's own refusal proves nothing was sent. Only that leaves
-// the opportunity open to a fresh request. Every other outcome is final.
-const reopened=`route='mail' AND status='http-error' AND response IS NULL`
 type Sent={deliveryId:string;template:Template;route:string;status:string;reason:string|null;requestedAt:string;response:string|null;respondedAt:string|null;open:number}
 const sent=async(db:D1Database,renewalId:string)=>{
- const row=await stmt(db,`SELECT id AS deliveryId,template,route,status,reason,requested_at AS requestedAt,response,responded_at AS respondedAt,${reopened} AS open
-  FROM buoy_outreach WHERE renewal_id=?`,renewalId).first<Sent>()
- if(!row)return null
- const {open,...delivery}=row
- const status=outcomeName(row.status,row.route)
- return {open:!!open,delivery:{...delivery,status,next:nextStepFor(status,row.route,row.reason)}}
+ const {results}=await stmt(db,`SELECT o.id AS deliveryId,template,route,status,reason,requested_at AS requestedAt,response,responded_at AS respondedAt,${REOPENED} AS open
+  FROM buoy_outreach o WHERE ${messageOf('?')} ORDER BY o.renewal_id IS NULL,o.requested_at DESC`,renewalId).all<Sent>()
+ const [own,...earlier]=results.map(({open,...delivery})=>{
+  const status=outcomeName(delivery.status,delivery.route)
+  return {open:!!open,delivery:{...delivery,status,next:nextStepFor(status,delivery.route,delivery.reason)}}
+ })
+ return own?{...own,earlier:earlier.map(message=>message.delivery)}:null
 }
-const recipient=(renewalId:string,template:string,row:{accountId:string;contactId:string}):Recipient=>
- ({accountId:row.accountId,contactId:row.contactId,field:'renewal_outreach',permission:renewalId+':'+template})
+type Permitted={accountId:string;contactId:string;permission:string}
+const recipient=({accountId,contactId,permission}:Permitted):Recipient=>({accountId,contactId,field:'renewal_outreach',permission})
 
 export async function outreachEvidence(env:Bindings,renewalId:string,revision:string){
  const db=env.DB,prior=await sent(db,renewalId),route=await outreachRoute(env,'renewals')
- const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<{accountId:string;contactId:string;contactRevision:string;template:Template}>()).results
+ const rows=prior&&!prior.open?[]:(await stmt(db,permitted,renewalId,revision,now().slice(0,10)).all<Permitted&{contactRevision:string;template:Template}>()).results
  const permissions=await Promise.all(rows.map(async row=>{
   const {template,contactRevision}=row
-  const {reason}=await recipientCheck(db,recipient(renewalId,template,row),route.route==='mail'?'mail':'receiver')
+  const {reason}=await recipientCheck(db,recipient(row),route.route==='mail'?'mail':'receiver')
   if(route.route!=='mail')return {template,contactRevision,...(reason?{blocked:reason}:{})}
   const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):null
   return {template,contactRevision,templateRevision:approved?.revision??null,subject:text?.subject??null,body:text?.body??null,
    blocked:!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason}
  }))
- return {route:routeView(route),delivery:prior?.delivery??null,permissions,
+ return {route:routeView(route),delivery:prior?.delivery??null,
+  // Messages of a renewal that became part of this one. One of them is enough to end the sending here.
+  ...(prior?.earlier.length?{earlierDeliveries:prior.earlier}:{}),permissions,
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
    page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-permission',
    by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term.'}}
@@ -77,7 +79,7 @@ async function approvedText(env:Bindings,template:Template,revision:unknown){
 }
 
 const permission=async(db:D1Database,params:unknown[])=>{
- const row=await stmt(db,eligible,...params).first<{accountId:string;contactId:string}>()
+ const row=await stmt(db,eligible,...params).first<Permitted>()
  if(row)return row
  const accountId=await stmt(db,'SELECT account_id AS id FROM buoy_renewals WHERE id=?',params[0]).first<string>('id'),said=accountId&&await accountStop(db,accountId)
  throw new Problem(409,said?'This customer asked for no more messages. '+said:'Renewal changed, closed or lacks current permission.')
@@ -90,7 +92,7 @@ async function ready(env:Bindings,renewalId:string,revision:string,contactRevisi
  insist(!prior||prior.open,'This renewal already has request '+prior?.delivery.deliveryId+' with status '+prior?.delivery.status+'. It is never repeated. Read the renewal resource.',409)
  const params=[renewalId,revision,stamp.slice(0,10),contactRevision,template]
  const row=await permission(db,params),route=mail?'mail':'receiver'
- const to=await recipientNow(env,recipient(renewalId,template,row),route)
+ const to=await recipientNow(env,recipient(row),route)
  insist(!to.blocked,to.reason??'',409)
  const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
  insist(!mail||content,NO_OFFER,409)
@@ -141,6 +143,7 @@ async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:str
  // A renewal that took corrected dates after its offer was saved: the offer still states a day of the old ones.
  const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork,
    EXISTS(SELECT 1 FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key IN ('source','joined') AND h.recorded_at>=json_extract(r.paperwork,'$.offer.confirmedAt')
+    AND (h.field_key='source' OR json_extract(h.old_value,'$.paperwork.offer.confirmedAt')=json_extract(r.paperwork,'$.offer.confirmedAt'))
     AND json_extract(h.old_value,'$.renewalDate')<>json_extract(h.new_value,'$.renewalDate')) AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
   .first<{account:string;renewalDate:string;contact:string;paperwork:string|null;moved:number}>()

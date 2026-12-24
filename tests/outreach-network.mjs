@@ -1,5 +1,16 @@
-// Isolated conformance edge. Only synthetic renewal and approved play handoffs are accepted.
+import {stripeEdge} from './stripe-edge.mjs'
+
+// A customer of the conformance lab names the day its one yearly subscription ends: door-2054-01-10-…
+function labSubscription(url){
+ const customer=url.searchParams.get('customer')??url.searchParams.get('subscription')?.slice(4)
+ if(!customer)return {}
+ const end=customer.slice(5,15),start=new Date(Date.parse(end)-365*86400000).toISOString().slice(0,10)
+ return {[customer]:[{id:'sub-'+customer,start,end,amount:65000}]}
+}
+// Isolated conformance edge. Only Stripe reads, synthetic renewal and approved play handoffs are accepted.
 export default {async fetch(request){
+ const url=new URL(request.url)
+ if(url.origin==='https://api.stripe.com')return stripeEdge(labSubscription(url))(request)
  const body=await request.json()
  if(request.url==='https://outreach.example.test/play'){
   const play=request.method==='POST'&&body.accountId.startsWith('door-play-')&&body.contactId&&body.runId&&body.versionId

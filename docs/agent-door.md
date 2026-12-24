@@ -78,7 +78,7 @@ Signed play enrollment and Stop compute `live` for service `playbook`.
 Private publication and advance each compute `standard` and `live`. Sending a play message computes
 `external` and `live`. Each class measures one. Recording a renewal outcome computes `commitment`,
 as does replacing recorded terms or moving their dates. Each adds `money` when the yearly amount
-changes. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
+changes. Saying whether a contract and a subscription are one agreement computes `commitment` too. See [first renewal](agents.md#from-an-empty-installation-to-a-decided-renewal). Other tools compute `standard`. Renewal listing counts visible native
 accounts. Renewal retention counts the selected financial book. Renewal forecasting
 counts distinct visible renewals in the current and compared books together.
 Experiment enrollment counts enrolled tasks. The remaining tools measure one internal operation. Account and commercial evidence in this subset is not
@@ -123,6 +123,7 @@ or confirmation cannot change classification.
 | `buoy.account.save` | `account.save` | Add one account or refresh its dates, billing and support evidence | ACCOUNT-001, RENEW-001, SURFACE-002 |
 | `buoy.account.contract` | `account.contract` | Record one account's signed recurring terms as stated by an agent | ACCOUNT-001, RENEW-001, SURFACE-003 |
 | `buoy.renewal.record` | `renewal.record` | Record a prepared outcome on one linked renewal | RENEW-001, APPROVAL-001, AGENT-003, SURFACE-003 |
+| `buoy.renewal.agreement` | `account.contract` | [Say whether a contract and a subscription are one agreement](agents.md#one-agreement-or-two), so it counts once | RENEW-001, RENEW-004, SURFACE-003 |
 | `buoy.renewal.offer_sent` | `renewal.record` | Record that the owner's saved offer went to the customer, with what shows it | RENEW-001, AGENT-003, SURFACE-002 |
 
 ## Update an assigned renewal
@@ -576,7 +577,9 @@ carry `stops:read` and `stops:write` too. Up to 1,000 stops fit in one call:
 {"stops":[{"email":"ada@example.test","at":"2026-03-31","said_to":"Platter, the stop link in a message"}],"since":"","idempotency_key":"<operation>"}
 ```
 
-The first record of a stop keeps its day and words. `newer_yes` lists people for
+The same or an earlier stop given again changes nothing, and a later one replaces
+the day and words, counts as `taken` and is listed again after every earlier mark,
+so a tool with a yes in between hears of it. `newer_yes` lists people for
 whom the owner lifted a stop after that time: their yes stays. Buoy keeps a one-way
 hash and names only an address it still holds. `address_unknown` counts the others,
 such as an erased person. With a Business it keeps the address of somebody it does

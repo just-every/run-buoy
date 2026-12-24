@@ -28,6 +28,8 @@ export function noticeSignals({account,term,dueOn,held,answered,today}:Asked){
   notes:[
    ...(held||dueOn===null||deadline!==null?[]:account.noticeDays===null?[signal('notice-not-confirmed',NOTICE_UNCONFIRMED)]
     :other?[signal('notice-not-confirmed',`The account states its notice period for ${account.renewalDate}, but these terms end on ${dueOn}. Correct the date that is wrong.`)]:[]),
+   // A customer moved in late, or left without a decision, has a day that no list ever named. Say it until the term ends.
+   ...(left!==null&&left<0&&dueOn!>=today&&!silent&&!answered?[signal('notice-passed',`The last day to give notice was ${day}${by}, with no decision.${term?.renewsItself?' These terms are confirmed to renew themselves.':''}`)]:[]),
    ...(sent&&!silent?[signal('offer-sent',`Offer sent on ${sent.sentOn}, no answer recorded yet.`)]:[]),
   ]}
 }

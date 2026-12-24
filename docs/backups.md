@@ -16,16 +16,16 @@ downloads seven CSV files. An owner's signed-in client can read each one at
 
 | File | Holds |
 | --- | --- |
-| customers | Whether a contract is in force today, owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from and their ID there |
-| people | Contacts recorded here and those brought over, with **Asked for no mail** |
+| customers | Whether a contract is in force today, owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from, with their ID and contract amount there. Without recorded terms that is their only price |
+| people | Contacts recorded here and those brought over, with **Asked for no mail** and **Asked for no surveys** |
 | contracts | Each line of each contract version, with its reference. Only lines **in force** are today's income |
 | renewals | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
 | work | Tasks, done and open, and carried work nobody has started |
 | notes | Carried notes and health scores, judgements and handovers |
 | messages | Messages asked for, whether each was accepted, and the answer |
 
-Hand over `people` first: a request for no mail has to hold in the next
-product too. The last covered day is still covered, so a product that keeps a
+Hand over `people` first: a request for no mail or no surveys has to hold in the
+next product too. The last covered day is still covered, so a product that keeps a
 renewal date as the first day of the next term needs the day after.
 
 These stay behind: payments one by one, which Buoy does not record, custom

@@ -22,6 +22,7 @@ Select a customer in **Customer record** to read its values, formula explanation
 Picklist and multi-select options are entered one per line. An existing key cannot change its type, and removing a choice in use is refused. Currency retains its ISO currency code and integer minor-unit amount; it is never converted implicitly. Dates must be real calendar dates.
 
 **Edit customer field values** accepts a JSON object keyed by manual field key. Keep the JSON value types shown above. Omitted manual keys clear their existing values. Formula keys cannot be written manually. Every change requires a source reference.
+A contact's mail address is the text field `email`, such as `{"email":"name@example.com"}`.
 
 For example, define number fields `used` and `purchased`, a picklist `package`, and a currency field `contract`, then save:
 

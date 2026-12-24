@@ -8,6 +8,8 @@ import type {MoveInRecord} from '../migrate/carried'
 import {migrationNamespace,parseMigration,type MigrationSource} from '../migrate/source'
 import type {ImportedAccount} from './validation'
 import {DOOR_KEY,importSource} from './door'
+import {keptDifferences} from './kept'
+import {asksForStop,wishes} from '../outreach/carried-stops'
 
 export const agentSources=['churnzero','planhat','totango','vitally','velaris','csv'] as const satisfies readonly MigrationSource[]
 export type AgentSource=typeof agentSources[number]
@@ -54,7 +56,7 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
  }
  if(input.replacePlanId)await call('cancel',{planId:input.replacePlanId})
  const {head}=await lineage(env.DB,source),catchup=!!head&&await comparable(env.DB,head)
- const plan=await call('plan',{uploadId,...(catchup?{catchup}:{})}) as {planId:string;fingerprint:string;differences:Record<'additions'|'replacements'|'unchanged'|'gone'|'conflicts',string[]>;rejected:{sourceId:string;reason:string}[]}
+ const plan=await call('plan',{uploadId,...(catchup?{catchup}:{})}) as {planId:string;fingerprint:string;summary:{sourceRecords:number;unchanged:number};differences:Record<'additions'|'replacements'|'unchanged'|'gone'|'conflicts',string[]>;rejected:{kind:string;sourceId:string;reason:string}[]}
  // The plan also lists collections and refused rows. Only customers count here.
  const customers=(change:keyof typeof plan.differences)=>plan.differences[change].map(key=>JSON.parse(key) as [string,string]).filter(([kind])=>kind==='customer-account').map(([,id])=>id)
  const added=customers('additions'),changed=customers('replacements'),unchanged=customers('unchanged'),edited=customers('conflicts'),gone=customers('gone')
@@ -68,10 +70,21 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
    throw new ToolRefusal('native_conflict',twice+' customers in this export are already here under another id and would arrive a second time.',{next:'Map id to the same source field as in the earlier import and send the export again. The plan was discarded.'})
   }
  }
- return {source,planId:plan.planId,uploadId,fingerprint:plan.fingerprint,state:'waiting-for-owner',updatesEarlierImport:catchup,reviewUrl:reviewUrl(env,source,uploadId!),
+ // An export that adds and changes nothing here leaves the owner nothing to approve, and a plan nobody needs would hold up the next one.
+ const asked=await wishes(env.DB,parsed)
+ const nothingNew=catchup&&!plan.differences.additions.length&&!plan.differences.replacements.length&&!await asksForStop(env.DB,asked)
+ if(nothingNew)await call('cancel',{planId:plan.planId})
+ const differences=await keptDifferences(env.DB,plan.differences.conflicts,parsed)
+ // A customer worked on here is under kept. A row that brought nobody is rejected in each later export too, until it is mended.
+ const refused=plan.rejected.filter(({kind,reason})=>kind!=='customer-account'||reason!=='Native edit conflict; previous imported targets preserved.')
+ const left=[...refused,...parsed.filter(({kind,sourceId})=>kind==='migration-rejected'&&!refused.some(row=>row.kind===kind&&row.sourceId===sourceId))
+  .map(({kind,sourceId,payload})=>({kind,sourceId,reason:String((payload as Answer).reason)}))]
+ return {source,...(nothingNew?{planId:null,uploadId:null,fingerprint:null,state:'nothing-new',reviewUrl:null}
+   :{planId:plan.planId,uploadId,fingerprint:plan.fingerprint,state:'waiting-for-owner',reviewUrl:reviewUrl(env,source,uploadId!)}),updatesEarlierImport:catchup,
   customers:{new:added.length,changed:changed.length,unchanged:unchanged.length,absentButKept:gone.length,editedHereAndKept:edited.length},
-  kept:{absent:gone.slice(0,shown),editedHere:edited.slice(0,shown)},
-  rejected:{count:plan.rejected.length,records:plan.rejected.slice(0,shown).map(({sourceId,reason})=>({record:sourceId,reason}))},
+  kept:{absent:gone.slice(0,shown),editedHere:edited.slice(0,shown),exportSays:[...differences].slice(0,shown).map(([record,differs])=>({record,differs})),
+   ...(asked.mailAgain.length?{mailAgain:asked.mailAgain.slice(0,shown)}:{})},
+  rejected:{count:left.length,records:left.slice(0,shown).map(({sourceId,reason})=>({record:sourceId,reason}))},
   ...await arrivals(env.DB,parsed)}
 }
 /** What the owner needs to know before approving, read by the parser that applies it. */
@@ -84,8 +97,8 @@ async function arrivals(db:D1Database,records:ReturnType<typeof parseMigration>)
   owners,ownersNotHere:owners.filter(row=>!row.active).reduce((sum,row)=>sum+row.accounts,0),
   carried:records.flatMap(record=>{
    if(record.kind!=='migration-carried')return []
-   const {collection,count,brought,reasons}=record.payload as unknown as {collection:string;count:number;brought:number;reasons:Record<string,number>}
-   return [{collection,count,brought,reasons}]
+   const {collection,count,brought,reasons,askedForNoSurveys}=record.payload as unknown as {collection:string;count:number;brought:number;reasons:Record<string,number>;askedForNoSurveys?:number}
+   return [{collection,count,brought,reasons,...(askedForNoSurveys?{askedForNoSurveys}:{})}]
   }),
   notCarried:[...tally(accounts.flatMap(row=>row.unmapped)).map(([field,count])=>({field,records:count})),
    ...records.flatMap(record=>record.kind==='migration-unmapped'?[{field:String((record.payload as Answer).collection),records:Number((record.payload as Answer).count)}]:[])],
@@ -127,15 +140,16 @@ function summary(row:Native,tasks:Set<string>){
  const account=JSON.parse(row.document) as ImportedAccount,moveIn:MoveInRecord|undefined=account.moveIn
  return {id:row.id,revision:row.revision,sourceId:moveIn?.sourceId??null,name:account.name,renewalDate:account.renewalDate,noticeDays:account.noticeDays,ownerId:row.ownerId,
   contract:moveIn?.contract??null,healthScore:moveIn?.healthScore??null,contacts:moveIn?.contacts.length??0,askedForNoMail:moveIn?.contacts.filter(contact=>contact.mail==='stopped').length??0,
+  askedForNoSurveys:moveIn?.contacts.filter(contact=>contact.surveys==='stopped').length??0,
   openWork:moveIn?.openWork.length??0,openWorkHere:moveIn?.openWork.filter(item=>tasks.has(carriedTaskId(row.id,item.id))).length??0,
   notes:moveIn?.notes.length??0,playbooks:moveIn?.playbooks.length??0}
 }
 function totals(accounts:Summary[]){
- const sum=(key:'contacts'|'askedForNoMail'|'openWork'|'openWorkHere'|'notes'|'playbooks')=>accounts.reduce((total,row)=>total+row[key],0)
+ const sum=(key:'contacts'|'askedForNoMail'|'askedForNoSurveys'|'openWork'|'openWorkHere'|'notes'|'playbooks')=>accounts.reduce((total,row)=>total+row[key],0)
  const amounts=new Map<string|null,string[]>()
  for(const {contract} of accounts)if(contract?.amount)amounts.set(contract.currency,[...amounts.get(contract.currency)??[],contract.amount])
  return {accounts:accounts.length,withoutOwner:accounts.filter(row=>!row.ownerId).length,noticeNotConfirmed:accounts.filter(row=>row.noticeDays===null).length,
-  contacts:sum('contacts'),askedForNoMail:sum('askedForNoMail'),openWork:sum('openWork'),openWorkHere:sum('openWorkHere'),notes:sum('notes'),playbooks:sum('playbooks'),
+  contacts:sum('contacts'),askedForNoMail:sum('askedForNoMail'),askedForNoSurveys:sum('askedForNoSurveys'),openWork:sum('openWork'),openWorkHere:sum('openWorkHere'),notes:sum('notes'),playbooks:sum('playbooks'),
   amounts:[...amounts].map(([currency,values])=>({currency,accounts:values.length,total:exact(values)}))}
 }
 /** Decimal text added without rounding. Null when any amount is not a plain number. */

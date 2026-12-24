@@ -12,5 +12,6 @@ export const contractSchema=objectSchema({currency:{type:'string',pattern:'^[A-Z
 /** Only a record of its own can correct earlier terms. Terms that answer a renewal always follow the renewed ones. */
 export const correctableContractSchema=objectSchema({...contractSchema.properties,
  corrects:{...day,description:'Only when this paper corrects terms already recorded: the contractStart they are recorded with now. These terms then take their place from the start, whenever the correcting paper was signed.'}},contractSchema.required)
+export const datesConfirmed={type:'boolean',description:'Leave out. Only after Buoy asked about the year of these dates and the signed paper really states it: true.'} as const
 export const proposalOutput=objectSchema({id:identifier,accountId:identifier,kind:{enum:['playbook','renewal']},payload:{type:'object'},approval:{type:'array',items:{type:'string'}},status:{const:'prepared'}},['id','accountId','kind','payload','status'])
 export const experimentOutput={type:'object',required:['id','revision','status'],properties:{id:identifier,revision:string,status:{enum:['proposed','approved']}}}

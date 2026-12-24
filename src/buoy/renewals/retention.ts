@@ -41,13 +41,15 @@ function detail(accountId:string,term:Evidence,window:Window){
  const opening=future?null:term.opening
  const gaps:string[]=[]
  const status=decision(r,window,gaps)
- const disputed=!!conflict||!!r&&!!due&&(r.expectedArrMinor!==due.arrMinor||r.currency!==due.currency)
+ // The owner said that this agreement goes by the sum Stripe bills.
+ const answered=r?.agreement?.sum==='stripe'
+ const disputed=!!conflict||!!r&&!!due&&!answered&&(r.expectedArrMinor!==due.arrMinor||r.currency!==due.currency)
  if(!due)gaps.push('missing_source')
  if(disputed)gaps.push('conflicting_source')
  if(future)gaps.push('opening_not_yet_observed')
  else if(!opening)gaps.push(start>=window.from?'started_in_window':'no_opening_history')
  else if(opening.currency!==currency)gaps.push('opening_currency_changed')
- const dueArrMinor=due&&!disputed?due.arrMinor:null
+ const dueArrMinor=due&&!disputed?answered?r.expectedArrMinor:due.arrMinor:null
  const proposed=r?.resultArrMinor
  const approvedArrMinor=proposed!==undefined&&Number.isSafeInteger(proposed)&&proposed>=0&&status.bucket!=='unresolved'?proposed:null
  if(status.bucket!=='unresolved'&&approvedArrMinor===null)gaps.push('missing_result')
@@ -114,7 +116,7 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
    // A closed opportunity keeps its own version even if a subsequent
    // confirmation changes that period. Do not quietly reprice the decision.
    const conflict=due&&(due.currency!==latest.currency||due.arrMinor!==latest.arrMinor)?latest:undefined
-   rows.push(detail(accountId,{start,end,currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription},window))
+   rows.push(detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription},window))
   }
   for(const [key,r] of renewals){
    const end=r.renewalDate,start=r.contractStart
@@ -124,11 +126,12 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
     continue
    }
    // REPORT-001 gives a confirmed account contract precedence. A parallel
-   // subscription is not evidence of another sale on top of that contract.
+   // subscription is not evidence of another sale on top of that contract,
+   // unless a person said that the two are separate agreements.
    const replacement=replacementObservation(account,r)
    if(replacement){exclude(end,'superseded_date',r,r.sourceVersionId,replacement);continue}
    const manual=[...current.values()].find(v=>v.start<=end&&v.end>=start)
-   if(manual){exclude(end,'parallel_billing',r,r.sourceVersionId,manual.id);continue}
+   if(manual&&!r.separate||r.apart==='question'||r.apart==='same'){exclude(end,'parallel_billing',r,r.sourceVersionId,manual?.id);continue}
    rows.push(detail(accountId,{start,end,currency:r.currency,renewal:r,...subscriptionEvidence(account,r,window.from),subscription},window))
   }
   if(!contracts.length&&!renewals.size)missingHistoryAccounts++

@@ -52,8 +52,8 @@ export async function compare(app,token,args=january,cookie=app.cookie){
  assert.doesNotMatch(JSON.stringify(answer),/private|example\.test|customerId|subscriptionId|accountId|riskReasons|sourceVersion|buoy:\/\//i)
  assert.deepEqual(Object.keys(result).sort(),['accuracy','comparison','definition','retained','summary','window'])
  assert.deepEqual(result.window,before.window)
- const {count,actualCount,signedTermCount,notJudgedCount,notOfferedCount,notOfferedUsdMinor,endedCount,endedUsdMinor}=before.summary
- const expected={count,actualCount,signedTermCount,notJudgedCount,notOfferedCount,notOfferedUsdMinor,endedCount,endedUsdMinor,gaps:staffGaps(before.records)}
+ const {count,currencies,actualCount,signedTermCount,notJudgedCount,notOfferedCount,notOfferedUsdMinor,endedCount,endedUsdMinor,inQuestionCount,inQuestionUsdMinor}=before.summary
+ const expected={count,currencies,actualCount,signedTermCount,notJudgedCount,notOfferedCount,notOfferedUsdMinor,endedCount,endedUsdMinor,inQuestionCount,inQuestionUsdMinor,gaps:staffGaps(before.records)}
  for(const field of ['expectedUsdMinor','worstUsdMinor','atRiskUsdMinor','actualUsdMinor','signedTermUsdMinor'])
   expected[field]=count?before.summary[field]:null
  assert.deepEqual(result.summary,expected)

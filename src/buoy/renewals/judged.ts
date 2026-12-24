@@ -6,9 +6,9 @@ import type {Renewal} from './index'
 export const NOT_JUDGED='not-judged'
 export type Forecast='commit'|'likely'|'at-risk'|typeof NOT_JUDGED
 
-/** When each renewal first got a forecast from a person or an agent. */
+/** When each renewal first got a forecast from a person or an agent. A move that hands it to a colleague judges nothing. */
 export const JUDGED_SQL=`SELECT record_id,min(recorded_at) AS judgedAt FROM buoy_renewal_history
- WHERE field_key IN ('pipeline','forecast-override') AND json_extract(new_value,'$.forecast')<>'${NOT_JUDGED}' GROUP BY record_id`
+ WHERE field_key IN ('pipeline','forecast-override') AND actor<>'system:move-in' AND json_extract(new_value,'$.forecast')<>'${NOT_JUDGED}' GROUP BY record_id`
 
 // Renewals were once generated as likely. The history shows which of those
 // anybody judged, so the stored record stays as it is and only its reading changes.
