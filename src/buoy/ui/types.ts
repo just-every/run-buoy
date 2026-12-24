@@ -38,7 +38,7 @@ export interface Person { id: string; displayName: string; role: string; manager
 export interface Reminder { id: string; kind: 'due-soon' | 'due-today' | 'escalated'; onDate: string; email: string; emailLabel: string; taskId: string; title: string; dueDate: string; accountId: string; accountName: string }
 export interface Decision { id: string; accountId: string; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; approvedBy?: { name: string; at: string } | null; billing?: import('../subscription').BillingConfirmation | null }
 export interface State {
-  operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null } };
+  operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null; noticeMail: boolean } };
   accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};
   accounts: Account[]; proposals: Proposal[]; tasks: Task[]; decisions: Decision[]; people: Person[]; notifications: Reminder[];
 }

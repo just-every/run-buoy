@@ -55,8 +55,10 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const left=new Map(departures.results.map(r=>[r.accountId,r.day]))
  const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
- const rows=open.rows.flatMap(({account,term,dueOn,daysLeft,held,loose,termless,currency,arrMinor,notice,questions})=>{
+ const rows=open.rows.flatMap(({account,term,dueOn,daysLeft,held,loose,termless,currency,arrMinor,notice,questions,beside})=>{
   const {id:accountId,name,revision}=account
+  // Its customer already has the row of the renewal read from billing, with every other signal.
+  if(beside&&!notice.soon)return []
   const inWindow=dueOn!==null&&dueOn<to&&(dueOn>=from||dueOn<today)
   const signals=healthSignals(account,today)
   if(!held&&term?.forecast==='at-risk')signals.push(...(term.riskReasons.length?term.riskReasons:['Forecast at-risk with no reason recorded.']).map(detail=>({kind:'recorded-risk',detail})))
@@ -68,7 +70,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
   const waiting=held?.status==='awaiting'&&daysLeft!>0&&!signals.length
   if(held)signals.push({kind:held.status==='contradicted'?'billing-contradicts':'awaiting-billing',detail:`Renewal decided on ${term!.approvedAt?.slice(0,10)}, but ${held.reference}, observed ${held.observedAt}, ${held.status==='contradicted'?'shows a cancellation and no new term':'does not show the new term yet'}.`.slice(0,500)})
   const urgent=notice.soon||notice.risks.length>0
-  const doubts=questions.map(({words})=>({kind:'one-agreement-or-two',detail:(words+' Answer it with buoy.renewal.agreement.').slice(0,500)}))
+  const doubts=beside?[]:questions.map(({words})=>({kind:'one-agreement-or-two',detail:(words+' Answer it with buoy.renewal.agreement.').slice(0,500)}))
   const pressed=answered.get(term?.id??'')
   if(!inWindow&&!signals.length&&!grows.length&&!urgent&&!doubts.length&&!pressed)return []
   const priority=urgent?1:!inWindow||waiting?4:signals.length||daysLeft!<=SOON?1:grows.length?2:3

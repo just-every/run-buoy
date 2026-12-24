@@ -11,7 +11,10 @@ const alone=({autoRenew,endsOn,left}:DirectedDay)=>autoRenew===true?`If nobody a
 const offered=({offer}:DirectedDay)=>offer?.decision==='do-not-offer'?'You decided to offer no other term.'
  :offer?.sentOn?`Your offer went out on ${usDay(offer.sentOn)}. No answer is recorded.`
  :offer?'Your offer is saved. Nothing records that it was sent.':'No offer is decided yet.'
-const worth=({yearly}:DirectedDay)=>!yearly?'No amount is recorded.':`${spokenAmount(yearly.minor,yearly.currency)} a year${yearly.confirmed?'':' by the sheet this customer came from, not confirmed'}.`
+const worth=({yearly,inDoubt}:DirectedDay)=>[
+ ...(yearly?[`${spokenAmount(yearly.minor,yearly.currency)} a year${yearly.confirmed?'':' by the sheet this customer came from, not confirmed'}.`]:inDoubt.length?[]:['No amount is recorded.']),
+ ...inDoubt.map(({subscriptionId,currency,yearlyMinor})=>`In doubt and in no sum here: ${spokenAmount(yearlyMinor,currency)} a year, billed by Stripe subscription ${subscriptionId}. Nobody has said yet whether it is the same agreement as the recorded contract.`),
+].join(' ')
 
 /** One notice day in plain words. A colleague who may not read the money reads the days only. */
 export function noticeWords(day:DirectedDay){

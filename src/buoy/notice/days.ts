@@ -14,6 +14,8 @@ export interface NoticeDay {
  assumed:boolean
  /** The yearly amount. `confirmed` is false for one that only the sheet a customer was moved in with states. */
  yearly:{minor:number;currency:string;confirmed:boolean}|null
+ /** What a subscription bills that may be this agreement or a second one. It is in no sum. */
+ inDoubt:{subscriptionId:string;currency:string;yearlyMinor:number}[]
  autoRenew:boolean|null
  offer:{decision:string;sentOn:string|null}|null
  ownerId:string|null;namedFor:string|null
@@ -40,11 +42,12 @@ export async function noticeDays(db:D1Database,today:string):Promise<NoticeDay[]
 type Terms=Awaited<ReturnType<typeof openTerms<Account&{ownerId:unknown}>>>['rows']
 /** What is ahead comes first, the nearest day leading. Then what went by, the latest first. */
 export function listNoticeDays(rows:Terms,told:Awaited<ReturnType<typeof noticesTold>>,wanted:(day:string,left:number,endsOn:string)=>boolean):NoticeDay[]{
- return rows.flatMap(({account,term,dueOn,answered,currency,arrMinor,notice})=>{
+ return rows.flatMap(({account,term,dueOn,answered,currency,arrMinor,notice,questions})=>{
   const {day,left}=notice
   if(answered||day===null||left===null||dueOn===null||!wanted(day,left,dueOn))return []
   return [{accountId:account.id,name:account.name,renewalId:term?.id??null,day,left,endsOn:dueOn,assumed:notice.assumed,
-   yearly:arrMinor!==null&&currency?{minor:arrMinor,currency,confirmed:true}:account.moveIn?sheetYearly(account.moveIn):null,
+   yearly:term?.apart==='question'?null:arrMinor!==null&&currency?{minor:arrMinor,currency,confirmed:true}:account.moveIn?sheetYearly(account.moveIn):null,
+   inDoubt:questions.map(({subscriptionId,billed})=>({subscriptionId,currency:billed.currency,yearlyMinor:billed.arrMinor})),
    autoRenew:term?.autoRenew??null,offer:term?.offer?{decision:term.offer.decision,sentOn:term.offer.sent?.sentOn??null}:null,
    ownerId:account.ownerId===null?null:String(account.ownerId),namedFor:account.moveIn?.owner?.name??null,told:told(account.id,day)}]
  }).sort((a,b)=>Number(a.left<0)-Number(b.left<0)||(a.left<0?b.left-a.left:a.left-b.left)||a.name.localeCompare(b.name)||a.accountId.localeCompare(b.accountId))

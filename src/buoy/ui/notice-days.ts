@@ -13,10 +13,14 @@ function group(days:Day[]){
  const ahead=days.filter(day=>day.left>=0),past=days.filter(day=>day.left<0)
  return (ahead.length?list(ahead):'')+(past.length?`<details><summary>${past.length} already gone by without an answer</summary>${list(past)}</details>`:'')
 }
-export function noticeSection({mail,days,colleagues}:NoticePage){
+const mailed=({mail,on,silent}:NoticePage)=>!mail?'<strong>Mail is off here, so nobody is mailed about these days.</strong>'
+ :!on?'<strong>The weekly mail about them is switched off, so nobody is mailed about these days.</strong> An owner or administrator can switch it on under Task reminders and cover.'
+ :silent?'<strong>You asked for no mail, so you get none about these days.</strong>':'Each person gets their own list by mail once a week.'
+export function noticeSection(page:NoticePage){
+ const {days,colleagues}=page
  if(!days.length&&!colleagues.length)return ''
- return section('Last days to give notice',`<p>${escape(AFTERWARDS)} ${mail?'Each person gets their own list by mail once a week.':'<strong>Mail is off here, so nobody is mailed about these days.</strong>'} Record the answer to take a customer off this list.</p>`
-  +group(days)+colleagues.map(({name,days})=>`<details><summary>For ${escape(name)}: ${days.length}</summary>${group(days)}</details>`).join(''),'notice-days')
+ return section('Last days to give notice',`<p>${escape(AFTERWARDS)} ${mailed(page)} Record the answer to take a customer off this list.</p>`
+  +group(days)+colleagues.map(({name,silent,days})=>`<details><summary>For ${escape(name)}${silent?', who asked for no mail':''}: ${days.length}</summary>${group(days)}</details>`).join(''),'notice-days')
 }
 /** The first pages show the list. One that cannot be read says so instead of looking empty. */
 export async function noticeDaysPanel(api:Api,request:Request){

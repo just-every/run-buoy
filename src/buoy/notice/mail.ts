@@ -3,6 +3,7 @@ import branding from '../../branding.json'
 import {operatorMail} from '../../mail.server.mjs'
 import {id,isConflict,now,stmt,usDay} from '../core'
 import {NOTICE_AHEAD} from '../door/notice-signals'
+import {mailStopped} from '../outreach/stops'
 import {localTime,taskTiming} from '../settings'
 import {escape} from '../ui/html'
 import {noticeDays} from './days'
@@ -22,23 +23,36 @@ export const noticeMailOn=(env:Bindings)=>env.MAIL_PROVIDER!=='none'&&!!env.MAIL
 /** Once a week each person reads which of their customers have a last notice day in the next two weeks.
  * It repeats a day in the next week's mail until the answer is recorded, and tells a day that went by unheard once. */
 export async function runNoticeMails(env:Bindings,at=new Date()){
- const db=env.DB,{date:on,hour}=localTime((await taskTiming(db)).timeZone,at)
- if(hour<NOTICE_HOUR||!noticeMailOn(env))return
+ const db=env.DB,{timeZone,noticeMail}=await taskTiming(db),{date:on,hour}=localTime(timeZone,at)
+ if(hour<NOTICE_HOUR||!noticeMail||!noticeMailOn(env))return
  const monday=mondayOf(on),week='week:'+monday,next=shift(monday,7)
  // A mail that was refused told nobody. The week stays claimed, and the next day can try again.
  // Read before the days: a mail claims its week together with what it tells, so a claim seen here is never newer than what is known as told.
  const claimed=new Set((await stmt(db,'SELECT person_id AS personId FROM buoy_notice_mails WHERE period=?',week).all<{personId:string}>()).results.map(row=>row.personId))
  const found=await noticeDays(db,on)
  if(!found.length)return
- const {readers,fences}=await noticeReaders(db,found,on)
- for(const reader of readers){
-  const weekly=!claimed.has(reader.person.id)
-  const due=reader.days.filter(day=>{
-   if(day.left<0)return !day.told.length
+ const dueFor=({person,days}:Reader)=>{
+  const weekly=!claimed.has(person.id)
+  return days.filter(day=>{
+   // What went by long ago waits for the weekly mail, so a long list never comes as one mail a day.
+   if(day.left<0)return !day.told.length&&(weekly||day.day>=monday)
    // Counted from Monday, so a mail that goes out later in the week names the same days.
-   return weekly?day.day<shift(monday,NOTICE_AHEAD):day.day<shift(next,TOO_LATE)&&!day.told.some(told=>told.personId===reader.person.id)
+   return weekly?day.day<shift(monday,NOTICE_AHEAD):day.day<shift(next,TOO_LATE)&&!day.told.some(told=>told.personId===person.id)
+  })
+ }
+ // Somebody who asked for no mail gets none, and their days go to the owner before anything is sent.
+ const refused=new Set<string>()
+ let directed=await noticeReaders(db,found,on)
+ for(let known=-1;known<refused.size;){
+  known=refused.size
+  for(const reader of directed.readers)if(!reader.silent&&dueFor(reader).length&&await mailStopped(env,reader.person.email))refused.add(reader.person.id)
+  if(refused.size>known)directed=await noticeReaders(db,found,on,refused)
+ }
+ const {readers,fences}=directed
+ for(const reader of readers){
+  if(reader.silent)continue
   // Only what a mail names counts as told. The rest comes with a later one.
-  }),days=due.slice(0,LISTED)
+  const weekly=!claimed.has(reader.person.id),due=dueFor(reader),days=due.slice(0,LISTED)
   if(!days.length)continue
   const mailId=id()
   try{

@@ -411,7 +411,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     return { redirect: '/app', message: 'Freshness thresholds saved.', saved: 'staleness' };
   }
   if (path === '/app' && action === 'task-timing') {
-    await send('/api/buoy/settings/tasks', { remindDaysBefore: Number(fields.remindDaysBefore), escalateAfterDays: Number(fields.escalateAfterDays), timeZone: fields.timeZone || null }, 'PUT');
+    await send('/api/buoy/settings/tasks', { remindDaysBefore: Number(fields.remindDaysBefore), escalateAfterDays: Number(fields.escalateAfterDays), timeZone: fields.timeZone || null, ...(fields.noticeMail ? { noticeMail: fields.noticeMail === 'on' } : {}) }, 'PUT');
     return { redirect: '/app', message: 'Reminder timing saved.', saved: 'task-timing' };
   }
   if (path === '/app' && action === 'manager') {

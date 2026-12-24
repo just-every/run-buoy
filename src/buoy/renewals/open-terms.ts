@@ -38,7 +38,9 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
   // A renewal that reported billing does not show is decided, but not won yet.
   const due=[...open,...all.filter(r=>heldByBilling(r,account.subscription))]
   // A renewal opens some months ahead. Later accounts use their recorded date.
-  return (due.length?due:[null]).flatMap(term=>{
+  // One read from billing opens on its own period, so it says nothing of the recorded terms and their last notice day.
+  const beside=due.length>0&&due.every(r=>r.sourceKind)&&contractEnd>=today&&!decided.has(contractEnd)
+  return (due.length?[...due,...beside?[null]:[]]:[null]).flatMap(term=>{
    const held=term?.outcome?.startsWith('renewed')?billingConfirmation(term.outcome,term.renewalDate,account.subscription):null
    const dueOn=term?.renewalDate??(decided.has(contractEnd)?null:contractEnd)
    // Without recorded terms the reported subscription still gives the money at stake.
@@ -53,7 +55,9 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    if(termless&&loose?.outcome==='churned')return []
    return [{account,term,dueOn,daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
     /** Subscriptions that may be this agreement or a second one. Their sums are in doubt. */
-    questions:term?asked(term):[],
+    questions:term?asked(term):beside?due.filter(r=>r.apart==='question'&&!r.noticeDeadline).flatMap(asked):[],
+    /** Recorded terms without a renewal of their own yet, next to one read from billing. */
+    beside:beside&&!term,
     /** The customer's answer to these terms is recorded, whoever recorded it and on whichever page. */
     answered:!!term?.outcome&&term.outcome!=='deferred'||answers.some(d=>d.outcome!=='deferred'),
     notice:noticeSignals({account,term,dueOn,held:!!held,answered:!!loose,today})}]
