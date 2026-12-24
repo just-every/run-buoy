@@ -87,7 +87,7 @@ const showValue=(value:unknown) => value===null||value===undefined?'Not recorded
 function recordHistory(object:CustomObject,record:CustomRecord) {
  const labels=new Map(object.fields.map(field=>[field.key,field.label]))
  return disclosure('Field history','Recorded changes, newest first.',
-  '<ol class="journal">'+record.history.map(event=>`<li class="record"><p>${event.revision===1?'Created':'Updated'} · <time datetime="${escape(event.recordedAt)}">${escape(event.recordedAt)}</time> · ${escape(event.actor)}</p><p>Source reference: ${escape(event.source)}</p>`+
+  '<ol class="journal">'+record.history.map(event=>`<li class="record"><p>${event.revision===1?'Created':'Updated'} · <time datetime="${escape(event.recordedAt)}">${escape(event.recordedAt)}</time> · ${escape(event.actor)}</p><p>${event.source===null?'The source is shown to profiles that cover amounts.':'Source reference: '+escape(event.source)}</p>`+
    (event.changes.length?'<dl>'+event.changes.map(change=>`<dt>${escape(labels.get(change.key)??change.key)}</dt><dd>Previous: ${showValue(change.oldValue)} · New: ${showValue(change.newValue)}</dd>`).join('')+'</dl>':'')+'</li>').join('')+'</ol>',
   'custom-object-history-'+record.id)
 }

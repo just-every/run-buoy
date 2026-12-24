@@ -32,6 +32,14 @@ export async function portalJourney(){
   assert.equal((await app.request('/api/buoy/portal/'+shared.id,{token:agent.token})).status,403)
   assert.equal((await api('/audit?action=agent.refused')).entries.length,attempts+1,'Refused portal attempts retain the standard agent audit')
   assert.equal((await request('', 'GET',undefined,null)).status,401)
+  // A customer who can sign in is no colleague: nobody can hand them work or an internal note, and an account they were once given sends them nothing.
+  const customerId=(await (await app.request('/auth/operators',{cookie:app.cookie})).json()).find(p=>p.email==='plan-champion@example.test').id
+  const staffState=await api('/state');assert.ok(staffState.people.length&&!staffState.people.some(p=>p.id===customerId))
+  for(const [path,method,body] of [['/mentions','POST',{personId:customerId,note:'Internal note'}],['/owner','PUT',{ownerId:customerId}]])assert.equal((await app.request('/api/buoy/accounts/'+accountId+path,{cookie:app.cookie,method,body})).status,409,path)
+  const mailed=()=>app.mails.filter(mail=>mail.to.includes('plan-champion@example.test')).length,beforeNotice=mailed()
+  await app.db.prepare("INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) VALUES('earlier-notice',?,?,'mention','mention:earlier','Colleague mentioned you','Internal note',?)").bind(customerId,accountId,new Date().toISOString()).run()
+  await app.scheduled('0 * * * *')
+  assert.equal(mailed(),beforeNotice);assert.equal((await app.db.prepare("SELECT email FROM buoy_inbox WHERE id='earlier-notice'").first()).email,'no-recipient')
   const memberInternal=await app.request('/api/buoy/state',{cookie:recipient.cookie});assert.equal(memberInternal.status,403)
   for(const path of ['/api/buoy/accounts/'+other+'/plans','/api/buoy/accounts/'+accountId+'/activity','/api/buoy/tasks','/api/buoy/accounts/'+accountId+'/health','/api/buoy/reports','/api/buoy/search?q=plan'])assert.equal((await app.request(path,{cookie:recipient.cookie})).status,403,path)
   assert.equal((await app.request('/portal/'+crypto.randomUUID(),{cookie:recipient.cookie})).status,403)
@@ -65,8 +73,14 @@ export async function portalJourney(){
   await f.save({id:plan.id,revision:plan.revision,name:'Revised business objectives'})
   assert.equal((await request()).status,403);assert.equal((await f.plans()).plans[0].objectives[1].status,'awaiting-customer-confirmation')
   const current=(await f.plans()).plans[0],again=await api('/accounts/'+accountId+'/portal-sharing','POST',{...f.shareBody(),planRevision:current.revision,taskIds:[]})
-  const access=(await api('/accounts/'+accountId+'/portal-sharing')).grants.find(g=>g.id===again.id)
-  await api('/accounts/'+accountId+'/portal-sharing/'+again.id,'DELETE',{revision:access.revision})
+  // The answer says "withdrawn" only when the customer can no longer read the plan, also from a page read before it was shared once more.
+  const withdraw=async(id,grant)=>(await app.request('/api/buoy/accounts/'+id+'/portal-sharing/'+grant,{cookie:app.cookie,method:'DELETE',body:{}})).status
+  assert.deepEqual([await withdraw(other,again.id),await withdraw(accountId,crypto.randomUUID())],[404,404])
+  assert.equal((await app.request('/api/buoy/portal/'+again.id,{cookie:recipient.cookie})).status,200)
+  const later=await api('/accounts/'+accountId+'/portal-sharing','POST',{...f.shareBody(),planRevision:current.revision,taskIds:[]})
+  assert.deepEqual([await withdraw(accountId,again.id),await withdraw(accountId,later.id)],[200,200])
+  assert.equal((await app.request('/api/buoy/portal/'+later.id,{cookie:recipient.cookie})).status,403)
+  assert.equal((await app.request('/api/buoy/agent-tokens/'+encodeURIComponent('synthetic-buoy-1995'),{cookie:app.cookie,method:'DELETE'})).status,404,'A label is not the credential')
   assert.equal((await app.request('/api/buoy/portal/'+again.id,{cookie:recipient.cookie})).status,403)
   assert.equal((await app.request('/api/buoy/state',{cookie:recipient.cookie})).status,403,'Revocation never converts a customer back to internal staff')
   console.log('PLAN-001 portal sharing, exact recipient boundaries, customer-only identity, customer task and comment timeline, revision-bound confirmation, goal health, revocation and inert outbound passed.')

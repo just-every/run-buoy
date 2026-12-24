@@ -28,6 +28,7 @@ Each version links to its full notes.
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
 | [0.1.37](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0137-2026-12-24) | 0105, 0106, 0107 | Tell your colleagues that a mail will come. If you want none, set **Weekly mail about last notice days** to off before 8 am, under **Task reminders and cover** | **Buoy mails each colleague the last notice days of their own customers, every week.** The first mail also holds days that went by while the terms still run, [up to 100 in all](/docs/renewals#hear-of-the-last-days-to-give-notice). One other person at a customer can get a second message, with a new permission and a yes of its own. A stop given to a message that was sent before 0.1.27 now also holds that person at every other customer. A mail relay is told these stops too |
+| [0.1.36](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0136-2026-12-24) | none | After the update, go through **Look once** in its notes with the owner: records made before it are not changed for you | Corrections only. Customers who can sign in leave every list of colleagues and can be given no work. Profiles that do not cover amounts no longer see currency fields in your own objects. An agent’s correction that would end other agreed terms counts as a commitment, so your policy can hold it. Erasing a person also takes them out of the record from a previous product |
 | [0.1.35](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0135-2026-12-23) | 0104 | One consent reaches further: see [Rights](#rights). After the first hour, answer what stands under **Sums in doubt** in the forecast | A contract and a subscription that are one agreement count once, and each currency has its own totals, so forecasts can change. A renewal opens 30 days before its last notice day. A colleague named in a sheet gets their customers within an hour of the first sign-in |
 | [0.1.34](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0134-2026-12-23) | none | With a mail relay: first lift the stop of anyone who asked for mail again. The relay keeps every stop for good | Stops from your other tools count here. Reminders, notices, digests and surveys are held for people who said stop |
 | [0.1.33](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0133-2026-12-23) | none | Two consents reach further: see [Rights](#rights) | The agent’s working list has a new order: a notice day within seven days comes first |
@@ -91,6 +92,8 @@ If the old version runs on the updated data, even for a short time:
 - Before 0.1.37, Buoy mails nobody about a last notice day. Read the renewals yourself, or have
   your agent name the days. The switch for that mail returns to on when the old version
   saves the reminder times, so look at it after you update again.
+- Before 0.1.36, none of its corrections are there: give no work, correct no terms, erase
+  nobody and withdraw no access on the old version.
 - Before 0.1.35, a subscription counts beside its contract again: do not use the forecast.
 - Terms that have not started yet show a yearly revenue of 0 before 0.1.31, and a price for a
   whole term reads as a yearly one.

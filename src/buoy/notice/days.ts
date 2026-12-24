@@ -4,6 +4,7 @@ import {NOTICE_AHEAD} from '../door/notice-signals'
 import type {Account} from '../health'
 import type {MoveInRecord} from '../migrate/carried'
 import {openTerms} from '../renewals/open-terms'
+import {COLLEAGUE} from '../staff'
 import {noticesTold,type Told} from './told'
 
 export interface NoticeDay {
@@ -55,7 +56,6 @@ export function listNoticeDays(rows:Terms,told:Awaited<ReturnType<typeof notices
 
 export interface Colleague {id:string;name:string;email:string;role:string;status:string;portal:number;coverId:string|null}
 /** Everybody who can be named for a customer, with who covers for them today. */
-export const colleagues=async(db:D1Database,today:string)=>new Map((await stmt(db,`SELECT o.id,o.display_name AS name,o.email,o.role,o.status,
- EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email) AS portal,
- (SELECT w.cover_id FROM buoy_away w WHERE w.person_id=o.id AND w.starts_on<=? AND w.ends_on>=?) AS coverId
- FROM oa_operators o ORDER BY o.created_at,o.id`,today,today).all<Colleague>()).results.map(person=>[person.id,person]))
+export const colleagues=async(db:D1Database,today:string)=>new Map((await stmt(db,`SELECT id,display_name AS name,email,role,status,NOT(${COLLEAGUE}) AS portal,
+ (SELECT w.cover_id FROM buoy_away w WHERE w.person_id=oa_operators.id AND w.starts_on<=? AND w.ends_on>=?) AS coverId
+ FROM oa_operators ORDER BY created_at,id`,today,today).all<Colleague>()).results.map(person=>[person.id,person]))

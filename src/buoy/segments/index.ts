@@ -5,6 +5,7 @@ import {adoptionRuleFields} from '../adoption/segment-inputs'
 import {ruleFields} from '../fields/model'
 import {renewalRuleFields} from '../renewals/fields'
 import {relatedPersonFields} from '../people/model'
+import { csvText } from '../csv'
 import { HEALTH_INTERPRETATION } from '../health'
 import { observeOutcomes } from '../outcomes/observe'
 import { accountAudit } from '../audit-records'
@@ -87,8 +88,7 @@ export async function segmentReport(db:D1Database,segmentId:string) {
  return {interpretation:HEALTH_INTERPRETATION,id:segment.id,name:segment.name,count:segment.members.length,health:Object.fromEntries(['at-risk','watch','healthy','unknown'].map(status=>[status,segment.members.filter(a=>a.health===status).length])),accounts:segment.members}
 }
 export function reportCsv(report:Awaited<ReturnType<typeof segmentReport>>) {
- const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"'
- return [['Account id','Account','Health','Tier','Stage','Entered at','Health reasons','Source coverage','Interpretation'],...report.accounts.map(a=>[a.accountId,a.name,a.health,a.tier,a.stage,a.enteredAt,a.assessment.reasons.join('; '),a.assessment.evidence.map(e=>`${e.kind}: ${e.missing?'missing':e.stale?'stale':'current'}`).join('; '),a.assessment.interpretation])].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n'
+ return csvText([['Account id','Account','Health','Tier','Stage','Entered at','Health reasons','Source coverage','Interpretation'],...report.accounts.map(a=>[a.accountId,a.name,a.health,a.tier,a.stage,a.enteredAt,a.assessment.reasons.join('; '),a.assessment.evidence.map(e=>`${e.kind}: ${e.missing?'missing':e.stale?'stale':'current'}`).join('; '),a.assessment.interpretation])])
 }
 export async function scheduledSegments(db:D1Database,at:Date) {
  const owner=await db.prepare("SELECT id,display_name AS displayName,role FROM oa_operators WHERE role='owner' AND status='active' ORDER BY id LIMIT 1").first<{id:string;displayName:string;role:string}>()

@@ -5,6 +5,7 @@ import {auditIfChanged,auditRecord} from '../audit-records'
 import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from '../core'
 import {enroll,advance,alertFailures} from './engine'
 import {flushNotifications} from '../notify-mail'
+import {withdrawable} from '../withdrawal'
 const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('')
 export async function issueIntake(db:D1Database,actor:Actor,bookId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
@@ -17,6 +18,7 @@ export async function issueIntake(db:D1Database,actor:Actor,bookId:string,input:
 }
 export async function revokeIntake(db:D1Database,actor:Actor,bookId:string,credentialId:string){
  requirePerson(actor,true)
+ await withdrawable(db,'playbook',credentialId,bookId)
  await db.batch([authority(db,actor,true),guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),stmt(db,'UPDATE buoy_playbook_credentials SET revoked_at=? WHERE id=? AND playbook_id=? AND revoked_at IS NULL',now(),credentialId,bookId),auditIfChanged(db,actor,'playbook.intake-revoked',credentialId),stmt(db,'DELETE FROM buoy_assertions')])
  return {revoked:true}
 }

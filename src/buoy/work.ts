@@ -11,6 +11,7 @@ import {aggregateProof} from './adoption/proof'
 import { account } from './accounts'
 import { accountHealth } from './sentiment'
 import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
+import { ACTIVE_COLLEAGUE } from './staff'
 import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
@@ -166,7 +167,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  if(payload.playRun)statements.push(guard(db,"EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks b ON b.id=r.playbook_id JOIN buoy_playbook_proposals x ON x.run_id=r.id AND x.step_index=r.cursor WHERE r.id=? AND r.cursor=? AND r.status='approval' AND b.enabled=1 AND x.proposal_id=? AND r.account_revision=?)",payload.playRun,payload.playStep,proposalId,current.revision))
  if (payload.segmentEntry) statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_segment_entries e JOIN buoy_segments s ON s.id=e.segment_id WHERE e.id=? AND e.proposal_id=? AND e.exited_at IS NULL AND s.revision=?)',payload.segmentEntry,proposalId,payload.segmentRevision))
  if (proposal.kind === 'playbook') statements.push(
-  ...(payload.ownerId ? [guard(db, "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')", payload.ownerId)] : []),
+  ...(payload.ownerId ? [guard(db, ACTIVE_COLLEAGUE, payload.ownerId)] : []),
   stmt(db, 'INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type,renewal_id) VALUES(?,?,?,?,?,COALESCE(?,(SELECT owner_id FROM buoy_account_owners WHERE account_id=?),?),?,?,?)', id(), current.id, proposalId, payload.title, payload.dueDate, payload.ownerId ?? null, current.id, actor.id, payload.priority ?? 'medium', payload.type ?? 'risk',payload.renewalId??null))
  else {
   const decisionId=id(),variant=['renewed-with-expansion','renewed-with-contraction'].includes(payload.outcome)

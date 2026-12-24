@@ -9,6 +9,7 @@ import {state} from './accounts'
 import {championDepartureNotice} from './notify'
 import {planChampionDeparture} from './play/engine'
 import {readableIds,roleAccess,roleFence,scopeFence,scopeImage} from './roles/access'
+import {STAFF_STATUS} from './staff'
 
 export const STAKEHOLDER_ROLES=['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user']
 export type StakeholderSponsorStatus = 'sponsored' | 'missing' | 'unavailable'
@@ -24,7 +25,7 @@ export const HIERARCHY_SQL=`SELECT json_object(
  'stakeholders',json((SELECT json_group_array(json_object('accountId',account_id,'personId',person_id,'role',role)) FROM(SELECT * FROM buoy_stakeholder_roles ORDER BY account_id,person_id,role))),
  'accounts',json((SELECT json_group_array(json_object('id',id,'name',json_extract(document,'$.name'),'revision',revision)) FROM(SELECT * FROM buoy_accounts ORDER BY id))),
  'people',json((SELECT json_group_array(json_object('id',p.id,'name',p.name,'kind',p.kind,'revision',p.revision,'accountIds',json((SELECT json_group_array(account_id) FROM(SELECT account_id FROM buoy_customer_memberships WHERE person_id=p.id ORDER BY account_id))))) FROM(SELECT * FROM buoy_customer_people ORDER BY id) p)),
- 'operators',json((SELECT json_group_array(json_object('id',id,'status',status,'version',version)) FROM(SELECT id,status,version FROM oa_operators ORDER BY id))))`
+ 'operators',json((SELECT json_group_array(json_object('id',id,'status',status,'version',version)) FROM(SELECT id,${STAFF_STATUS} AS status,version FROM oa_operators ORDER BY id))))`
 export interface HierarchyImage {links:{accountId:string;parentId:string|null;kind:'account'|'relationship'}[];staff:{accountId:string;accountExecutiveId:string|null;executiveSponsorId:string|null;supportOwnerId:string|null}[];stakeholders:{accountId:string;personId:string;role:string}[];accounts:{id:string;name:string;revision:string}[];people:{id:string;name:string;kind:'contact'|'user';revision:string;accountIds:string[]}[];operators:{id:string;status:string;version:number}[]}
 export async function hierarchyImage(db:D1Database){const row=await db.prepare(HIERARCHY_SQL+' AS snapshot').first<{snapshot:string}>();insist(row,'Hierarchy unavailable.',503);return {raw:row.snapshot,value:JSON.parse(row.snapshot) as HierarchyImage}}
 export function hierarchyNativeValues(image:HierarchyImage,accountId:string){const descendants=descendantIds(image,accountId),cohort=new Set([accountId,...descendants]),link=image.links.find(l=>l.accountId===accountId);return {'hierarchy.parentId':link?.parentId??null,'hierarchy.kind':link?.kind??'account','hierarchy.childCount':image.links.filter(l=>l.parentId===accountId).length,'hierarchy.descendantCount':descendants.length,'hierarchy.userCount':image.people.filter(p=>p.kind==='user'&&p.accountIds.some(id=>cohort.has(id))).length}}

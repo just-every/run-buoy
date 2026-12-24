@@ -19,10 +19,14 @@ export function termChange(versions:Recorded[],contract:ConfirmedContract){
  const next:Recorded={id:'new',recordedAt:'9999',contract},before=standingTerms(versions),after=standingTerms([...versions,next])
  const kept=before.filter(v=>after.includes(v)),replaced=before.filter(v=>!after.includes(v)).map(v=>v.contract)
  const earlier=kept.findLast(v=>v.contract.contractStart<contract.contractStart)?.contract??null
+ const same=commercial(contract),all=(terms:Recorded[])=>JSON.stringify(terms.map(v=>commercial(v.contract)))
  return {counts:after.includes(next),replaced,earlier,agreedOn:corrections([...versions,next]).agreedOn(next),
+  /** Earlier terms that count again because the ones that had taken their place no longer do. */
+  returned:after.filter(v=>v!==next&&!before.includes(v)).map(v=>v.contract),
   /** The terms these ones are measured against, null for a first record. */
-  against:replaced.at(-1)??earlier??before[0]?.contract??null,
-  unchanged:before.some(v=>commercial(v.contract)===commercial(contract)),contract}
+  against:replaced.findLast(old=>commercial(old)!==same)??replaced.at(-1)??earlier??before[0]?.contract??null,
+  /** The same terms count as before, all of them. Recorded terms that also take others away are a change. */
+  unchanged:before.some(v=>commercial(v.contract)===same)&&all(before)===all(after),contract}
 }
 export type TermChange=ReturnType<typeof termChange>
 
@@ -40,9 +44,10 @@ export function namedTerms(versions:Recorded[],{corrects}:ConfirmedContract){
  insist(starts.includes(corrects),starts.length?`No recorded terms that count begin on ${corrects}. They begin on ${starts.join(', ')}.`:'No terms are recorded yet, so there are none to correct. Leave corrects out.')
 }
 /** What stays in force, until when, and what takes over, in plain words. */
-export function changeWords({counts,replaced,earlier,agreedOn,contract}:TermChange){
- if(!counts)return ['These terms do not count: other recorded terms, confirmed later, cover the same days and stay in force.']
- const {contractStart:start,corrects}=contract,words=replaced.map(old=>'Replaces '+describeTerms(old))
+export function changeWords({counts,replaced,returned,earlier,agreedOn,contract}:TermChange){
+ const back=returned.map(old=>'Counts again: '+describeTerms(old))
+ if(!counts)return ['These terms do not count: other recorded terms, confirmed later, cover the same days and stay in force.',...replaced.map(old=>'No longer counts: '+describeTerms(old)),...back]
+ const {contractStart:start,corrects}=contract,words=[...replaced.map(old=>'Replaces '+describeTerms(old)),...back]
  if(corrects)words.push(`Corrects the terms from ${corrects} from the start: reports about earlier days change with them.`)
  if(!earlier)return words
  const {contractEnd:end}=earlier,last=nextDay(start,-1)

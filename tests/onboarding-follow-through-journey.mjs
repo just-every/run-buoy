@@ -144,8 +144,10 @@ export async function onboardingFollowThroughJourney(){
   assert.equal((await app.request('/api/buoy/notifications/'+risk[0].id+'/read',{method:'POST',cookie:csm.cookie,body:{}})).status,404)
   assert.equal((await portal(grant)).status,403)
   assert.equal((await app.request('/portal/'+grant.id,{cookie:customer})).status,403)
-  const guestId=(await api('/state')).people.find(person=>person.displayName==='Onboarding customer').id
-  await api('/people/'+teammate.id+'/manager','PUT',{managerId:guestId})
+  // Nobody can make a customer a colleague's manager, and one recorded by an older version is written to about no work.
+  const guestId=(await (await app.request('/auth/operators',{cookie:app.cookie})).json()).find(person=>person.email===email).id
+  assert.equal((await app.request('/api/buoy/people/'+teammate.id+'/manager',{method:'PUT',cookie:app.cookie,body:{managerId:guestId}})).status,409)
+  await app.db.prepare('INSERT INTO buoy_people(person_id,manager_id) VALUES(?,?) ON CONFLICT(person_id) DO UPDATE SET manager_id=excluded.manager_id').bind(teammate.id,guestId).run()
   await makeTask(other,'Private staff task on another account','2026-11-08')
   await cron()
   assert.ok(!app.mails.some(mail=>mail.to.includes(email)&&/overdue|go-live/i.test(mail.subject)))

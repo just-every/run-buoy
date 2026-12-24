@@ -3,6 +3,7 @@ import {MAPPED_JOIN,ATTRIBUTED} from '../usage/mappings'
 import { authority, requirePerson } from '../core'
 import { auditRecord, auditIfChanged } from '../audit-records'
 import { digest } from '../usage/model'
+import { withdrawable } from '../withdrawal'
 import { JOURNEY_STATE } from './journeys'
 import { adminRead, adminWrite, CAMPAIGN_COLUMNS, id, insist, now, only, source, stmt, text } from './model'
 export async function inappState(db:D1Database,actor:Actor){
@@ -36,6 +37,8 @@ export async function issueInapp(db:D1Database,actor:Actor,input:Record<string,u
  return {credential:{id:key,sourceId,label,scope:['inapp'],creatorId:actor.id,createdAt:stamp,lastUsedAt:null,revokedAt:null},secret}
 }
 export async function revokeInapp(db:D1Database,actor:Actor,key:string){
+ requirePerson(actor)
+ await withdrawable(db,'inapp',key)
  await adminWrite(db,actor,[stmt(db,'UPDATE buoy_inapp_credentials SET revoked_at=? WHERE id=? AND revoked_at IS NULL',now(),key),auditIfChanged(db,actor,'inapp.credential-revoked',`inapp-credential:${key}`)])
  return {status:'revoked'}
 }

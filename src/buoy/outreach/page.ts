@@ -53,6 +53,8 @@ export async function outreachReplyPage(request:Request,env:Bindings){
   if(response==='stop')return render('You are opted out','<p>We will not send you more of these messages.</p>')
   // The two opposite answers never sit side by side.
   const stop='<p><br>If you want no more of these messages, press this instead.</p>'+button('stop','Stop these messages')
+  // The first answer stands, so this page promises no call that nobody was asked for.
+  if(response==='cancelled')return render('Answer already recorded','<p>We already have an answer to this message. To talk about it, reply to the sender.</p>'+stop)
   if(response)return render('Thank you','<p>Your answer is recorded. We will get in touch.</p>'+stop)
   return render('Your answer','<p>Would you like to talk about the message we sent you?</p>'+button('replied','Ask us to get in touch')+stop)
  }catch(error){

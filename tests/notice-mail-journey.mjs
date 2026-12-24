@@ -25,7 +25,7 @@ async function weekly(){
    assert.ok(response.ok,method+' '+path+' returned '+response.status)
    return response.json()
   }
-  const team=[['tess','Tess Nolan'],['kim','Kim Ortega']].map(([id,name])=>({id,role:'member',name,email:id+'@example.test',invite:1}))
+  const team=[['tess','Tess Nolan'],['kim','Kim Ortega'],['gil','Gil Fox']].map(([id,name])=>({id,role:'member',name,email:id+'@example.test',invite:1}))
   await app.setTeam(team)
   for(const {email} of team)await app.signIn(email)
   const {people}=await api('/state'),person=name=>people.find(p=>p.displayName===name).id,tess=person('Tess Nolan'),kim=person('Kim Ortega')
@@ -39,6 +39,11 @@ async function weekly(){
    if(ownerId)await api('/accounts/'+id+'/owner','PUT',{ownerId})
   }
   await customer('near',5,tess);await customer('nobody',12,null,300);await customer('gone',-3,tess);await customer('scoped',6,kim);await customer('far',20,tess)
+  // An earlier version could name somebody who signs in as a customer. They are no colleague: they read nothing, act on nothing and get no work.
+  const gil=person('Gil Fox'),gils=await app.signIn('gil@example.test');await customer('guest',13,gil,300)
+  await app.db.prepare("INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,'gil@example.test')").bind(gil).run()
+  assert.deepEqual(await Promise.all([['/renewals'],['/notice-days'],['/tasks/any/complete','POST',{outcome:'Done'}]].map(async([path,method='GET',body])=>(await app.request('/api/buoy'+path,{cookie:gils,method,body})).status)),[403,403,403])
+  assert.ok((await app.request('/api/buoy/accounts/near/owner',{cookie:owner,method:'PUT',body:{ownerId:gil}})).status>=400,'Nobody can give them a customer now')
   // The mails of one hour of one day: who got one, and which customers it names.
   const run=async(n,hour,jobs=1)=>{
    const seen=app.mails.length
@@ -56,10 +61,10 @@ async function weekly(){
   assert.deepEqual(await told('nobody'),[],'The agent reads that nobody has been told, also of a day long before the term ends')
   assert.deepEqual(await run(0,7),[],'Nobody is mailed before the morning')
   const first=await run(0,8,2)
-  assert.deepEqual(heard(first),[['kim','scoped'],['owner','nobody'],['tess','near','gone']],'Two jobs at once send each person one mail about their own customers')
+  assert.deepEqual(heard(first),[['kim','scoped'],['owner','nobody','guest'],['tess','near','gone']],'Two jobs at once send each person one mail about their own customers')
   const to=name=>first.find(mail=>mail.to===name)
   assert.match(to('tess').subject,/^1 last day to give notice by Sat Jan 10, 2054: 1,200 EUR a year$/)
-  assert.match(to('owner').text,/Nobody looks after this customer/)
+  assert.match(to('owner').text,/Nobody looks after this customer.*Gil Fox is recorded for this customer, but signs in as a customer and is no colleague\./s)
   assert.doesNotMatch(to('kim').text+to('kim').subject+to('kim').html,/EUR|offer/i,'A profile without money reads the days only')
   assert.deepEqual(await told('near'),[{name:'Tess Nolan',on:day(0),mail:'accepted by the mail service'}])
   assert.deepEqual(await run(1,9),[])
@@ -75,7 +80,7 @@ async function weekly(){
   await api('/proposals/'+answer.id+'/approve','POST',{})
   await api('/people/'+tess+'/away','POST',{coverId:people.find(p=>p.role==='owner').id,startsOn:day(7),endsOn:day(9)})
   const second=await run(7,8)
-  assert.deepEqual(heard(second),[['owner','nobody','far']],'Who covers for a colleague reads their customers')
+  assert.deepEqual(heard(second),[['owner','nobody','guest','far']],'Who covers for a colleague reads their customers')
   assert.match(second[0].text,/You cover for Tess Nolan/)
 
   // The same list stands on the first page of each of them.

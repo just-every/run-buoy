@@ -3,6 +3,7 @@ import {auditIfChanged} from '../audit-records'
 import {seal} from '../connectors/vault'
 import {guard,id,insist,now,stmt,text,type Actor} from '../core'
 import {localHealthWebhooks,webhookEndpoint} from './webhook-endpoint'
+import {withdrawable} from '../withdrawal'
 
 export const webhookPath = '/api/buoy/v1/health-webhooks'
 export const activeWebhook = `s.revoked_at IS NULL AND s.sealed IS NOT NULL AND EXISTS (
@@ -43,6 +44,7 @@ export async function subscribeHealthWebhook(env: Bindings, actor: Actor, input:
 }
 
 export async function stopHealthWebhook(db: D1Database, actor: Actor, subscriptionId: string) {
+ await withdrawable(db,'webhook',subscriptionId)
  await db.batch([
   guard(db, "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')", actor.id),
   stmt(db, 'UPDATE buoy_health_webhook_subscriptions SET revoked_at=?,sealed=NULL WHERE id=? AND revoked_at IS NULL',now(),subscriptionId),

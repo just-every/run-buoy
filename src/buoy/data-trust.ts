@@ -5,6 +5,7 @@ import {account,state} from './accounts'
 import {accountAudit} from './audit-records'
 import {approveStripeReview,prepareStripeReview,stripeClaim,stripeIdentityQueue,undoStripeReview,type StripeApplied,type StripeClaim,type StripeReview} from './billing/identity'
 import {authority,guard,id,insist,now,requirePerson,stmt,text,type Actor} from './core'
+import {ACTIVE_COLLEAGUE} from './staff'
 import {revenueState} from './revenue'
 import {previewMapping,approveMapping,undoMapping,type MappingPreview} from './usage/mappings'
 import {digest,only} from './usage/model'
@@ -147,7 +148,7 @@ export async function reviewTrust(env:Bindings,actor:Actor,proposalId:string,inp
   insist(current,'Source evidence changed. Scan and review again.',409)
   const ownerId=text(input.ownerId,'Fix task owner',200)
   const {date}=await import('./core'),dueDate=date(input.dueDate,'Fix task due date')
-  writes.push(guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",ownerId),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',native.id,native.revision))
+  writes.push(guard(db,ACTIVE_COLLEAGUE,ownerId),guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',native.id,native.revision))
   if(related)writes.push(guard(db,'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)',related.id,related.revision))
   // These are approved fix tasks, not approved merges or source-authority writes.
   writes.push(stmt(db,`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,status,prepared_by,prepared_at,approved_by,approved_at) VALUES(?,?,'playbook',?,?,?,'approved',?,?,?,?)`,proposalId,native.id,native.revision,JSON.stringify(native),JSON.stringify({title:finding.title,dueDate,ownerId,trustFinding:proposalId}),'native-data-trust',row.prepared_at,`person:${actor.id}:${actor.displayName}`,stamp),stmt(db,`INSERT INTO buoy_tasks(id,account_id,proposal_id,title,due_date,owner_id,priority,type) VALUES(?,?,?,?,?,?,'medium','general')`,id(),native.id,proposalId,`${finding.title}: ${finding.fix}`,dueDate,ownerId))

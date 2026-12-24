@@ -1,4 +1,5 @@
 import {insist,object,text} from '../core'
+import {csvText} from '../csv'
 import {evaluateFormula,formulaReferences,validateFormula} from '../fields/formula'
 import {matches,segmentInput,type Rules,type Values} from '../segments/rules'
 export type Catalog=Record<string,'text'|'number'>
@@ -37,7 +38,5 @@ export function calculateReport(spec:ReportSpec,source:ReportRow[]){
  return {count:rows.length,groups,inputs:inputs.map(({id,value,explanation,inputs})=>({id,value,explanation,inputs})),unit:monetary?'native minor units':spec.operation==='count'?'accounts':'numeric units',formula:spec.formula}
 }
 export function reportCsv(spec:ReportSpec,result:ReturnType<typeof calculateReport>){
- const quote=(value:unknown)=>{let s=value===null||value===undefined?'Unavailable':String(value);if(/^[=+\-@\t\r]/.test(s)&&typeof value!=='number')s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
- const rows:unknown[][]=[['Report','Grouping','Currency','Accounts','Missing inputs','Value','Unit','Formula'],...result.groups.map(g=>[spec.name,g.label,g.currency??'',g.count,g.missing,g.value,result.unit,spec.formula??spec.measure])]
- return rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n'
+ return csvText([['Report','Grouping','Currency','Accounts','Missing inputs','Value','Unit','Formula'],...result.groups.map(g=>[spec.name,g.label,g.currency??'',g.count,g.missing,g.value??'Unavailable',result.unit,spec.formula??spec.measure])])
 }

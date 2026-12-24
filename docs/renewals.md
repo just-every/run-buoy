@@ -129,7 +129,9 @@ mail with nothing in it. No agent is needed for this.
 
 - While a colleague is away, their named cover gets the mail.
 - The owner gets the customers that nobody looks after, those named for a
-  colleague who has not signed in yet, and those a colleague may not open.
+  colleague who has not signed in yet, and those a colleague may not open. A
+  customer who can sign in is no colleague: where an older version recorded one
+  for an account, the owner gets that day and reads why.
 - A customer comes back in the next weekly mail until the answer is recorded.
 - A day that becomes known only during the week, and would pass before the next
   mail could help, is mailed at the next hourly check from 8 am, once.

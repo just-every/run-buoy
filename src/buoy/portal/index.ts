@@ -2,7 +2,8 @@ import {Hono} from 'hono'
 import {onboardingInvitation,registerOnboardingPortal} from './onboarding'
 import {actorFor,jsonBody} from '../access'
 import {operatorAuth,type Bindings} from '../../auth.server'
-import {accountAudit,auditRecord} from '../audit-records'
+import {accountAudit,auditIfChanged,auditRecord} from '../audit-records'
+import {withdrawable} from '../withdrawal'
 import {authority,guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
 import {PLAN_SQL,planProjection,shareableTaskIds,type PlanDocument,type PlanRow} from '../plans/model'
 import {inputImage} from '../scorecards/inputs'
@@ -41,6 +42,15 @@ export async function sharingState(db:D1Database,actor:Actor,accountId:string){
  const risks=await stmt(db,`SELECT id,plan_id AS planId,event_name AS eventName FROM buoy_verified_risks
   WHERE account_id=? AND approved_at IS NOT NULL AND closed_at IS NULL ORDER BY id`,accountId).all<{id:string;planId:string;eventName:string}>()
  return {risks:risks.results,grants:(await stmt(db,`SELECT g.id,g.plan_id AS planId,g.person_id AS personId,o.email,g.revision,g.expires_at AS expiresAt,CASE WHEN g.revoked_at IS NOT NULL THEN 'Revoked' WHEN g.expires_at<=? THEN 'Expired' WHEN p.revision!=g.plan_revision THEN 'Plan changed' WHEN NOT (${LIVE}) THEN 'Authority changed' ELSE 'Active' END AS status FROM ${FROM} WHERE g.account_id=? ORDER BY g.created_at,g.id`,Date.now(),Date.now(),accountId).all<{id:string;planId:string;personId:string;email:string;revision:string;expiresAt:number;status:string}>()).results}
+}
+/** Ends what this customer can read of this plan, also where it was shared with them again since the page was read. */
+export async function withdrawPlan(db:D1Database,actor:Actor,accountId:string,grantId:string){
+ requirePerson(actor,true)
+ await withdrawable(db,'plan',grantId,accountId)
+ await db.batch([guard(db,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),
+  stmt(db,'UPDATE buoy_portal_grants SET revoked_at=? WHERE (plan_id,operator_id)=(SELECT plan_id,operator_id FROM buoy_portal_grants WHERE id=?) AND revoked_at IS NULL',now(),grantId),
+  auditIfChanged(db,actor,'portal.revoked','portal:'+grantId),stmt(db,'DELETE FROM buoy_assertions')])
+ return {revoked:true}
 }
 export async function sharePlan(db:D1Database,actor:Actor,accountId:string,input:Record<string,unknown>){
  requirePerson(actor,true)

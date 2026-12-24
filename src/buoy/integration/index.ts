@@ -6,6 +6,7 @@ import {dispatchHealthWebhooks} from './webhook-delivery'
 import {localHealthWebhooks} from './webhook-endpoint'
 import {account} from '../accounts'
 import {auditIfChanged} from '../audit-records'
+import {withdrawable} from '../withdrawal'
 import {guard,id,insist,now,Problem,requirePerson,stmt,text,type Actor} from '../core'
 import {notErasedSql,parseAccount} from '../imports'
 import {keepBillingFacts} from '../imports/validation'
@@ -68,7 +69,8 @@ integrationApi.get(prefix+'/tokens',async c=>{
  return c.json(inventory)
 })
 integrationApi.delete(prefix+'/tokens/:id',async c=>{
- const env=runtimeBindings(c.env),actor=await owner(c.req.raw,env),tokenId=c.req.param('id')
+ const env=runtimeBindings(c.env),actor=await owner(c.req.raw,env),tokenId=c.req.param('id')!
+ await withdrawable(env.DB,'integration',tokenId)
  await env.DB.batch([guard(env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),stmt(env.DB,"UPDATE buoy_integration_tokens SET revoked_at=?,revoked_reason='revocation' WHERE id=? AND revoked_at IS NULL",Date.now(),tokenId),auditIfChanged(env.DB,actor,'integration.credential-revoked','integration:'+tokenId),stmt(env.DB,'DELETE FROM buoy_assertions')])
  return c.json({status:'revoked'})
 })

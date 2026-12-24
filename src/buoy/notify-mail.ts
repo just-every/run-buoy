@@ -6,13 +6,14 @@ import type { Bindings } from '../auth.server'
 import { operatorMail } from '../mail.server.mjs'
 import { id, now, stmt } from './core'
 import { localTime, taskTiming } from './settings'
+import { COLLEAGUE } from './staff'
 import { preferences, recordHealthAlerts, type NoticeType } from './notify'
 import { escape } from './ui/html'
 import { mailStopped } from './outreach/stops'
 
 export const emailLabel = (status: string) => ({'in-app':'In Buoy','scope-refused':'Email not sent: outside current record scope',dismissed:'Email cancelled: alert dismissed', pending:'Email waiting', reserved:'Email outcome unconfirmed; will not resend automatically', accepted:'Email accepted by the mail provider', failed:'Email refused by the mail provider', uncertain:'Email outcome unconfirmed; will not resend automatically', development:'Email not sent: development mailer', 'no-provider':'Email not sent: no mail provider', 'no-recipient':'Email not sent: person inactive or asked for no more mail', digest:'Email included in digest', none:'Email disabled', queued:'Email waiting for digest', decided:'Email not needed: decided already'}[status] ?? status)
 async function send(env: Bindings, deliveryId: string, personId: string, subject: string, content: string, accountId?:string) {
- const recipient = await stmt(env.DB, "SELECT email FROM oa_operators WHERE id=? AND status='active'", personId).first<{email:string}>()
+ const recipient = await stmt(env.DB, `SELECT email FROM oa_operators WHERE id=? AND status='active' AND ${COLLEAGUE}`, personId).first<{email:string}>()
  if (!recipient || await mailStopped(env, recipient.email)) return 'no-recipient'
  if(accountId){const projection=await roleNotification(env.DB,personId,accountId,subject,content,env.AUTH_ORIGIN);if(!projection.allowed)return 'scope-refused';subject=projection.subject;content=projection.content}
  const sender = operatorMail(env)

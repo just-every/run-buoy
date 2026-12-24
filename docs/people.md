@@ -91,6 +91,16 @@ retaining the downloaded contents. Erasure removes this current custody and
 recalculates surviving aggregates, preserving unrelated records. Source-scoped
 user digests refuse erased usage replay; no raw identity is kept in that fence.
 
+A customer who came over from a previous product is also a contact in the record
+that came with the account. That contact leaves with them: the one with their
+name on their own accounts, or with their name and address on another. The notes,
+open work and playbook steps from that product are searched in the preview like
+every other note, and a replacement is made only where the owner chooses it. A
+stop the person gave stays, as a one-way mark without a name or address. To write
+to them again, somebody has to record a new permission. If somebody erased earlier
+still shows in the record from the previous product, record them once more as a
+contact of that account, under the name shown there, and erase that contact.
+
 Receipts list explicitly recorded external system names, including reviewed usage
 sources. The manual holder inventory is unverified: Buoy does not claim to discover
 Salesforce/Zendesk records or delete anything there. Unlinked personal text in other records is not discovered; review it separately.

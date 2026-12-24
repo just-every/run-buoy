@@ -439,10 +439,10 @@ fields of a text and would send the word `undefined` in their place. Take those
 fields out of the saved texts, or turn both **Customer messages** boxes off,
 before going back.
 
-Migration `0106_buoy_outreach_second_person.sql` must be applied too. Version
-0.1.35 on the same store sends the first message about a renewal as before and
-never a second one. Where two went out it shows both, takes the answer to either,
-and a stop from either still holds the whole customer.
+Migration `0106_buoy_outreach_second_person.sql` must be applied too. Versions
+0.1.35 and 0.1.36 on the same store send the first message about a renewal as
+before and never a second one. Where two went out they show both, take the answer
+to either, and a stop from either still holds the whole customer.
 
 **Through this installation's own mail service.** This is off until the owner
 turns it on, including after an upgrade and in a copy restored at another

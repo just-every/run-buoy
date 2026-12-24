@@ -1,7 +1,8 @@
 import {managerOutreach} from './outreach/report'
 import {configurationApi} from './ai/configuration'
 import {trustApi} from './data-trust'
-import {portalApi,sharingState,sharePlan} from './portal'
+import {portalApi,sharingState,sharePlan,withdrawPlan} from './portal'
+import {withdrawable} from './withdrawal'
 import {integrationApi} from './integration'
 import {aiApi} from './ai'
 import {communicationApi} from './ai/communications'
@@ -189,7 +190,7 @@ buoyApi.route('/',plansApi)
 buoyApi.route('/',onboardingApi)
 buoyApi.get('/api/buoy/accounts/:id/portal-sharing',async c=>c.json(await sharingState(c.env.DB,c.get('actor'),c.req.param('id'))))
 buoyApi.post('/api/buoy/accounts/:id/portal-sharing',async c=>c.json(await sharePlan(c.env.DB,c.get('actor'),c.req.param('id'),await jsonBody(c.req.raw)),201))
-buoyApi.delete('/api/buoy/accounts/:id/portal-sharing/:grant',async c=>{const actor=c.get('actor');requirePerson(actor,true);const input=await jsonBody(c.req.raw);await c.env.DB.batch([guard(c.env.DB,"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')",actor.id),c.env.DB.prepare('UPDATE buoy_portal_grants SET revoked_at=? WHERE id=? AND account_id=? AND revision=? AND revoked_at IS NULL').bind(new Date().toISOString(),c.req.param('grant'),c.req.param('id'),input.revision),auditIfChanged(c.env.DB,actor,'portal.revoked','portal:'+c.req.param('grant'))]);return c.json({revoked:true})})
+buoyApi.delete('/api/buoy/accounts/:id/portal-sharing/:grant',async c=>{await jsonBody(c.req.raw);return c.json(await withdrawPlan(c.env.DB,c.get('actor'),c.req.param('id'),c.req.param('grant')))})
 buoyApi.route('/',peopleApi)
 buoyApi.route('/',privacyApi)
 buoyApi.route('/',reviewsApi)
@@ -325,6 +326,7 @@ buoyApi.put('/api/buoy/agents/settings', async c => c.json(await setAgentSetting
 buoyApi.post('/api/buoy/agent-tokens', async c => c.json(await mintAgent(c.env.DB, c.get('actor'), await jsonBody(c.req.raw)), 201))
 buoyApi.delete('/api/buoy/agent-tokens/:id', async c => {
  const actor = c.get('actor'); requirePerson(actor, true)
+ await withdrawable(c.env.DB,'agent',c.req.param('id'))
  // AUDIT-001: the first revocation is recorded in the same transaction; a repeat adds nothing.
  await c.env.DB.batch([stmt(c.env.DB, 'UPDATE buoy_agent_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL', Date.now(), c.req.param('id')),
   auditIfChanged(c.env.DB, actor, 'agent.credential-revoked', `agent:${c.req.param('id')}`)])
