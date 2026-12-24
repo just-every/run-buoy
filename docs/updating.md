@@ -6,12 +6,21 @@ Each version links to its full notes.
 
 ## Before you update
 
+**Still running 0.1.31 to 0.1.39?** An earlier yes can finish late and put back a
+lasting yes the owner took back. While you still work on that version, check the
+[rules for sending](#who-decides) and use **Yes to this one only** for any
+message you decide to approve.
+On a [health check](#going-back), approve nothing.
+
 1. Tell the owner what will change, from the rows and from
    [Going back](#going-back). Going back is not a way to keep working, so the
    owner has to know that before the update, not after it.
 2. Have the owner answer every waiting agent request, prepared answer and import
    plan on the version you run now. Requests the update closes have to be asked again.
-3. Stop the app, the agents and everything that sends for you.
+3. Pause agents and everything that sends for you. Let every answer already pressed
+   show an outcome before you change versions. If one is in doubt, check the renewal
+   and the mail service or receiver with the owner. Never press again or resend.
+   Stop the app.
 4. Make the backup **with the old checkout, before you merge**:
    `rer dev --stop`, then `rer export --output exports/before-update.rer`.
    An export from the updated checkout first applies the new migrations to your
@@ -36,7 +45,7 @@ Each version links to its full notes.
 | [0.1.34](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0134-2026-12-23) | none | With a mail relay: first lift the stop of anyone who asked for mail again. The relay keeps every stop for good | Stops from your other tools count here. Reminders, notices, digests and surveys are held for people who said stop |
 | [0.1.33](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0133-2026-12-23) | none | Two consents reach further: see [Rights](#rights) | The agent’s working list has a new order: a notice day within seven days comes first |
 | [0.1.32](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0132-2026-12-23) | none | Three consents reach further: see [Rights](#rights). Save again any offer made before | Double renewals left by a correction are joined. Forecasts and past periods can change. Steps of a renewal remind the colleague who has them |
-| [0.1.31](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0131-2026-12-22) | 0103 | A yes given before the update to account details, terms, outcomes or customer messages does nothing. Ask again with a new key | **An agent’s first letter of each kind waits for the owner**, also if it wrote by itself before. Messages of a published play do not. Running terms count until new ones start, so yearly revenue and past periods can change |
+| [0.1.31](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0131-2026-12-22) | 0103 | A yes given before the update to account details, terms, outcomes or customer messages does nothing. Ask again with a new key | If policy lets agents act in general and has no rule for customer messages, the first letter of each kind waits for the owner, even if the agent wrote by itself before. See [Who decides](#who-decides). Running terms count until new ones start, so yearly revenue and past periods can change |
 | [0.1.30](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0130-2026-12-22) | none | Review segments and rules that match a likely forecast or person-confirmed terms | New renewals are not judged until somebody sets a forecast |
 | [0.1.29](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0129-2026-12-22) | none | Requests already waiting keep their short deadline | A new request waits 30 days, or as long as your policy says. Agent keys can last up to 24 hours |
 | [0.1.28](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0128-2026-12-22) | none | Nothing | An agent can prepare a move from another product, once granted |
@@ -66,54 +75,82 @@ Sign-ins, agent consents, keys and shared customer pages stay valid. List each a
   agreement (0.1.35). The task consent also lets an agent record that a customer who asked for
   contact was answered, and the consents for the list of renewals and for one account also show
   who asked (0.1.38). None of them lets an agent write to anyone.
-- A lasting yes to first customer messages does not cover a second one (0.1.37). That waits for
-  the owner until they answer it, unless your policy already lets customer messages go.
+- A lasting yes to first customer messages does not cover a second one (0.1.37).
+  Check the rule and any lasting yes for that kind separately.
+
+## Who decides
+
+On **Agents**, check **Sending outside the company**. A narrower rule for one app
+or agent wins, even for the first letter or the first one after a take-back.
+
+- **Allow** and **Allow, then review** let the message go without asking.
+- **Ask first** waits for whoever the rule names. **Block** refuses the message.
+- If policy lets agents act in general and no rule names customer messages, the
+  owner decides each time unless a lasting yes for that kind stands. A waiting
+  request stays open after a take-back. Saying yes to later ones on it gives a
+  new lasting yes.
+
+To have later messages wait, the owner sets **Sending outside the company** to
+**Ask first** before taking back the lasting yes. Check narrower rules too.
+Keep every block and stricter rule.
+A message already approved can still go once if allowed. One accepted for
+delivery cannot be recalled.
+
+Messages of a published play have their own stop. Stop the run or turn off
+playbook messages under **Renewals, Customer messages**.
 
 ## After the update
 
 1. Compare the number of customers, yearly revenue and open renewals with what you noted
    before. A changed figure should have a reason in the rows for 0.1.31, 0.1.32 or 0.1.35.
-2. Have the agent ask again for each request the update closed.
-3. The owner answers the first letter of each kind: this one, or also later ones like it.
-4. Coming from 0.1.31 to 0.1.39, the owner opens **Agents** and takes back every lasting yes
-   that should not be there. The update does not remove one that came back by itself.
-5. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
+2. Before agents start again, the owner checks **Goes out without asking you**,
+   waiting requests and the [rules for sending](#who-decides) on **Agents**, then
+   any unknown outcomes under **Renewals, Customer messages**. Take back any
+   lasting yes that should not be there. Updating does not remove one that already came back.
+3. Have the agent ask again for each request the update closed.
+4. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
    `address_unknown` is people Buoy holds without an address to name.
 
 ## Going back
 
-Going back over several releases is only for a health check that sends nothing.
-To work on the old version again, restore the backup you made **with the old checkout, before
-the merge**. No other one is a way back: the old version refuses an archive that the updated
-checkout wrote, also one written before the app first started. Restoring loses everything recorded since: letters, answers, stops, terms and approvals.
-A local archive also brings no sign-ins and no agent requests back.
+**Go back only for an isolated health check.** Going back to signed 0.1.39
+brings the fault back. Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery)
+for a deployed copy.
 
-If the old version runs on the updated data, even for a short time:
+1. On the fixed version, pause agents, jobs, queues and delivery. Isolate incoming
+   calls, retries and callbacks. Let pressed answers finish. The owner sets
+   **Ask first** as [above](#who-decides), keeps stricter rules and takes back
+   every lasting yes. Stop all writers.
+2. Undo code, documentation, release metadata and source lock together. Keep the
+   same frozen stores with 0108 applied. **Approve nothing, even once. Load no
+   export and send nothing.** Never rewind, replay or resend.
+3. Return to compatible code still paused. With the owner, compare lasting yeses,
+   open requests, answers, stops and authority. Reconcile any work whose outcome
+   is in doubt before you resume.
+
+The backup is for [separate recovery](/docs/backups), never for this check.
+Restoring loses later letters, answers, stops, terms and approvals. A local
+archive also brings no sign-ins and no agent requests back.
+
+### What older versions miss
 
 - Turn off both boxes under **Renewals, Customer messages** and stop the receivers first.
   Before 0.1.27, Buoy does not know a stop from another tool, a move or a relay, and
-  **writes to those people**. Before 0.1.31 an agent’s first letter leaves without asking.
-- **Agents stop when you go back to a version before 0.1.24.** Every call is answered
-  `policy_stale` until the owner sends the company policy again: they save it once more in
-  your Business.
-- From 0.1.31 to 0.1.39, a lasting yes that was taken back can return when an earlier yes finishes
-  late. Before you go back, set **Sending outside the company** to **Ask first** and take back the
-  lasting yeses. There, answer only with **Yes to this one only**.
+  **writes to those people**. Before 0.1.31 an agent’s first letter can leave without asking.
+- **Agents stop when you go back to a version before 0.1.24.** Calls return
+  `policy_stale` until the owner saves the company policy again. Leave them stopped.
 - Version 0.1.38 reads the same requests and stops as 0.1.39. Its older notices and permission errors can suggest contact after withdrawal. Use only the [current list](/docs/renewals#answer-a-customer-who-asks-for-contact).
 - Before 0.1.38, only an active owner of the account hears that a customer asked for contact, and
   nothing shows what was done. Answer the list before you go back. Only replies still outstanding
   appear after you update again.
-- Before 0.1.37, Buoy mails nobody about a last notice day. Read the renewals yourself, or have
-  your agent name the days. The switch for that mail returns to on when the old version
-  saves the reminder times, so look at it after you update again.
+- Before 0.1.37, Buoy mails nobody about a last notice day. Check the renewals before
+  you go back. The switch for that mail returns to on when the old version saves the reminder times, so look at it after you update again.
 - Before 0.1.36, none of its corrections are there: give no work, correct no terms, erase
   nobody and withdraw no access on the old version.
 - Before 0.1.35, a subscription counts beside its contract again: do not use the forecast.
 - Terms that have not started yet show a yearly revenue of 0 before 0.1.31, and a price for a
   whole term reads as a yearly one.
 - Do not answer waiting requests, approve imports or save moved customers there.
-
-When you update again, the figures and stops recorded in between are read as before.
 
 ## Only the owner can do this
 
