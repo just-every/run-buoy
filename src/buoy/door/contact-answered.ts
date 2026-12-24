@@ -21,7 +21,7 @@ export function contactAnsweredTool(env:Bindings):ToolDefinition{
  }
  return {
   name:'buoy.'+ANSWERED,scope,title:'Record that a customer who asked for contact was answered',
-  description:'Close one open request from contactRequests in the buoy.renewals.list worklist or buoy.account.inspect, once a person or you really dealt with it. Say in done what happened, only as a source or a colleague stated it. The account needs no assigned owner. Buoy contacts nobody here, assigns nobody and allows no new message: the hold after an answer and every stop stay. If the customer asks again, the request opens again with a new askedAt.',
+  description:'Close one open request from contactRequests in the buoy.renewals.list worklist or buoy.account.inspect, after a person confirms what was done. Say in done what happened, only as a source or a colleague stated it. The account needs no assigned owner. Buoy contacts nobody here, assigns nobody and allows no new message: the hold after an answer and every stop stay. A stop on this message withdraws the request. A fresh ask on the page after a mark has a new askedAt.',
   readOnly:false,classes:['standard'],clauses:['EMAIL-002','AGENT-001','SURFACE-002'],untrusted:true,
   inputSchema:objectSchema({accountId:identifier,requestId:identifier,askedAt:{...string,maxLength:40,description:'askedAt of the request you read, unchanged.'},
    done:{...string,maxLength:500,pattern:'\\S',description:'What was done and by whom, such as the call and its day.'}},['accountId','requestId','askedAt','done']),

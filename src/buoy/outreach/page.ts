@@ -56,9 +56,9 @@ export async function outreachReplyPage(request:Request,env:Bindings){
     'Answered from the link in message '+row.id+'.',now(),row.accountId).run()
   }
   const button=(value:string,label:string)=>'<form method="post"><input type="hidden" name="response" value="'+value+'"><button type="submit">'+escape(label)+'</button></form>'
-  if(response==='stop')return render('You are opted out','<p>We will not send you more of these messages.</p>')
-  // The two opposite answers never sit side by side.
-  const stop='<p><br>If you want no more of these messages, press this instead.</p>'+button('stop','Stop these messages')
+  if(response==='stop')return render('You are opted out','<p>We will not send you more of these messages. No request for us to get in touch is open on this message.</p>')
+  const withdrawal=response==='replied'&&!answered?' This also withdraws your request for us to get in touch about this message.':''
+  const stop='<p><br>If you want no more of these messages, press the button below.'+withdrawal+'</p>'+button('stop','Stop these messages')
   // The first answer stands, so this page promises no call that nobody was asked for.
   if(response==='cancelled')return render('Answer already recorded','<p>We already have an answer to this message. To talk about it, reply to the sender.</p>'+stop)
   const ask=button('replied','Ask us to get in touch')

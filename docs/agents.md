@@ -662,10 +662,16 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
-`message-answered` says what the customer did with this renewal's message: asked
-for no more messages, or answered it. Tell the person you work for: only an
-answer given on the message's own page sends a notice, and only to the account's
-owner. It decides nothing.
+Read `result.structuredContent.cohort.contactRequests` alongside the rows. It gives
+the 50 longest waits across accounts, even outside the renewal window. Check
+`contactRequestsOmitted` separately from `omitted`. Have the owner check the Inbox
+for the rest. Flag `ownerActive: false` first. With `account.inspect`, match
+`requestId` and `askedAt` in `buoy.account.inspect` before acting.
+
+`message-answered` is renewal history. A stop on a message withdraws any request
+there. Another message can still have an open request marked `stopped: true`.
+Never write on the strength of a request. [Record only what a person actually
+did](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
 
 `notice-passed` says that the last day for notice went by with no decision, for
 example before the customer was moved in. The row keeps its place. Name such days

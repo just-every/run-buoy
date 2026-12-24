@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.39 (2026-12-24)
+
+When a customer asks you to get in touch and then chooses Stop these messages on the same message, leave it there. Do not call, write or mark it answered. The stop replaces the request even if nobody saw it. The page now explains this before the customer presses stop and confirms it afterwards. This is how Buoy already handled the two answers.
+
+Check Customers who asked you to get in touch in the Inbox or on the account. A separate request on another message stays there, even on the same renewal. Where it says No more messages, do not write. A person can phone or meet the requester if that is still what they want. Never guess a missing name. Record only what was done. No request or mark gives permission to send or lifts a stop.
+
+Two corrections to the notes for 0.1.38. A request lasts only while the reply stands and nobody has dealt with it. And the active owner can receive a signal by staff email or digest as well as in the Inbox. Both signals can arrive after the customer withdrew. The earlier request now reads as history, and a refused permission no longer suggests writing to the customer yourself. Mail already sent cannot change. Buoy sends the customer no answer and assigns nobody.
+
+Agents find open requests in contactRequests alongside the renewal rows in the worklist cohort of buoy.renewals.list. A message-answered signal is history. Check contactRequestsOmitted, then match requestId and askedAt on buoy.account.inspect. Flag customers without an active owner first. Only use buoy.outreach.answered for work a person confirms.
+
+Taking your records elsewhere. A stop replaces the answer and its time in messages. A blank Dealt with at on a stop leaves nothing to do. Earlier work can still appear in notes. There is no list of withdrawn requests. Carry the stops forward.
+
+No migration, change of rights, new alert or automatic contact. Coming from before 0.1.38, read Update Buoy in docs/updating.md first. Review earlier replies once with the owner, including those staff recorded.
+
+Known limits. The worklist shows the first 50 requests and the Inbox the first 100, longest wait first. Check the counts and return as work is completed. A repeated reply from a company receiver has no time to distinguish a fresh request after a mark. Staff must check the receiver. The other limits and known faults of 0.1.38 still apply.
+
+Going back to v0.1.38 leaves the same answers, stops and open work, with the older wording. Check the account before acting. We checked the base 0.1.38 build, this version, the base again and this version again on one local store with invented customers and a mail sink. No live provider or deployment was involved.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Before the pause, save a copy of the database as Back up the deployed database before an update says there. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+From 0.1.38 there is no migration, binding, setting, tool or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site and refresh client tool descriptions.
+
+Use buoy.renewals.list with renewals.list and an unrestricted owner or admin sponsor. Local grants need all four data classes. For 24 through 30 December UTC, with to exclusive, pass {"cohort":{"metric":"worklist","from":"2026-12-24","to":"2026-12-31"}}. Read result.structuredContent.cohort.contactRequests alongside rows. Empty arguments list accounts. Check contactRequestsOmitted independently of omitted and have the owner review the remainder in the Inbox. Prioritize ownerActive false. Call buoy.account.inspect with account.inspect and each accountId. Match requestId and askedAt in result.structuredContent.contactRequests. Do not act on a superseded request, old signal or blank export date. Never infer permission or write when stopped. Use buoy.outreach.answered with task.complete only after a person confirms what was done. On conflict read again.
+
+For an isolated health check only, switch back to signed v0.1.38 on the same frozen stores. Undo code, documentation, release metadata and source lock together. Keep 0108 applied. Approve nothing, load no export and send nothing. Return paused to compatible code and compare open requests, answers, stops, authority and unresolved effects with the owner. Never rewind, replay or resend.
+
 ## 0.1.38 (2026-12-24)
 
 A customer who asks you to get in touch stays in sight until somebody says what was done. Every request stands under Customers who asked you to get in touch in the Inbox and on the account, the longest wait first, and the first page says how many wait. That holds when nobody looks after the account, when its owner no longer works here, and when the account changes hands. Buoy assigns nobody, mails nobody about it and writes nothing to the customer, so open the Inbox.

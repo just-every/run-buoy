@@ -9,7 +9,8 @@ import {stoppedNow,STOPS_SQL} from './recorded-stops'
 import {YES_SQL} from './stops'
 
 // A request for contact is the customer's own answer on a renewal or playbook message, whichever way it came in.
-// It stays open until somebody records what was done, whoever owns the account by then. So it is read, never copied:
+// A stop replaces the reply on that message alone. Other requests stay open until somebody records what was done.
+// Read the current reply instead of copying it:
 // a request from before these records, a new owner and a changed permission all count at once.
 // Dealing with it allows no further message. The hold after an answer and every stop stay as they are.
 const SAID=`SELECT o.id,r.account_id AS accountId,o.contact_id AS contactId,'renewal' AS message,o.response,o.responded_at AS askedAt
@@ -73,7 +74,7 @@ async function openRequest(db:D1Database,id:string,askedAt:unknown){
   .first<{accountId:string;response:string;askedAt:string;answered:number}>()
  return {accountId:row?.accountId,check(){
   insist(row,'Request not found.',404)
-  insist(row.response!=='stop','The customer has since asked for no more messages, so no request is open.',409)
+  insist(row.response!=='stop','The customer has since asked for no more messages, so no request is open on this message.',409)
   insist(row.response==='replied','This customer has no open request.',409)
   insist(!row.answered,'Somebody already recorded what was done for this request.',409)
   insist(row.askedAt===askedAt,'The customer asked again in the meantime. Reload and answer the latest request.',409)

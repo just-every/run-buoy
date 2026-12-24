@@ -22,11 +22,19 @@ downloads seven CSV files. An owner's signed-in client can read each one at
 | renewals | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
 | work | Tasks, done and open, and carried work nobody has started |
 | notes | Carried notes and health scores, judgements, handovers, and what was done for a customer who asked for contact |
-| messages | Messages asked for, whether each was accepted, the answer, and when a wish for contact was dealt with |
+| messages | Messages requested, their delivery status, the current answer and its time, and when that request was dealt with |
 
 Hand over `people` first: a request for no mail or no surveys has to hold in the
 next product too. The last covered day is still covered, so a product that keeps a
 renewal date as the first day of the next term needs the day after.
+
+Before transferring open work, compare `messages` with **Customers who asked you
+to get in touch**. Only `Answer` = `replied` with a blank **Dealt with at** stands
+for an open request. A `stop` replaces the answer and its time on that message.
+A blank final column on a stop gives you no work to transfer. The row cannot show
+whether the customer asked first. Earlier work can still appear in `notes`.
+Carry every suppression forward, even when a different message has an open
+request. Neither file gives permission to write.
 
 These stay behind: payments one by one, which Buoy does not record, custom
 fields, segments, playbook definitions, approvals and the audit log. Workspace

@@ -25,9 +25,9 @@ export function contactRequestsPanel({requests,omitted}:Page,path:string,fields?
   const name=onAccount?'':`<a href="/app/accounts/${pathId(row.accountId)}">${escape(row.accountName)}</a> · `
   return `<li class="record"><h3>${name}Asked ${date(row.askedAt)}, ${clock(row.askedAt)}</h3>
    <p>${row.contactName===undefined?'':row.contactName===null?'The contact is no longer linked to this account. ':escape(row.contactName)+'. '}Answered a ${row.message} message.</p>
-   ${ownerLine(row)}${row.stopped?'<p><strong>No more messages:</strong> somebody at this customer asked for no mail. Phone or meet them, do not write.</p>':''}${answer}</li>`
+   ${ownerLine(row)}${row.stopped?'<p><strong>No more messages:</strong> ' + (row.contactName==null?'Do not write. Ask the account team to review this request.':'Phone or meet them, do not write.')+'</p>':''}${answer}</li>`
  }).join('')
- return section('Customers who asked you to get in touch',`<p>Buoy has arranged no call and sent nothing. Contact the customer yourself, then write down what you did. This allows no new message.</p>
+ return section('Customers who asked you to get in touch',`<p>Check that the request is still open and who made it before acting. If the name is missing, do not guess. Record what you did. Neither the request nor the mark gives permission to send a message.</p>
   <ul class="records">${rows}</ul>${omitted?'<p>'+omitted+' more are waiting. The longest wait comes first.</p>':''}`,'contact-requests')
 }
 /** One line on the first page, so a request on an account without an owner is not only found by chance. */

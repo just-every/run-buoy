@@ -33,11 +33,15 @@ Awaiting and contradicted renewals of confirmed terms count as unresolved in ren
 
 ## Answer a customer who asks for contact
 
-A message from Buoy has a link where the customer can press **Ask us to get in touch**. Their request waits under **Customers who asked you to get in touch** in the Inbox and on the account, also when nobody owns the account or its owner no longer works here. Buoy arranges no call and writes to nobody.
+Open **Customers who asked you to get in touch** in the Inbox or on the account. This list includes accounts with no active owner. Check it again before acting. The first page counts all requests you can see. The Inbox shows the 100 longest waits and how many more there are. Check individual accounts or return as you deal with the oldest.
 
-Contact the customer yourself, write down what you did and select **Mark as answered**. Later messages stay held until you record the permission again. If the entry says **No more messages**, phone or meet them and do not write.
+- **Ask us to get in touch** opens one request on that message. **Stop these messages** on the same message withdraws it, even if nobody has seen it yet. Leave it closed. Do not call, write or mark it answered. A repeated click cannot undo the stop. One-click unsubscribe and **Record an opt-out** under **Customer messages** have the same effect on that message.
+- A request on **another message** can still be open, even on the same renewal. Recording **Someone here wants no mail** on the account also leaves requests open. If the list says **No more messages**, do not write. A person can phone or meet the requester if that is still what they want. Never substitute another contact for a missing name.
+- Record what you actually did and choose **Mark as answered** on that request. If the customer asks again on the page after the mark, the new time identifies a new request. Neither asking nor marking gives permission to send. Respect every stop. For a later permitted message, staff must record fresh permission.
 
-After the update to 0.1.38, an owner or admin goes through this list once. It also holds the requests made before the update. [Who sees what, agents and going back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
+**Your inbox** keeps earlier notices. An active account owner can get a signal when the customer uses the page, including a staff email or digest according to preferences and delivery checks. Both the request and its withdrawal can arrive together. **Mark read** changes only the notice. Buoy arranges no call and sends no reply to the customer.
+
+When upgrading from before 0.1.38, review the list once. It can include replies already handled by staff. A stop on that message still wins. [Who sees what, agents and going back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
 
 ## Keep the original terms
 

@@ -402,9 +402,9 @@ says that it is the second message, who had the first and when. In the renewal
 resource `delivery` is the latest message, `earlierDeliveries` lists any before it,
 and `blocked` in `permissions` says why a person cannot be written to. A renewal
 that took in another counts the messages of both, so after two of them it sends
-none. A stop from either person holds the whole customer. Once the first person's
-record is erased, Buoy cannot tell who is somebody else, and a colleague writes
-instead.
+none. A stop on either message holds outreach to the whole account. Once the first
+person’s record is erased, Buoy cannot tell who is somebody else. Do not guess a
+recipient or send a replacement yourself.
 
 - Before calling, read `_meta["com.runeditrun/standing"]` on the tool in
   `tools/list`. `yes` is `needed`, `standing`, `not_needed`, `each_time` or
@@ -481,9 +481,9 @@ address on every account and by either route. It holds after the address changes
 or the contact or account is erased, by a one-way hash of the address. A no-mail
 request [moved in from another product](agents.md#move-a-company-from-another-product)
 or [said to another tool of the company](#stops-from-every-tool) is kept the same way, and only the owner can lift these. A reply holds later mail to that account until staff
-clear the permission and record it again. The account owner gets a notice of
-each answer. An answer by phone or mailbox is recorded under **Customer
-messages**. A customer who asks for contact is also listed for the people who can act,
+clear the permission and record it again. An active account owner can get a signal
+when the customer answers on the message page. An answer by phone or mailbox
+is recorded under **Customer messages**. A customer who asks for contact is also listed for the people who can act,
 [whoever owns the account](#customers-who-ask-for-contact).
 
 `accepted` means the mail service took the message. It does not show that it
@@ -574,9 +574,20 @@ need account and billing classes for this report.
 A customer who presses **Ask us to get in touch** waits for a person. The request is
 listed under **Customers who asked you to get in touch** in the Inbox and on the
 account, and the first page says how many wait. It is there when nobody owns the
-account and when its owner no longer works here. Buoy assigns nobody and writes to
-nobody. The customer reads that the request is recorded and that no call or time is
-arranged yet.
+account and when its owner no longer works here. Buoy assigns nobody and sends
+the customer no reply. The page confirms the request and says that no call or
+time is arranged yet.
+
+**Stop these messages** replaces the reply on that delivery. So do one-click
+unsubscribe, a receiver `stop` and staff recording that message’s opt-out.
+Any pending request on it is withdrawn. Do not contact anyone or mark it answered
+on the strength of the earlier request. The stop and its time replace the reply and
+its time, so a stop alone cannot tell you whether a request came first.
+
+A stop on a different delivery holds renewal and playbook messages to the account
+without closing this request. A no-mail instruction recorded separately against a
+person or address also leaves requests open. Neither asking nor marking lifts any
+stop. A survey preference applies to surveys. Company Stop controls agent activity.
 
 Access stays as it is. Whoever can read an account sees its requests, and an account
 outside someone's assigned profile stays hidden with its requests. Owners and admins can
@@ -600,8 +611,13 @@ An agent sees what its sponsor sees:
    asked or whether the account appears in the renewal rows. Read
    `result.structuredContent.cohort.contactRequests` alongside `rows`, longest wait
    first. If `contactRequestsOmitted` is positive, the first 50 are only part of
-   the list. Have the owner review the rest in the Inbox. Empty arguments `{}`
-   list accounts. The renewal resource `buoy://renewals/{id}` reads one renewal.
+   the list. Have the owner review the rest in the Inbox (first 100, then check
+   accounts or refresh as work is completed). `omitted` counts renewal rows
+   separately. Empty arguments `{}` list accounts. The renewal resource
+   `buoy://renewals/{id}` reads one renewal. Its `outreach.delivery` and
+   `outreach.earlierDeliveries`, like a row’s `message-answered` signal, are evidence.
+   A stop takes precedence in that signal even when a different request waits.
+   A reply can remain there after someone dealt with it.
 
    Use each request's `accountId` to call `buoy.account.inspect` with scope
    `account.inspect` (for example, `{"accountId":"nobody"}`). Read
@@ -609,37 +625,46 @@ An agent sees what its sponsor sees:
    The worklist names the account. Only owners and admins see `contactName` and
    `ownerActive` on the account read. Flag `ownerActive: false` for the owner first,
    including accounts with nobody assigned. `stopped: true` means that the customer
-   asked for no more mail as well, so only a person may answer, by phone for example.
-2. A person gets in touch.
+   asked for no more mail as well. A false flag grants no permission.
+2. Recheck the exact request. If the name is missing, ask staff to review it
+   without guessing who to contact. A person handles the request in line with
+   the customer’s latest wishes. When stopped, never write.
 3. **Mark as answered** in the Inbox, or `buoy.outreach.answered` with `accountId`,
-   `requestId`, `askedAt` and what was done in `done`. It uses the grant
-   `task.complete`. A client that was connected before the update lists its tools again.
+   `requestId`, `askedAt`, what was done in `done` and a fresh `idempotency_key`.
+   This needs `task.complete`, an owner or admin sponsor and the company’s
+   policy decision. Retry an interrupted call unchanged.
 
-The mark ends the request and nothing else. Later messages to the account stay held until
-staff record the permission again, and an opt-out stays. A customer who asks again after
-the mark is listed again with the new time. Pressing twice before it makes one request.
-`409` means that the customer asked again or a colleague was faster: read the list again.
+The mark ends only that request. Later mail remains held until staff record fresh
+permission, and an opt-out stays. Pressing twice before the mark makes one request.
+Asking again on the page after the mark gives the same `requestId` a new `askedAt`.
+A stop on that message prevents reopening. On HTTP `409` or MCP `native_conflict`,
+read again. Never transfer an old answer to a new request.
 
-What was done is kept for each time the customer asked. It is in the company files `notes`
-and `messages`, in the export of that one person, and in an installation archive. Erasing the
-person or the account takes the words out here, and out of an agent's request that still
-waits for a yes. That request ends.
+The personal Inbox signal is history, even if unread. The active owner may also
+get it by email or digest. A page request and a stop can both reach them after
+withdrawal. A receiver reply creates no such signal. It has no event time to
+distinguish a repeat from a fresh request after a mark, so check the receiver
+for genuine new work. When staff record the first reply themselves,
+it starts out dealt with. Repeating that entry cannot close a customer request.
 
-A company's own receiver repeats an answer without a time, so Buoy cannot tell a repeat from
-a new wish. When such a customer asks again after the mark, the request is **not** listed
-again. Watch the receiver for it, and give a colleague a task.
+Earlier marks remain in `notes` and in the person’s export and installation archive.
+The [messages file](backups.md#take-your-records-to-another-product) shows the
+current answer. Erasing the person clears the words, including copies in waiting
+agent approvals, and expires those approvals. An open renewal request can remain
+without a name. Erasing a playbook contact clears the reply and disables the link.
+Removing the account removes its requests.
 
-**After the update to 0.1.38, once.** Requests made before it are listed at once, also
-those that nobody was told about. An owner or admin opens the Inbox, answers what is
-still open and marks the rest. Older releases did not keep whether a customer pressed the
-button or staff recorded a reply, so both are listed. No new grant is needed.
+**After the update to 0.1.38, once.** An owner or admin checks the Inbox.
+Older releases did not distinguish a customer request from a staff-recorded reply.
+Review surviving replies, even where no owner heard of them. Mark work already
+done from evidence. A superseded reply stays out of the list. No new grant is needed.
 
-**Going back.** The update adds one table, `buoy_contact_answers`. Take the usual
+**Going back.** Version 0.1.38 adds one table, `buoy_contact_answers`. Take the usual
 database backup first. Release 0.1.37 runs on the updated database and ignores the
 table. It tells only an active owner about a request and shows no mark, so go through the
 list before you go back. A mark that an agent asked for and that waits for a yes is refused
-there and records nothing. After another update the marks are still there, and requests made
-in between are listed. `node tests/contact-request-undo.mjs PREVIOUS_BUILD [OLDER_BUILD]`
+there and records nothing. After another update the marks are still there, and
+only outstanding replies from in between are listed. `node tests/contact-request-undo.mjs PREVIOUS_BUILD [OLDER_BUILD]`
 proves this on one store.
 
 ### Stops from every tool

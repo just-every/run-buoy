@@ -21,7 +21,10 @@ export async function messagePermission(db:D1Database,renewalId:string,input:Rec
  const renewal=await stmt(db,"SELECT account_id AS accountId,json_extract(document,'$.outcome') AS outcome FROM buoy_renewals WHERE id=?",renewalId).first<{accountId:string;outcome:string|null}>()
  insist(renewal,'Renewal not found.',404)
  insist(!renewal.outcome,'The customer’s answer is already recorded.',409)
- const {accountId}=renewal,{turn,other,used}=await messagesAbout(db,renewalId),known=await contactOf(db,accountId,name,email),instead=`Phone ${name} or write to them yourself.`
+ const {accountId}=renewal,{turn,other,used}=await messagesAbout(db,renewalId),known=await contactOf(db,accountId,name,email)
+ const instead=used.some(message=>message.response==='stop')
+  ?'A customer opted out on this renewal. Do not write or act on a withdrawn request.'
+  :'Phone only if the person still wants a call. Check current requests and stops on the account.'
  const went=used.map(message=>message.requestedAt.slice(0,10)+(message.contact?' to '+message.contact:'')).join(' and on ')
  insist(turn,`${used.length>2?'More than two':'Two'} messages about this renewal went out, on ${went}. Buoy sends no third. ${instead}`,409)
  if(other){
@@ -31,7 +34,7 @@ export async function messagePermission(db:D1Database,renewalId:string,input:Rec
  }
  // The record may hold another name than the one given here. A stop under either is theirs.
  const said=await stopWords(db,[...stopKeys(email),nameKey(accountId,name),...(known?[nameKey(accountId,known.name)]:[])],known?.id)
- insist(!said,name+' asked for no mail. Phone them or meet them instead. '+said,409)
+ insist(!said,name+' asked for no mail. Do not write. Check the account for any separate request for contact. '+said,409)
  // Saving values names one account as the source of all of them.
  insist(!known||known.accountIds.length===1,'This person belongs to several customers. Record the permission under Customer contacts and users.',409)
  // A contact who is there already keeps the name on record, and the message uses it.

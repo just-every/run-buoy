@@ -7,7 +7,7 @@ import { operatorMail } from '../mail.server.mjs'
 import { id, now, stmt } from './core'
 import { localTime, taskTiming } from './settings'
 import { COLLEAGUE } from './staff'
-import { preferences, recordHealthAlerts, type NoticeType } from './notify'
+import { noticeContent, preferences, recordHealthAlerts, type NoticeType } from './notify'
 import { escape } from './ui/html'
 import { mailStopped } from './outreach/stops'
 
@@ -28,7 +28,7 @@ export async function flushNotifications(env: Bindings) {
  // Nobody is asked for a yes that is given already or no longer needed.
  await env.DB.prepare(`UPDATE buoy_inbox SET email='decided' WHERE email IN ('pending','queued') AND type='approval' AND source LIKE 'proposal:%'
   AND NOT EXISTS(SELECT 1 FROM buoy_proposals p WHERE p.id=substr(source,10) AND p.status='prepared')`).run()
- const rows = (await env.DB.prepare("SELECT n.id,n.person_id AS personId,n.type,n.title,n.body,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id WHERE n.email='pending' ORDER BY n.created_at,n.id").all<{id:string;personId:string;type:NoticeType;title:string;body:string;accountId:string;accountName:string}>()).results
+ const rows = (await env.DB.prepare(`SELECT n.id,n.person_id AS personId,n.type,${noticeContent},n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id WHERE n.email='pending' ORDER BY n.created_at,n.id`).all<{id:string;personId:string;type:NoticeType;title:string;body:string;accountId:string;accountName:string}>()).results
  for (const row of rows) {
   const mode = (await preferences(env.DB, row.personId)).modes[row.type]
   const claimed = await stmt(env.DB, "UPDATE buoy_inbox SET email=? WHERE id=? AND email='pending'", mode === 'immediate' ? 'reserved' : mode === 'digest' ? 'queued' : 'none', row.id).run()
@@ -46,7 +46,7 @@ export async function runDigests(env: Bindings, at = new Date()) {
   const p = await preferences(db, personId)
   if (p.frequency === 'off' || (p.frequency === 'weekly' && !monday)) continue
   const digestId = id(), cursor = (await db.prepare('SELECT COALESCE(max(rowid),0) AS n FROM buoy_audit').first<{n:number}>())!.n
-  const items = (await stmt(db, "SELECT n.id,n.type,n.title,n.body,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id WHERE n.person_id=? AND n.digest_id IS NULL AND n.email IN ('queued','pending') ORDER BY n.created_at,n.id", personId).all<{id:string;type:NoticeType;title:string;body:string;accountId:string;accountName:string}>()).results.filter(row => p.modes[row.type] === 'digest')
+  const items = (await stmt(db, `SELECT n.id,n.type,${noticeContent},n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id WHERE n.person_id=? AND n.digest_id IS NULL AND n.email IN ('queued','pending') ORDER BY n.created_at,n.id`, personId).all<{id:string;type:NoticeType;title:string;body:string;accountId:string;accountName:string}>()).results.filter(row => p.modes[row.type] === 'digest')
   const changes = (await stmt(db, `SELECT json_extract(a.document,'$.name') AS name,a.id,count(*) AS count FROM buoy_audit e JOIN buoy_audit_subjects s ON s.subject=e.subject JOIN buoy_accounts a ON a.id=s.account_id JOIN buoy_account_owners o ON o.account_id=a.id WHERE o.owner_id=? AND e.rowid>? AND e.rowid<=? GROUP BY a.id ORDER BY a.id`, personId, p.bookCursor, cursor).all<{id:string;name:string;count:number}>()).results
   // The period reservation, item claims and cursor move are one transaction.
   const reservation = stmt(db, "INSERT OR IGNORE INTO buoy_digests(id,person_id,period,frequency,created_at,email) SELECT ?,?,?,?,?,'reserved' WHERE EXISTS(SELECT 1 FROM buoy_notification_preferences WHERE person_id=? AND frequency=? AND modes=?)", digestId, personId, date, p.frequency, now(), personId, p.frequency, JSON.stringify(p.modes))

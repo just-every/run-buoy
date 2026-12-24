@@ -30,6 +30,13 @@ export async function setPreferences(db: D1Database, actor: Actor, input: Record
  await db.batch([authority(db, actor), stmt(db, `INSERT INTO buoy_notification_preferences(person_id,frequency,modes,book_cursor) VALUES(?,?,?,(SELECT COALESCE(max(rowid),0) FROM buoy_audit)) ON CONFLICT(person_id) DO UPDATE SET frequency=excluded.frequency,modes=excluded.modes`, actor.id, input.frequency, JSON.stringify(modes)), stmt(db, 'DELETE FROM buoy_assertions')])
  return preferences(db, actor.id)
 }
+// Personal signals can outlive a request, even before the first mail or digest goes out.
+// Give old and new notices the same context without changing the saved event or disclosing later activity.
+export const noticeContent=`CASE WHEN n.source GLOB 'outreach-replied:*' THEN 'History · ' || n.title ELSE n.title END AS title,
+ n.body || CASE
+  WHEN n.source GLOB 'outreach-replied:*' THEN ' Check the account for open requests before acting. A stop on this message withdraws its request.'
+  WHEN n.source GLOB 'outreach-stop:*' THEN ' Do not write. This ends any open request on this message alone.'
+  ELSE '' END AS body`
 const ONBOARDING_NOTICE="(n.source LIKE 'onboarding-task:%' OR n.source LIKE 'onboarding-risk:%')"
 async function onboardingInboxScope(db:D1Database,actor:Actor,profile:Awaited<ReturnType<typeof roleAccess>>){
  const image=await scopeImage(db)
@@ -51,7 +58,7 @@ export async function inbox(db: D1Database, actor: Actor) {
   ])
   return {items:[...items.results,...(await departureInbox(db,actor,profile)).items],scoped:true}
  }
- const {results} = await stmt(db, `SELECT n.id,n.type,n.title,n.body,n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,h.id AS departureId,e.id AS expansionId,
+ const {results} = await stmt(db, `SELECT n.id,n.type,${noticeContent},n.created_at AS createdAt,n.read_at AS readAt,n.email,n.account_id AS accountId,json_extract(a.document,'$.name') AS accountName,r.rule_id AS adoptionRuleId,h.id AS departureId,e.id AS expansionId,
   COALESCE(${departureDismissal},CASE WHEN d.rule_id IS NOT NULL THEN json_object('reason',d.reason,'until',d.until,'createdAt',d.created_at) END) AS dismissal
   FROM buoy_inbox n JOIN buoy_accounts a ON a.id=n.account_id
   LEFT JOIN buoy_adoption_alert_notices r ON r.notice_id=n.id

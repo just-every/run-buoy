@@ -87,7 +87,7 @@ const blocked=`CASE WHEN ${optedOut} THEN 'opted-out'
 const blockedReasons:Record<string,string>={
  'no-address':'Record the contact’s address, with nothing else, in the customer text field "email" with this account as its source.',
  'opted-out':'This customer asked for no more messages. Never write to them again.',
- 'already-replied':'The customer answered after this permission was recorded. Answer them. If another message is wanted, clear the permission and record it again.',
+ 'already-replied':'The customer answered after this permission was recorded. Check the account for open requests. Only clear and record permission again if the customer gave it again.',
 }
 export interface Recipient {accountId:string;contactId:string;field:'renewal_outreach'|'play_outreach';permission:string}
 /** A receiver finds its own address, so only an opt-out holds that route here. `reason` says it in words. */

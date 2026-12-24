@@ -2,6 +2,8 @@
 
 Migration account bundles use the existing owner-only Imports screen and its shared import door. Preparing a bundle changes no installation data. This is an account mapping foundation; it does not claim a complete incumbent migration.
 
+When moving a book, reconcile outstanding requests with the source’s current work list. A no-mail flag protects the person from mail. It creates no request and gives no permission. Leave withdrawn requests out of open work, even if an older note or notification mentions them. For a move out of Buoy, [check the current answer on each message](/docs/backups#take-your-records-to-another-product).
+
 Prepare an account export:
 
 ```sh

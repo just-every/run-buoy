@@ -28,7 +28,7 @@ export const samePerson=(accountId:string,other:Message,to:{contactId?:string;na
  ||nameKey(accountId,other.contact??'')===nameKey(accountId,to.name)||!!to.addressHash&&(to.addressHash===other.addressHash||!!other.email&&to.addressHash===addressKey(other.email))
 
 const reasons={
- 'first-unknown':'The record of the person who had the first message is gone, so Buoy cannot tell whether this is somebody else. A colleague phones or writes instead.',
+ 'first-unknown':'The record of the person who had the first message is gone, so Buoy cannot tell whether this is somebody else. Do not guess who to contact.',
  'had-first':'This person had the message about this renewal, and nobody gets two. A second one can only go to another person there, with permission of their own.',
  'older-permission':'This permission is older than the first message about this renewal, or than its answer, and does not cover a second one. If this person should get it, staff record it again on the page in permit.page.',
 }

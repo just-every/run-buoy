@@ -24,8 +24,9 @@ Try this once before you need it. It changes nothing in Buoy.
 1. Choose a day. From then on nobody changes records in Buoy.
 2. As the owner, open **Backups** and download the [seven company files](/docs/backups#take-your-records-to-another-product). Any spreadsheet program opens them.
 3. Start with `people`. **Asked for no mail** and **Asked for no surveys** have to hold in the new sheet too.
-4. Compare the number of customers, and the yearly total for each currency, with Buoy.
-5. Save an installation archive too. It holds the history and the approvals, and only another Buoy can open it.
+4. Check the [current answer on each message](/docs/backups#take-your-records-to-another-product). Carry over an open request only for `replied` with no **Dealt with at**. A `stop` withdraws a request on that message. Keep the stop even if a separate request is open.
+5. Compare the number of customers, and the yearly total for each currency, with Buoy.
+6. Save an installation archive too. It holds the history and the approvals, and only another Buoy can open it.
 
 ## Gainsight CS Company CSV
 

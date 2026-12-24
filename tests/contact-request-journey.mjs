@@ -164,7 +164,13 @@ export async function contactRequestJourney(){
 
   // An opt-out ends the request that carried it. Another request of the same customer says not to write.
   const inactive=await one('inactive')
+  assert.match(await (await app.request(link(sent.inactive))).text(),/withdraws your request[\s\S]*Stop these messages/)
   await tick();assert.match(await (await press(sent.inactive,stop)).text(),/You are opted out/)
+  assert.match(await (await press(sent.inactive,stop)).text(),/No request for us to get in touch is open on this message/)
+  const refusedPermission=await boss('/renewals/'+renewals.inactive.id+'/permission','POST',{
+   name:'Ada inactive',email:'inactive@customer.example.test',template:'check-in',source:'Earlier permission'})
+  assert.equal(refusedPermission.status,409)
+  assert.match(refusedPermission.error??refusedPermission.message,/Do not write or act on a withdrawn request/)
   assert.equal(await one('inactive'),undefined)
   const late=await answer(boss,inactive)
   assert.deepEqual([late.status,/asked for no more messages/.test(late.error??late.message)],[409,true])
@@ -187,6 +193,8 @@ export async function contactRequestJourney(){
   assert.deepEqual([play.contactName,play.ownerActive,play.stopped],['Lab lead',false,true])
   const args={accountId:'played',requestId:play.requestId,askedAt:play.askedAt,done:'The owner phoned the lead',idempotency_key:randomUUID()}
   const close=(given=args,scope='task.complete')=>ask('tools/call',{name:'buoy.outreach.answered',arguments:given},scope)
+  assert.deepEqual(await inspect('inactive'),[])
+  assert.equal(code(await close({accountId:'inactive',requestId:inactive.id,askedAt:inactive.askedAt,done:'Too late',idempotency_key:randomUUID()})),'native_conflict')
   assert.equal(code(await close(args,'renewals.list outreach.send account.inspect')),'insufficient_scope')
   assert.equal(code(await close({...args,accountId:'phoned'})),'resource_unavailable','A request belongs to its own account')
   assert.equal(code(await close({...args,askedAt:nobody.askedAt})),'native_conflict')
@@ -219,6 +227,19 @@ export async function contactRequestJourney(){
   assert.equal(code(await close({...free,idempotency_key:randomUUID()})),'native_conflict')
   const notes=async id=>(await app.db.prepare('SELECT done,answered_by AS by FROM buoy_contact_answers WHERE delivery_id=? ORDER BY asked_at').bind(id).all()).results
   assert.match((await notes(call.requestId)).at(-1).by,/^agent:.+\[person:.+\]$/)
+
+  // A fresh request after a mark, withdrawn before the owner reads it. The earlier work remains.
+  await give('phoned',owner)
+  await tick();await press(sent.phoned,replied)
+  assert.ok((await one('phoned')).askedAt>call.askedAt)
+  await tick();await press(sent.phoned,'List-Unsubscribe=One-Click')
+  assert.deepEqual(await inspect('phoned'),[])
+  const withdrawn=(await file('messages')).find(row=>row[0]==='phoned')
+  assert.deepEqual([withdrawn.at(-3),withdrawn.at(-1)],['stop',''])
+  const history=(await api('/notifications')).items.filter(item=>item.accountId==='phoned'&&item.title.includes('Customer asked'))
+  assert.equal(history.length,2)
+  assert.match(history.find(item=>item.title.startsWith('History')).body,/Check the account for open requests/)
+  assert.ok(history.some(item=>item.body.includes('Do not write')))
 
   // One person's export holds what was done for them. Erasing them takes the words out of the notes and of every copy
   // the door kept, and a request that still waits for the owner ends. Another person's name in a note is a choice.
@@ -253,6 +274,7 @@ export async function contactRequestJourney(){
   await api('/accounts/assigned','DELETE',{confirmation:'Lab assigned'})
   assert.deepEqual([await kept('Ada assigned'),await state(leaving[1]),await one('assigned')],[[],'expired',undefined])
   await app.scheduled()
+  assert.ok(notices.some(m=>m.subject.includes('History')&&m.text.includes('Lab phoned')&&m.text.includes('withdraws its request')))
   assert.ok(notices.some(m=>/asked you to get in touch/.test(m.subject)),'The active owner still hears by mail')
   assert.deepEqual(mails.slice(count).filter(m=>m.to.endsWith('@customer.example.test')),[],'No customer was written to')
  }finally{await app.close()}
