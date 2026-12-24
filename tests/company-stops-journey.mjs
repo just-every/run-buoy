@@ -120,7 +120,9 @@ export async function companyStopsJourney(){
   assert.equal(nameless.address_unknown,1)
   assert.equal((await attempt(await customer('sister','long@customer.example.test'))).result.status,'accepted','Without the person the stop reaches one account')
   // So it does for a message whose renewal became part of another. The permission still names the one that is gone.
-  const taken=await customer('taken'),into=await customer('into'),{result:beside}=await attempt(taken)
+  const taken=await customer('taken'),into=await customer('into')
+  await values(into.contactId,'into',{email:'into@customer.example.test'})
+  const {result:beside}=await attempt(taken)
   await app.db.batch([
    app.db.prepare("INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES('joined-lab',?,'joined',?,'{}','system:renewals','Lab','2026-02-01T00:00:00.000Z')").bind(into.id,JSON.stringify({id:taken.id})),
    app.db.prepare("UPDATE buoy_outreach SET contact_id=NULL,address_hash=NULL,route='receiver',response='stop',responded_at='2026-02-04T04:05:06.000Z',renewal_id=NULL,joined_id=? WHERE id=?").bind(into.id,beside.deliveryId)])
