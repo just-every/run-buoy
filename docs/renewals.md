@@ -133,9 +133,29 @@ mail with nothing in it. No agent is needed for this.
 - A customer comes back in the next weekly mail until the answer is recorded.
 - A day that becomes known only during the week, and would pass before the next
   mail could help, is mailed at the next hourly check from 8 am, once.
-- A day that had already gone by when Buoy first knew of it is named once.
-- One mail names up to 100 days. What is left comes with a later mail.
+- A day that had already gone by when Buoy first knew of it is named once, while
+  its terms still run. If it went by before this week, it waits for the weekly mail.
+- One mail names up to 100 days. What is left comes a week later.
 - A notice period longer than the renewal lead time makes no difference.
+- A contract and a subscription that are one agreement are named once, on the
+  contract's day. When renewals were joined or terms corrected, only the day that
+  counts now is named.
+- Each sum stands in its own currency. A sum [in doubt](#one-agreement-counted-once)
+  is named as one and is in no total.
+- A colleague who asked for no mail gets none. The owner gets their customers
+  instead. If the owner asked for none either, nobody is mailed, and the list says so.
+
+**The first mail after you turn this version on.** It comes on the first day from
+8 am, to the same people. It holds the days of the next two weeks, counted from
+Monday, and then the days that had gone by while their terms still run, newest
+first, up to 100 in all. A company with years of old renewals gets no flood: terms
+that have ended are not named, nobody gets a second long mail before the next
+Monday, and the number that is left stands at the end.
+
+**Turn it off.** An owner or administrator opens **Task reminders and cover** on the
+first page and sets **Weekly mail about last notice days** to off. It stops for
+everybody, and the list on the pages stays. To get no first mail either, set it
+before 8 am or while mail is off.
 
 A notice period that nobody recorded gives no day, so Buoy cannot name it. The
 mail goes to colleagues only. A customer's stop does not hold it, and nothing is

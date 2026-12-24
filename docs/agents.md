@@ -679,7 +679,11 @@ Once a week read the last notice days themselves, from today to two weeks ahead:
 Buoy mails this list to its people every week, each their own customers. `goesTo`
 names the person, and `told` who was mailed about that day, when, and what the mail
 service said. An empty `told` means nobody has heard of the day from Buoy: name it
-to the person you work for. Start `from` earlier to see days that went by while the
+to the person you work for. So does a `goesTo` of null, and `why` gives the reason:
+that person asked for no mail, or the owner switched the weekly mail off. Each
+agreement is listed once. `inDoubt` holds what a subscription bills when nobody has
+said yet whether it is the same agreement: name that sum as in doubt and add it to
+no other. Start `from` earlier to see days that went by while the
 terms still run. [What people get](/docs/renewals#hear-of-the-last-days-to-give-notice).
 
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a

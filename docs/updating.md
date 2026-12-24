@@ -27,7 +27,8 @@ Each version links to its full notes.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
-| After 0.1.34 | 0104 | Nothing | A stop given to a message that was sent before 0.1.27 now also holds that person at every other customer. A mail relay is told these stops too |
+| [0.1.37](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0137-2026-12-24) | 0105, 0106, 0107 | Tell your colleagues that a mail will come. If you want none, set **Weekly mail about last notice days** to off before 8 am, under **Task reminders and cover** | **Buoy mails each colleague the last notice days of their own customers, every week.** The first mail also holds days that went by while the terms still run, [up to 100 in all](/docs/renewals#hear-of-the-last-days-to-give-notice). One other person at a customer can get a second message, with a new permission and a yes of its own. A stop given to a message that was sent before 0.1.27 now also holds that person at every other customer. A mail relay is told these stops too |
+| [0.1.35](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0135-2026-12-23) | 0104 | One consent reaches further: see [Rights](#rights). After the first hour, answer what stands under **Sums in doubt** in the forecast | A contract and a subscription that are one agreement count once, and each currency has its own totals, so forecasts can change. A renewal opens 30 days before its last notice day. A colleague named in a sheet gets their customers within an hour of the first sign-in |
 | [0.1.34](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0134-2026-12-23) | none | With a mail relay: first lift the stop of anyone who asked for mail again. The relay keeps every stop for good | Stops from your other tools count here. Reminders, notices, digests and surveys are held for people who said stop |
 | [0.1.33](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0133-2026-12-23) | none | Two consents reach further: see [Rights](#rights) | The agent’s working list has a new order: a notice day within seven days comes first |
 | [0.1.32](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0132-2026-12-23) | none | Three consents reach further: see [Rights](#rights). Save again any offer made before | Double renewals left by a correction are joined. Forecasts and past periods can change. Steps of a renewal remind the colleague who has them |
@@ -57,11 +58,15 @@ Sign-ins, agent consents, keys and shared customer pages stay valid. List each a
   of any renewal, and a lasting yes to customer messages also covers customers with a saved offer
   (0.1.32). The account consent also gives a customer without an owner to the person who
   consented, and the import consent also covers people, prices and requests for no mail (0.1.33).
+  `account.contract` also lets an agent say whether a contract and a subscription are one
+  agreement (0.1.35).
+- A lasting yes to first customer messages does not cover a second one (0.1.37). That waits for
+  the owner until they answer it, unless your policy already lets customer messages go.
 
 ## After the update
 
 1. Compare the number of customers, yearly revenue and open renewals with what you noted
-   before. A changed figure should have a reason in the rows for 0.1.31 or 0.1.32.
+   before. A changed figure should have a reason in the rows for 0.1.31, 0.1.32 or 0.1.35.
 2. Have the agent ask again for each request the update closed.
 3. The owner answers the first letter of each kind: this one, or also later ones like it.
 4. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
@@ -70,8 +75,9 @@ Sign-ins, agent consents, keys and shared customer pages stay valid. List each a
 ## Going back
 
 Going back over several releases is only for a health check that sends nothing.
-To work on the old version again, restore the backup made before the update.
-That loses everything recorded since: letters, answers, stops, terms and approvals.
+To work on the old version again, restore the backup you made **with the old checkout, before
+the merge**. No other one is a way back: the old version refuses an archive that the updated
+checkout wrote, also one written before the app first started. Restoring loses everything recorded since: letters, answers, stops, terms and approvals.
 A local archive also brings no sign-ins and no agent requests back.
 
 If the old version runs on the updated data, even for a short time:
@@ -79,8 +85,13 @@ If the old version runs on the updated data, even for a short time:
 - Turn off both boxes under **Renewals, Customer messages** and stop the receivers first.
   Before 0.1.27, Buoy does not know a stop from another tool, a move or a relay, and
   **writes to those people**. Before 0.1.31 an agent’s first letter leaves without asking.
-- Agent calls are refused at first when you return to a version before 0.1.24. The old version
-  answers `policy_stale` until the owner saves the policy in your Business once more.
+- **Agents stop when you go back to a version before 0.1.24.** Every call is answered
+  `policy_stale` until the owner sends the company policy again: they save it once more in
+  your Business.
+- Before 0.1.37, Buoy mails nobody about a last notice day. Read the renewals yourself, or have
+  your agent name the days. The switch for that mail returns to on when the old version
+  saves the reminder times, so look at it after you update again.
+- Before 0.1.35, a subscription counts beside its contract again: do not use the forecast.
 - Terms that have not started yet show a yearly revenue of 0 before 0.1.31, and a price for a
   whole term reads as a yearly one.
 - Do not answer waiting requests, approve imports or save moved customers there.
