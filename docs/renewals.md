@@ -31,6 +31,14 @@ An approved or recorded renewal is a decision, not proof that the customer renew
 
 Awaiting and contradicted renewals of confirmed terms count as unresolved in renewal reports and have no closed actual in the forecast. Accounts without a subscription observation keep counting the decision. The observation is carried evidence, not provider verification.
 
+## Answer a customer who asks for contact
+
+A message from Buoy has a link where the customer can press **Ask us to get in touch**. Their request waits under **Customers who asked you to get in touch** in the Inbox and on the account, also when nobody owns the account or its owner no longer works here. Buoy arranges no call and writes to nobody.
+
+Contact the customer yourself, write down what you did and select **Mark as answered**. Later messages stay held until you record the permission again. If the entry says **No more messages**, phone or meet them and do not write.
+
+After the update from 0.1.36, an owner or admin goes through this list once. It also holds the requests made before the update. [Who sees what, agents and going back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact).
+
 ## Keep the original terms
 
 A decision stays attached to the renewal date and source snapshot it approved. Refreshing an account’s terms later does not rewrite earlier decisions. An outcome alone does not advance the account’s renewal date; use **Refresh account sources** when you have confirmed new terms.

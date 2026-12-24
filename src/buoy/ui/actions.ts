@@ -11,6 +11,7 @@ import {mutateInapp,type InappCredential} from './inapp';
 import {mutateCustomerPeople} from './customer-people';
 import {permissionInput} from './renewal-permission';
 import {noMailAction} from './no-mail';
+import {contactAnswered,contactAnsweredMessage} from './contact-requests';
 import type {CustomerFieldPreview} from './customer-people';
 import type {MappingPreview} from './usage';
 import {mutateUsage} from './usage-actions';
@@ -53,6 +54,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
   // authenticates and authorizes every forwarded write independently.
   if (request.headers.get('origin') !== new URL(request.url).origin) throw new ApiError('This form must be submitted from this Buoy installation. Reload and try again.', 403);
   const send = <T>(url: string, body: unknown, method = 'POST') => apiCall<T>(api, request, url, method, body);
+  if(fields.action===contactAnswered){await send('/api/buoy/contact-requests/'+encodeURIComponent(fields.requestId)+'/answered',{askedAt:fields.askedAt,done:fields.done});return {redirect:path,message:contactAnsweredMessage}}
   if(fields.action==='portal-invite'){await send('/api/buoy/portal-invitations',{email:fields.email,displayName:fields.displayName});return {redirect:path+'#success-plans',message:'Customer invitation requested. Share the reviewed plan after the recipient confirms their email.'}}
   if(accountId&&fields.action==='plan-milestone-start'){await send('/api/buoy/outcomes',{name:fields.name,kind:'plan-objective',planIds:[fields.planId],objectiveId:fields.objectiveId,segmentId:fields.segmentId,windowDays:Number(fields.windowDays),operationKey:fields.operationKey});return {redirect:path+'#success-plans',message:'Objective outcome report started. Link it to this plan as a milestone.'}}
   if(accountId&&fields.action==='plan-share'){

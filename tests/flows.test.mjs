@@ -8,6 +8,7 @@ import {signedForecastJourney,forecastScopeJourney} from './forecast-signed.mjs'
 import {outreachJourney} from './outreach-journey.mjs'
 import {firstSendJourney} from './first-send-journey.mjs'
 import {outreachMailJourney} from './outreach-mail-journey.mjs'
+import {contactRequestJourney} from './contact-request-journey.mjs'
 import {heldWaitJourney} from './held-wait-journey.mjs'
 import {outreachRefusalsJourney} from './outreach-refusals-journey.mjs'
 import {companyStopsJourney,relayStopsJourney,staffLetterStopsJourney} from './company-stops-journey.mjs'
@@ -650,6 +651,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     ['POST','/renewals/synthetic-buoy-2191/permission'],
     ['POST','/renewals/synthetic-buoy-2191/letter'],
     ['POST','/accounts/harbour/no-mail'],
+    ['POST','/contact-requests/synthetic-buoy-2190/answered'],
    ]
    for(const [method,path] of unauthenticatedWrites){
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)
@@ -724,6 +726,7 @@ test('USAGE-001 ADOPT-001 linked participation and day seven cohorts through MCP
 test('AGENT-005 permitted renewal outreach reconciles replies and prevents stale follow-up',outreachJourney)
 test('AGENT-005 EMAIL-002 approved messages leave once through the installation’s own mail service',()=>outreachMailJourney())
 test('AGENT-005 EMAIL-002 the first customer message waits for the owner and a lasting yes can be taken back',()=>firstSendJourney())
+test('AGENT-005 EMAIL-002 a customer who asks for contact is found and answered, whoever owns the account',()=>contactRequestJourney())
 test('AGENT-005 EMAIL-002 a refused message names its reason and an opt-out stays with the address',()=>outreachRefusalsJourney())
 
 test('AGENT-005 EMAIL-002 a stop said to another tool of the company holds every letter here',()=>companyStopsJourney())

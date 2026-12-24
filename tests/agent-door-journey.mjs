@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {personApi} from './agent-door-http.mjs'
+import {billingFixtureKey} from './billing-fixture.mjs'
 
 const before = new Map()
 const stepKey = ({origin, phase, step}) => `${origin}:${phase}:${step.id}`
@@ -17,8 +18,22 @@ function attributedAgent(preparedBy, operator) {
  return attribution[1]
 }
 
+// The customer opens the link of the message that the journey sent, and asks to be contacted.
+async function customerAsks({request,origin,outputs},call) {
+ const {deliveryId}=outputs.outreach,accountId='mailbox-'+randomUUID(),end=new Date(Date.now()+400*86400000).toISOString().slice(0,10)
+ await call('/accounts','POST',{id:accountId,name:'Mailbox lab',renewalDate:end,noticeDays:3,renewalEvidence:'Synthetic mailbox',billing:null,support:null},201)
+ const billing='/billing/'+(await call('/connections','POST',{name:'Mailbox lab',key:billingFixtureKey},201)).id
+ await call(billing+'/bindings','POST',{token:(await call(billing+'/bindings/preview','POST',{customerId:`door-${end}-reply-${deliveryId}`,accountId})).token},201)
+ await call(billing+'/sync','POST',{})
+ const [{id}]=(await call('/state')).accounts.find(row=>row.id===accountId).stripeBilling.document.subscriptions
+ const answer=await request(new URL('/outreach/'+id.slice('key-'.length),origin).href,{method:'POST',redirect:'manual',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:'response=replied'})
+ assert.equal(answer.status,200)
+ assert.match(await answer.text(),/Your request is recorded/)
+}
+
 export async function beforeStep(context) {
  const call = personApi(context)
+ if(context.step.id==='contact-asked')await customerAsks(context,call)
  before.set(stepKey(context), await call('/state'))
 }
 
@@ -300,6 +315,11 @@ export async function afterStep(context) {
   const [renewal,...others]=(await call('/renewals')).records.filter(r=>r.accountId===args.accountId)
   assert.deepEqual([others.length,renewal.expectedArrMinor,renewal.sumFrom,renewal.dayFrom,renewal.questions],[0,65000,'stripe','contract',[]])
   assert.deepEqual([result.answer,result.revision],['stripe',state.accounts.find(a=>a.id===args.accountId).revision])
+ }
+ if(step.id==='contact-asked')assert.deepEqual(result.contactRequests.map(row=>[row.message,row.stopped]),[['renewal',false]])
+ if(step.tool==='buoy.outreach.answered'){
+  assert.deepEqual([result.requestId,result.status],[args.requestId,'answered'])
+  assert.deepEqual((await call('/contact-requests?accountId='+args.accountId)).requests,[])
  }
  if(step.tool==='buoy.renewal.offer_sent'){
   const renewal=(await call('/renewals')).records.find(r=>r.id===args.renewalId)

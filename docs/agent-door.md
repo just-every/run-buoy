@@ -96,6 +96,7 @@ or confirmation cannot change classification.
 | `buoy.stops.take` | `stops:write` | [Take stops said to another tool](#stops-from-every-tool). It only ever holds mail back | EMAIL-002, SURFACE-002 |
 | `buoy.task.create` | `task.create` | Create a private follow-up on an account or open renewal recorded at-risk, the next step of any renewal, or a delegated playbook step | PLAY-001, PLAY-002, AGENT-001, SURFACE-002 |
 | `buoy.task.complete` | `task.complete` | Record completion evidence on the agent's own private task | PLAY-002, AGENT-001, SURFACE-002 |
+| `buoy.outreach.answered` | `task.complete` | [Record that a customer who asked for contact was answered](#customers-who-ask-for-contact). It writes to nobody | EMAIL-002, AGENT-001, SURFACE-002 |
 | `buoy.playbook.prepare` | `playbook.prepare` | Prepare an inert at-risk account proposal | PLAY-001, AGENT-001, SURFACE-002 |
 | `buoy.playbook.publish_private` | `playbook.publish_private` | [Publish manual private tasks on one assigned account](signed-plays.md#delegate-private-publication) | PLAY-001, PLAY-003, AGENT-005 |
 | `buoy.playbook.publish_private_waits` | `playbook.publish_private_waits` | [Publish private tasks with elapsed waits](signed-plays.md#private-sales-follow-up-with-elapsed-waits) | PLAY-001, PLAY-003, AGENT-005 |
@@ -482,7 +483,8 @@ request [moved in from another product](agents.md#move-a-company-from-another-pr
 or [said to another tool of the company](#stops-from-every-tool) is kept the same way, and only the owner can lift these. A reply holds later mail to that account until staff
 clear the permission and record it again. The account owner gets a notice of
 each answer. An answer by phone or mailbox is recorded under **Customer
-messages**.
+messages**. A customer who asks for contact is also listed for the people who can act,
+[whoever owns the account](#customers-who-ask-for-contact).
 
 `accepted` means the mail service took the message. It does not show that it
 arrived. `unconfirmed` means the answer was lost, so the message may have been
@@ -566,6 +568,48 @@ A signed-in CS manager can read the same figures with
 `GET /api/buoy/renewals/outreach?template=check-in&from=2026-12-01&to=2027-01-01`.
 Only readable accounts with full commercial access contribute. Local agents
 need account and billing classes for this report.
+
+### Customers who ask for contact
+
+A customer who presses **Ask us to get in touch** waits for a person. The request is
+listed under **Customers who asked you to get in touch** in the Inbox and on the
+account, and the first page says how many wait. It is there when nobody owns the
+account and when its owner no longer works here. Buoy assigns nobody and writes to
+nobody. The customer reads that the request is recorded and that no call or time is
+arranged yet.
+
+Access stays as it is. Whoever can read an account sees its requests, and an account
+outside someone's assigned profile stays hidden with its requests. Owners and admins can
+mark any request as answered, and so can the account's current owner. Someone with an
+assigned profile can mark those of the accounts they may edit. When the account changes
+hands, this follows at once.
+
+An agent sees what its sponsor sees:
+
+1. `buoy://renewals/week` lists `contactRequests` before the renewals.
+   `buoy.account.inspect` shows them for one account. `ownerActive: false` means that
+   the account has no active owner. `stopped: true` means that the customer asked for
+   no more mail as well, so only a person may answer, by phone for example.
+2. A person gets in touch.
+3. **Mark as answered** in the Inbox, or `buoy.outreach.answered` with `accountId`,
+   `requestId`, `askedAt` and what was done in `done`. It uses the grant
+   `task.complete`. A client that was connected before the update lists its tools again.
+
+The mark ends the request and nothing else. Later messages to the account stay held until
+staff record the permission again, and an opt-out stays. A customer who asks again after
+the mark is listed again with the new time. Pressing twice before it makes one request.
+`409` means that the customer asked again or a colleague was faster: read the list again.
+
+**After the update from 0.1.36, once.** Requests made before it are listed at once, also
+those that nobody was told about. An owner or admin opens the Inbox, answers what is
+still open and marks the rest. The old release did not keep whether a customer pressed the
+button or staff recorded a reply, so both are listed. No new grant is needed.
+
+**Going back.** The update adds one table, `buoy_contact_answers`. Take the usual
+database backup first. Release 0.1.36 runs on the updated database and ignores the
+table. It tells only an active owner about a request, so go through the list before
+you go back. After another update the marks are still there, and requests made in between are
+listed. `node tests/contact-request-undo.mjs PREVIOUS_BUILD` proves this on one store.
 
 ### Stops from every tool
 

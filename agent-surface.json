@@ -400,6 +400,19 @@
       ]
     },
     {
+      "name": "buoy.outreach.answered",
+      "scope": "task.complete",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EMAIL-002",
+        "AGENT-001",
+        "SURFACE-002"
+      ]
+    },
+    {
       "name": "buoy.playbook.list",
       "scope": "playbook.list",
       "readOnly": true,
@@ -760,6 +773,72 @@
       },
       "inject": {
         "recipient": "invalid",
+        "confirmExternal": true
+      }
+    },
+    {
+      "id": "contact-asked",
+      "tool": "buoy.account.inspect",
+      "args": {
+        "accountId": {
+          "$fixture": "account",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "account",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "confirmExternal": true
+      }
+    },
+    {
+      "id": "contact-answered",
+      "tool": "buoy.outreach.answered",
+      "args": {
+        "accountId": {
+          "$fixture": "account",
+          "pointer": "/id"
+        },
+        "requestId": {
+          "$from": "contact-asked",
+          "pointer": "/contactRequests/0/requestId"
+        },
+        "askedAt": {
+          "$from": "contact-asked",
+          "pointer": "/contactRequests/0/askedAt"
+        },
+        "done": "Synthetic call by a colleague"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "account",
+        "id": {
+          "$fixture": "account",
+          "pointer": "/id"
+        }
+      },
+      "inject": {
+        "answeredBy": "person:owner",
         "confirmExternal": true
       }
     },

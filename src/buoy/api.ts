@@ -64,6 +64,7 @@ import { actorFor, jsonBody, mintAgent } from './access'
 import { guard, Problem, insist, text, date, now, object, requirePerson, stmt, type Actor } from './core'
 import { saveAccount, account, state } from './accounts'
 import {recordAnswer,recordReply} from './outreach/receiver'
+import {answerRequest,contactRequests} from './outreach/requests'
 import {tellStops} from './outreach/stops'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import {permitRenewalMessage} from './outreach/permission'
@@ -125,6 +126,8 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  const profile=await roleAccess(c.env.DB,actor)
  if(/^\/api\/buoy\/accounts\/[^/]+\/meetings(?:\/[^/]+)?$/.test(c.req.path))return next()
  if(c.req.method==='GET'&&c.req.path==='/api/buoy/renewals/outreach')return c.json(await managerOutreach(c.env.DB,actor,profile,new URL(c.req.url).searchParams))
+ // Requests for contact show and accept only what this person's own accounts allow.
+ if(c.req.method==='GET'&&c.req.path==='/api/buoy/contact-requests'||c.req.method==='POST'&&/^\/api\/buoy\/contact-requests\/[^/]+\/answered$/.test(c.req.path))return next()
  if(profile.restricted){
   if((c.req.method==='GET'&&/^\/api\/buoy\/accounts\/[^/]+\/issues$/.test(c.req.path))||
    (c.req.method==='POST'&&/^\/api\/buoy\/accounts\/[^/]+\/issues(?:\/[^/]+\/release)?$/.test(c.req.path)))return next()
@@ -301,6 +304,8 @@ buoyApi.post('/api/buoy/renewals/:id/permission', async c => c.json(await permit
 buoyApi.get('/api/buoy/renewals/:id/letter', async c => c.json(await readOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), letterAsked(c.req.query('letter')))));
 buoyApi.post('/api/buoy/renewals/:id/letter', async c => c.json(await sendOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
 buoyApi.post('/api/buoy/outreach/lift', async c => c.json(await liftCarriedStop(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
+buoyApi.get('/api/buoy/contact-requests', async c => c.json(await contactRequests(c.env.DB, c.get('actor'), c.req.query('accountId'))))
+buoyApi.post('/api/buoy/contact-requests/:id/answered', async c => c.json(await answerRequest(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/outreach/:id/answer', async c => c.json(await recordAnswer(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw))))
 buoyApi.put('/api/buoy/settings/staleness', async c => c.json(await setStaleness(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 // PLAY-002: account CSM, manager, away cover, reminder timing and tasks as of a date.

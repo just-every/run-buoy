@@ -23,6 +23,7 @@ import {ApiError,apiCall} from './actions'
 import {date,escape,pathId,section} from './html'
 import type {departureEvidence,departureInbox} from '../notify'
 import {departureInboxPage} from './notifications'
+import {contactAnswered,contactAnsweredMessage,contactRequestsNotice,contactRequestsPanel,readContactRequests} from './contact-requests'
 import type {Fields} from './types'
 import {scopedAccountsPage} from './roles'
 import {searchPage,type SearchPage} from './search'
@@ -77,9 +78,9 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
   try{
    if(request.method==='POST'){
     fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
-    if(!['notification-dismiss','notification-read'].includes(fields.action))throw new ApiError('This alert action is unavailable.',403)
+    if(!['notification-dismiss','notification-read',contactAnswered].includes(fields.action))throw new ApiError('This alert action is unavailable.',403)
     const result=await mutate(api,request,path,fields)
-    return new Response(null,{status:303,headers:{location:result.redirect??path,'cache-control':'no-store'}})
+    return new Response(null,{status:303,headers:{location:(result.redirect??path)+(fields.action===contactAnswered?'?success='+encodeURIComponent(contactAnsweredMessage):''),'cache-control':'no-store'}})
    }
    if(!['GET','HEAD'].includes(request.method))throw new ApiError('This alert action is unavailable.',403)
   }catch(caught){status=caught instanceof ApiError?caught.status:400;error=caught instanceof Error?caught.message:'The alert could not be dismissed.'}
@@ -91,11 +92,13 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
    if(onboarding.length)body+=inboxItems(onboarding,fields)
   }
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Departure alerts unavailable','<p>Reload the inbox to try again.</p>')}
+  try{body=contactRequestsPanel(await readContactRequests(api,request),path,fields)+body}
+  catch(caught){status=caught instanceof ApiError?caught.status:503;body=section('Requests for contact unavailable','<p>Reload the inbox to try again.</p>')+body}
   if(state.accounts.some(account=>account.commercialAccess==='full')){
    try{body+=scopedExpansionInbox(await apiCall<ExpansionState>(api,request,'/api/buoy/expansions'))}
    catch(caught){if(!(caught instanceof ApiError&&caught.status===403))body+=section('Expansion alerts unavailable','<p>Reload the inbox to try again.</p>')}
   }
-  const response=await shell({title:'Inbox',body,state,current:path,status,error})
+  const response=await shell({title:'Inbox',body,state,current:path,status,error,success:url.searchParams.get('success')===contactAnsweredMessage?contactAnsweredMessage:undefined})
   return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
  }
  const accountForm=request.method==='POST'&&selected?await request.clone().formData().catch(()=>null):null
@@ -162,7 +165,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
   try{
    if(request.headers.get('origin')!==url.origin)throw new ApiError('Submit this form from this installation.',403)
    fields=Object.fromEntries([...await request.formData()].map(([key,value])=>[key,typeof value==='string'?value:'']))
-   if(fields.action==='link-issue'||fields.action==='release-issue'){
+   if(fields.action==='link-issue'||fields.action==='release-issue'||fields.action===contactAnswered){
     const result=await mutate(api,request,path,fields,accountId)
     const target=new URL(result.redirect??path,request.url)
     if(result.message)target.searchParams.set('success',result.message)
@@ -197,13 +200,14 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
   try{body=searchPage(url.searchParams,url.searchParams.has('q')?await apiCall<SearchPage>(api,request,'/api/buoy/search?'+url.searchParams):undefined,undefined,true)}
   catch(error){status=error instanceof ApiError?error.status:503;body=searchPage(url.searchParams,undefined,error instanceof Error?error.message:'Search is unavailable. Try again.',true)}
  }else if(path==='/app'){
-  body=company+await noticeDaysPanel(api,request)+scopedAccountsPage(state)
+  body=contactRequestsNotice(await readContactRequests(api,request))+company+await noticeDaysPanel(api,request)+scopedAccountsPage(state)
   if(state.accounts.some(account=>account.commercialAccess==='full'))body+=section('Expansion','<p><a href="/app/expansions">Open the seat expansion pipeline</a> · <a href="/app/notifications">Open your seat expansion alerts</a></p>')
  }
  else if(/^\/app\/accounts\/[^/]+$/.test(path)){
   const account=state.accounts.find(a=>a.id===accountId);title=account?.name??'Account unavailable';status=account?200:404;body=scopedAccountsPage(state,accountId)
  }else{status=403;title='Access unavailable';body=section(title,'<p>This page is not available to your assigned profile.</p><p><a href="/app">Open accounts in your scope</a></p>')}
  let playbookCopy=false
+ if(selected&&(['GET','HEAD'].includes(request.method)||fields?.action===contactAnswered))body=contactRequestsPanel(await readContactRequests(api,request,accountId),path,fields,true)+body
  if(selected&&['all','team','own'].includes(state.roleAccess.permissions.edit)&&(['GET','HEAD'].includes(request.method)||fields?.action==='link-issue'||fields?.action==='release-issue')){
   try{
    const issues=await apiCall<LinkedIssue[]>(api,request,'/api/buoy/accounts/'+encodeURIComponent(accountId)+'/issues')
@@ -258,7 +262,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
  const issueSuccess=url.searchParams.get('success')
  const success=path==='/app/approvals'&&url.searchParams.get('recorded')==='1'?'Renewal outcome recorded.':
   selected&&saved?.startsWith(path+'|custom-object-save-')?'Custom object record saved.':
-  selected&&(issueSuccess==='Issue linked.'||issueSuccess==='Release recorded.')?issueSuccess:
+  selected&&(issueSuccess==='Issue linked.'||issueSuccess==='Release recorded.'||issueSuccess===contactAnsweredMessage)?issueSuccess:
   selected&&status===200&&(issueSuccess==='Meeting scheduled.'||issueSuccess==='Meeting logged.')?issueSuccess:undefined
  const response=await shell({title,body,state,style:selected?linkedIssuesStyle:undefined,current:['/app/reports','/app/search','/app/workspace','/app/revenue','/app/approvals','/app/forecast'].includes(path)?path:'/app',status,error,success,playbookCopy,backToAccounts:path.startsWith('/app/accounts/')})
  return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
