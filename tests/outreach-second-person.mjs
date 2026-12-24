@@ -63,6 +63,13 @@ export async function secondPerson(lab){
  const {summary}=(await request('approvals/'+held.error.approval.id)).approval
  assert.deepEqual(summary.recipients,['cy.leaver@customer.example.test'])
  assert.match(summary.items[2],/^This is the second message about this renewal\. The first was accepted on \d{4}-\d\d-\d\d for Ada leaver \(/)
+ // The owner's Today shows the same: whom it is for, every word, that it is the second, and what a lasting yes would cover.
+ const {tool:taker,arguments:business}=held.error.business_request
+ const {ask:shown}=await app.pull('native-approval-read',{manager:business.actor,approval:business.id,decision:business.decision})
+ assert.deepEqual([taker,shown.title,shown.subject,shown.to],['native_approval.reference','Send a renewal check-in','Cy leaver at Lab leaver',summary.recipients])
+ assert.match(shown.text,/Hello Cy leaver,/)
+ assert.match(shown.lines.join('\n'),/This is the second message about this renewal\. The first was accepted on \S+ for Ada leaver/)
+ assert.match(shown.allows,/^Agents may send a second message about a renewal .*only to another person/)
  assert.equal(await approve(held,'once'),'executed')
  assert.deepEqual([mails.length,mails.at(-1).to],[before+1,'cy.leaver@customer.example.test'])
  const both=await read(leaver.id)
@@ -124,4 +131,37 @@ export async function secondPerson(lab){
  const day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10)
  const {rows}=(await tool('buoy.renewals.list',{cohort:{metric:'worklist',from:day(0),to:day(60)}})).cohort
  assert.match(rows.find(row=>row.name==='Lab pair').signals.find(s=>s.kind==='message-answered').detail,/asked for no more messages/)
+
+ // Two renewals become one after Ada had her message about the first. The permissions that named the second one come along.
+ const early=await customer('merged'),latest=async()=>(await api('/state')).accounts.find(a=>a.id==='merged').revision
+ const terms=async extra=>api('/accounts/merged/contract','POST',{revision:await latest(),contract:{currency:'USD',contractStart:day(31),contractEnd:day(60),
+  lines:[{product:'Service',quantity:1,amountMinor:12000,frequency:'annual',entitlements:'One'}],source:{reference:'Order 2',confirmedOn:day(-1)},...extra}})
+ const renewals=async()=>(await api('/renewals')).records.filter(r=>r.accountId==='merged')
+ assert.equal((await permit(early,'Cy')).status,201)
+ assert.equal((await send(await args(early,'Ada'))).result.status,'accepted')
+ await terms()
+ const next=(await renewals()).find(r=>r.id!==early.id)
+ await api('/renewals/'+next.id,'PUT',{revision:next.revision,stage:next.stage,ownerId:null,forecast:'at-risk',riskReasons:['Buyer left']})
+ await values(early.contactId,'merged',{email:'merged@customer.example.test',renewal_outreach:next.id+':check-in'})
+ for(const who of ['Bo','Di'])assert.equal((await permit({...early,id:next.id},who)).status,201)
+ await terms({corrects:day(-335)})
+ const [one,...more]=await renewals(),joined={...early,id:one.id},left=mails.length
+ assert.equal(more.length,0)
+ assert.match((await entry(joined,'Ada')).blocked,/nobody gets two/)
+ assert.match((await entry(joined,'Cy')).blocked,/older than the first message/)
+ // Bo says stop by telephone and another tool brings it. The agent that read the renewal before gets a refusal.
+ const bo=await args(joined,'Bo')
+ later()
+ const heard=await ask('tools/call',{name:'buoy.stops.take',arguments:{stops:[{email:'bo.merged@customer.example.test',at:day(0),said_to:'By phone'}],idempotency_key:randomUUID()}},'stops:write')
+ assert.equal(heard.result.structuredContent.taken,1)
+ for(const who of ['Ada','Cy'])assert.equal((await send(await args(joined,who))).code,'native_conflict')
+ assert.equal((await send(bo)).code,'native_conflict')
+ assert.equal((await permit(joined,'Bo')).status,409)
+ assert.equal(mails.length,left)
+ // Di may have it, and that was the last one.
+ assert.equal((await send(await args(joined,'Di'))).result.status,'accepted')
+ assert.deepEqual([mails.length,mails.at(-1).to],[left+1,'di.merged@customer.example.test'])
+ const {delivery,earlierDeliveries}=await read(joined.id)
+ assert.deepEqual([delivery.status,earlierDeliveries.map(d=>d.status)],['accepted',['accepted']])
+ assert.equal((await permit(joined,'Eve')).status,409)
 }

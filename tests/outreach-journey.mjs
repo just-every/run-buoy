@@ -58,6 +58,16 @@ export async function outreachJourney(){
   const reply=token=>app.request('/api/buoy/outreach/reply',{method:'POST',token,body:{deliveryId:delivery.deliveryId,response:'replied'}})
   assert.equal((await reply(token)).status,401)
   for(let i=0;i<2;i++)assert.equal((await reply(received[0].key)).status,204)
+  // The lasting yes to first messages covers no second one, which waits and says so.
+  clock+=1000
+  const permitted=await app.request('/api/buoy/renewals/'+args.renewalId+'/permission',{method:'POST',cookie:app.cookie,
+   body:{name:'Bo Later',email:'bo@customer.example.test',template:'check-in',source:'The first contact left'}})
+  assert.equal(permitted.status,201)
+  const {contactId}=await permitted.json(),successor=(await api('/customer-people')).records.find(p=>p.id===contactId)
+  const later=await command('outreach.send',{...args,contactRevision:successor.revision},{idempotency_key:randomUUID()},202)
+  const {approval:{summary:second}}=await (await app.request('/agents/api/approvals/'+later._meta['com.runeditrun/approval'].id,{cookie:app.cookie})).json()
+  assert.match(second.items.join(' '),/receiver looks up the address and writes the words.*This is the second message about this renewal/)
+  assert.equal(received.length,1)
   const cohort={metric:'outreach',template:'check-in',from:'2027-03-01',to:'2027-03-02'}
   const counts=async()=>(await command('renewals.list',{cohort})).cohort
   assert.equal((await counts()).unknown,1)
