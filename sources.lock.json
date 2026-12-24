@@ -6516,7 +6516,7 @@
       "executable": false
     },
     "tests/contact-request-journey.mjs": {
-      "sha256": "20bfc5b915d31e4ee5922264a840811561775d46c4b7f76ce847a6078bc26ccb",
+      "sha256": "e172a1f248341e4745c1328ee4550c291eeafb011e0641809ee51695a0219ce7",
       "executable": false
     },
     "tests/contact-request-portability.mjs": {
