@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.1.36 (2026-12-24)
+
+Update today. This version holds only corrections, so there is nothing new to learn. Four of them are serious. They concern who counts as a colleague, who may read amounts, what stays here about a person you erased, and what an agent may change in agreed terms before somebody says yes. The others concern when Buoy may say that access is withdrawn, text cells in exported files, and what the page behind a customer message promises. Versions 0.1.34 and 0.1.35 have all of these faults. Since which version is not established, so update from any earlier one too.
+
+There is no migration in this version, no new setting, and nothing new to grant. If you come from 0.1.34 or older, the one migration of 0.1.35 comes with it: read the entry for 0.1.35 as well.
+
+Look once, after the update. These are records made before it, and Buoy does not change them for you.
+
+1. Customers who can sign in. Is one of them recorded as the person who looks after an account, a task, a renewal, a plan or a playbook, as somebody’s manager, as cover, or in a team? Give that to a colleague. Until you do, nobody is reminded of that work.
+
+2. Amounts in your own objects. An amount kept in a number or text field is shown to everyone who can read the account. Move it to a currency field.
+
+3. People you erased earlier who came over from another product. If the account still names one in the record from that product, record them once more as a contact of that account, under the name shown there, and erase that contact. The guide is docs/people.md.
+
+4. Access you believe is withdrawn. Read the lists of shared plans, agents, integration keys, usage and in-app keys, health webhooks and playbook keys. Withdraw whatever is still active and should not be.
+
+5. Terms an agent corrected. Compare the running term of those customers with the signed order.
+
+The update cannot call back mail or files that already went out.
+
+What you will notice. Customers who can sign in are gone from every list of colleagues, and Buoy refuses to give them work, a staff profile or an internal note. Their own pages work as before. A task proposed for one of them can still be written down, and is refused when somebody approves it. A staff profile that covers only a band of the yearly amount, or none, sees the records of your own objects without currency fields and without the source, and can edit the rest. Erasing a person who came from another product now takes them out of that record too, counts them in the preview, and offers the notes that name them for you to choose; a stop they gave stays. An agent that records new terms, or the same terms again, works as before; when its correction would end other agreed terms, your company policy treats that as a commitment and can hold it for a person. Withdrawing access that is not here answers that nothing was withdrawn. Withdrawing a shared plan also ends a newer share of it with the same customer, and withdrawing twice is fine. In every exported file, text that a spreadsheet would calculate stays text. The page behind a customer message promises a call only when somebody was asked to make one.
+
+Known faults, all small. Usage and in-app keys keep working when the person who made them is no longer an owner, and a playbook key works again if that person becomes an owner again: revoke the keys of anyone who leaves that role. A stop holds the address as it was given. If one was copied from another program, type it once more by hand, because a character you cannot see makes it another address. An address with a plus sign and a word before the @ counts as an address of its own: record the stop for each address the person uses. When a customer without an owner asks you to get in touch, the answer is kept under Customer messages and nobody is told: give every customer an owner. An invitation to the customer pages still sends its sign-in mail to somebody who said stop, as docs/agent-door.md says: ask them first. The known limits and faults listed for 0.1.35 still hold, also those about moves and money.
+
+Parts of Buoy were reviewed for this version, not all of it.
+
+Going back to v0.1.35. It opens the same database, and nothing has to be changed in it first. What you erased, withdrew or gave to a colleague here stays that way there. It has none of these corrections, so go back only for as long as you must, and give no work, correct no terms, erase nobody and withdraw nothing there.
+
+This was tested with invented customers on a local installation, not with a real provider, relay, live installation or spreadsheet program.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Before the pause, save a copy of the database as Back up the deployed database before an update says there. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+No new migrations, settings, bindings, scopes or tools. Coming from 0.1.34 or older, apply every earlier migration in order through 0104 before the new Worker code serves, and follow the instructions for 0.1.35 too. Preserve the ledger through 0104, triggers, policy history, authority, keys, grants, exclusions, erasures, opt-outs, original decisions, audit, evidence, versions, runs, tasks, queues, receipts and import journals. After the update, go through Look once with the owner. An agent can read the accounts, tasks and terms and list what to look at. A person gives work to a colleague, erases, and withdraws access. Where the company policy holds commitments, expect approval_required when a correction takes other agreed terms out of force: take it to the approver, and do not send it in another form.
+
+Before an undo, note each waiting request. For isolated health checks only, switch Worker code to signed v0.1.35 on the same frozen stores. Approve nothing there, load no export and send nothing to customers from it. Return paused to compatible code and compare retained state, authority and unresolved effects. Undo the code, documentation, release metadata and source lock together. Never rewind, replay or resend.
+
 ## 0.1.35 (2026-12-23)
 
 The forecast is now true in the currencies your customers pay in, and counts each renewal once. Every currency has its own totals, to the cent and without an exchange rate, and they are never added up. When a customer has both a recorded contract and a reviewed Stripe subscription with the same yearly amount, and a billing period ends where the contract does, Buoy takes them as one agreement and says so on the renewal. When the two look alike but a sum, a currency or a day differs, Buoy asks: one agreement or two? Until somebody answers, the contract counts alone and the other sum stands apart, in its own currency, under Sums in doubt. The page, the list of renewals, what an agent reads and the exported file agree.
