@@ -39,6 +39,7 @@ grants more native authority than the sponsor currently holds.
 - `buoy.renewals.retention` requires separate signed Business scope `renewals.retention` for RENEW-001, REPORT-001, SURFACE-001 and SURFACE-007. See [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) for a reconciled example.
 - `buoy.task.create` uses signed Business scope `task.create` for PLAY-001, PLAY-002, AGENT-001, SURFACE-002.
 - `buoy.task.complete` uses signed Business scope `task.complete` for PLAY-002, AGENT-001, SURFACE-002.
+- `buoy.outreach.answered` uses signed Business scope `task.complete` for EMAIL-002, AGENT-001, SURFACE-002. It records that [a customer who asked for contact](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#customers-who-ask-for-contact) was answered, and writes to nobody.
 - `buoy.playbook.prepare` uses scope `playbook.prepare`. Class: standard. Clauses: PLAY-001, AGENT-001, SURFACE-002.
 - `buoy.renewal.prepare` uses scope `renewal.prepare`. Class: standard. Clauses: RENEW-001, AGENT-003, SURFACE-003.
 - `buoy.experiment.prepare` uses scope `experiment.prepare`. Class: standard. Clauses: AGENT-002, SURFACE-001, SURFACE-002.

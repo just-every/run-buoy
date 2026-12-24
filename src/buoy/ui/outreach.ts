@@ -39,7 +39,7 @@ export function outreachPanel(data:OutreachSettings,state:State,fields?:Fields){
    hidden('action','outreach-answer')+hidden('deliveryId',d.deliveryId)+hidden('response',value)+button(label)).replace(' data-draft','')
   return `<li class="record"><h3>${escape(d.message)} · <a href="/app/accounts/${pathId(d.accountId)}">${escape(accounts.get(d.accountId)??d.accountId)}</a></h3>
    <p>${d.route==='mail'?'Mail':'Receiver'} · ${escape(d.status)}${d.reason?' ('+escape(d.reason)+')':''} · ${date(d.requestedAt)} · ${escape(d.response?answerName[d.response]:'No answer recorded')}</p>
-   ${d.next?'<p>'+escape(d.next)+'</p>':''}<p>Delivery ID <code>${escape(d.deliveryId)}</code></p>
+   ${d.response!=='replied'?'':d.answeredAt?'<p>Dealt with '+date(d.answeredAt)+(d.done?': '+escape(d.done):'')+'</p>':'<p>Waits for an answer in the <a href="/app/notifications#contact-requests">Inbox</a>.</p>'}${d.next?'<p>'+escape(d.next)+'</p>':''}<p>Delivery ID <code>${escape(d.deliveryId)}</code></p>
    ${d.response?'':answer('replied','Record a reply')}${d.response==='stop'?'':answer('stop','Record an opt-out')}</li>`
  }).join('')
  return section('Customer messages',`<dl>${route('Renewal messages',data.routes.renewals)}${route('Playbook messages',data.routes.playbooks)}<dt>Mail sender</dt><dd>${escape(data.sender??'Not set')}${data.mailProblem?'<br>'+escape(data.mailProblem):''}</dd></dl>

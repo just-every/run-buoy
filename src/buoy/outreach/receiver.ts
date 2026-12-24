@@ -60,15 +60,17 @@ export async function recordReply(env:Bindings,request:Request){
  return new Response(null,{status:204,headers:{'cache-control':'no-store'}})
 }
 
-const ledger=(deliveryId:string)=>deliveryId.startsWith('play-')?{table:'buoy_delegated_plays',column:'delivery_id'}:{table:'buoy_outreach',column:'id'}
+export const ledger=(deliveryId:string)=>deliveryId.startsWith('play-')?{table:'buoy_delegated_plays',column:'delivery_id'}:{table:'buoy_outreach',column:'id'}
 // The first answer stands, and an opt-out replaces any of them. The hash is
 // absent only for a signed-in person recording an answer given elsewhere.
-export async function respond(db:D1Database,deliveryId:string,response:string,hash:string|null,said_to:string,again=true){
+// What goes with a newly recorded answer directly follows it, so it can ask changes().
+export async function respond(db:D1Database,deliveryId:string,response:string,hash:string|null,said_to:string,again=true,withAnswer:D1PreparedStatement[]=[]){
  const {table,column}=ledger(deliveryId),match=column+'=? AND (? IS NULL OR reply_hash=?)',at=now()
  // The day and the words are kept first: the trigger adds a stop only where none is.
- const results=await db.batch([...response==='stop'?[keepAnswer(db,table,column,deliveryId,hash,at,said_to,again)]:[],stmt(db,`UPDATE ${table} SET response=?,responded_at=?
-  WHERE ${match} AND (response IS NULL OR (?='stop' AND response<>'stop'))`,response,at,deliveryId,hash,hash,response)])
- if(results.at(-1)!.meta.changes)return 'recorded'
+ const kept=response==='stop'?[keepAnswer(db,table,column,deliveryId,hash,at,said_to,again)]:[]
+ const results=await db.batch([...kept,stmt(db,`UPDATE ${table} SET response=?,responded_at=?
+  WHERE ${match} AND (response IS NULL OR (?='stop' AND response<>'stop'))`,response,at,deliveryId,hash,hash,response),...withAnswer])
+ if(results[kept.length].meta.changes)return 'recorded'
  const row=await stmt(db,`SELECT response FROM ${table} WHERE ${match}`,deliveryId,hash,hash).first<{response:string}>()
  insist(row,'Unknown delivery.',404)
  return row.response===response?'repeated':'conflict'
@@ -83,7 +85,10 @@ export async function recordAnswer(db:D1Database,actor:Actor,deliveryId:string,i
  const row=await stmt(db,table==='buoy_outreach'?`SELECT r.account_id AS accountId FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')} WHERE o.id=?`
   :'SELECT r.account_id AS accountId FROM buoy_delegated_plays d JOIN buoy_playbook_runs r ON r.id=d.run_id WHERE d.delivery_id=?',deliveryId).first<{accountId:string}>()
  insist(row,'Unknown delivery.',404)
- const result=await respond(db,deliveryId,response,null,'Buoy, an answer that staff recorded')
+ // Whoever records this already heard the customer. Only the customer's own answer leaves a request for contact open.
+ const heard=response==='replied'?[stmt(db,'INSERT INTO buoy_contact_answers(delivery_id,account_id,done,answered_by,answered_at) SELECT ?,?,?,?,? WHERE changes()=1',
+  deliveryId,row.accountId,'Staff recorded an answer given elsewhere.',`person:${actor.id}:${actor.displayName}`,now())]:[]
+ const result=await respond(db,deliveryId,response,null,'Buoy, an answer that staff recorded',true,heard)
  insist(result!=='conflict','Response already recorded.',409)
  if(result==='recorded')await db.batch(accountAudit(db,actor,row.accountId,'outreach.answer-recorded',response))
  return {deliveryId,response}

@@ -3,6 +3,7 @@ import {stmt} from '../core'
 import type {JsonSchema} from '../../modules/agent-door/index.ts'
 import {NOTICE_UNCONFIRMED,NO_RISK_SIGNAL,billingRisks} from '../health'
 import {messageOf} from '../outreach/joined'
+import {openRequests} from '../outreach/requests'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {convertMinor,selectedRate} from '../revenue/fx'
@@ -25,7 +26,7 @@ const LIMIT=50
 const answerWords:Record<string,string>={stop:'asked for no more messages. Buoy sends them none.',replied:'answered the message of this renewal, or asked you to get in touch.',cancelled:'answered the message of this renewal with a cancellation.'}
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. offer is whether the owner decided to propose another term, null while undecided. contactRequests are customers who asked in a renewal or playbook message to be contacted and whom nobody has answered yet, whatever their renewal, the longest wait first. ownerActive is false when nobody active owns the account, so tell your sponsor first. stopped means somebody there wants no mail: phone or meet, never write. Once it is really done, close the request with buoy.outreach.answered. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
  decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
 }
 
@@ -125,7 +126,9 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  // A notice day cannot be made up for, and a customer who was just moved in has no amount yet. The nearest such day leads.
  rows.sort((a,b)=>a.row.priority-b.row.priority||a.noticeLeft-b.noticeLeft||order(a,b)||a.row.accountId.localeCompare(b.row.accountId))
  const listed=new Set(rows.map(({row})=>row.accountId)).size
+ const waiting=await openRequests(db,book.accounts.map(a=>a.id),[],LIMIT)
  return {rows:rows.slice(0,LIMIT).map(({row},index)=>({rank:index+1,...row})),omitted:Math.max(rows.length-LIMIT,0),unlisted:book.accounts.length-listed,
+  contactRequests:waiting.requests.map(({id,accountId,accountName,message,askedAt,stopped,ownerActive})=>({requestId:id,accountId,name:accountName,message,askedAt,stopped,ownerActive})),contactRequestsOmitted:waiting.omitted,
   coverage:'complete',reason:'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.'
    +(unrated.size?` Rows of one priority are in order of days left, after those with a last notice day this week, because no exchange rate is entered for ${[...unrated].sort().join(', ')}.`:'')}
 }
@@ -176,7 +179,9 @@ export const worklistFields={rows:list(fields({
  rank:count,priority:{type:'integer',minimum:1,maximum:4},accountId:identifier,name:text,renewalId:nullable,uri:nullable,dueOn:nullable,daysLeft:{type:['integer','null']},
  noticeDeadline:nullable,currency:nullable,arrMinor:money,termMonths:money,termMinor:money,offer:{enum:['offer','do-not-offer',null]},stage:nullable,forecast:nullable,health:text,signals:list(fields({kind:text,detail:text})),
  openTasks:count,nextTaskDue:nullable,decisionDraft:{enum:['waiting-for-approval','out-of-date',null]},
-})),omitted:count,unlisted:count}
+})),omitted:count,unlisted:count,contactRequests:list(fields({
+ requestId:identifier,accountId:identifier,name:text,message:{enum:['renewal','playbook']},askedAt:text,stopped:{type:'boolean'},ownerActive:{type:'boolean'},
+})),contactRequestsOmitted:count}
 export const decisionFields={rows:list(fields({
  accountId:identifier,name:text,renewalId:identifier,uri:text,dueOn:text,approvedAt:text,outcome:text,currency:text,beforeArrMinor:count,afterArrMinor:count,billing:{enum:['confirmed','awaiting','contradicted','not-reported',null]},
  saved:{type:'boolean'},recordedRisks:list(text),reason:text,evidence:text,
