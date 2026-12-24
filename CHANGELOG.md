@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.40 (2026-12-24)
+
+When the owner takes back a lasting yes to customer messages, it now stays taken back, also when an earlier yes was still on its way. Before, that earlier yes could finish afterwards and put the permission back, and the next renewal message then went out without asking. We found this in tests with invented data and know of no live case.
+
+After the update, look once. Updating does not remove a permission that already came back. The owner opens Agents and reads Goes out without asking you. Take back what should not be there.
+
+Taking a lasting yes back does not always mean that the next message asks. Company policy decides first. If it allows Sending outside the company, the next message goes out without asking. If it says Ask first, the message waits for whoever the rule names. If it blocks, the message is refused. If policy lets agents act in general and has no rule that names it, the message waits for the owner, unless they have since given a newer lasting yes. The Agents page, the guide and the answers agents read now say so.
+
+A take-back is not a stop for everything. A message the owner already approved can still go once, and one already accepted for delivery cannot be recalled. This permission schedules nothing. Messages of a published play do not use it: stop the run, or turn off playbook messages under Renewals, Customer messages. To have every later message wait, set Sending outside the company to Ask first before you take the yes back.
+
+An agent can read before each message whether that kind asks, and can tell the owner when a permission they took back still counts. It cannot give a lasting yes or take one back.
+
+There is no migration, new right or new setting. Permissions, stops, holds and waiting requests stay as they are. The known limits and faults of 0.1.39 still apply.
+
+Going back to v0.1.39 brings the fault back. Nothing in the data has to change. First set Sending outside the company to Ask first and take back the lasting yeses. On that version, answer only with Yes to this one only.
+
+Follow Hosted upgrades and recovery in docs/backups.md. Before the pause, save a copy of the database as Back up the deployed database before an update says there. Even under Stop, isolate ingress, decisions, retries, queues, jobs and callbacks outside the Worker. Pause agents, schedules, consumers and delivery. Drain work and reconcile approvals, native effects, holds, claims and receipts with staff before retiring authority. Confirm denials and Stop in Buoy, drain again, freeze writers and back up all stores and configuration.
+
+Let every yes that was already pressed show an outcome before the Worker changes. A yes still running on 0.1.39 follows the old rule. Where an outcome is unknown, check the renewal's delivery and the mail service or receiver with the owner. Never press again or resend.
+
+From 0.1.39 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site and refresh client tool descriptions.
+
+Before agents start again, have the owner open /agents and check four things: Goes out without asking you, the waiting requests, the rules for Sending outside the company including any for a single app or agent, and messages with an unknown outcome under Renewals, Customer messages. Updating removes no permission that already came back. Only the owner can take one back. If later messages must wait, the owner sets Ask first before the take-back. Keep every hold that was in place for another reason.
+
+Then read _meta["com.runeditrun/standing"] of buoy.outreach.send in tools/list. For each kind, needed and each_time mean that a person is asked, standing means that a lasting yes counts, not_needed means that company policy lets it go, and policy means that company policy blocks it or decides each one. Report a kind that does not match what the owner intended, and send nothing of that kind until they answer. After standing_approval_withdrawn, check the renewal's delivery before you repeat the call with the same key.
+
+For an isolated health check only, switch back to signed v0.1.39 on the same frozen stores. Before that, the owner sets Sending outside the company to Ask first and takes back every lasting yes. Undo code, documentation, release metadata and source lock together. Keep 0108 applied. Approve nothing, load no export and send nothing. Return paused to compatible code and compare lasting yeses, open requests, answers, stops, authority and unresolved effects with the owner. Never rewind, replay or resend.
+
 ## 0.1.39 (2026-12-24)
 
 When a customer asks you to get in touch and then chooses Stop these messages on the same message, leave it there. Do not call, write or mark it answered. The stop replaces the request even if nobody saw it. The page now explains this before the customer presses stop and confirms it afterwards. This is how Buoy already handled the two answers.

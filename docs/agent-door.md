@@ -383,7 +383,7 @@ renewal message by each route waits for the owner. The call answers
 | Answer | What happens |
 | --- | --- |
 | Yes, and later ones of this kind | It goes once. Later renewal messages by that route go without asking. |
-| Yes to this one only | It goes once. The next one waits again. |
+| Yes to this one only | It goes once. The next one waits again, unless company policy or a lasting yes decides it. |
 | No, with a reason if they give one | Nothing goes. The agent reads the reason when it repeats the call. |
 
 There are four kinds. A yes to one does not cover another.
@@ -415,7 +415,9 @@ recipient or send a replacement yourself.
   Every held call that only the owner can answer carries it, whichever tool
   made it. Without a Business, the owner answers on this installation's
   `/agents` page.
-- The owner takes a lasting yes back on `/agents`. The next message waits again.
+- The owner takes a lasting yes back on `/agents`. The next message of that kind waits
+  again, unless company policy decides it or the owner has given a newer lasting yes. See
+  [after a take-back](#after-a-lasting-yes-is-taken-back).
 - A lasting yes ends when the mail service refuses the message it was given
   with, for any cause but a used-up sending limit.
 - A rule that names `external` and lets it go is already the yes, and nothing
@@ -430,6 +432,44 @@ recipient or send a replacement yourself.
   it on `/agents`. When a request was held by another version that words the same
   approval differently, a yes changes and sends nothing. The agent asks again with
   a new key.
+
+#### After a lasting yes is taken back
+
+A take-back also answers every yes that was pressed before it, even one that finishes
+later. That message can still go once, but it leaves no lasting yes behind. Company
+policy then decides the next message. Look for **Sending outside the company** on `/agents`,
+and for a narrower rule for one app or agent, which wins.
+
+| Company policy | The next message of that kind |
+| --- | --- |
+| Lets agents act in general, and has no rule that names it | Waits for the owner, unless they have given a newer lasting yes |
+| **Allow** or **Allow, then review** | Goes out without asking |
+| **Ask first** | Waits for whoever the rule names |
+| **Block** | Is refused, and nobody is asked |
+
+A take-back is not a stop for everything:
+
+- A message the owner already approved can still go once, if policy and the contact's
+  permission still allow it. One that was accepted for delivery cannot be recalled.
+- This action schedules nothing. Messages of a published play do not use a lasting yes.
+  Stop the run, or turn off playbook messages under **Renewals, Customer messages**.
+- Waiting requests stay open. Choosing yes for later ones on one of them gives a new lasting yes.
+
+To have every later message wait, the owner sets **Sending outside the company** to
+**Ask first** before the take-back. To hold agents altogether, they pause them on `/agents`.
+
+Before agents start again, the owner checks **Goes out without asking you**, the waiting
+requests, the policy rules above and every message whose outcome is unknown. Never
+repeat a message with an unknown outcome.
+
+An agent can help with that. It reads `yes` for each kind in `tools/list` just before
+it sends, and tells the owner when a kind they took back still says `standing` or
+`not_needed`. It cannot give or take back a lasting yes. After
+`standing_approval_withdrawn` it checks the renewal's `delivery` first. If nothing was
+sent and the message is still wanted, it repeats the call with the same key.
+
+Versions 0.1.31 to 0.1.39 can put a lasting yes back when an earlier yes finishes after the
+take-back. Updating does not remove one that already came back, so look at the list once.
 
 Migration `0103_agent_standing_approvals.sql` must be applied before this
 version runs. Without its table these sends are refused. Versions 0.1.32 and

@@ -27,6 +27,7 @@ Each version links to its full notes.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.40](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0140-2026-12-24) | none | Let every yes that was already pressed show an outcome first. After the update, the owner looks once at **Goes out without asking you** on **Agents** | A lasting yes that was taken back no longer returns when an earlier yes finishes late. One that already came back stays until the owner takes it back. Company policy can still let the next message go, see [after a take-back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#after-a-lasting-yes-is-taken-back) |
 | [0.1.39](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0139-2026-12-24) | none | Check open requests on the account before acting on an old notice. The active owner can also receive signals by staff email or digest | Clearer wording only. A stop withdraws the request on that message. Separate requests stay open and all stops stay in force |
 | [0.1.38](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0138-2026-12-24) | 0108 | One consent reaches further: see [Rights](#rights). After the update, an owner or admin goes once through **Customers who asked you to get in touch** in the Inbox | Outstanding replies appear even on unassigned accounts. Review earlier staff-recorded replies too. A stop on the message supersedes its reply. Nobody is assigned and no customer is contacted |
 | [0.1.37](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0137-2026-12-24) | 0105, 0106, 0107 | Tell your colleagues that a mail will come. If you want none, set **Weekly mail about last notice days** to off before 8 am, under **Task reminders and cover** | **Buoy mails each colleague the last notice days of their own customers, every week.** The first mail also holds days that went by while the terms still run, [up to 100 in all](/docs/renewals#hear-of-the-last-days-to-give-notice). One other person at a customer can get a second message, with a new permission and a yes of its own. A stop given to a message that was sent before 0.1.27 now also holds that person at every other customer. A mail relay is told these stops too |
@@ -74,7 +75,9 @@ Sign-ins, agent consents, keys and shared customer pages stay valid. List each a
    before. A changed figure should have a reason in the rows for 0.1.31, 0.1.32 or 0.1.35.
 2. Have the agent ask again for each request the update closed.
 3. The owner answers the first letter of each kind: this one, or also later ones like it.
-4. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
+4. Coming from 0.1.31 to 0.1.39, the owner opens **Agents** and takes back every lasting yes
+   that should not be there. The update does not remove one that came back by itself.
+5. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
    `address_unknown` is people Buoy holds without an address to name.
 
 ## Going back
@@ -93,6 +96,9 @@ If the old version runs on the updated data, even for a short time:
 - **Agents stop when you go back to a version before 0.1.24.** Every call is answered
   `policy_stale` until the owner sends the company policy again: they save it once more in
   your Business.
+- From 0.1.31 to 0.1.39, a lasting yes that was taken back can return when an earlier yes finishes
+  late. Before you go back, set **Sending outside the company** to **Ask first** and take back the
+  lasting yeses. There, answer only with **Yes to this one only**.
 - Version 0.1.38 reads the same requests and stops as 0.1.39. Its older notices and permission errors can suggest contact after withdrawal. Use only the [current list](/docs/renewals#answer-a-customer-who-asks-for-contact).
 - Before 0.1.38, only an active owner of the account hears that a customer asked for contact, and
   nothing shows what was done. Answer the list before you go back. Only replies still outstanding
