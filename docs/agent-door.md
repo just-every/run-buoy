@@ -586,10 +586,30 @@ hands, this follows at once.
 
 An agent sees what its sponsor sees:
 
-1. `buoy://renewals/week` lists `contactRequests` before the renewals.
-   `buoy.account.inspect` shows them for one account. `ownerActive: false` means that
-   the account has no active owner. `stopped: true` means that the customer asked for
-   no more mail as well, so only a person may answer, by phone for example.
+1. Call `buoy.renewals.list` with scope `renewals.list` and an unrestricted owner
+   or admin sponsor. Local grants need all four data classes (`account`, `billing`,
+   `support`, `sentiment`). For the week starting 24 December 2026 UTC, use these
+   `tools/call` arguments:
+
+   ```json
+   {"cohort":{"metric":"worklist","from":"2026-12-24","to":"2026-12-31"}}
+   ```
+
+   The window includes midnight on the 24th and excludes midnight on the 31st.
+   It guides renewal selection. Open requests count regardless of when the customer
+   asked or whether the account appears in the renewal rows. Read
+   `result.structuredContent.cohort.contactRequests` alongside `rows`, longest wait
+   first. If `contactRequestsOmitted` is positive, the first 50 are only part of
+   the list. Have the owner review the rest in the Inbox. Empty arguments `{}`
+   list accounts. The renewal resource `buoy://renewals/{id}` reads one renewal.
+
+   Use each request's `accountId` to call `buoy.account.inspect` with scope
+   `account.inspect` (for example, `{"accountId":"nobody"}`). Read
+   `result.structuredContent.contactRequests` and match `requestId` and `askedAt`.
+   The worklist names the account. Only owners and admins see `contactName` and
+   `ownerActive` on the account read. Flag `ownerActive: false` for the owner first,
+   including accounts with nobody assigned. `stopped: true` means that the customer
+   asked for no more mail as well, so only a person may answer, by phone for example.
 2. A person gets in touch.
 3. **Mark as answered** in the Inbox, or `buoy.outreach.answered` with `accountId`,
    `requestId`, `askedAt` and what was done in `done`. It uses the grant

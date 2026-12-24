@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "290b5ea9a2a5d838c9c71bdb57847409c670847db193af7007ce3e23b86760ff",
+      "sha256": "9353d772974a3b56109346708b41f9e1f87b484f99e739aebc4a098fccc64222",
       "executable": false
     },
     "COMMANDS.md": {
@@ -144,7 +144,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "2d4d927c984cb074d8522287fc62ac457924cce096a123ba0cd6b3e2498b8daf",
+      "sha256": "cd888674506e36a85a615b2634f6b82ee61064afe99bd893575e6604ac10eabf",
       "executable": false
     },
     "docs/agents.md": {
@@ -1116,7 +1116,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6004d82cc986e877df59b88e7eec0b15f2b42a6d81e30a36f6d3f2ca99ce27c9",
+      "sha256": "f2ef3549f6b03dbd31a967899a2bdd867ab4c8617fec894d10c8f3a8c771b590",
       "executable": false
     },
     "rer-project.json": {
