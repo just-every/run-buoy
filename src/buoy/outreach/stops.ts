@@ -39,7 +39,8 @@ export const ownKeys=(field:unknown)=>addresses(field).flatMap(email=>[addressKe
 export const stopKeys=(field:unknown)=>[...ownKeys(field),...cutAddresses(field).map(email=>'cut:'+addressKey(email))]
 /** The records that hold one of these keys, given as a JSON list. */
 export const STOPS_HELD=`SELECT y.rowid FROM json_each(?) k JOIN buoy_mail_optouts y ON y.address_hash=substr(k.value,-64) WHERE k.value=y.address_hash OR ${STOP_KIND}='moved-in'`
-const told=(said:{at:string;said_to:string})=>'They said so on '+said.at.slice(0,10)+': '+said.said_to+'. Nothing was sent.'
+/** A wish without a day of its own is never given one: it says since when it holds here. */
+const told=({at,said_to,sure}:Pick<Kept,'at'|'said_to'|'sure'>)=>`${sure?'They said so on':'No day is known for it, and it holds here since'} ${at.slice(0,10)}: ${said_to}. Nothing was sent.`
 /** When and where this person said stop, the last time they did. */
 export async function stopWords(db:D1Database,keys:string[],contactId:string|null=null){
  const row=await stmt(db,`SELECT reason,recorded_at AS recorded FROM buoy_mail_optouts WHERE contact_id=? OR rowid IN (${STOPS_HELD}) ${LAST}`,

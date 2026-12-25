@@ -181,7 +181,7 @@ export async function companyStopsJourney(){
   await app.db.prepare("INSERT INTO buoy_mail_optouts(address_hash,contact_id,reason,recorded_at) VALUES(?,NULL,'moved-in','2026-01-02T03:04:05.000Z')")
    .bind(createHash('sha256').update('mail-address:neil@customer.example.test').digest('hex')).run()
   assert.equal((await readStops()).stops.at(-1).email,"kim.o'neil@customer.example.test")
-  assert.match(why(await sendAs(kim)),/no more messages.*2026-01-02: The product used before Buoy.*Nothing was sent/)
+  assert.match(why(await sendAs(kim)),/no more messages.*No day is known for it, and it holds here since 2026-01-02: The product used before Buoy.*Nothing was sent/)
   assert.equal(mails.length,letterCount+1)
 
   // An erased person stays stopped, by a one-way mark alone.
