@@ -38,9 +38,11 @@ export async function syncBilling(env:Bindings,connectionId:string,actor?:Actor,
    stmt(db,"UPDATE buoy_billing_runs SET finished_at=?,status='failed',error=? WHERE id=?",failedAt,message,runId),
    stmt(db,'UPDATE buoy_billing_settings SET last_error=?,lease_until=0 WHERE connection_id=? AND version=? AND lease_until=?',message,connectionId,config.version,lease),
    stmt(db,`INSERT OR IGNORE INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at)
-    SELECT lower(hex(randomblob(16))),o.id,b.account_id,'signal',?||':'||b.account_id||':'||o.id,'Reconnect Stripe billing','Stripe billing failed. Review its connection; dependent evidence has reduced confidence.',?
-    FROM buoy_billing_bindings b CROSS JOIN oa_operators o WHERE b.connection_id=? AND o.status='active' AND o.role IN ('owner','admin')`,
-    'billing-failure:'+connectionId+':'+(config.last_success??'never'),failedAt,connectionId)
+    SELECT lower(hex(randomblob(16))),o.id,?,'signal',?||':'||o.id,'Reconnect Stripe billing',?,?
+    FROM oa_operators o WHERE o.status='active' AND o.role IN ('owner','admin')`,
+    // One connection failed, so each person hears of it once and not once for each customer it bills.
+    binding.account_id,'billing-failure:'+connectionId+':'+(config.last_success??'never'),
+    `Stripe billing failed. Review its connection, which ${bindings.length===1?'this customer uses':`${bindings.length} customers use`}; dependent evidence has reduced confidence.`,failedAt)
   ])
  }
  return stmt(db,'SELECT * FROM buoy_billing_runs WHERE id=?',runId).first()
