@@ -106,6 +106,11 @@ find the account, record them under **Customer people** as a contact of that acc
 with the name shown there, and erase that contact. Do the same when somebody erased
 earlier still shows in that record.
 
+Buoy keeps its own copy of a file that came through **Imports**, and of the plan
+made from it. Erasing a person does not take them out of that copy: tell somebody
+who asks what is still kept. Loading the file again does not bring the person back to
+the account.
+
 Receipts list explicitly recorded external system names, including reviewed usage
 sources. The manual holder inventory is unverified: Buoy does not claim to discover
 Salesforce/Zendesk records or delete anything there. Unlinked personal text in other records is not discovered; review it separately.

@@ -152,7 +152,7 @@ export async function privacyRequest(db:D1Database,actor:Actor,personId:string,i
   retained:held?Object.fromEntries(Object.entries(current.data).filter(([k])=>!['hold','subject'].includes(k)).map(([k,v])=>[k,v.length])):{},
   redacted:held?0:selected.length,unreviewedMatches:discovery?discovery.matches.length-selected.length:0,
   outcome:action==='exported'?'exported':held?'held':'erased',
-  scope:'Current linked Buoy customer records, with the contact of the same person that came over from a previous product; selected exact usage, native work-note and retained support reference matches. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, source snapshots, other free text, external systems and previously downloaded archives and exports are not changed.'}
+  scope:'Current linked Buoy customer records, with the contact of the same person that came over from a previous product; selected exact usage, native work-note and retained support reference matches. A hold retains the whole customer, its baseline snapshot and captured later linked record versions until explicit release. Unselected or held matches, the copy Buoy keeps of a file that came through Imports and of its plan, other free text, external systems and previously downloaded archives and exports are not changed.'}
  const statements=[owner(db,actor),guard(db,`(${current.sql})=?`,...current.params,current.raw),replay.guard()]
  statements.push(reviewed.guard())
  if(discovery)statements.push(...discovery.statements(selected as string[]))
