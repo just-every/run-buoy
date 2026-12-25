@@ -5,10 +5,12 @@ import { authority, insist, stmt, text, type Actor } from './core'
 // Auth, connector custody, private inboxes and intake review queues stay excluded;
 // no independent index can outlive erasure.
 const fieldText = (document:string) => `COALESCE((SELECT group_concat(CAST(atom AS TEXT),char(10)) FROM json_tree(COALESCE(${document},'{}')) WHERE type IN ('text','integer','real')),'')`
+// A contact who came over from a previous product stands on the account alone, and an erasure takes them out of there.
+const CARRIED_CONTACTS = `COALESCE((SELECT group_concat(COALESCE(json_extract(value,'$.name'),'')||' '||COALESCE(json_extract(value,'$.email'),''),char(10)) FROM json_each(a.document,'$.moveIn.contacts')),'')`
 const RECORDS = `
  SELECT 'account' AS kind,a.id,json_extract(a.document,'$.name') AS title,json_array(a.id) AS account_ids,
  a.id||char(10)||json_extract(a.document,'$.name')||char(10)||json_extract(a.document,'$.renewalEvidence')||char(10)||
- COALESCE(json_extract(a.document,'$.billing.reference'),'')||char(10)||COALESCE(json_extract(a.document,'$.support.reference'),'')||char(10)||${fieldText('f.document')} AS search_text
+ COALESCE(json_extract(a.document,'$.billing.reference'),'')||char(10)||COALESCE(json_extract(a.document,'$.support.reference'),'')||char(10)||${CARRIED_CONTACTS}||char(10)||${fieldText('f.document')} AS search_text
  FROM buoy_accounts a LEFT JOIN buoy_field_results f ON f.account_id=a.id
  UNION ALL
  SELECT p.kind,p.id,p.name,

@@ -158,6 +158,9 @@ export async function sheetJourney(){
   assert.equal((await permit('Ivar Lund','lund@harbour.example')).status,409)
 
   // A person who asks to be erased leaves with the contact, and the words about them, that came from the sheet.
+  // A search by name or address finds them on their account until then.
+  const found=async q=>(await app.api('/search?q='+encodeURIComponent(q))).results.filter(row=>row.kind==='account').map(row=>row.id)
+  assert.deepEqual([await found('mira holt'),await found('mira@harbour.example')],[[harbour.id],[harbour.id]])
   await app.api('/customer-people','POST',{kind:'contact',name:'Mira Holt',accountIds:[harbour.id],source:'Phone call'})
   await app.api('/proposals','POST',{accountId:harbour.id,kind:'renewal',payload:{outcome:'deferred',reason:'Call them back first',evidence:'Phone call'}})
   const mira=(await app.api('/customer-people')).records.find(row=>row.name==='Mira Holt'),privacy='/customer-people/'+mira.id+'/privacy/',emails=[]
@@ -169,6 +172,7 @@ export async function sheetJourney(){
   const left=done(await call('account.inspect',{accountId:harbour.id})).moveIn
   assert.deepEqual([left.contacts,left.notes[0].text],[[],'[redacted] asked for a call, twice'])
   assert.equal(await app.db.prepare("SELECT (SELECT count(*) FROM buoy_accounts WHERE document LIKE '%mira%')+(SELECT count(*) FROM buoy_proposals WHERE snapshot LIKE '%mira%') AS n").first('n'),0)
+  assert.deepEqual(await found('mira@harbour.example'),[])
   // Her stop and her wish for no surveys stay, and the same sheet loaded again does not bring her back.
   assert.equal((await permit('Mira Holt','mira@harbour.example')).status,409)
   assert.equal(await app.db.prepare('SELECT count(*) AS n FROM buoy_survey_stops').first('n'),2)
