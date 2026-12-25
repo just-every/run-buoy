@@ -166,9 +166,14 @@ export async function sheetJourney(){
   // Her stop and her wish for no surveys stay, and the same sheet loaded again does not bring her back.
   assert.equal((await permit('Mira Holt','mira@harbour.example')).status,409)
   assert.equal(await app.db.prepare('SELECT count(*) AS n FROM buoy_survey_stops').first('n'),2)
+  assert.equal((await app.request('/api/buoy/accounts/'+stone.id+'/no-mail',{method:'POST',cookie:app.cookie,body:{name:'Oren Pike',email:''}})).status,201)
   const later=done(await call('import.plan',{source:'csv',format:'csv',export:corrected.replace(',900,EUR',',950,EUR'),columns,dateOrder:'day-first',replacePlanId:wish.planId,idempotency_key:randomUUID()}))
   assert.equal(later.state,'waiting-for-owner');assert.ok(later.kept.editedHere.includes(changed.kept.editedHere[0]))
-  await owner.apply(await owner.planUpload(new URL(later.reviewUrl).searchParams.get('upload')))
+  // Oren said stop again after the yes, so neither the agent nor the owner reads that the yes stands.
+  assert.equal(later.kept.mailAgain,undefined)
+  const latest=await owner.planUpload(new URL(later.reviewUrl).searchParams.get('upload'))
+  assert.doesNotMatch(JSON.stringify(latest.sourceReview.customers),/asked for mail again/)
+  await owner.apply(latest)
   const after=done(await call('account.inspect',{accountId:harbour.id})).moveIn
   assert.deepEqual([after.contacts,after.notes[0].text],[[],'[redacted] asked for a call, twice'])
  }finally{await app.close()}

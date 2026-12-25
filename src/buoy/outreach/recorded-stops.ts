@@ -14,6 +14,11 @@ export const STOPS_SQL=`SELECT address_hash AS hash FROM buoy_mail_optouts UNION
 /** Whether somebody brought over is stopped now: by a stop in force here, or by the export's own word, which a later yes takes back. */
 export const stoppedNow=(stops:ReadonlySet<string>,yes:ReadonlySet<string>,accountId:string,{name,email,mail}:{name:string;email:string|null;mail?:string})=>
  [nameKey(accountId,name),...stopKeys(email)].some(key=>stops.has(key))||mail==='stopped'&&!saidYes(yes,email)
+/** Whether somebody the export says wants no mail asked for mail again here, and has not said stop since. */
+export async function askedAgain(db:D1Database){
+ const stops=new Set((await db.prepare(STOPS_SQL).all<{hash:string}>()).results.map(row=>row.hash)),yes=await yesHashes(db)
+ return (accountId:string,{name,email}:{name:string;email:string|null})=>saidYes(yes,email)&&!stoppedNow(stops,yes,accountId,{name,email})
+}
 /** People brought over, with a stop shown as it is in force now, not only as the export once said it. */
 export async function currentStops(db:D1Database){
  const stops=new Set((await db.prepare(STOPS_SQL).all<{hash:string}>()).results.map(row=>row.hash)),yes=await yesHashes(db)

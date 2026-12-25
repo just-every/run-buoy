@@ -6,6 +6,7 @@ import {nameKey,plainAddress} from '../migrate/addresses'
 import {reviewedRecords} from '../imports/reviewed'
 import type {ImportedAccount} from '../imports/validation'
 import type {ReviewedRecord} from '../migrate/review'
+import {askedAgain} from './recorded-stops'
 import {ownKeys,recordYes,saidYes,STOP_KIND,stopKeys,STOPS_HELD,yesHashes} from './stops'
 
 // A no-mail request from the previous product joins the installation's own
@@ -16,9 +17,9 @@ const reason='moved-in'
 
 type Reviewed=Pick<ReviewedRecord,'kind'|'payload'>
 /** Every request an export carries, for no mail and for no surveys, by address and by name.
- * An export has no sure day for them, so a yes the owner recorded here is the later word. It stays, and `mailAgain` says whose. */
+ * An export has no sure day for them, so a yes the owner recorded here is the later word. It stays, and `mailAgain` says whose, unless they said stop again since. */
 export async function wishes(db:D1Database,records:(Reviewed&{sourceId?:string})[]){
- const yes=await yesHashes(db),stays=new Set(yes),mailAgain:{record:string;contact:string}[]=[]
+ const yes=await yesHashes(db),again=await askedAgain(db),stays=new Set(yes),mailAgain:{record:string;contact:string}[]=[]
  const asked=(list:'stops'|'surveyStops',wish:'mail'|'surveys')=>{
   const stopped=new Set(records.flatMap(({kind,payload})=>kind==='migration-carried'?(payload as Partial<Record<typeof list,string[]>>)[list]??[]:[]))
   const named=records.flatMap(({kind,payload,sourceId})=>{
@@ -26,7 +27,7 @@ export async function wishes(db:D1Database,records:(Reviewed&{sourceId?:string})
    const {account}=payload as unknown as {account:ImportedAccount}
    return (account.moveIn?.contacts??[]).filter(contact=>contact[wish]==='stopped'||ownKeys(contact.email).some(key=>stopped.has(key))).flatMap(contact=>{
     if(wish==='surveys'||!saidYes(yes,contact.email))return [nameKey(account.id,contact.name)]
-    mailAgain.push({record:sourceId??account.id,contact:contact.name})
+    if(again(account.id,contact))mailAgain.push({record:sourceId??account.id,contact:contact.name})
     ownKeys(contact.email).forEach(key=>stays.add(key))
     return []
    })
