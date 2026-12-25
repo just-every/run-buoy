@@ -362,6 +362,12 @@ with `source` `planhat`, `format` `json` and these columns:
   states, and every note or task description cut after 2,000 characters. Tell the
   owner, and create a task with `buoy.task.create`, due some days earlier, for each of
   those days: the weekly mail does not name them.
+- **Contracts that simply end.** One that does not renew by itself has no notice day,
+  and the weekly mail does not name its end either. Tell the owner how many there are,
+  and create a task with its `renewalId` for each. A renewal opens 120 days before the
+  end. To have a task for the later ones now, the owner raises the days at
+  `/app/renewals`, under **Configure renewal generation**; the renewals open within the
+  hour, and the list of renewals grows with them.
 - **Left out, with the reason:** companies marked lost, prospect or coming, a
   licence without an end date, earlier licences, done tasks and synced messages.
   Add a customer without an end date by hand once the owner has named the day of
