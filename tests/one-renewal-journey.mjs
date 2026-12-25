@@ -39,6 +39,9 @@ export async function oneRenewalJourney({show=()=>{}}={}){
    const counted=list.filter(r=>r.counted),read=(await Promise.all([...new Set(list.map(r=>r.accountId))].map(inspect))).flatMap(a=>a.renewals).filter(r=>r.counted)
    const [head,...file]=csvRows(await (await app.request('/api/buoy/company-files/renewals.csv',{cookie:app.cookie})).text())
    const exported=file.map(row=>Object.fromEntries(head.map((name,i)=>[name,row[i]]))).filter(row=>row.Counted==='yes')
+   // The file names the last day the customer paid for, also where billing knows only the day its next period starts.
+   assert.deepEqual(exported.map(row=>row['Day comes from']+' '+new Date(Date.parse(row['Last covered day'])+(row['Day comes from']==='Stripe'?86400000:0)).toISOString().slice(0,10)).sort(),
+    counted.map(r=>(r.dayFrom==='stripe'?'Stripe':'recorded contract')+' '+r.renewalDate).sort(),label+': the last covered day')
    const books={list:[counted.length,total(counted,'expectedArrMinor')],page:[total(pages,'count'),total(pages,'expectedUsdMinor')],agent:[total(answers,'count'),total(answers,'expectedUsdMinor')],
     accounts:[read.length,total(read,'arrMinor')],export:[exported.length,exported.reduce((sum,row)=>sum+Math.round(Number(row['Amount a year before'])*100),0)]}
    const doubt=[total(pages,'inQuestionUsdMinor'),total(answers,'inQuestionUsdMinor')]

@@ -52,7 +52,9 @@ const renewals:Table=records=>[
   // A term nobody confirmed stays blank. It is unknown, not a no.
   const {offer,signature,autoRenew,noticeDays,priceUplift,terminationRights}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
   const {counted,sumFrom,dayFrom,questions}=renewalBasis(term),from={contract:'recorded contract',stripe:'Stripe'}
-  return [...customer(records,accountId),term.contractStart,term.renewalDate,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(answeredAt??term.approvedAt),
+  // A subscription names the day its next period starts. The column holds the last day the customer paid for.
+  const last=dayFrom==='stripe'?new Date(Date.parse(term.renewalDate)-86400000).toISOString().slice(0,10):term.renewalDate
+  return [...customer(records,accountId),term.contractStart,last,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(answeredAt??term.approvedAt),
    reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,...(offer?.decision==='offer'?[offer.months,offer.firstDay,offer.quantities&&quantityText(offer.quantities)]:[null,null,null]),offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
    autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value,
    counted?'yes':'no',from[sumFrom],from[dayFrom],questions.map(({words})=>words).join(' ')||null,questions.map(({billed})=>`${billed.currency} ${majorAmount(billed.arrMinor,billed.currency)}`).join('; ')||null]
