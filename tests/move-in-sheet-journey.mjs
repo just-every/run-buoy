@@ -161,6 +161,7 @@ export async function sheetJourney(){
   // A search by name or address finds them on their account until then.
   const found=async q=>(await app.api('/search?q='+encodeURIComponent(q))).results.filter(row=>row.kind==='account').map(row=>row.id)
   assert.deepEqual([await found('mira holt'),await found('mira@harbour.example')],[[harbour.id],[harbour.id]])
+  assert.match(await (await app.request('/app/accounts/'+harbour.id,{cookie:app.cookie})).text(),/To erase one of them, the owner first records them under <a href="\/app\/customer-people">/)
   await app.api('/customer-people','POST',{kind:'contact',name:'Mira Holt',accountIds:[harbour.id],source:'Phone call'})
   await app.api('/proposals','POST',{accountId:harbour.id,kind:'renewal',payload:{outcome:'deferred',reason:'Call them back first',evidence:'Phone call'}})
   const mira=(await app.api('/customer-people')).records.find(row=>row.name==='Mira Holt'),privacy='/customer-people/'+mira.id+'/privacy/',emails=[]
