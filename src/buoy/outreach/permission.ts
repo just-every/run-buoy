@@ -3,6 +3,7 @@ import {addressKey,nameKey,plainAddress} from '../migrate/addresses'
 import {savePerson} from '../people/records'
 import {savePersonField,savePersonValues} from '../people/fields'
 import {peopleImage} from '../people/snapshot'
+import {accountStop} from './mail'
 import {templates,type Template} from './receiver'
 import {stopKeys,stopWords} from './stops'
 import {messagesAbout,samePerson} from './turns'
@@ -35,6 +36,9 @@ export async function messagePermission(db:D1Database,renewalId:string,input:Rec
  // The record may hold another name than the one given here. A stop under either is theirs.
  const said=await stopWords(db,[...stopKeys(email),nameKey(accountId,name),...(known?[nameKey(accountId,known.name)]:[])],known?.id)
  insist(!said,name+' asked for no mail. Do not write. Check the account for any separate request for contact. '+said,409)
+ // One stop as an answer to a message holds every message to the customer, so this permission could never be used.
+ const held=await accountStop(db,accountId)
+ insist(!held,'Nobody at this customer can get this message. '+held,409)
  // Saving values names one account as the source of all of them.
  insist(!known||known.accountIds.length===1,'This person belongs to several customers. Record the permission under Customer contacts and users.',409)
  // A contact who is there already keeps the name on record, and the message uses it.

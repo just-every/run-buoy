@@ -80,6 +80,10 @@ export async function outreachMailJourney({show=()=>{},root}={}){
   assert.equal((await read(first.id)).delivery.response,null)
   assert.equal((await press(mails[0],'List-Unsubscribe=One-Click')).status,200)
   assert.equal((await read(first.id)).delivery.response,'stop')
+  // Her stop holds everybody there, so nobody is promised a message that could not leave.
+  const nobody=await allow('Cy Later','cy@customer.example.test')
+  assert.equal(nobody.status,409)
+  assert.match(await nobody.text(),/Nobody at this customer can get this message\. Somebody at this customer said so on/)
   // Ada's stop holds the whole customer, so the message Bo was permitted never leaves.
   assert.deepEqual((await read(first.id)).permissions,[])
   assert.equal(typeof await tool('buoy.outreach.send',{...sentFirst.args,contactRevision:successor,idempotency_key:randomUUID()},'second person after a stop'),'string')
