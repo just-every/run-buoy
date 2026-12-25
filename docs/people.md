@@ -81,8 +81,10 @@ The journey reuses the inherited axe, keyboard, reflow and painted-background co
 
 The installation owner can open a customer’s privacy controls, record an external
 holder inventory, and export or erase the current customer record by entering its
-exact name. State how you checked who asked and the day the request came in. The page
-makes a reference: note it beside the request in your own records. A changed revision requires reloading and reviewing again. Admins,
+exact name. State how you checked who asked: they asked while signed in, by phone, by
+mail or in person, or somebody who may ask for them under a contract did. Give the day
+the request came in. The page makes a reference: note it beside the request in your own
+records. A changed revision requires reloading and reviewing again. Admins,
 members and agent credentials cannot perform these requests.
 
 The JSON export includes current memberships, typed values/history, received
