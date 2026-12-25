@@ -353,7 +353,9 @@ with `source` `planhat`, `format` `json` and these columns:
 - **Dates.** The running licence that ends first sets the renewal date. Planhat's
   `toDate` is the first day of the next term, so the day before arrives, unless
   `toDateIncluded` is true. Without licences the same rule applies to the company's
-  own date.
+  own date. Compare the last days, amounts and notice periods with the signed orders
+  before the owner approves: a wrong end date gives a wrong notice day in the first
+  weekly mail. Correct them in the export and plan again.
 - **Notice.** The licence's notice period arrives in days when it renews by itself.
   Otherwise it is not confirmed. A customer arrives with one notice day, that of the
   licence that sets the date. `notFollowed` names every other notice day the export
@@ -390,9 +392,12 @@ Agree one moment for the change:
    product's plays, mail and synchronisation.
 4. Only then start work here, with the nearest notice days first: list
    `notice_days` with `buoy.renewals.list` for the next four weeks, since the
-   weekly mail may first leave after one of them. For a customer with two signed orders, or a card subscription
+   weekly mail may first leave after one of them. It answers with 50 days at most, and
+   `omitted` counts the rest: ask for a shorter window then. For a customer with two signed orders, or a card subscription
    beside the order, settle first which of them are one agreement and record each
-   agreement on its own. For each `moveIn.openWork` item without a
+   agreement on its own. A customer holds one running contract from a signed order:
+   save a second one as a customer entry of its own with `buoy.account.save`, named after
+   the agreement, and have the owner name who looks after it. For each `moveIn.openWork` item without a
    `taskId`, call `buoy.task.create` with its `openWorkId`, title and due date.
    It can be brought once, goes to the colleague who had it, and reminds them. Mail stays off
    until the owner turns it on.
