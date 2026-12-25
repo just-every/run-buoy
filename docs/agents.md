@@ -182,7 +182,10 @@ whenever a new customer may have signed.
    the customer said. When they agreed the next terms too, add them as
    `nextContract`, in the form `buoy.account.contract` takes, and leave
    `resultArrMinor` out. If the signed terms state a notice period, add it as
-   `noticeDays`; left out, the account keeps its own. An unlikely year is asked
+   `noticeDays`; left out, the account keeps its own. Buoy keeps days, and a period in
+   months has other days each term: a last notice day of 31 January for 30 April is 89 days
+   before it in 2027 and 90 in 2028. Compare the last notice day that `approval` names with
+   the order, and send `noticeDays` when it differs. An unlikely year is asked
    about as in step 2; `datesConfirmed` then goes beside `nextContract`. One recorded decision then
    sets the outcome, the next terms, the renewal date and the notice period
    together, so do not send those separately.

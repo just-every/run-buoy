@@ -1,7 +1,7 @@
 import {accountAudit} from '../audit-records'
 import {guard,insist,now,stmt,type Actor} from '../core'
 import {spokenAmount} from '../currencies'
-import type {Account} from '../health'
+import {noticeDate,type Account} from '../health'
 import {changeWords,describeTerms,recordedTerms,termChange} from '../revenue/change'
 import {annualTotals,confirmedContract,signedTerm} from '../revenue/model'
 import {standingTerms} from '../revenue/terms'
@@ -57,7 +57,8 @@ export async function nextTermsWrites(db:D1Database,actor:Actor,account:Account,
 
 const months=(count:number)=>count+(count===1?' month':' months')
 const notice=(days:number|null)=>days===null?'not confirmed':days+(days===1?' day':' days')
-const noticeWords=(now:number|null,next=now)=>next===now?`The notice period stays ${notice(now)}.`:`The notice period goes from ${notice(now)} to ${notice(next)}.`
+const noticeWords=(end:string,now:number|null,next=now)=>(next===now?`The notice period stays ${notice(now)}.`:`The notice period goes from ${notice(now)} to ${notice(next)}.`)+
+ (next===null?'':` The last day to give notice is then ${noticeDate({renewalDate:end,noticeDays:next})}.`)
 const ANSWERS:Record<string,string>={churned:'left',deferred:'deferred the decision'}
 const answerOf=({outcome}:Payload)=>ANSWERS[outcome]??outcomeName(outcome)
 
@@ -104,7 +105,7 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  if(contract){
   const change=termChange(await recordedTerms(db,account.id),contract)
   words.push(...(change.unchanged?['The next terms are already recorded: '+describeTerms(contract)]:['Records the next terms: '+describeTerms(contract),`Their source: ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...changeWords(change)]),...(payload.yearConfirmed?[payload.yearConfirmed]:[]),
-   `Moves the renewal date of the account from ${account.renewalDate} to ${contract.contractEnd}. ${noticeWords(account.noticeDays,nextNotice(payload))}`)
+   `Moves the renewal date of the account from ${account.renewalDate} to ${contract.contractEnd}. ${noticeWords(contract.contractEnd,account.noticeDays,nextNotice(payload))}`)
   // The note names the source of the date, so it moves with the date. Whoever kept more in it must see that first.
   if(account.renewalEvidence!==contract.source.reference)words.push(`Replaces the renewal evidence on the account, now “${account.renewalEvidence}”, with “${contract.source.reference}”. Keep anything else it says in a note.`)
  }else if(payload.outcome==='churned')words.push(`Loses a yearly rate of ${spokenAmount(before,currency)}.`)

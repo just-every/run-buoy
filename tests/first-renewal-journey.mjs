@@ -206,7 +206,7 @@ export async function firstRenewalJourney(policy){
   assert.equal(code(await call('renewal.record',{accountId:'fern',proposalId:accepted.id,idempotency_key:key()},narrow)),'insufficient_scope')
   const [done1]=await binding('renewal.record',{accountId:'fern',proposalId:accepted.id},['renewed for more','Records the next terms: '+start+' through '+end+', 2,700 USD in all for 6 months','Moves the renewal date','Replaces the renewal evidence on the account, now “','Exactly the offer'])
   assert.deepEqual([done1.renewalDate,done1.resultArrMinor],[end,540000])
-  assert.ok(accepted.approval.some(part=>/The notice period goes from .+ to 45 days\.$/.test(part)),accepted.approval.join('\n'))
+  assert.ok(accepted.approval.some(part=>/The notice period goes from .+ to 45 days\./.test(part)&&part.endsWith(` The last day to give notice is then ${new Date(Date.parse(end)-45*86400000).toISOString().slice(0,10)}.`)),accepted.approval.join('\n'))
   assert.equal((await api('/state')).accounts.find(a=>a.id==='fern').noticeDays,45)
   const renewed=await inspect('fern')
   assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
