@@ -72,6 +72,11 @@ export async function sheetJourney(){
   await app.api('/renewals/'+taken.id,'PUT',{revision:taken.revision,stage,ownerId:harbour.ownerId,forecast:'likely',riskReasons:['Wants fewer seats']})
   const record=async extra=>app.api('/accounts/'+waiting.id+'/contract','POST',{revision:(await theirs()).revision,contract:{...paper,...extra}})
   await record()
+  // An outcome is prepared for the second one before its colleague is here. It still waits for its yes once they are.
+  const second=(await theirRenewals()).find(row=>row.id!==taken.id)
+  const {id:outcomeId}=await app.api('/proposals','POST',{accountId:waiting.id,kind:'renewal',payload:{outcome:'deferred',reason:'They decide in spring',evidence:'Phone call',renewalId:second.id,resultArrMinor:second.expectedArrMinor}})
+  const prepared=async()=>(await app.api('/state')).proposals.find(row=>row.id===outcomeId)
+  assert.ok((await prepared()).approval)
   await app.setTeam([{id:'tess',role:'member',name:'Tess Nolan',email:'tess@example.test',invite:1}])
   await app.scheduled('0 * * * *',Date.now())
   assert.equal((await theirs()).ownerId,null,'An invitation alone gives nobody a customer')
@@ -79,6 +84,7 @@ export async function sheetJourney(){
   await app.scheduled('0 * * * *',Date.now())
   const {ownerId:tess}=await theirs(),worked=async()=>(await theirRenewals()).map(row=>[row.ownerId,row.stage,row.forecast])
   assert.ok(tess);assert.deepEqual(await worked(),[[harbour.ownerId,stage,'likely'],[tess,settings.stages[0],'not-judged']],'A renewal that a colleague took over stays theirs')
+  const asked=await prepared();assert.equal(asked.status,'prepared');assert.ok(asked.approval,'Being given an owner takes no prepared outcome away')
   // The second paper turns out to correct the first. The two become one, and being given an owner is no later judgement than what was said about it.
   await record({corrects:'2026-09-01'});await app.scheduled('0 * * * *',Date.now())
   assert.deepEqual(await worked(),[[harbour.ownerId,stage,'likely']])
