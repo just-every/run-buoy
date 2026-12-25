@@ -36,6 +36,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.41](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0141-2026-12-25) | none | After the update, the owner looks once at [AI settings](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped), above all if agents are paused or the Business link was stopped | Pause and Stop now also hold Buoy’s own AI, playbook webhooks and onboarding follow-up. After Resume, the latest missed daily question is asked once |
 | [0.1.40](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0140-2026-12-24) | none | Let every yes that was already pressed show an outcome first. After the update, the owner looks once at **Goes out without asking you** on **Agents** | A lasting yes that was taken back no longer returns when an earlier yes finishes late. One that already came back stays until the owner takes it back. Company policy can still let the next message go, see [after a take-back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#after-a-lasting-yes-is-taken-back) |
 | [0.1.39](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0139-2026-12-24) | none | Check open requests on the account before acting on an old notice. The active owner can also receive signals by staff email or digest | Clearer wording only. A stop withdraws the request on that message. Separate requests stay open and all stops stay in force |
 | [0.1.38](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0138-2026-12-24) | 0108 | One consent reaches further: see [Rights](#rights). After the update, an owner or admin goes once through **Customers who asked you to get in touch** in the Inbox | Outstanding replies appear even on unassigned accounts. Review earlier staff-recorded replies too. A stop on the message supersedes its reply. Nobody is assigned and no customer is contacted |
@@ -113,8 +114,13 @@ playbook messages under **Renewals, Customer messages**.
 
 ## Going back
 
-**Go back only for an isolated health check.** Going back to signed 0.1.39
-brings the fault back. Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery)
+**From 0.1.41 to 0.1.40.** This works on the same data, with 0108 applied. It brings back the
+fault that Pause under **Agents** and Pause or Stop in the Business do not hold Buoy’s own AI.
+First choose **Pause all agents** under **Audit**. That switch also holds the AI on 0.1.40. Clear it
+only on 0.1.41. A daily question that waited is not taken up on 0.1.40.
+
+**Go back further only for an isolated health check.** Going back to signed 0.1.39
+also brings the fault with lasting yeses back. Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery)
 for a deployed copy.
 
 1. On the fixed version, pause agents, jobs, queues and delivery. Isolate incoming

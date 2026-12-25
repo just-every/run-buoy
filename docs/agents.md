@@ -890,7 +890,7 @@ the company policy; one limit cannot override another.
 
 The Audit screen shows current grants and the latest 100 durable attempt/outcome/refusal entries. The ledger stores enum commands, token IDs, time, result and actual metered USD cost, without a credential or request payload. The existing audit retains its subject/reason semantics. `GET /api/buoy/agents` returns the same owner-only policy and ledger.
 
-**Pause all agents** stops every current token before dispatch and is rechecked atomically before a preparation or delegated account write can commit. Resume keeps the original scopes and expiry; it revives neither a revoked token nor an old issuing-owner version. The API is `PUT /api/buoy/agents/settings` with `{"disabled":true}` or `{"disabled":false}`. Only a current owner session and exact Origin can manage these settings.
+**Pause all agents** stops every current token before dispatch and is rechecked atomically before a preparation or delegated account write can commit. Resume keeps the original scopes and expiry; it revives neither a revoked token nor an old issuing-owner version. The switch also holds [Buoy’s own AI](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped), playbook webhooks and onboarding follow-up, and it shows and clears a Pause pressed on **Agents**. The API is `PUT /api/buoy/agents/settings` with `{"disabled":true}` or `{"disabled":false}`. Only a current owner session and exact Origin can manage these settings.
 
 ## Metered USD budget
 

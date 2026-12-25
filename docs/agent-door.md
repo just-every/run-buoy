@@ -953,6 +953,11 @@ cannot widen that policy, and company permission cannot widen native authority.
 The owner can Pause through `/agents`; the existing native Pause control also
 stops dispatch and guarded account writes.
 
+Pause and a Business Stop also hold [Buoy’s own AI](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped),
+playbook webhooks and onboarding follow-up. An agent is refused meanwhile, so it
+cannot read that state itself. After a Stop, ask the owner to open **AI settings**:
+only they can let that work go on, and your own access does not come back with it.
+
 Under an all-autonomous policy, the permitted operation runs. Under a held
 policy with standard set to review, standard operations run and enter
 the review feed. That review is separate from native proposal approval. Owners,

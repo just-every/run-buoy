@@ -106,7 +106,7 @@ PLAY-001 still tracks automatic email, Slack, Teams and Crank delivery and onboa
 
 Set `BUOY_PLAYBOOK_WEBHOOK_URL` in the owner deploy environment or in the local checkout's `.dev.vars`. Use a dedicated endpoint that your company operates or has approved for the identifiers it receives. Use HTTPS with no credentials, query or fragment. Local development also accepts HTTP on loopback.
 
-In **Publish a playbook**, an installation owner adds the step below with the exact configured URL and publishes the reviewed definition. A webhook step runs when its cursor is reached in an enabled playbook, the publishing owner and run owner are still active, and automation is unpaused. Setting `enabled` to false freezes existing runs even if the endpoint has changed. Restored history retains the original endpoint and attempts. A destination owner must publish a new version for future enrollments.
+In **Publish a playbook**, an installation owner adds the step below with the exact configured URL and publishes the reviewed definition. A webhook step runs when its cursor is reached in an enabled playbook, the publishing owner and run owner are still active, and agents are neither paused nor stopped, here or in your Business. Otherwise the step waits, see [when agents are paused or stopped](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped). Setting `enabled` to false freezes existing runs even if the endpoint has changed. Restored history retains the original endpoint and attempts. A destination owner must publish a new version for future enrollments.
 
 ```json
 {"id":"notify","kind":"webhook","title":"Notify the receiver","url":"https://receiver.example.com/buoy"}

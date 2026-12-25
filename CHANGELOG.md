@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.41 (2026-12-25)
+
+When the owner presses Stop in their Business, or Pause under Agents, Buoy's own AI now stops too. Before, it went on: a daily question the owner had authorized still went to the AI provider every day, and people could still ask for answers, summaries, sentiment and configuration drafts. This was so from 0.1.4, the first version with the Agents page, to 0.1.40. We reproduced it with invented data. The daily question sends nothing to customers.
+
+While it stands still, Buoy asks no model. AI assistance, AI settings, Audit and Agents say why and what starts it again. Whoever presses a button for AI help gets one sentence with the reason. If the model was already answering, that answer is not kept and only its cost is recorded.
+
+A daily question that comes due meanwhile waits. After Resume, only the latest missed day is asked, once, within the hour. If the AI settings changed in the meantime, it is not asked, and the owner authorizes the question again.
+
+A Stop also ends the link, so no Resume can come from the Business. The owner opens AI settings and presses Let Buoy's own work go on. A Pause pressed before the Stop is cleared under Audit, Pause all agents.
+
+Two more things now ask in the same place: the webhook step of a playbook, and the hourly onboarding follow-up with its notices and proposed dates. They already stopped for Pause under Agents since 0.1.7, but not for Pause or Stop in the Business. Reminders, renewal notices and other plain rules use no model and go on.
+
+After the update, look once. If agents are paused or your Business link was stopped, this work stands still from the first hour. Open AI settings: the page says so, and lists the daily questions. If you turned AI assistance off because of our warning, you can turn it on again and authorize the daily questions again.
+
+There is no migration, new right or new setting. The known limits of 0.1.40 still apply. Going back to v0.1.40 works on the same data and brings the fault back. First choose Pause all agents under Audit: that switch also holds the AI on 0.1.40.
+
+Follow Hosted upgrades and recovery in docs/backups.md, and save a copy of the database first as Back up the deployed database before an update says there. Pause agents, schedules, consumers and delivery, and let running work show an outcome. An AI call already under way on 0.1.40 follows the old rule. Never repeat a call or a message whose outcome is unknown.
+
+From 0.1.40 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site.
+
+Before agents start again, have the owner open /app/settings/ai. When Buoy's AI stands still, that page gives the reason and what starts it again. After a Business Stop only the owner can let it go on, there. An agent cannot. Read hold in GET /api/buoy/ai and waiting in GET /api/buoy/ai/schedules with the owner's session to check it. Tell the owner that playbook webhooks and onboarding follow-up wait for the same reason.
+
+To go back, the owner first chooses Pause all agents under Audit. Then switch to signed v0.1.40 on the same stores and undo code, documentation, release metadata and source lock together. Keep 0108 applied. On 0.1.40 neither Pause under Agents nor Stop or Pause in the Business holds the AI, but Pause all agents under Audit does. A question that waited is not taken up there. Return to 0.1.41 on the same stores before that switch is cleared.
+
 ## 0.1.40 (2026-12-24)
 
 When the owner takes back a lasting yes to customer messages, it now stays taken back, also when an earlier yes was still on its way. Before, that earlier yes could finish afterwards and put the permission back, and the next renewal message then went out without asking. We found this in tests with invented data and know of no live case.
