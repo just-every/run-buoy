@@ -83,8 +83,8 @@ The installation owner can open a customer’s privacy controls, record an exter
 holder inventory, and export or erase the current customer record by entering its
 exact name. State how you checked who asked: they asked while signed in, by phone, by
 mail or in person, or somebody who may ask for them under a contract did. Give the day
-the request came in. The page makes a reference: note it beside the request in your own
-records. A changed revision requires reloading and reviewing again. Admins,
+the request came in. The page makes a reference and keeps it with the receipt: note the number
+of the receipt beside the request in your own records. A changed revision requires reloading and reviewing again. Admins,
 members and agent credentials cannot perform these requests.
 
 The JSON export includes current memberships, typed values/history, received
