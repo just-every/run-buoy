@@ -8,7 +8,7 @@ import {noticeMailOn} from './mail'
 import {noticeReaders,type DirectedDay} from './readers'
 import {noticeWords} from './words'
 
-const shown=({accountId,name,left,told,...rest}:DirectedDay)=>({accountId,name,left,told:told.map(({name,on,mail})=>({name,on,mail})),...noticeWords({accountId,name,left,told,...rest})})
+const shown=(day:DirectedDay)=>({accountId:day.accountId,name:day.name,left:day.left,justEnds:day.justEnds,told:day.told.map(({name,on,mail})=>({name,on,mail})),...noticeWords(day)})
 /** The list of the weekly mail for the person who asks. The owner and administrators also see what goes to a colleague. */
 export async function noticePage(env:Bindings,actor:Actor){
  insist(actor.kind==='person','A staff session is required.',403)

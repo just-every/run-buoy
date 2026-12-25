@@ -16,12 +16,15 @@ const worth=({yearly,inDoubt}:DirectedDay)=>[
  ...inDoubt.map(({subscriptionId,currency,yearlyMinor})=>`In doubt and in no sum here: ${spokenAmount(yearlyMinor,currency)} a year, billed by Stripe subscription ${subscriptionId}. Nobody has said yet whether it is the same agreement as the recorded contract.`),
 ].join(' ')
 
-/** One notice day in plain words. A colleague who may not read the money reads the days only. */
+/** One notice day, or one last day of terms that just end, in plain words. A colleague who may not read the money reads the days only. */
 export function noticeWords(day:DirectedDay){
+ if(day.justEnds)return {when:`These terms end on ${usDay(day.day)}, ${inDays(day.left)}. No day to give notice is recorded.`,
+  facts:day.money?[worth(day),day.autoRenew===false?'They do not renew themselves.':'Nobody has confirmed whether they renew themselves, so read the contract.',offered(day)]:[],why:day.why}
  return {when:`Last day to give notice ${day.left<0?'was':'is'} ${usDay(day.day)}, ${inDays(day.left)}${day.assumed?' (by the notice period on the account, which is not confirmed for these terms)':''}.`,
   facts:day.money?[worth(day),alone(day),offered(day)]:[`The terms run until ${usDay(day.endsOn)}.`],why:day.why}
 }
 export const AFTERWARDS='After its last day to give notice, terms that renew themselves run on for another period, and the others end with nothing in their place.'
+export const JUST_ENDS='A contract without a notice period that does not renew itself ends on its last day with nothing in its place, unless somebody agrees new terms before then.'
 
 /** The money at stake, one total for each currency, of the days this person may read it for. */
 export function noticeSum(days:DirectedDay[]){

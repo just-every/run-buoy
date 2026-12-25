@@ -6,10 +6,10 @@ import {NOTICE_AHEAD} from '../door/notice-signals'
 import {mailStopped} from '../outreach/stops'
 import {localTime,taskTiming} from '../settings'
 import {escape} from '../ui/html'
-import {noticeDays} from './days'
+import {ENDS_AHEAD,noticeDays} from './days'
 import {noticeReaders,type DirectedDay,type Reader} from './readers'
 import {noticeSent,reserveNotice,type NoticeMail} from './told'
-import {AFTERWARDS,noticeSum,noticeWords} from './words'
+import {AFTERWARDS,JUST_ENDS,noticeSum,noticeWords} from './words'
 
 const NOTICE_HOUR=8,LISTED=100
 const shift=(day:string,days:number)=>new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10)
@@ -20,7 +20,7 @@ const TOO_LATE=3
 /** Without mail the same list stands on the first page of the owner and of each colleague. */
 export const noticeMailOn=(env:Bindings)=>env.MAIL_PROVIDER!=='none'&&!!env.MAIL_FROM&&!!operatorMail(env)
 
-/** Once a week each person reads which of their customers have a last notice day in the next two weeks.
+/** Once a week each person reads which of their customers have a last notice day in the next two weeks, and which contracts will just end.
  * It repeats a day in the next week's mail until the answer is recorded, and tells a day that went by unheard once. */
 export async function runNoticeMails(env:Bindings,at=new Date()){
  const db=env.DB,{timeZone,noticeMail}=await taskTiming(db),{date:on,hour}=localTime(timeZone,at)
@@ -34,6 +34,8 @@ export async function runNoticeMails(env:Bindings,at=new Date()){
  const dueFor=({person,days}:Reader)=>{
   const weekly=!claimed.has(person.id)
   return days.filter(day=>{
+   // Terms that just end are named once, to one person, in the weekly mail unless they end before the next one could help.
+   if(day.justEnds)return !day.told.length&&day.day<(weekly?shift(monday,ENDS_AHEAD):shift(next,TOO_LATE))
    // What went by long ago waits for the weekly mail, so a long list never comes as one mail a day.
    if(day.left<0)return !day.told.length&&(weekly||day.day>=monday)
    // Counted from Monday, so a mail that goes out later in the week names the same days.
@@ -68,15 +70,18 @@ export async function runNoticeMails(env:Bindings,at=new Date()){
 
 const plural=(count:number,one:string,many:string)=>`${count} ${count===1?one:many}`
 function compose(env:Bindings,{access}:Reader,days:DirectedDay[],left:number){
- const ahead=days.filter(day=>day.left>=0),past=days.filter(day=>day.left<0),sum=noticeSum(ahead)
- const subject=ahead.length?`${plural(ahead.length,'last day','last days')} to give notice by ${usDay(ahead.at(-1)!.day)}${sum?`: ${sum} a year`:''}`
-  :`${plural(past.length,'last day','last days')} to give notice went by without an answer`
+ const ahead=days.filter(day=>day.left>=0&&!day.justEnds),ends=days.filter(day=>day.justEnds),past=days.filter(day=>day.left<0),sum=noticeSum(ahead),endSum=noticeSum(ends)
+ const alsoEnds=ends.length?`, and ${plural(ends.length,'contract ends','contracts end')} without one`:''
+ const subject=ahead.length?`${plural(ahead.length,'last day','last days')} to give notice by ${usDay(ahead.at(-1)!.day)}${sum?`: ${sum} a year`:''}${alsoEnds}`
+  :past.length?`${plural(past.length,'last day','last days')} to give notice went by without an answer${alsoEnds}`
+  :`${plural(ends.length,'contract ends','contracts end')} by ${usDay(ends.at(-1)!.day)} without a day to give notice${endSum?`: ${endSum} a year`:''}`
  const entry=(day:DirectedDay)=>{
   const {when,facts,why}=noticeWords(day)
   return [day.name.replace(/\s+/g,' '),when,...facts,...(why?[why]:[]),`${env.AUTH_ORIGIN}/app/accounts/${encodeURIComponent(day.accountId)}`].join('\n')
  }
  const text=[
   ...(ahead.length?[`These customers have no recorded answer yet, and their last day to give notice comes soon.${sum?` Together: ${sum} a year.`:''}`,AFTERWARDS,...ahead.map(entry)]:[]),
+  ...(ends.length?[`These contracts end soon without a day to give notice. Each is named here once.${endSum?` Together: ${endSum} a year.`:''}`,JUST_ENDS,...ends.map(entry)]:[]),
   ...(past.length?['Already gone by without an answer. These are named here once. Speak to the customer, and record what was agreed.',...past.map(entry)]:[]),
   ...(left?[`${plural(left,'more is','more are')} in ${branding.name}.`]:[]),
   `Record the customer’s answer in ${branding.name}, and this mail stops naming them. Nothing was sent to a customer.${access.restricted?' Amounts are not part of this mail for your profile.':''}\n${env.AUTH_ORIGIN}/app#notice-days`,

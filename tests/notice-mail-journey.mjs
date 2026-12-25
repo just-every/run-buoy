@@ -7,7 +7,7 @@ import {content,rpc} from './retention-fixture.mjs'
 import {stripeEdge} from './stripe-edge.mjs'
 
 const DAY=86400000,monday=Date.parse('2054-01-05T00:00:00Z'),day=n=>new Date(monday+n*DAY).toISOString().slice(0,10)
-const NOTICE=/last days? to give notice/i
+const NOTICE=/give notice/i
 
 export async function noticeMailJourney(){
  await Promise.all([weekly(),backlog(),withoutMail(),billedNotice()])
@@ -44,6 +44,10 @@ async function weekly(){
   await app.db.prepare("INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,'gil@example.test')").bind(gil).run()
   assert.deepEqual(await Promise.all([['/renewals'],['/notice-days'],['/tasks/any/complete','POST',{outcome:'Done'}]].map(async([path,method='GET',body])=>(await app.request('/api/buoy'+path,{cookie:gils,method,body})).status)),[403,403,403])
   assert.ok((await app.request('/api/buoy/accounts/near/owner',{cookie:owner,method:'PUT',body:{ownerId:gil}})).status>=400,'Nobody can give them a customer now')
+  // Terms without a day to give notice. The first ones end soon, one goes on by itself, and the rest come near in later weeks.
+  const paper=async(id,item,value)=>{const row=(await api('/renewals')).records.find(r=>r.accountId===id);await api('/renewals/'+row.id+'/paperwork','PUT',{revision:row.revision,item,value,reference:'Signed order'})}
+  for(const [id,ends,ownerId] of [['stops',40,null],['ends',59,kim],['renews',45,null],['later',62,null],['answered',70,null]])await customer(id,ends,ownerId,null)
+  await paper('renews','autoRenew',true);await paper('stops','autoRenew',false)
   // The mails of one hour of one day: who got one, and which customers it names.
   const run=async(n,hour,jobs=1)=>{
    const seen=app.mails.length
@@ -61,11 +65,14 @@ async function weekly(){
   assert.deepEqual(await told('nobody'),[],'The agent reads that nobody has been told, also of a day long before the term ends')
   assert.deepEqual(await run(0,7),[],'Nobody is mailed before the morning')
   const first=await run(0,8,2)
-  assert.deepEqual(heard(first),[['kim','scoped'],['owner','nobody','guest'],['tess','near','gone']],'Two jobs at once send each person one mail about their own customers')
+  assert.deepEqual(heard(first),[['kim','scoped','ends'],['owner','nobody','guest','stops'],['tess','near','gone']],'Two jobs at once send each person one mail about their own customers')
   const to=name=>first.find(mail=>mail.to===name)
   assert.match(to('tess').subject,/^1 last day to give notice by Sat Jan 10, 2054: 1,200 EUR a year$/)
   assert.match(to('owner').text,/Nobody looks after this customer.*Gil Fox is recorded for this customer, but signs in as a customer and is no colleague\./s)
   assert.doesNotMatch(to('kim').text+to('kim').subject+to('kim').html,/EUR|offer/i,'A profile without money reads the days only')
+  assert.match(to('owner').text,/Lab stops\n.*end on Sat Feb 14, 2054, in 40 days.*\n1,200 EUR a year\.\nThey do not renew themselves/)
+  assert.match(to('kim').text,/Lab ends\n.*end on Thu Mar 5, 2054, in 59 days/)
+  assert.deepEqual((await rows(60)).filter(row=>['stops','ends','later'].includes(row.accountId)),[],'The agent’s list holds days to give notice alone')
   assert.deepEqual(await told('near'),[{name:'Tess Nolan',on:day(0),mail:'accepted by the mail service'}])
   assert.deepEqual(await run(1,9),[])
 
@@ -76,18 +83,21 @@ async function weekly(){
   app.setMailStatus(200)
   assert.deepEqual([await told('late'),heard(await run(2,10)),heard(await run(3,9)),heard(await run(3,10))],[[],[],[['tess','late']],[]])
   // An answer ends it, a day already gone by is named once, and what is still open comes back next week.
-  const answer=await api('/proposals','POST',{accountId:'near',kind:'renewal',payload:{renewalId:(await api('/renewals')).records.find(r=>r.accountId==='near').id,outcome:'renewed',resultArrMinor:120000,reason:'customer-confirmed',evidence:'Letter'}})
-  await api('/proposals/'+answer.id+'/approve','POST',{})
+  for(const accountId of ['near','answered']){
+   const answer=await api('/proposals','POST',{accountId,kind:'renewal',payload:{renewalId:(await api('/renewals')).records.find(r=>r.accountId===accountId).id,outcome:'renewed',resultArrMinor:120000,reason:'customer-confirmed',evidence:'Letter'}})
+   await api('/proposals/'+answer.id+'/approve','POST',{})
+  }
   await api('/people/'+tess+'/away','POST',{coverId:people.find(p=>p.role==='owner').id,startsOn:day(7),endsOn:day(9)})
   const second=await run(7,8)
-  assert.deepEqual(heard(second),[['owner','nobody','guest','far']],'Who covers for a colleague reads their customers')
+  assert.deepEqual(heard(second),[['owner','nobody','guest','far','later']],'Who covers for a colleague reads their customers, and terms that just end are named once')
   assert.match(second[0].text,/You cover for Tess Nolan/)
 
   // The same list stands on the first page of each of them.
   await signIn()
   const page=async(path,cookie)=>/<section[^>]*id="notice-days".*?<\/section>/s.exec(await (await app.request(path,{cookie})).text())?.[0]??''
   assert.match(await page('/app',owner),/Lab nobody.*Mailed to Harbour CS owner/s)
-  assert.match(await page('/app/workspace',kimsOwn),/Lab scoped/)
+  assert.match(await page('/app',owner),/<details><summary>2 contracts end soon.*Lab stops.*Mailed to Harbour CS owner.*Lab later/s)
+  assert.match(await page('/app/workspace',kimsOwn),/Lab ends.*Mailed to Kim Ortega.*Lab scoped/s)
   assert.doesNotMatch(await page('/app',kimsOwn),/EUR|Lab nobody|Lab far/)
 
   // Kim asks for no mail. The owner reads of their customers instead, and once the owner asks for none either, both pages say so.
@@ -151,9 +161,9 @@ async function backlog(){
 async function withoutMail(){
  const silent=await pairedWorker({clock:()=>monday+9*3600000})
  try{
-  await silent.api('/accounts','POST',{id:'alone',name:'Lab alone',renewalDate:day(65),noticeDays:60,renewalEvidence:'Signed order',billing:null,support:null})
+  for(const [id,ends,noticeDays] of [['alone',65,60],['plain',50,null]])await silent.api('/accounts','POST',{id,name:'Lab '+id,renewalDate:day(ends),noticeDays,renewalEvidence:'Signed order',billing:null,support:null})
   await silent.scheduled('0 * * * *',monday+9*3600000)
-  assert.match(await (await silent.request('/app',{cookie:silent.cookie})).text(),/id="notice-days".*Mail is off here.*Lab alone.*in 5 days.*Nobody has been mailed about this day/s)
+  assert.match(await (await silent.request('/app',{cookie:silent.cookie})).text(),/id="notice-days".*Mail is off here.*Lab alone.*in 5 days.*Nobody has been mailed about this day.*1 contract ends soon.*Lab plain.*Nobody has been mailed about this contract/s)
  }finally{await silent.close()}
 }
 
@@ -169,13 +179,13 @@ async function billedNotice(){
    await api('/accounts/'+id+'/contract','POST',{revision,contract:{currency:'EUR',contractStart:at(terms-364),contractEnd:at(terms),
     lines:[{product:'Service',quantity:1,amountMinor:120000,frequency:'annual',entitlements:'One'}],source:{reference:'Signed order',confirmedOn:at(-300)}}})
   }
-  // The same sum, another currency, terms far off beside a monthly bill, and a date alone beside one.
-  await save('same',65,60,65);await save('doubt',65,60,65);await save('long',190,195,200);await save('sheet',200,195)
+  // The same sum, another currency, terms far off beside a monthly bill, and a date alone beside one. A bill that runs on by itself has no end to name.
+  await save('same',65,60,65);await save('doubt',65,60,65);await save('long',190,195,200);await save('sheet',200,195);await save('runs',40,null)
   const yearly=(id,currency,amount)=>[{id:'sub-'+id,start:at(66-365),end:at(66),amount,currency}],monthly=(id,amount)=>[{id:'sub-'+id,start:at(-10),end:at(20),amount,interval:'month'}]
-  Object.assign(customers,{'cus-same':yearly('same','eur',120000),'cus-doubt':yearly('doubt','gbp',1350000),'cus-long':monthly('long',20000),'cus-sheet':monthly('sheet',30000)})
+  Object.assign(customers,{'cus-same':yearly('same','eur',120000),'cus-doubt':yearly('doubt','gbp',1350000),'cus-long':monthly('long',20000),'cus-sheet':monthly('sheet',30000),'cus-runs':monthly('runs',5000)})
   const billing='/billing/'+(await api('/connections','POST',{name:'Lab subscriptions',key:billingFixtureKey})).id
-  for(const id of ['same','doubt','long','sheet']){const {token}=await api(billing+'/bindings/preview','POST',{customerId:'cus-'+id,accountId:id});await api(billing+'/bindings','POST',{token})}
-  for(let n=0;n<4;n++)await api(billing+'/sync','POST',{})
+  for(const id of ['same','doubt','long','sheet','runs']){const {token}=await api(billing+'/bindings/preview','POST',{customerId:'cus-'+id,accountId:id});await api(billing+'/bindings','POST',{token})}
+  for(let n=0;n<5;n++)await api(billing+'/sync','POST',{})
   const renewals=(await api('/renewals')).records
   assert.deepEqual(['long','sheet'].map(id=>renewals.filter(r=>r.accountId===id).map(r=>r.sourceKind)),[['stripe-test'],['stripe-test']],'Only the billed period is open yet')
   const {cohort}=await tool('buoy.renewals.list',{cohort:{metric:'notice_days',from:at(0),to:at(14)}})

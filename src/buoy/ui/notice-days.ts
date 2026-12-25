@@ -1,17 +1,19 @@
-import {AFTERWARDS} from '../notice/words'
+import {AFTERWARDS,JUST_ENDS} from '../notice/words'
 import type {NoticePage} from '../notice/page'
 import {ApiError,apiCall} from './actions'
 import {date,escape,pathId,section} from './html'
 import type {Api} from './types'
 
 type Day=NoticePage['days'][number]
-const told=({told}:Day)=>told.length?'Mailed to '+told.map(({name,on,mail})=>`${escape(name)} on ${date(on)}, ${escape(mail)}`).join('; ')+'.':'Nobody has been mailed about this day.'
-const item=(day:Day)=>`<li class="record"><h3><a href="/app/accounts/${pathId(day.accountId)}">${escape(day.name)}</a></h3><p><strong>${escape(day.when)}</strong></p><p>${escape(day.facts.join(' '))}</p><p>${day.why?escape(day.why)+' ':''}${told(day)}</p></li>`
+const told=({told,justEnds}:Day)=>told.length?'Mailed to '+told.map(({name,on,mail})=>`${escape(name)} on ${date(on)}, ${escape(mail)}`).join('; ')+'.':`Nobody has been mailed about this ${justEnds?'contract':'day'}.`
+const item=(day:Day)=>`<li class="record"><h3><a href="/app/accounts/${pathId(day.accountId)}">${escape(day.name)}</a></h3><p><strong>${escape(day.when)}</strong></p>${day.facts.length?`<p>${escape(day.facts.join(' '))}</p>`:''}<p>${day.why?escape(day.why)+' ':''}${told(day)}</p></li>`
 const list=(days:Day[])=>`<ul class="journal">${days.map(item).join('')}</ul>`
-/** What is ahead stands open. What went by is folded, because it stays until the terms end or the answer is recorded. */
+/** Days ahead stand open. Contracts that just end, and days that went by, are folded, because they stay until the terms end or the answer is recorded. */
 function group(days:Day[]){
- const ahead=days.filter(day=>day.left>=0),past=days.filter(day=>day.left<0)
- return (ahead.length?list(ahead):'')+(past.length?`<details><summary>${past.length} already gone by without an answer</summary>${list(past)}</details>`:'')
+ const ahead=days.filter(day=>day.left>=0&&!day.justEnds),ends=days.filter(day=>day.justEnds),past=days.filter(day=>day.left<0)
+ return (ahead.length?list(ahead):'')
+  +(ends.length?`<details><summary>${ends.length} ${ends.length===1?'contract ends':'contracts end'} soon without a day to give notice</summary><p>${escape(JUST_ENDS)}</p>${list(ends)}</details>`:'')
+  +(past.length?`<details><summary>${past.length} already gone by without an answer</summary>${list(past)}</details>`:'')
 }
 const mailed=({mail,on,silent}:NoticePage)=>!mail?'<strong>Mail is off here, so nobody is mailed about these days.</strong>'
  :!on?'<strong>The weekly mail about them is switched off, so nobody is mailed about these days.</strong> An owner or administrator can switch it on under Task reminders and cover.'
