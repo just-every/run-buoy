@@ -37,6 +37,7 @@ On a [health check](#going-back), approve nothing.
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
 | [0.1.43](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0143-2026-12-25) | none | Before you ever go back, the owner takes two new fields out of the saved texts: see [Going back](#going-back) | Nothing starts by itself. When several prepared renewals wait, the owner or an administrator can read them on [one page](/docs/renewals#approve-several-in-one-go) and approve those they tick. A customer message can state the offered quantities and the price until now |
+| [0.1.44](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0144-2026-12-25) | none | none | Nothing starts by itself. When the result of a message could not be saved, agents and pages now say that it may have been sent. Look in your mail service before anybody writes to that customer again |
 | [0.1.42](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0142-2026-12-25) | none | Tell your colleagues that the weekly mail can name more customers. After the update, record the notice period of each contract it names from the signed order. If you moved from Planhat before, compare the notice periods of customers with more than one licence | **The weekly mail also names contracts that end without a day to give notice**, [once each](/docs/renewals#hear-of-the-last-days-to-give-notice). A failed read of Stripe billing asks you to reconnect only when the next one fails too. A colleague can finish work that came over in a move, and the steps of a renewal. A permission for a message is refused where somebody at the customer pressed stop |
 | [0.1.41](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0141-2026-12-25) | none | After the update, the owner looks once at [AI settings](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped), above all if agents are paused or the Business link was stopped | Pause and Stop now also hold Buoy’s own AI, playbook webhooks and onboarding follow-up. After Resume, the latest missed daily question is asked once |
 | [0.1.40](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0140-2026-12-24) | none | Let every yes that was already pressed show an outcome first. After the update, the owner looks once at **Goes out without asking you** on **Agents** | A lasting yes that was taken back no longer returns when an earlier yes finishes late. One that already came back stays until the owner takes it back. Company policy can still let the next message go, see [after a take-back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#after-a-lasting-yes-is-taken-back) |
@@ -116,6 +117,10 @@ playbook messages under **Renewals, Customer messages**.
    have left more than one.
 
 ## Going back
+
+**From 0.1.44 to 0.1.43.** This works on the same data. There, an answer such as "nothing was sent" or
+"The record no longer accepts this change" can come after a message that did leave. Look in your mail
+service before you write again.
 
 **From 0.1.43 to 0.1.42.** This works on the same data, with 0108 applied. **First, while 0.1.43 still
 runs**, the owner opens **Renewals, Customer messages**, takes `{{offer.quantities}}` and

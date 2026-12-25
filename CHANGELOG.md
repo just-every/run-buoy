@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.44 (2026-12-25)
+
+When a message may have left, Buoy now says so. Before, when the mail service had taken a message and Buoy could then not save the result, the answer could read as if nothing had left: "The record no longer accepts this change", "nothing was sent", "Refused" or "try again".
+
+This touches companies whose agents, playbooks or owner write to customers through Buoy. No customer got a message twice in our tests, before or after this change, because Buoy saves each message before it sends it and never repeats it. The danger was a person or an agent who read the old words and wrote again by another way. It was found in tests with invented data, and no live case is known.
+
+What reads differently now, when a result is unclear:
+
+- An agent reads that the message may have been sent, that it must not repeat the call with any key, and that it should tell you.
+- The page of your yes says that it may have taken effect. A lasting yes stays in force. Before, it was lost.
+- The page for an offer letter says that nobody can say whether the message left. If the message went out and only the note on the renewal failed, it asks you to record the offer yourself.
+- A task reminder to a colleague no longer says that it was not yet attempted.
+- An invitation to the customer portal says that it is not confirmed. If it did go out, its link no longer works.
+
+A clear refusal by the mail service still says that nothing was sent.
+
+What to do. If Buoy says that a message may have been sent, look at the sent messages in your mail service before you write to the customer. If somebody wrote to a customer again after one of the old answers, the customer may have both.
+
+There is no migration, new right or new setting. The known limits of 0.1.43 still apply. Going back to v0.1.43 works on the same data and brings the old words back. We made the saving fail in our tests, and used no real mail.
+
+Follow Hosted upgrades and recovery in docs/backups.md, and save a copy of the database first as Back up the deployed database before an update says there. Pause agents, schedules, consumers and delivery, and let running work show an outcome. Prepared renewal outcomes that wait can stay. Never repeat a call or a message whose outcome is unknown.
+
+From 0.1.43 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site.
+
+When a call answers execution_failed or approval_uncertain, the message may have been sent. Do not repeat it with any key and do not write to the customer another way. Read the record, ask the staff to look in the mail service, and tell the owner. See docs/agents.md.
+
+To go back, switch to signed v0.1.43 on the same stores and undo code, documentation, release metadata and source lock together. Keep 0108 applied. While 0.1.43 runs, read "The record no longer accepts this change", "nothing was sent" and "Refused" after a message as possibly sent, and look in the mail service. Before you go further back to 0.1.42, first take the two offer fields out of the saved texts, as docs/updating.md says.
+
 ## 0.1.43 (2026-12-25)
 
 Several prepared renewals can now be read on one page and approved with one press. When more than one prepared answer waits, the renewals page links to it. Each customer stands there with the price and the price until now, the dates and every sentence that the renewal itself shows. You tick what you have read and mean. Nothing is ticked for you. Each one is checked and recorded on its own, and the answer lists what is done, what was there already, what to look at and what was not approved, with the reason. A renewal that changed after you opened the page is not approved.
