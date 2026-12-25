@@ -148,7 +148,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const journeyTasks = new Set(accountProposals.filter(p => p.preparedBy === 'automation:inapp-journey').map(p => p.id));
   const proposals = accountProposals.filter(proposal => !proposal.payload.delegatedTask && !proposal.payload.issueId && !proposal.payload.riskId && !journeyTasks.has(proposal.id));
   const riskProposalIds = new Set(state.proposals.filter(p => p.accountId === account.id && p.payload.riskId).map(p => p.id));
-  const delegatedIds = new Set(accountProposals.filter(p => p.payload.delegatedTask).map(p => p.id));
+  const delegatedIds = new Set(accountProposals.filter(({payload}) => payload.delegatedTask && !payload.openWorkId && !payload.renewalId).map(p => p.id));
   const proposalList = proposals.length ? proposals.map(proposal => {
     const stale = proposal.status === 'prepared' && !awaitsApproval(proposal, account), yes = state.decisions.find(d => d.proposalId === proposal.id)?.approvedBy;
     const action = proposal.approvedAt ? `<p>${yes ? `Approved by ${escape(yes.name)} on ${date(yes.at)}, recorded by agent` : proposal.approvedBy?.startsWith('agent:') ? 'Recorded under company policy by agent' : 'Approved by'} ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
@@ -165,7 +165,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
     : canManage(state) || (task.handlerId ?? task.ownerId) === state.operator.id && !delegatedIds.has(task.proposalId) ? form(`complete-${task.id}`, base, hidden('action', 'complete') + hidden('id', task.id) + textarea('outcome', 'Outcome reason', mine('complete') && values?.id === task.id ? v('outcome') : '') + textarea('evidence', 'Completion evidence', mine('complete') && values?.id === task.id ? v('evidence') : '') + button('Record completion')) : delegatedIds.has(task.proposalId) ? '<p>An owner or administrator can record completion.</p>' : `<p>${escape(personName(state, task.handlerId ?? task.ownerId))} can record completion, or an owner or administrator.</p>`;
   const taskList = tasks.length ? tasks.map(task => {
     const source = accountProposals.find(proposal => proposal.id === task.proposalId);
-    const attribution = task.createdBy ? `<p>Created by ${actorName(task.createdBy)} · Private task, no notifications</p>` : '';
+    const attribution = task.createdBy ? `<p>Created by ${actorName(task.createdBy)} · Private task${delegatedIds.has(task.proposalId) ? ', no notifications' : ''}</p>` : '';
     const issueId = source?.payload.issueId;
     const issue = issueId ? `<p><a href="#issue-${pathId(issueId)}">View linked issue</a></p>` : '';
     return `<article class="record ${task.completedAt ? 'completed' : 'open'}"><div class="record-head"><h3>${escape(task.title)}</h3><span class="status ${task.completedAt ? 'completed' : 'open'}">${task.completedAt ? 'Completed' : 'Open'}</span></div><p class="record-meta">Due ${date(task.dueDate)} · ${escape(capital(task.priority))} priority · ${escape(capital(task.type))} · Owner ${escape(personName(state, task.ownerId))}${handling(task)}${task.completedAt ? ` · Completed ${date(task.completedAt)}` : ''}</p>${issue}${attribution}${task.completedBy ? `<p>Completed by ${actorName(task.completedBy)}</p>` : ''}${journeyTasks.has(task.proposalId) ? '<p>Assigned by a published lifecycle journey.</p>' : ''}${completion(task)}${details(`task-${task.id}`, 'Task audit', task)}</article>`;

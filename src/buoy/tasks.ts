@@ -12,6 +12,9 @@ export const ISSUE_FOLLOW_UP_TITLE = 'Tell your customer the fix shipped'
  * range, the named cover; otherwise the owner. Cover is computed, never copied, so
  * the task is back with its owner the day after the range ends. Binds the date twice. */
 export const HANDLER = 'COALESCE((SELECT w.cover_id FROM buoy_away w WHERE w.person_id=t.owner_id AND w.starts_on<=? AND w.ends_on>=?),t.owner_id)'
+/** A private task that stays with its agent. Two kinds an agent opens are a colleague's own work instead:
+ * open work brought over from a previous product, and a step of a renewal. They remind, and the colleague finishes them. */
+export const STAYS_WITH_AGENT = (proposal: string) => `(json_extract(${proposal}.payload,'$.delegatedTask')=1 AND json_type(${proposal}.payload,'$.openWorkId') IS NULL AND json_type(${proposal}.payload,'$.renewalId') IS NULL)`
 async function personBatch(db: D1Database, actor: Actor, statements: D1PreparedStatement[]) {
  requirePerson(actor)
  await db.batch([authority(db, actor, true), ...statements, stmt(db, 'DELETE FROM buoy_assertions')])

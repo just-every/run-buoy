@@ -23,7 +23,7 @@ export interface Evidence { kind: 'billing' | 'support'; sourceSystem: 'manual' 
 export interface Sentiment { rating: 'red' | 'amber' | 'green'; reason: string; by: string; recordedAt: string; expiresOn: string; expired: boolean }
 export interface Proposal {
   id: string; accountId: string; kind: 'playbook' | 'renewal';
-  payload: { delegatedTask?: boolean; riskId?: string; title?: string; dueDate?: string; priority?: string; type?: string; ownerId?: string; outcome?: string; reason?: string; evidence?: string; issueId?: string };
+  payload: { delegatedTask?: boolean; openWorkId?: string; renewalId?: string; riskId?: string; title?: string; dueDate?: string; priority?: string; type?: string; ownerId?: string; outcome?: string; reason?: string; evidence?: string; issueId?: string };
   accountRevision: string; status: 'prepared' | 'approved'; preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null;
   /** What one yes to a prepared outcome does. Null when it is outdated and cannot be approved. */
   approval?: string[] | null;

@@ -12,7 +12,7 @@ import { account } from './accounts'
 import { accountHealth } from './sentiment'
 import { insist, text, date, object, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
 import { ACTIVE_COLLEAGUE } from './staff'
-import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, TYPES, taskToday } from './tasks'
+import { HANDLER, ISSUE_FOLLOW_UP_TITLE, PRIORITIES, STAYS_WITH_AGENT, TYPES, taskToday } from './tasks'
 import { planAccess } from './plans/access'
 import { roleAccess, roleFence } from './roles/access'
 import {carriedWork} from './carried-work'
@@ -187,12 +187,12 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  const manager = actor.role === 'owner' || actor.role === 'admin'
  const on = await taskToday(db)
  const task = await stmt(db, `SELECT t.*, ${HANDLER} AS handler_id,
-  json_extract(p.payload,'$.delegatedTask') AS delegated FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.id=?`,
+  ${STAYS_WITH_AGENT('p')} AS delegated FROM buoy_tasks t JOIN buoy_proposals p ON p.id=t.proposal_id WHERE t.id=?`,
  on, on, taskId).first<Record<string, string>>()
  const access = await roleAccess(db, actor)
  const auth = [roleFence(db, actor, access)]
  if (!manager) {
-  // A private task that an agent opened stays with its sponsor.
+  // A private task of an agent stays with its sponsor.
   insist(task && !task.delegated && task.handler_id === actor.id, 'Only the person who has this task today, or an owner or administrator, can complete it.', 403)
   if (access.restricted) auth.push(...(await planAccess(db, actor, task.account_id, true)).fences())
   auth.push(guard(db, `EXISTS(SELECT 1 FROM buoy_tasks t WHERE t.id=? AND ${HANDLER}=?)`, taskId, on, on, actor.id))

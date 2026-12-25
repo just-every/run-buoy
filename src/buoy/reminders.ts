@@ -3,7 +3,7 @@ import {roleNotification} from './roles'
 import type { Bindings } from '../auth.server'
 import { operatorMail } from '../mail.server.mjs'
 import { stmt, id, now, usDay, type Actor } from './core'
-import { HANDLER } from './tasks'
+import { HANDLER, STAYS_WITH_AGENT } from './tasks'
 import { escape } from './ui/html'
 import { mailStopped } from './outreach/stops'
 import { localTime, taskTiming } from './settings'
@@ -26,8 +26,7 @@ export async function runReminders(env: Bindings, at = new Date()) {
   (SELECT display_name FROM oa_operators WHERE id=t.owner_id) AS ownerName,${HANDLER} AS handlerId,
   COALESCE((SELECT m.id FROM buoy_people p JOIN oa_operators m ON m.id=p.manager_id AND m.status='active' WHERE p.person_id=t.owner_id),(SELECT id FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at LIMIT 1)) AS managerId
   FROM buoy_tasks t JOIN buoy_accounts a ON a.id=t.account_id WHERE t.completed_at IS NULL AND t.owner_id IS NOT NULL
-   AND NOT EXISTS(SELECT 1 FROM buoy_proposals source WHERE source.id=t.proposal_id AND json_extract(source.payload,'$.delegatedTask')=1
-    AND json_type(source.payload,'$.openWorkId') IS NULL AND json_type(source.payload,'$.renewalId') IS NULL)
+   AND NOT EXISTS(SELECT 1 FROM buoy_proposals source WHERE source.id=t.proposal_id AND ${STAYS_WITH_AGENT('source')})
    AND NOT EXISTS(
    SELECT 1 FROM buoy_success_plans p JOIN json_each(p.document,'$.onboarding.tasks') j
    WHERE p.account_id=t.account_id AND t.type='onboarding' AND json_extract(j.value,'$.taskId')=t.id

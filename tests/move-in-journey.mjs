@@ -129,6 +129,12 @@ export async function moveInJourney({show=()=>{},clock=Date.now,scopes='',next}=
    }
   }
   assert.equal((await read()).totals.openWorkHere,24)
+  // It is theirs to finish too, and nobody else's.
+  const {tasks,people:here}=await api('/state'),active=source.collections.UserAccount.filter(user=>user.IsActive)
+  const holder=task=>active.find(user=>user.Name===here.find(row=>row.id===task.ownerId)?.displayName),carried=tasks.find(holder),their=holder(carried).Email
+  const finish=async email=>(await app.request('/api/buoy/tasks/'+carried.id+'/complete',{method:'POST',cookie:await signIn(email),body:{outcome:'Done',evidence:'Phone call'}})).status
+  const other=active.find(user=>user.Email!==their).Email
+  assert.equal(await finish(other),403);assert.equal(await finish(their),200)
   const listed=done(await call('renewals.list',{cohort:{metric:'worklist',from:today,to:plus(today,31)}})).cohort.rows
   assert.deepEqual(listed.filter(row=>row.dueOn<plus(today,31)).map(row=>row.dueOn).sort(),[plus(today,6),...truth.slice(1,6).map(row=>row.renewal)])
   // Later terms are listed too, exactly when their last notice day falls in the coming week.
