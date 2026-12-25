@@ -48,5 +48,21 @@ export async function offerLetter(lab){
  const refused=await get(await link(stopped,{name:'Ada letter',email:'letter@customer.example.test'}))
  assert.ok(refused.includes('asked for no mail')&&!formOf(refused,'offer-letter'))
  assert.deepEqual([mails.length,(await of(stopped.id)).offer],[before+1,null])
+
+ // How many seats it is for, and what the customer paid until now. What the record does not hold is refused with the reason, never blank or zero.
+ await settings({templates:{'check-in':{subject:'Your renewal',body:'{{offer.quantities}}: {{offer.price}}, until now {{offer.priceBefore}}.'}}})
+ const seats=await customer('seats',undefined,43,false),day=n=>new Date(time.now+n*86400000).toISOString().slice(0,10),first=new Date(Date.parse(day(44)));first.setUTCFullYear(first.getUTCFullYear()-1)
+ const asked=async(scope='')=>plain(await get(await link(seats)+scope)),start=first.toISOString().slice(0,10),signed=async(corrects,lines)=>{
+  const {revision}=(await api('/state')).accounts.find(a=>a.id==='seats')
+  await api('/accounts/seats/contract','POST',{revision,contract:{currency:'USD',contractStart:start,contractEnd:day(43),corrects,lines:lines.map(amountMinor=>({product:'Reports',quantity:8,amountMinor,frequency:'annual',entitlements:''})),source:{reference:'Order seats',confirmedOn:day(0)}}})
+ }
+ const scope='&quantities='+encodeURIComponent('10 x Reports\n5 x Workspace')
+ assert.match(await asked(),/not a whole number of months/)
+ await signed(day(43-365),[]);assert.match(await asked(),/the offer states none/);assert.match(await asked(scope),/states no price/)
+ await signed(start,[900000]);assert.ok((await asked()).includes('8 × Reports: 12,600 USD, until now 9,000 USD for 12 months.'),'Left out, the offer keeps the quantities of the contract')
+ const whole=await asked(scope),words='10 × Reports, 5 × Workspace: 12,600 USD, until now 9,000 USD for 12 months.'
+ assert.ok(whole.includes(words)&&!whole.includes('undefined'))
+ assert.equal((await press(formOf(await get(await link(seats)+scope),'offer-letter'))).status,303)
+ assert.deepEqual([mails.length,mails.at(-1).text.startsWith(words)],[before+2,true])
  time.now+=1000
 }

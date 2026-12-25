@@ -23,6 +23,10 @@ const reads={
    AND (json_extract(p.payload,'$.renewalId')=r.id OR json_extract(p.payload,'$.renewalId') IS NULL AND x.renewal_date=json_extract(r.document,'$.renewalDate'))
    ORDER BY x.outcome='deferred',json_extract(p.payload,'$.renewalId') IS NULL,x.recorded_at DESC,x.id LIMIT 1)
   LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY json_extract(r.document,'$.renewalDate'),r.id`),
+ // Every recorded answer with the last day of the terms it is about, the furthest day first and a final answer before a deferral.
+ outcomes:list(`SELECT d.account_id AS accountId,COALESCE(o.outcome,d.outcome) AS outcome,d.renewal_date AS accountDate,COALESCE(json_extract(r.document,'$.renewalDate'),d.renewal_date) AS endsOn
+  FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId')
+  ORDER BY endsOn DESC,d.outcome='deferred',d.recorded_at DESC,d.id`),
  tasks:list(`SELECT t.id,t.account_id AS accountId,t.title,t.due_date AS dueOn,${person('t.owner_id')} AS owner,t.completed_at AS completedAt,t.outcome,t.evidence
   FROM buoy_tasks t ORDER BY t.due_date,t.id`),
  people:list(`SELECT p.id,p.name,m.account_id AS accountId,json_extract(v.document,'$.email') AS email,

@@ -6,7 +6,8 @@ import {authority,guard,id,insist,now,Problem,stmt,type Actor} from '../core'
 import {fillEmailDraft,type EmailTemplate} from '../play/email-drafts'
 import {accountStop,mailChannel,outcomeName,outreachRoute,recipientCheck,recipientNow,routeView,shownMessage,type Outcome,type Recipient} from './mail'
 import {messageOf,namedBy} from './joined'
-import {NO_OFFER,OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
+import {OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
+import type {Renewal} from '../renewals'
 import {letterLink} from '../renewals/judged'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
@@ -63,9 +64,9 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
   // What holds this person for good comes before what a saved offer or text would mend.
   const held=other&&(await secondCheck(db,other,{...row,addressHash})).blocked
   if(route.route!=='mail')return {template,contactRevision,...(held??reason?{blocked:held??reason}:{})}
-  const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):null
-  return {template,contactRevision,templateRevision:approved?.revision??null,subject:text?.subject??null,body:text?.body??null,
-   blocked:held??(!approved?'The owner has not approved the '+template+' text.':!text?NO_OFFER:reason)}
+  const approved=route.templates[template],text=approved?await merged(db,renewalId,row,approved):{missing:'The owner has not approved the '+template+' text.'},content='content' in text?text.content:null
+  return {template,contactRevision,templateRevision:approved?.revision??null,subject:content?.subject??null,body:content?.body??null,
+   blocked:held??('missing' in text?text.missing:reason)}
  }))
  return {route:routeView(route),delivery,
   // The other message about this renewal, and those of a renewal that became part of this one.
@@ -73,7 +74,7 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
   permit:{field:'renewal_outreach',values:templates.map(t=>renewalId+':'+t),...(route.route==='mail'?{addressField:'email'}:{}),
    page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-permission',
    ...(route.route==='mail'?{letter:env.AUTH_ORIGIN+letterLink(renewalId),
-    letterUse:'One page for one answer: the owner or an administrator reads the offer, the person, the sum and every word there, and one press saves the offer, records the permission and sends the message. Fill in the link and give it to them. Nothing is saved or sent until they press, and you need no approval of your own.'}:{}),
+    letterUse:'One page for one answer: the owner or an administrator reads the offer, the person, the sum and every word there, and one press saves the offer, records the permission and sends the message. Fill in the link and give it to them. Add &quantities= with one line for each product, such as 10 x Workspace, and &firstDay= only when they differ from the running contract. Nothing is saved or sent until they press, and you need no approval of your own.'}:{}),
    by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term. After the first message a second one can go to another person there, with permission recorded since. Nobody gets two, and there is no third.'}}
 }
 
@@ -107,8 +108,9 @@ async function ready(env:Bindings,renewalId:string,revision:string,contactRevisi
  const to=await recipientNow(env,recipient(row),route),second=other&&await secondCheck(db,other,{...row,addressHash:to.addressHash})
  insist(!second?.blocked,already+second?.blocked+' Read the renewal resource.',409)
  insist(!to.blocked,to.reason??'',409)
- const names=await parties(db,renewalId,row),content=mail?filled(mail.approved,names):null
- insist(!mail||content,NO_OFFER,409)
+ const names=await parties(db,renewalId,row),text=mail&&filled(mail.approved,names)
+ if(text&&'missing' in text)throw new Problem(409,text.missing)
+ const content=text?.content??null
  const channel=content?await mailChannel(env,to.email!,deliveryId,content):await receiver(env)
  return {stamp,deliveryId,mail,params,row,route,to,names,content,channel,other,second}
 }
@@ -149,19 +151,19 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
 
 const merged=async(db:D1Database,renewalId:string,row:{contactId:string},text:EmailTemplate)=>filled(text,await parties(db,renewalId,row))
 type Parties=Awaited<ReturnType<typeof parties>>
-// Null when the text names an offer nobody has saved for these dates. A price is never left out or guessed.
-function filled(text:EmailTemplate,{account,renewalDate,contact,paperwork,moved}:Parties){
- const offer=!namesOffer(text)?{}:moved?null:offerValues((paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,renewalDate)
- return offer&&fillEmailDraft(text,{name:account,renewalDate},{name:contact},offer)
+// The words, or why this text cannot be filled in. An offer saved before the dates were corrected counts as none.
+function filled(text:EmailTemplate,{account,terms,contact,paperwork,moved}:Parties):{content:EmailTemplate}|{missing:string}{
+ const given=offerValues(text,moved?undefined:(paperwork?JSON.parse(paperwork) as RenewalPaperwork:{}).offer,terms)
+ return 'missing' in given?given:{content:fillEmailDraft(text,{name:account,renewalDate:terms.renewalDate},{name:contact},given.values)}
 }
 /** A renewal that took corrected dates after its offer was saved: the offer still states a day of the old ones. */
 export const movedSinceOffer=`EXISTS(SELECT 1 FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key IN ('source','joined') AND h.recorded_at>=json_extract(r.paperwork,'$.offer.confirmedAt')
  AND (h.field_key='source' OR json_extract(h.old_value,'$.paperwork.offer.confirmedAt')=json_extract(r.paperwork,'$.offer.confirmedAt'))
  AND json_extract(h.old_value,'$.renewalDate')<>json_extract(h.new_value,'$.renewalDate'))`
 async function parties(db:D1Database,renewalId:string,{contactId}:{contactId:string}){
- const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,json_extract(r.document,'$.renewalDate') AS renewalDate,p.name AS contact,r.paperwork,${movedSinceOffer} AS moved
+ const row=await stmt(db,`SELECT json_extract(a.document,'$.name') AS account,r.document,p.name AS contact,r.paperwork,${movedSinceOffer} AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id JOIN buoy_customer_people p ON p.id=? WHERE r.id=?`,contactId,renewalId)
-  .first<{account:string;renewalDate:string;contact:string;paperwork:string|null;moved:number}>()
+  .first<{account:string;document:string;contact:string;paperwork:string|null;moved:number}>()
  insist(row,'Renewal changed, closed or lacks current permission.',409)
- return row
+ return {...row,terms:JSON.parse(row.document) as Renewal}
 }

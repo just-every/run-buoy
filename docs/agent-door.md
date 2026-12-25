@@ -478,7 +478,10 @@ one does, and neither has the [stops calls](#stops-from-every-tool). Version
 0.1.31 keeps the first yes and a lasting yes too, but it cannot fill the offer
 fields of a text and would send the word `undefined` in their place. Take those
 fields out of the saved texts, or turn both **Customer messages** boxes off,
-before going back.
+before going back. Versions before 0.1.43 do the same with `{{offer.quantities}}`
+and `{{offer.priceBefore}}`: an approved text that names one leaves with the word
+`undefined` in its place. The owner takes both out of the check-in and the review
+text and saves, or turns both boxes off, before going back.
 
 Migration `0106_buoy_outreach_second_person.sql` must be applied too. Versions
 0.1.35 and 0.1.36 on the same store send the first message about a renewal as
@@ -494,8 +497,14 @@ address. It uses the mail service that already sends sign-in links
    review text and saves it. Saving approves that exact wording. The text can
    use `{{contact.name}}`, `{{account.name}}` and `{{account.renewalDate}}`.
    `{{offer.price}}`, `{{offer.start}}` and `{{offer.end}}` give the offer saved
-   on that renewal: the price of the whole term, its first and its last day. One
-   text then serves every customer. Without a saved offer it is not sent, and
+   on that renewal: the price of the whole term, its first and its last day.
+   `{{offer.quantities}}` says how many of each product it is for, such as
+   `12 × Workspace, 3 × Reports`. `{{offer.priceBefore}}` says what the running
+   contract costs and for how long, such as `9,000 USD for 12 months`. Buoy takes it
+   from the recorded contract, and nobody can type it into a link. One
+   text then serves every customer. A field is never left blank, printed as zero or guessed: when an offer states no
+   quantity, or the contract no price, no whole number of months or an open question
+   about its sum, the text is held and `blocked` says why. Without a saved offer it is not sent, and
    neither is one whose terms were corrected after the offer was saved: save the
    offer again first. Once such a text is accepted, `next` asks the agent to record
    with `buoy.renewal.offer_sent` that the offer went out.

@@ -12,7 +12,7 @@ import {outreachRoute,shownMessage} from './mail'
 import {messagePermission,permitRenewalMessage} from './permission'
 import {movedSinceOffer,outreachPreview,sendOutreach,stillOpen} from './send'
 
-const REVIEW='The approved text does not name the offer, so this message would not carry it. The owner can put {{offer.price}}, {{offer.start}} and {{offer.end}} into it under Customer messages.'
+const REVIEW='The approved text does not name the offer, so this message would not carry it. The owner can put {{offer.price}}, {{offer.quantities}}, {{offer.start}} and {{offer.end}} into it under Customer messages.'
 const RECEIVER='Your company’s receiver writes its own words, and Buoy cannot show them here. Save the offer and record the permission on the renewal itself.'
 
 const record=async(db:D1Database,renewalId:string)=>{
@@ -44,7 +44,9 @@ export async function readOfferLetter(env:Bindings,actor:Actor,renewalId:string,
  const text=route.templates[template]
  insist(text,'The owner has not approved the '+template+' text.',409)
  insist(namesOffer(text),REVIEW,409)
- const content=fillEmailDraft(text,{name:row.account,renewalDate:document.renewalDate},{name},offerValues(offer,document.renewalDate)!)
+ const given=offerValues(text,offer,document)
+ if('missing' in given)throw new Problem(409,given.missing)
+ const content=fillEmailDraft(text,{name:row.account,renewalDate:document.renewalDate},{name},given.values)
  const letter={account:row.account,offer:{...offer,...offerWorth(offer)!},replaces:offerView(row.paperwork),
   person:{name,email},source,template,templateRevision:text.revision,words:shownMessage(content,true),sender:env.MAIL_FROM??null,
   first:other?{contact:other.contact,day:other.requestedAt.slice(0,10)}:null}

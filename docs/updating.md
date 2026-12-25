@@ -152,6 +152,9 @@ archive also brings no sign-ins and no agent requests back.
 - Turn off both boxes under **Renewals, Customer messages** and stop the receivers first.
   Before 0.1.27, Buoy does not know a stop from another tool, a move or a relay, and
   **writes to those people**. Before 0.1.31 an agent’s first letter can leave without asking.
+- Before 0.1.43, Buoy cannot fill in `{{offer.quantities}}` and `{{offer.priceBefore}}` and **sends the
+  word `undefined` in their place**. The owner takes both out of the saved texts, or turns both boxes off, before
+  going back.
 - **Agents stop when you go back to a version before 0.1.24.** Calls return
   `policy_stale` until the owner saves the company policy again. Leave them stopped.
 - Version 0.1.38 reads the same requests and stops as 0.1.39. Its older notices and permission errors can suggest contact after withdrawal. Use only the [current list](/docs/renewals#answer-a-customer-who-asks-for-contact).

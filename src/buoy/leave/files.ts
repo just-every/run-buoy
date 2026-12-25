@@ -15,11 +15,18 @@ const amount=(minor:number|null|undefined,currency:string|undefined)=>minor==nul
 const customer=({named}:CompanyRecords,id:string|null)=>[id,named.get(id!)??null]
 const first=['Customer ID','Customer']
 
-const customers:Table=({accounts,contracts})=>[
- [...first,'Contract','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
+/** Whether terms run today, and what is recorded about their end. A customer who gave notice is still in force until the last day. */
+function standing({contracts,outcomes}:CompanyRecords,id:string,renewalDate:string){
+ const mine=contracts.filter(row=>row.accountId===id),state=(['in force','not started','ended'] as const).find(state=>mine.some(row=>row.state===state))
+ const ends=new Set([renewalDate,...mine.filter(row=>row.state===state).map(row=>row.contract.contractEnd)])
+ const answer=outcomes.find(row=>row.accountId===id&&(ends.has(row.endsOn!)||row.accountDate===renewalDate))
+ return [state??'not recorded',answer?.outcome,answer?.endsOn]
+}
+const customers:Table=records=>[
+ [...first,'Contract','Recorded outcome','Outcome is for terms to','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
   'Open support tickets','Urgent tickets','Support seen on','Contract amount there','Currency there'],
- ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
-  (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,
+ ...records.accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
+  ...standing(records,id,renewalDate),moveIn?.source,moveIn?.sourceId,
   // A colleague the previous product named, who has not signed in here, is still the one who looks after them.
   ...(ownerEmail?[owner,ownerEmail]:[moveIn?.owner?.name,moveIn?.owner?.email]),renewalDate,noticeDays,renewalEvidence,
   billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,

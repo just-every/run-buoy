@@ -16,7 +16,7 @@ downloads seven CSV files. An owner's signed-in client can read each one at
 
 | File | Holds |
 | --- | --- |
-| customers | Whether a contract is in force today, owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from, with their ID and contract amount there. Without recorded terms that is their only price |
+| customers | Whether a contract is in force today, the recorded outcome with the last day of the terms it is about, owner, last covered day, notice days, latest invoice and support tickets. A customer who was moved in also has the product they came from, with their ID and contract amount there. Without recorded terms that is their only price |
 | people | Contacts recorded here and those brought over, with **Asked for no mail** and **Asked for no surveys** |
 | contracts | Each line of each contract version, with its reference. Only lines **in force** are today's income |
 | renewals | Every renewal with its decision, evidence, offer and signature, and the terms confirmed on it. A blank **Renews by itself** is unknown, not a no |
@@ -28,7 +28,9 @@ Hand over `people` first: a request for no mail or no surveys has to hold in the
 next product too. The last covered day is still covered, so a product that keeps a
 renewal date as the first day of the next term needs the day after.
 
-Read three things with care. A customer without recorded terms, such as one who runs
+Read four things with care. A customer who gave notice stays **in force** until the last
+covered day, so read **Recorded outcome** beside it: `churned` there means they leave
+then. Blank means that nobody has recorded an answer. A customer without recorded terms, such as one who runs
 month to month, is in `customers` alone. An agreement paid by card is in `renewals`,
 not in `contracts`, unless somebody recorded its order too. A line marked `replaced` is
 an earlier version of the record, not a contract that ended.

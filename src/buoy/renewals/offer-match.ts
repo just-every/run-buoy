@@ -5,7 +5,7 @@ import type {ConfirmedContract,OfferedQuantity,RenewalPaperwork} from '../revenu
 import type {Renewal} from './index'
 
 export type SavedOffer=Extract<NonNullable<RenewalPaperwork['offer']>,{decision:'offer'}>
-const months=(count:number)=>count+(count===1?' month':' months')
+export const months=(count:number)=>count+(count===1?' month':' months')
 export const quantityText=(lines:OfferedQuantity[])=>lines.map(line=>`${line.quantity} × ${line.product}`).join(', ')||'no products'
 
 /** The saved offer in words: price, length and, where it states them, quantity and first day. */

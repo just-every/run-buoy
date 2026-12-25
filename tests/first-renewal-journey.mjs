@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {csvRows} from '../src/buoy/migrate/csv.ts'
 import {autonomousPolicy,heldPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
 import {code,rpc} from './retention-fixture.mjs'
@@ -211,6 +212,11 @@ export async function firstRenewalJourney(policy){
   const renewed=await inspect('fern')
   assert.deepEqual([renewed.renewalDate,renewed.contract.contractEnd,renewed.nextContracts.map(c=>[c.contractStart,c.termMinor]),renewed.decisions.length],[end,contractEnd,[[start,270000]],1])
   assert.equal(!!renewed.decisions[0].approvedBy,held)
+  // On the way out, a customer who gave notice is still in force, and what they answered stands beside it with the terms it is about.
+  const [columns,...customers]=csvRows(await (await app.request('/api/buoy/company-files/customers.csv',{cookie:app.cookie})).text())
+  const left=id=>{const row=customers.find(row=>row[0]===id);return ['Contract','Recorded outcome','Outcome is for terms to'].map(name=>row[columns.indexOf(name)])}
+  assert.deepEqual(['globex','reed','elm','fern','northwind','acme'].map(left),[['in force','churned',day(50)],['in force','churned',late],['in force','deferred',late],
+   ['in force','renewed-with-expansion',contractEnd],['in force','renewed',day(40)],['in force','','']])
   // Money comes in after the signature, so a decided renewal still takes a colleague's step.
   await write('task.create',{accountId:'fern',accountRevision:renewed.revision,renewalId:short.renewalId,title:'Ask when the invoice is paid',dueDate:day(30)})
   if(held){
