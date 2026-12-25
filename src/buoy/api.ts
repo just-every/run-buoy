@@ -70,6 +70,7 @@ import {tellStops} from './outreach/stops'
 import {outreachSettings,saveOutreachMail} from './outreach/mail'
 import {permitRenewalMessage} from './outreach/permission'
 import {letterAsked,readOfferLetter,sendOfferLetter} from './outreach/offer-letter'
+import {approveTogether,togetherState} from './renewals/together'
 import {recordStop} from './outreach/recorded-stops'
 import {liftCarriedStop} from './outreach/carried-stops'
 import { prepare, approve, completeTask, openRisk, approveRiskRemedy, discardRiskDraft } from './work'
@@ -301,6 +302,13 @@ buoyApi.get('/api/buoy/accounts/:id/health/history', async c => c.json(await acc
  c.env.DB, c.get('actor'), c.req.param('id'), c.req.query('before') ?? null, c.req.query('calculation') ?? null)))
 buoyApi.get('/api/buoy/outreach', async c => c.json(await outreachSettings(runtimeBindings(c.env), c.get('actor'))))
 buoyApi.put('/api/buoy/outreach', async c => c.json(await saveOutreachMail(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw))))
+buoyApi.get('/api/buoy/renewals/together', async c => c.json(await togetherState(runtimeBindings(c.env), c.get('actor'), new URL(c.req.url).searchParams)));
+buoyApi.post('/api/buoy/renewals/together', async c => {
+ // Leaving the page stops nothing half way: what was ticked is answered to the end.
+ const answers = approveTogether(runtimeBindings(c.env), c.get('actor'), await jsonBody(c.req.raw));
+ c.executionCtx.waitUntil(answers.catch(() => undefined));
+ return c.json(await answers);
+});
 buoyApi.post('/api/buoy/renewals/:id/permission', async c => c.json(await permitRenewalMessage(c.env.DB, c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));
 buoyApi.get('/api/buoy/renewals/:id/letter', async c => c.json(await readOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), letterAsked(c.req.query('letter')))));
 buoyApi.post('/api/buoy/renewals/:id/letter', async c => c.json(await sendOfferLetter(runtimeBindings(c.env), c.get('actor'), c.req.param('id'), await jsonBody(c.req.raw)), 201));

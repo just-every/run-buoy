@@ -1,7 +1,7 @@
 import {majorAmount} from '../currencies'
-import {quantityText,type SavedOffer} from '../renewals/offer-match'
+import {months,quantityText,type SavedOffer} from '../renewals/offer-match'
 import {offerHref} from '../renewals/judged'
-import type {LetterAnswer,OfferLetter} from '../outreach/offer-letter'
+import {letterTold,type LetterAnswer,type OfferLetter} from '../outreach/offer-letter'
 import {ApiError,apiCall} from './actions'
 import {button,date,disclosure,escape,form,hidden,money,section} from './html'
 import {offerInputs,typedOffer} from './offer-inputs'
@@ -15,15 +15,10 @@ const given=['renewal','amount','frequency','months','firstDay','quantities','re
 /** The answers of one letter as the record takes them. The same words are read before and sent after the answer. */
 const letterInput=(fields:Fields)=>({offer:typedOffer(fields),reference:fields.reference,...permissionInput(fields)})
 export async function answerLetter(send:<T>(url:string,body:unknown)=>Promise<T>,fields:Fields){
- const {to,status,reason,next}=await send<LetterAnswer>('/api/buoy/renewals/'+encodeURIComponent(fields.renewal??'')+'/letter',{...letterInput(fields),seal:fields.seal})
- const told={accepted:`Offer saved, and the message to ${to.name} was handed to the mail service. ${next??''}`,
-  unconfirmed:`Offer saved. Nobody can say whether the message to ${to.name} left, and Buoy does not repeat it. ${next??''}`,
-  refused:`Offer saved, but the mail service refused the message to ${to.name}. ${next??reason??''}`,
-  'not-sent':`Offer saved, but nothing was sent to ${to.name}. ${reason}`}[status as 'accepted'|'unconfirmed'|'refused'|'not-sent']
- return {redirect:offerHref(fields.renewal??''),message:told.trim()}
+ const answer=await send<LetterAnswer>('/api/buoy/renewals/'+encodeURIComponent(fields.renewal??'')+'/letter',{...letterInput(fields),seal:fields.seal})
+ return {redirect:offerHref(fields.renewal??''),message:letterTold(answer)}
 }
 
-const months=(count:number)=>count+(count===1?' month':' months')
 type Shown=Pick<SavedOffer,'amountMinor'|'frequency'|'months'|'currency'|'firstDay'|'quantities'>&{termMinor?:number;arrMinor?:number}
 const offered=(offer:Shown)=>`<strong>${money(offer.termMinor!,offer.currency)} for ${months(offer.months)}</strong>`
  +(offer.frequency==='monthly'?`, at ${money(offer.amountMinor,offer.currency)} per month`:'')

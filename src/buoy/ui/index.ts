@@ -30,6 +30,8 @@ import {workspacePage,type WorkspacePage,type CsmHome,type WorkspaceListPreview,
 import {renewalsPage,type RenewalPage,type RenewalPreview} from './renewals';
 import {suggestedOffer} from './offer-suggestion';
 import {letterPath,offerLetterPage} from './offer-letter';
+import {togetherPage,togetherPath,togetherStyle} from './renewals-together';
+import type {TogetherResult} from '../renewals/together';
 import {expansionsPage} from './expansions';
 import type {ExpansionState} from '../expansions';
 import {outreachPanel} from './outreach';
@@ -100,12 +102,13 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   let accountId: string | undefined;
   try { accountId = match ? decodeURIComponent(match[1]) : undefined; } catch { /* The shell below renders a 404. */ }
   const account = accountId ? state.accounts.find(item => item.id === accountId) : undefined;
-  if ((path !== '/app' && path !== '/app/imports' && path !== '/app/backups' && path !== '/app/audit' && path !== '/app/notifications' && path !== '/app/team' && path !== '/app/segments' && path !== '/app/outcomes' && path !== '/app/customer-people' && path !== '/app/fields' && path !== '/app/usage' && path !== '/app/connections' && path !== '/app/adoption' && path !== '/app/inapp' && path !== '/app/reviews' && path !== '/app/reports' && path !== '/app/forecast' && path !== '/app/renewals' && path !== letterPath && path !== '/app/expansions' && path !== '/app/workspace' && path !== '/app/search' && path !== '/app/revenue' && path !== '/app/roles' && path !== '/app/billing' && !account) || (match && !account)) return shell({ title: 'Page not found', body: section('Nothing here', '<p>This account or page could not be found.</p><p><a href="/app">Return to accounts</a></p>'), state, current: '/app', status: 404 });
+  if ((path !== '/app' && path !== '/app/imports' && path !== '/app/backups' && path !== '/app/audit' && path !== '/app/notifications' && path !== '/app/team' && path !== '/app/segments' && path !== '/app/outcomes' && path !== '/app/customer-people' && path !== '/app/fields' && path !== '/app/usage' && path !== '/app/connections' && path !== '/app/adoption' && path !== '/app/inapp' && path !== '/app/reviews' && path !== '/app/reports' && path !== '/app/forecast' && path !== '/app/renewals' && path !== letterPath && path !== togetherPath && path !== '/app/expansions' && path !== '/app/workspace' && path !== '/app/search' && path !== '/app/revenue' && path !== '/app/roles' && path !== '/app/billing' && !account) || (match && !account)) return shell({ title: 'Page not found', body: section('Nothing here', '<p>This account or page could not be found.</p><p><a href="/app">Return to accounts</a></p>'), state, current: '/app', status: 404 });
   if (path === '/app/imports' && state.operator.role !== 'owner') return shell({ title: 'Owner access required', body: section('Owner access required', '<p>Only the owner can import accounts or manage Business imports.</p><p><a href="/app">Return to accounts</a></p>'), state, current: path, status: 403 });
   if ((path === '/app/reviews' || path === '/app/audit' || path === '/app/team' || path === '/app/usage' || path === '/app/connections' || path === '/app/inapp' || path === '/app/roles' || path === '/app/billing') && !canManage(state)) return shell({ title: 'Administrator access required', body: section('Administrator access required', '<p>Only the owner or an administrator can open this page.</p><p><a href="/app">Return to accounts</a></p>'), state, current: path, status: 403 });
   let billingPreview:BindingPreview|undefined;
   let workspaceListPreview:WorkspaceListPreview|undefined,workspaceBulkPreview:WorkspaceBulkPreview|undefined;
   let renewalFieldPreview:RenewalPreview|undefined;
+  let together:TogetherResult[]|undefined;
   let usageCredential:UsageCredential|undefined;
   let inappCredential:InappCredential|undefined;
   let fieldPreview:unknown,scorecardPreview:ScorecardPreview|undefined;
@@ -124,6 +127,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
       billingPreview=result.billingPreview;
       workspaceListPreview=result.workspaceListPreview;workspaceBulkPreview=result.workspaceBulkPreview;
       renewalFieldPreview=result.renewalFieldPreview;
+      together=result.together;
       teamPreview = result.teamPreview;
       fieldPreview=result.fieldPreview;scorecardPreview=result.scorecardPreview;
       privacyPreview=result.privacyPreview;customerFieldPreview=result.customerFieldPreview;usageMappingPreview=result.usageMappingPreview;
@@ -155,6 +159,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
   } else if(path==='/app/renewals'){title='Renewal pipeline';body=renewalsPage(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals'+(url.searchParams.has('quarter')?'?quarter='+encodeURIComponent(url.searchParams.get('quarter')!):'')),state,fields??suggestedOffer(url.searchParams),renewalFieldPreview,url.searchParams.get('renewal')??fields?.renewalId);
     if(canManage(state))body+=outreachPanel(await apiCall<OutreachSettings>(api,request,'/api/buoy/outreach'),state,fields);
   } else if(path===letterPath){title='Offer to a customer';body=await offerLetterPage(api,request,state,fields);
+  } else if(path===togetherPath){title='Approve several renewals';style=togetherStyle;body=await togetherPage(api,request,state,together);
   } else if(path==='/app/expansions'){
     title='Expansion pipeline';
     const data=await apiCall<ExpansionState>(api,request,'/api/buoy/expansions'),selected=fields?.expansionId??url.searchParams.get('opportunity')??undefined;

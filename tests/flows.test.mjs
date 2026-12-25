@@ -657,6 +657,7 @@ test('Buoy public HTTP jobs and trust boundaries',async t=>{
     assert.equal((await call(path,method,{}, {cookie:undefined})).status,401,method+' '+path)
    }
    assert.equal((await call('/renewals/synthetic-buoy-2191/letter','POST',{},{cookie:member})).status,403,'Only the owner or an administrator offers a term and writes to the customer in one step')
+   assert.equal((await call('/renewals/together','POST',{},{cookie:member})).status,403,'One yes for several is no member’s either')
    // The owner lets papers signed as offered go without a yes, and takes it back. It is no member's choice.
    assert.equal((await call('/renewals/as-offered','PUT',{enabled:true},{cookie:member})).status,403)
    assert.ok((await json(await call('/renewals/as-offered','PUT',{enabled:true}))).asOffered.by)

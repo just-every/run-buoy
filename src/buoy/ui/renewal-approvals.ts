@@ -13,7 +13,7 @@ export function waitingApprovals(state:State){
   const renewalId=renewalOf(proposal),account=state.accounts.find(a=>a.id===proposal.accountId)
   return renewalId&&account&&awaitsApproval(proposal,account)?[{proposal,renewalId,account}]:[]
  })
- return waiting.length?section('Waiting for your approval','<ul class="journal">'+waiting.map(({proposal,renewalId,account})=>
+ return waiting.length?section('Waiting for your approval',(waiting.length>1?`<p><a href="${path}/together">Read them on one page and approve several at once</a></p>`:'')+'<ul class="journal">'+waiting.map(({proposal,renewalId,account})=>
   `<li class="record"><a href="${path}?renewal=${encodeURIComponent(renewalId)}#${anchor}">${escape(account.name)}</a><p>${escape(outcomeName(proposal.payload.outcome))} · ${escape(proposal.payload.reason)}</p></li>`).join('')+'</ul>','renewals-waiting'):''
 }
 

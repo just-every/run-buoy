@@ -3,7 +3,7 @@ import {digest} from '../access'
 import {insist,isConflict,now,object,Problem,requirePerson,stmt,type Actor} from '../core'
 import {fillEmailDraft} from '../play/email-drafts'
 import type {Renewal} from '../renewals'
-import {offerBasis} from '../renewals/offer-match'
+import {offerBasis,type SavedOffer} from '../renewals/offer-match'
 import {saveRenewalPaperwork} from '../renewals/paperwork'
 import {offerView,offerWorth,renewalOffer} from '../revenue/model'
 import type {RenewalPaperwork} from '../revenue/types'
@@ -15,7 +15,7 @@ import {movedSinceOffer,outreachPreview,sendOutreach,stillOpen} from './send'
 const REVIEW='The approved text does not name the offer, so this message would not carry it. The owner can put {{offer.price}}, {{offer.quantities}}, {{offer.start}} and {{offer.end}} into it under Customer messages.'
 const RECEIVER='Your company’s receiver writes its own words, and Buoy cannot show them here. Save the offer and record the permission on the renewal itself.'
 
-const record=async(db:D1Database,renewalId:string)=>{
+export const renewalRecord=async(db:D1Database,renewalId:string)=>{
  const row=await stmt(db,`SELECT r.account_id AS accountId,r.revision,r.document,r.paperwork,json_extract(a.document,'$.name') AS account,${movedSinceOffer} AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id WHERE r.id=?`,renewalId)
   .first<{accountId:string;revision:string;document:string;paperwork:string|null;account:string;moved:number}>()
@@ -33,7 +33,7 @@ export function letterAsked(query:string|undefined){
 export async function readOfferLetter(env:Bindings,actor:Actor,renewalId:string,input:Record<string,unknown>){
  requirePerson(actor,true)
  insist(Object.keys(input).every(key=>['offer','reference','name','email','template','source'].includes(key)),'Give the offer, its reason, the person, the text and how you know they want it.')
- const db=env.DB,row=await record(db,renewalId),{document}=row
+ const db=env.DB,row=await renewalRecord(db,renewalId),{document}=row
  const offer=renewalOffer(input.offer,input.reference,document.currency,await offerBasis(db,document))
  insist(offer.decision==='offer','This page only offers another term.')
  insist(await stmt(db,stillOpen,renewalId,row.revision,now().slice(0,10)).first(),'This renewal is closed, or this customer asked for no more messages.',409)
@@ -54,21 +54,21 @@ export async function readOfferLetter(env:Bindings,actor:Actor,renewalId:string,
 }
 export type OfferLetter=Awaited<ReturnType<typeof readOfferLetter>>
 
-const sameOffer=(saved:RenewalPaperwork['offer'],offer:OfferLetter['letter']['offer'])=>saved?.decision==='offer'
+export const sameOffer=(saved:RenewalPaperwork['offer'],offer:Omit<OfferLetter['letter']['offer'],'arrMinor'|'termMinor'>):saved is SavedOffer=>saved?.decision==='offer'
  &&(['amountMinor','frequency','months','firstDay','reference'] as const).every(key=>saved[key]===offer[key])&&JSON.stringify(saved.quantities)===JSON.stringify(offer.quantities)
 
 /** One answer to one letter: the offer is saved, this person may get this message, and it goes out as it was read. */
 export async function sendOfferLetter(env:Bindings,actor:Actor,renewalId:string,{seal,...input}:Record<string,unknown>){
  const db=env.DB,{letter,revision,seal:current}=await readOfferLetter(env,actor,renewalId,input),{person,template}=letter
  insist(seal===current,'Something here changed since you opened this page. Nothing was saved or sent. Read it again below, then answer.',409)
- const before=await record(db,renewalId)
+ const before=await renewalRecord(db,renewalId)
  // An offer saved before the dates were corrected counts as none, so the same words are saved again for the new dates.
  if(before.moved||!sameOffer(before.paperwork.offer,letter.offer))
   await saveRenewalPaperwork(db,actor,renewalId,{revision,item:'offer',value:input.offer,reference:input.reference})
  let result
  try{
   const {contactId}=await permitRenewalMessage(db,actor,renewalId,{...person,template,source:letter.source})
-  const saved=await record(db,renewalId),contact=await stmt(db,'SELECT revision FROM buoy_customer_people WHERE id=?',contactId).first<string>('revision')
+  const saved=await renewalRecord(db,renewalId),contact=await stmt(db,'SELECT revision FROM buoy_customer_people WHERE id=?',contactId).first<string>('revision')
   const message=[env,renewalId,saved.revision,contact!,template,letter.templateRevision] as const
   // The last look at what leaves. It is the text that was read, or nothing.
   const {mail}=await outreachPreview(...message)
@@ -87,7 +87,7 @@ export async function sendOfferLetter(env:Bindings,actor:Actor,renewalId:string,
 /** The accepted message is the evidence that the offer went out. A second one leaves the first day as it stands.
  * The message has left by now, so a renewal that changed meanwhile must not read as one that was never sent. */
 async function recordSent(db:D1Database,actor:Actor,renewalId:string,deliveryId:string){
- const {revision,paperwork:{offer}}=await record(db,renewalId)
+ const {revision,paperwork:{offer}}=await renewalRecord(db,renewalId)
  if(offer?.decision==='offer'&&offer.sent)return true
  try{
   await saveRenewalPaperwork(db,actor,renewalId,{revision,item:'offerSent',value:now().slice(0,10),reference:'Message '+deliveryId})
@@ -98,3 +98,8 @@ async function recordSent(db:D1Database,actor:Actor,renewalId:string,deliveryId:
  }
 }
 export type LetterAnswer=Awaited<ReturnType<typeof sendOfferLetter>>
+/** What one answer did, for the person who pressed. */
+export const letterTold=({to,status,reason,next}:LetterAnswer)=>({accepted:`Offer saved, and the message to ${to.name} was handed to the mail service. ${next??''}`,
+ unconfirmed:`Offer saved. Nobody can say whether the message to ${to.name} left, and Buoy does not repeat it. ${next??''}`,
+ refused:`Offer saved, but the mail service refused the message to ${to.name}. ${next??reason??''}`,
+ 'not-sent':`Offer saved, but nothing was sent to ${to.name}. ${reason}`}[status as 'accepted'|'unconfirmed'|'refused'|'not-sent']).trim()

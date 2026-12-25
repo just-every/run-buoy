@@ -24,6 +24,8 @@ import { onboardingMessages } from './onboarding';
 import { accountBody } from './account-form';
 import {typedOffer} from './offer-inputs';
 import {answerLetter,letterPath} from './offer-letter';
+import {answerTogether,togetherAction,togetherPath} from './renewals-together';
+import type {TogetherResult} from '../renewals/together';
 import { RISK_TEAMS } from '../risk-evidence';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customRecordFormId,customRecordValues} from './custom-objects';
@@ -48,7 +50,7 @@ export async function apiCall<T>(api: Api, original: Request, path: string, meth
   return data as T;
 }
 
-export interface MutationResult { billingPreview?:BindingPreview; privacyPreview?:PrivacyPreview; workspaceListPreview?:WorkspaceListPreview; workspaceBulkPreview?:WorkspaceBulkPreview; renewalFieldPreview?:RenewalPreview; privacyExport?:unknown; scorecardPreview?:ScorecardPreview; inappCredential?:InappCredential; customerFieldPreview?:CustomerFieldPreview; usageMappingPreview?:MappingPreview; usageCredential?:UsageCredential; fieldPreview?:unknown; agentCredential?:AgentCredential; redirect?: string; message?: string; saved?: string; teamPreview?: TeamPreview }
+export interface MutationResult { billingPreview?:BindingPreview; privacyPreview?:PrivacyPreview; workspaceListPreview?:WorkspaceListPreview; workspaceBulkPreview?:WorkspaceBulkPreview; renewalFieldPreview?:RenewalPreview; privacyExport?:unknown; scorecardPreview?:ScorecardPreview; inappCredential?:InappCredential; customerFieldPreview?:CustomerFieldPreview; usageMappingPreview?:MappingPreview; usageCredential?:UsageCredential; fieldPreview?:unknown; agentCredential?:AgentCredential; together?:TogetherResult[]; redirect?: string; message?: string; saved?: string; teamPreview?: TeamPreview }
 export async function mutate(api: Api, request: Request, path: string, fields: Fields, accountId?: string): Promise<MutationResult> {
   // Browser form posts must carry their real same-origin Origin. The API also
   // authenticates and authorizes every forwarded write independently.
@@ -224,6 +226,7 @@ export async function mutate(api: Api, request: Request, path: string, fields: F
     return {redirect:expansionLink(fields.expansionId),message:'Expansion opportunity saved.',saved:'expansion-edit-'+fields.expansionId};
   }
   if(path===letterPath&&action==='offer-letter')return answerLetter(send,fields);
+  if(path===togetherPath&&action===togetherAction)return {together:await answerTogether(send,fields)};
   if(path==='/app/renewals'){
     const record='/api/buoy/renewals/'+encodeURIComponent(fields.renewalId??'');
     const target=path+(fields.renewalId?'?renewal='+encodeURIComponent(fields.renewalId):'');
