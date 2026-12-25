@@ -112,7 +112,7 @@ export async function firstRenewalJourney(policy){
   assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:unlinked.id,idempotency_key:key()})),'native_conflict')
   const stale=await prepare('acme',{outcome:'deferred',reason:'Budget review',evidence:'Email',renewalId:calm.renewalId,resultArrMinor:120000})
   const moved={accountId:'acme',accountRevision:calm.revision,renewalDate:day(61)}
-  await binding('account.save',moved,['Renewal date: '+day(61)])
+  await binding('account.save',moved,['Renewal date: '+day(61),`Last day to give notice: ${day(47)}, was ${day(46)}`,'The recorded terms still run through '+day(60)])
   assert.equal(code(await call('renewal.record',{accountId:'acme',proposalId:stale.id,idempotency_key:key()})),'revision_conflict')
 
   const won=await prepare('northwind',{outcome:'renewed',reason:'Export fixed',evidence:'Signed order R-9',renewalId:kept.renewalId,resultArrMinor:120000})

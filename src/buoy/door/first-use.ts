@@ -60,6 +60,13 @@ const said:Record<typeof columns[number],(value:Pick<Account,typeof columns[numb
   return `Support: ${plural(openTickets,'open ticket')}, ${urgentTickets} urgent${defectIds?.length?', defects '+defectIds.join(', '):''}; ${reference}, observed ${observedAt}`
  },
 }
+/** What a changed date or notice period means: the last day to give notice, and terms that go on as recorded. */
+async function dateWords(db:D1Database,prior:Account,value:Pick<Account,'id'|'renewalDate'|'noticeDays'>){
+ const last=({renewalDate,noticeDays}:Pick<Account,'renewalDate'|'noticeDays'>)=>noticeDays===null?null:new Date(Date.parse(renewalDate)-noticeDays*86400000).toISOString().slice(0,10)
+ const [before,after]=[prior,value].map(last),terms=await currentTerms(db,value.id)
+ return [...(before===after?[]:[`Last day to give notice: ${after??'not known'}${after&&after<today()?', already gone by':''}, was ${before??'not known'}`]),
+  ...(terms&&terms.contractEnd!==value.renewalDate?[`The recorded terms still run through ${terms.contractEnd}. This changes the account, not those terms.`]:[])]
+}
 function saveTool(env:Bindings):ToolDefinition{
  const db=env.DB,scope='account.save'
  const admit=async(args:Args,ctx:ToolContext,completed=false)=>{
@@ -104,10 +111,10 @@ function saveTool(env:Bindings):ToolDefinition{
    return terms?[...standard,commitment(annualTotals(terms).arrMinor,terms.currency)]:standard
   }),
   summary:(args,ctx)=>nativeCall(async()=>{
-   const {person,prior,value,owned}=await admit(args,ctx)
+   const {person,prior,value,owned}=await admit(args,ctx),dates=prior&&(prior.renewalDate!==value.renewalDate||prior.noticeDays!==value.noticeDays)?await dateWords(db,prior,value):[]
    return {target:{id:value.id,name:value.name},items:[prior?'Refresh account '+value.id:'Add account '+value.id,
     ...columns.filter(key=>!prior||canonicalJson(prior[key])!==canonicalJson(value[key]))
-     .map(key=>said[key](value)+(prior?`, was ${said[key](prior).replace(/^[^:]+: /,'')}`:'')),...(owned?ownershipWords(owned,person.displayName):[])]}
+     .map(key=>said[key](value)+(prior?`, was ${said[key](prior).replace(/^[^:]+: /,'')}`:'')),...dates,...(owned?ownershipWords(owned,person.displayName):[])]}
   }),
   run:(args,ctx)=>nativeCall(async()=>{
    const {person,actor,prior,owned,value:{id,...value}}=await admit(args,ctx)
