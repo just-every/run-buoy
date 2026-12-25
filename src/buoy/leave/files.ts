@@ -19,7 +19,9 @@ const customers:Table=({accounts,contracts})=>[
  [...first,'Contract','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
   'Open support tickets','Urgent tickets','Support seen on','Contract amount there','Currency there'],
  ...accounts.map(({id,name,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,billing,support,moveIn})=>[id,name,
-  (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,owner,ownerEmail,renewalDate,noticeDays,renewalEvidence,
+  (['in force','not started','ended'] as const).find(state=>contracts.some(row=>row.accountId===id&&row.state===state))??'not recorded',moveIn?.source,moveIn?.sourceId,
+  // A colleague the previous product named, who has not signed in here, is still the one who looks after them.
+  ...(ownerEmail?[owner,ownerEmail]:[moveIn?.owner?.name,moveIn?.owner?.email]),renewalDate,noticeDays,renewalEvidence,
   billing?.reference,billing?.currency,...(billing?[billing.totalMinor,billing.creditsMinor,billing.allocatedMinor].map(minor=>amount(minor,billing.currency)):[null,null,null]),billing?.dueDate,billing?.observedAt,
   // Until signed terms are recorded, this is the only price Buoy holds for a customer.
   support?.openTickets,support?.urgentTickets,support?.observedAt,moveIn?.contract?.amount,moveIn?.contract?.currency])]
@@ -58,11 +60,15 @@ const renewals:Table=records=>[
 
 const work:Table=records=>{
  const here=new Set(records.tasks.map(task=>task.id))
+ const said=new Map(records.accounts.flatMap(({id,moveIn})=>(moveIn?.openWork??[]).map(item=>[carriedTaskId(id,item.id),item.detail] as const)))
  return [[...first,'Task','Due','Person','State','Done on','Result','Evidence'],
-  ...records.tasks.map(({accountId,title,dueOn,owner,completedAt,outcome,evidence})=>[...customer(records,accountId),title,dueOn,owner,completedAt?'done':'open',day(completedAt),outcome,evidence]),
+  ...records.tasks.map(({id,accountId,title,dueOn,owner,completedAt,outcome,evidence})=>[...customer(records,accountId),title,dueOn,owner,completedAt?'done':'open',day(completedAt),outcome,[evidence,said.get(id!)].filter(Boolean).join(' · ')||null]),
   // Work the previous product had open and nobody has turned into a task yet.
   ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.openWork??[]).filter(item=>!here.has(carriedTaskId(id,item.id)))
    .map(item=>[...customer(records,id),item.title,item.dueDate,item.assignee,'open, only in the record from '+moveIn!.source,null,null,item.detail])),
+  // A playbook that came without its steps is still one that was running.
+  ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.playbooks??[]).filter(play=>!play.done.length&&!play.remaining.length)
+   .map(play=>[...customer(records,id),play.name,null,null,'open, playbook from '+moveIn!.source,null,null,play.startedOn&&'Started on '+play.startedOn])),
   ...records.accounts.flatMap(({id,moveIn})=>(moveIn?.playbooks??[]).flatMap(play=>[...play.done.map(step=>[step,'done'] as const),...play.remaining.map(step=>[step,'open'] as const)]
    .map(([step,state])=>[...customer(records,id),play.name+': '+step,null,null,state+', playbook step from '+moveIn!.source,null,null,null])))]
 }
