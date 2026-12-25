@@ -197,6 +197,8 @@ whenever a new customer may have signed.
    the last notice day passes, also where staff confirmed the automatic renewal.
    Prepare it the day after as renewed, with the next term, and name the clause
    and that no notice came.
+   Buoy tells the customer nothing about a recorded outcome. Ask the owner who
+   confirms to them that the next term, or the end, is settled.
 7. Read the outcome in `buoy.renewals.retention` for the window holding the
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
