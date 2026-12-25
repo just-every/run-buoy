@@ -36,6 +36,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.42](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0142-2026-12-25) | none | Tell your colleagues that the weekly mail can name more customers. After the update, record the notice period of each contract it names from the signed order. If you moved from Planhat before, compare the notice periods of customers with more than one licence | **The weekly mail also names contracts that end without a day to give notice**, [once each](/docs/renewals#hear-of-the-last-days-to-give-notice). A failed read of Stripe billing asks you to reconnect only when the next one fails too. A colleague can finish work that came over in a move, and the steps of a renewal. A permission for a message is refused where somebody at the customer pressed stop |
 | [0.1.41](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0141-2026-12-25) | none | After the update, the owner looks once at [AI settings](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped), above all if agents are paused or the Business link was stopped | Pause and Stop now also hold Buoy’s own AI, playbook webhooks and onboarding follow-up. After Resume, the latest missed daily question is asked once |
 | [0.1.40](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0140-2026-12-24) | none | Let every yes that was already pressed show an outcome first. After the update, the owner looks once at **Goes out without asking you** on **Agents** | A lasting yes that was taken back no longer returns when an earlier yes finishes late. One that already came back stays until the owner takes it back. Company policy can still let the next message go, see [after a take-back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#after-a-lasting-yes-is-taken-back) |
 | [0.1.39](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0139-2026-12-24) | none | Check open requests on the account before acting on an old notice. The active owner can also receive signals by staff email or digest | Clearer wording only. A stop withdraws the request on that message. Separate requests stay open and all stops stay in force |
@@ -114,6 +115,13 @@ playbook messages under **Renewals, Customer messages**.
    have left more than one.
 
 ## Going back
+
+**From 0.1.42 to 0.1.41.** This works on the same data, with 0108 applied. No mail names
+contracts that simply end there, and Stripe billing asks to reconnect after one failed read,
+once for each customer. Only an owner or administrator can finish work that came over in a move.
+A prepared renewal outcome is lost when a colleague named in a move first signs in: approve
+it before. Prepare no move there, because its plan does not name what it leaves out.
+After you update again, no contract is named a second time.
 
 **From 0.1.41 to 0.1.40.** This works on the same data, with 0108 applied. It brings back the
 fault that Pause under **Agents** and Pause or Stop in the Business do not hold Buoy’s own AI.

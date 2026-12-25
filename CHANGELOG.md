@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.42 (2026-12-25)
+
+The weekly mail to your colleagues now also names contracts that simply end. Those are contracts without a day to give notice that nobody has confirmed renew themselves. Until now no mail named them. Each is named once, up to 60 days before its last day, to whoever looks after the customer. The page with the last days to give notice lists them too, until they end or the answer is recorded. Nothing is sent to a customer.
+
+A move from Planhat now says what it does not follow. A customer arrives with one notice day, and the plan names every other one, also for a licence that Planhat does not mark as renewing by itself, and every note or task description that was cut. The owner reads this before approving. Of two licences that end on one day, the earlier notice day counts, whatever their order in the export.
+
+A prepared renewal outcome now goes on waiting for its yes when the colleague named in the move signs in. Before, it could no longer be approved. That colleague can now finish the open work that came over and the steps of a renewal without an owner or administrator.
+
+A wish for no mail that came without a day no longer gets one: Buoy says since when it holds here. Somebody reads as having asked for mail again only while that yes stands. A permission for a message is refused at a customer where somebody pressed stop, because that message could never leave. No stop was lost or lifted by any of this.
+
+When Stripe billing cannot be read, Buoy asks you to reconnect only after the second failed read in a row, and tells each owner and administrator once, not once for each customer. One failed read only shows on the connection.
+
+When a company leaves Buoy, its files now also hold the colleague named in the move who never signed in, the playbooks that were running, and the descriptions of tasks that came over. The renewals file gives the last paid day of a card agreement, not the day after. Erasing a person also searches the names of playbooks that came over, and search finds contacts who came over by name or address.
+
+After the update, look once. The first weekly mail can name several contracts that end. Record the notice period of each from its signed order, because the last day can be too late to give notice. If you moved from Planhat with an earlier version, compare the notice periods of customers with more than one licence: that move did not name the ones it left out.
+
+There is no migration, new right or new setting. The switch for the weekly mail covers the new part as well. The known limits of 0.1.41 still apply. Going back to v0.1.41 works on the same data and brings these faults back. It names no contract that simply ends, and it asks to reconnect Stripe after one failed read, once for each customer.
+
+Follow Hosted upgrades and recovery in docs/backups.md, and save a copy of the database first as Back up the deployed database before an update says there. Pause agents, schedules, consumers and delivery, and let running work show an outcome. Have the owner answer a waiting import plan before the update, or prepare it again after it: a plan made on 0.1.41 does not name what it leaves out. Never repeat a call or a message whose outcome is unknown.
+
+From 0.1.41 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site and refresh client tool descriptions: the answer of buoy.import.plan has the new field notFollowed.
+
+Before the first hourly run, tell the owner that the weekly mail can name more customers than before. Whoever had this week's mail already reads the new part on Monday. Whoever had none can get one the same day, from 8 am in the time zone of the task dates. If the owner wants none, set Weekly mail about last notice days to off first. If Stripe billing is failing during the update, each owner and administrator can be told once more.
+
+To go back, switch to signed v0.1.41 on the same stores and undo code, documentation, release metadata and source lock together. Keep 0108 applied. Contracts already named, finished tasks, imports and approvals stay as they are. On 0.1.41 approve waiting renewal outcomes before a colleague named in a move signs in for the first time, let an owner or administrator finish work that came over, and prepare no new move. After the return to 0.1.42 no contract is named a second time.
+
 ## 0.1.41 (2026-12-25)
 
 When the owner presses Stop in their Business, or Pause under Agents, Buoy's own AI now stops too. Before, it went on: a daily question the owner had authorized still went to the AI provider every day, and people could still ask for answers, summaries, sentiment and configuration drafts. This was so from 0.1.4, the first version with the Agents page, to 0.1.40. We reproduced it with invented data. The daily question sends nothing to customers.
