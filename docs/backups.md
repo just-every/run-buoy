@@ -28,6 +28,22 @@ Hand over `people` first: a request for no mail or no surveys has to hold in the
 next product too. The last covered day is still covered, so a product that keeps a
 renewal date as the first day of the next term needs the day after.
 
+Read three things with care. A customer without recorded terms, such as one who runs
+month to month, is in `customers` alone. An agreement paid by card is in `renewals`,
+not in `contracts`, unless somebody recorded its order too. A line marked `replaced` is
+an earlier version of the record, not a contract that ended.
+
+Downloading the files stops nothing. To make Buoy quiet, in this order:
+
+1. Under **Renewals**, **Customer messages**, turn off messages to customers.
+2. Under **Agents**, pause the agents.
+3. Under **Accounts**, **Task reminders and cover**, turn off the weekly mail about
+   last notice days. Reminders of open tasks have no switch. They go on until the task
+   is done.
+4. Keep Buoy running while a customer may still answer. The links in messages already
+   sent work only as long as it runs, and a stop pressed there does not reach the next
+   product by itself. Download `messages` and `people` once more before you close it.
+
 Before transferring open work, compare `messages` with **Customers who asked you
 to get in touch**. Only `Answer` = `replied` with a blank **Dealt with at** stands
 for an open request. A `stop` replaces the answer and its time on that message.
