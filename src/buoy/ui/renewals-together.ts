@@ -1,3 +1,4 @@
+import {TOGETHER_PATH} from '../renewals/judged'
 import {months} from '../renewals/offer-match'
 import type {OfferRow} from '../renewals/together-offers'
 import type {OutcomeRow,Price} from '../renewals/together-outcomes'
@@ -8,9 +9,9 @@ import {button,date,escape,form,hidden,money,section} from './html'
 import {linkedOffers,type LinkedOffer} from './together-link'
 import {canManage,type Api,type Fields,type State} from './types'
 
-export const togetherPath='/app/renewals/together',togetherAction='renewals-together'
+export const togetherPath=TOGETHER_PATH,togetherAction='renewals-together'
 const door='/api/buoy/renewals/together',tick='yes:'
-export const togetherStyle=`#together dl { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; } #together h3 { margin: 0 0 10px; } #together label.check { min-height: 44px; align-items: center; font-weight: inherit; } #together blockquote, #together dd, #together li { overflow-wrap: anywhere; }`
+export const togetherStyle=`#together { margin-bottom: 18px; } #together [hidden] { display: none; } #together dl { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; } #together h3 { margin: 0 0 10px; } #together label.check { min-height: 44px; align-items: center; font: inherit; } #together .reasons { margin-bottom: 12px; } #together blockquote, #together dd, #together li { overflow-wrap: anywhere; }`
 
 /** One press: only what was ticked, each with the seal of what was read. */
 export async function answerTogether(send:<T>(url:string,body:unknown)=>Promise<T>,fields:Fields){
@@ -25,9 +26,9 @@ const facts=(rows:[string,string|null|undefined][])=>'<dl>'+rows.filter(([,value
 const running=(row:{runningTo:string;runningNoticeDay:string|null})=>`${date(row.runningTo)}<br>${row.runningNoticeDay?'Last day to give notice '+date(row.runningNoticeDay):'Notice period not confirmed'}`
 
 function outcomeBody(row:OutcomeRow,twice:boolean){
- const unsaid=row.leaves?'None':'Not stated in this answer'
- return facts([['Price',row.price?priceText(row.price):'No further term'],['Until now',priceText(row.before)],['Length',row.price?.months?months(row.price.months):row.firstDay?'Not a whole number of months':unsaid],
-   ['First day',row.firstDay?date(row.firstDay):unsaid],['Last covered day',row.lastDay?date(row.lastDay):unsaid],['Last day to give notice',row.noticeDay?date(row.noticeDay):row.firstDay?'Notice period not confirmed':unsaid],['The running terms end',running(row)]])
+ const next:[string,string][]=row.firstDay&&row.lastDay?[['Length',row.price?.months?months(row.price.months):'Not a whole number of months'],['First day',date(row.firstDay)],['Last covered day',date(row.lastDay)],
+   ['Last day to give notice',row.noticeDay?date(row.noticeDay):'Notice period not confirmed']]:row.leaves?[]:[['Length, first day and last day to give notice','Not stated in this answer']]
+ return facts([['Price',row.price?priceText(row.price):'No further term'],['Until now',priceText(row.before)],...next,['The running terms end',running(row)]])
   +`<ul class="reasons">${row.words.map(part=>`<li>${escape(part)}</li>`).join('')}</ul>`
   +(twice?'<p><strong>Two answers of this customer wait here.</strong> Approving one changes the customer, so the other then has to be prepared again.</p>':'')
   +`<p>Prepared by ${actorName(row.preparedBy)} on ${date(row.preparedAt)}</p>`
@@ -72,10 +73,10 @@ export async function togetherPage(api:Api,request:Request,state:State,results?:
  const more=total>rows.length?`<p>This page shows ${from+1} to ${from+rows.length} of ${total}. One press answers this page only.${from?` <a href="${escape(here(Math.max(0,from-TOGETHER_LIMIT)))}">Show the ones before</a>`:''}${from+rows.length<total?` <a href="${escape(here(from+rows.length))}">Show the next ones</a>`:''}</p>`:''
  const intro=offers.length?'<p>These offers were filled in for you. Read each one and tick what you mean. Nothing is saved or sent before you press, and the customers have agreed to nothing by it. You can change an offer until the customer’s answer is recorded. A message that left cannot be taken back.</p>'
   :'<p>These answers of customers were prepared for you. Read each one and tick what you mean. Each is recorded on its own, as if you had approved it on its renewal, and none can be undone.</p>'
- // A disabled first button keeps the Enter key in a tick box from approving: only the button at the end does.
- const body=rows.length?intro+more+form('together',here(from),hidden('action',togetherAction)+'<button type="submit" disabled hidden></button>'+`<ul class="journal">${rows.map((row,index)=>rowView(row,index,rows,shown)).join('')}</ul>`
+ // Enter in a tick box presses the first button of a form. This one closes a dialog, and there is none, so only the button at the end approves.
+ const body=rows.length?intro+more+form('together',here(from),hidden('action',togetherAction)+'<button type="submit" formmethod="dialog" hidden></button>'+`<ul class="journal">${rows.map((row,index)=>rowView(row,index,rows,shown)).join('')}</ul>`
    +(rows.some(row=>row.kind!=='unusable'&&row.seal)?'<p>Nothing is ticked for you. What changed since this page was drawn is not approved, and the answer names it.</p>'+button('Approve what I ticked'):'')).replace(' data-draft','')+more
   :'<p>No prepared answer waits for you.</p>'
- return (results?resultsView(results):'')+section('Approve several renewals',body+'<p><a href="/app/renewals">Back to the renewal pipeline</a></p>')
+ return (results?resultsView(results):'')+section(offers.length?'Offers filled in for you':'Prepared answers that wait for you',body+'<p><a href="/app/renewals">Back to the renewal pipeline</a></p>')
   +(outdated.length?section('Has to be prepared again',`<p>The account or the renewal changed after these were prepared, so nobody can approve them any more.</p><ul class="journal">${outdated.map(({account,renewalId})=>`<li class="record"><a href="${escape(renewalHref(renewalId))}#renewal-approvals">${escape(account)}</a></li>`).join('')}</ul>`,'together-outdated'):'')
 }

@@ -8,7 +8,7 @@ import {accountStop,mailChannel,outcomeName,outreachRoute,recipientCheck,recipie
 import {messageOf,namedBy} from './joined'
 import {OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import type {Renewal} from '../renewals'
-import {letterLink} from '../renewals/judged'
+import {letterLink,TOGETHER_PATH} from '../renewals/judged'
 import {nextStepFor} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 import {giveBack,makeRoom,messagesAbout,noneSent,secondCheck} from './turns'
@@ -75,6 +75,8 @@ export async function outreachEvidence(env:Bindings,renewalId:string,revision:st
    page:env.AUTH_ORIGIN+'/app/renewals?renewal='+encodeURIComponent(renewalId)+'#renewal-permission',
    ...(route.route==='mail'?{letter:env.AUTH_ORIGIN+letterLink(renewalId),
     letterUse:'One page for one answer: the owner or an administrator reads the offer, the person, the sum and every word there, and one press saves the offer, records the permission and sends the message. Fill in the link and give it to them. Add &quantities= with one line for each product, such as 10 x Workspace, and &firstDay= only when they differ from the running contract. Nothing is saved or sent until they press, and you need no approval of your own.'}:{}),
+   together:env.AUTH_ORIGIN+TOGETHER_PATH,
+   togetherUse:'One page for several: the owner or an administrator reads each one, ticks what they mean, and one press answers all of those. As it stands, the link shows every prepared outcome that waits for a yes. For offers, add ? and the queries of the filled-in suggestOfferHref or letter links, without # and what follows it, joined with &. Each has to begin with its own renewal=. Give at most 40, and never the same renewal twice. Nothing is saved or sent until they press.',
    by:'Only staff can record permission: give them the link in page. It opens "Let Buoy write to someone about this renewal". Or they record it on a linked customer contact with this account as its source. The renewal must be forecast at-risk or have a saved offer of another term. After the first message a second one can go to another person there, with permission recorded since. Nobody gets two, and there is no third.'}}
 }
 

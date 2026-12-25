@@ -22,6 +22,34 @@ Owners and admins get a notice when a proposal waits, by email if they chose tha
 
 The approved record appears under **Renewal decisions**, with the outcome, reason, evidence, renewal date, person who recorded it and date of recording. Repeating approval of the same proposal preserves the original approval and does not duplicate the decision.
 
+### Approve several in one go
+
+When more than one outcome waits, **Waiting for your approval** on the renewals page links to one
+page with all of them, the first renewal date first. Each shows the customer, the price and the
+price until now, the length, the first day, the last covered day, the last day to give notice, and
+every sentence the renewal itself shows before its own button. An outcome prepared without next
+terms says that it states none. Read them, tick those you mean and select **Approve what I ticked**.
+Nothing is ticked for you, and the Enter key in a tick box approves nothing.
+
+An agent can also give you a link with several offers filled in, with or without a message to the
+customer. The same page then shows those offers, and for a message the person, how you know they
+want it and every word.
+
+Each one is checked and recorded on its own, as if you had pressed the button on its renewal. The
+answer lists every customer you ticked:
+
+- **Done**: recorded or saved, and the message handed to the mail service if there was one.
+- **Already there**: it was approved before, so nothing was done twice.
+- **Look at this one**: the offer is saved, but its message was refused or nobody can say whether it left.
+- **Not approved**: it changed after you opened the page, was prepared anew, or failed. The reason
+  stands beside it, and the others are not held up.
+
+A page shows up to 20, and one press answers one page. Two prepared outcomes for the same customer
+cannot both go through: the first changes the account, and the second has to be prepared again.
+Recorded outcomes cannot be undone. An offer can be changed until the customer's answer is recorded,
+and a message that left cannot be taken back. Only the owner or an administrator can use the page.
+Agents can prepare and give you the link; they cannot press.
+
 An approved or recorded renewal is a decision, not proof that the customer renewed. **Billing** beside it says what the account's reported [subscription](/docs/agents#carry-billing-evidence) shows:
 
 - `confirmed`: a new term that starts on or after the end of the decided term has begun by the observation date.

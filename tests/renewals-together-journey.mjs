@@ -70,6 +70,7 @@ export async function renewalsTogether(lab){
  const group=async(one,extra={})=>new URLSearchParams({renewal:one.id,revision:(await of(one)).revision,amountMinor:'13000',frequency:'annual',months:'12',reference:'Same plan',...extra}).toString()
  const letter=one=>group(one,{name:'Ada '+one.accountId,email:one.accountId+'@customer.example.test',template:'check-in',source:'Asked on the phone'})
  const query='?'+[await group(offered.plain),await letter(offered.letter),await letter(offered.refused),await group(offered.typo,{amountMinor:'much'})].join('&')
+ assert.equal((await read(offered.plain.id)).permit.together,app.origin+path,'The agent is told where to join them')
  const offers=await get(query),words=plain(offers),sent=mails.length
  for(const part of ['Lab o-plain','$130 for 12 months','Ada o-letter','o-letter@customer.example.test','Asked on the phone','1 × Service: 130 USD from '+day(61+1),'Lab o-typo'])assert.ok(words.includes(part),part)
  assert.deepEqual([boxes(offers).length,box(offers,offered.typo).length,mails.length],[3,0,sent])

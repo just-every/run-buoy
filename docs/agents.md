@@ -162,7 +162,10 @@ whenever a new customer may have signed.
    records the permission and sends the message. You then need no approval and no
    `buoy.renewal.offer_sent`: read `outreach.delivery` afterwards. Say truthfully how
    it is known that the person wants the message, or leave that value empty for the
-   owner to fill in. Then read `offer`, with its price, length, quantities and first day, and
+   owner to fill in. For several customers, join the queries of these filled-in links, each from
+   its own `renewal=` on, behind `outreach.permit.together`, as `togetherUse` there says. The owner
+   reads them on [one page](/docs/renewals#approve-several-in-one-go) and answers those they
+   tick. Then read `offer`, with its price, length, quantities and first day, and
    work from it. Buoy sends no offer by itself, and the decision is not the
    customer's answer. Once the offer went to the customer, call
    `buoy.renewal.offer_sent` with the `accountRevision`, the `renewalId`, the day
@@ -195,7 +198,11 @@ whenever a new customer may have signed.
    `buoy.renewal.record`. With `nextContract` that call also needs the
    `account.contract` and `account.save` consents. Preparation binds the account
    revision, so prepare again after any change. A new draft for the same renewal
-   withdraws your earlier one.
+   withdraws your earlier one. When several wait for a person, give the owner the link in
+   `outreach.permit.together`: they read them on [one page](/docs/renewals#approve-several-in-one-go).
+   What they approved there is recorded, so do not send `buoy.renewal.record` for it.
+   Prepare one outcome for each customer at a time: recording it changes the
+   account, and any other draft for that customer has to be prepared again.
    An order that renews by itself is no exception. Buoy adds no next term when
    the last notice day passes, also where staff confirmed the automatic renewal.
    Prepare it the day after as renewed, with the next term, and name the clause
