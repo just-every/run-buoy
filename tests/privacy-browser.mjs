@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {startWorker} from './worker.mjs'
 import {scan,submit,failures} from './a11y-checks.mjs'
@@ -24,7 +23,7 @@ export async function privacyBrowser(browser,evidence){
     await context.addCookies(app.cookie.split('; ').map(pair=>{const[name,...rest]=pair.split('=');return {name,value:rest.join('='),url:app.origin}}))
     const page=await context.newPage(),path=app.origin+'/app/customer-people?person='+person.id
     const proof=async label=>{console.log('Privacy browser:',width,label);await scan(page,'ERASE-002 '+label+' '+width);await page.screenshot({path:join(evidence,'privacy-'+label+'-'+width+'.png'),fullPage:true});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:join(evidence,'privacy-'+label+'-viewport-'+width+'.png')});for(const [part,selector]of [["owner-controls", "#privacy-export-panel"], ["receipt", "#privacy-receipts"]]){const target=page.locator(selector).first();if(await target.count())await target.screenshot({path:join(evidence,'privacy-'+label+'-'+part+'-'+width+'.png')})}}
-    const verified=async form=>{await form.getByLabel('Verification method',{exact:true}).selectOption('verified-offline');await form.getByLabel('Request received date (UTC)',{exact:true}).fill(new Date().toISOString().slice(0,10));await form.getByLabel('Opaque requester reference (UUID)',{exact:true}).fill(randomUUID())}
+    const verified=async form=>{await form.getByLabel('How you checked who asked',{exact:true}).selectOption('verified-offline');await form.getByLabel('Day the request came in (UTC)',{exact:true}).fill(new Date().toISOString().slice(0,10));assert.match(await form.getByLabel('Reference of this request, made here for your records',{exact:true}).inputValue(),/^[a-f0-9-]{36}$/)}
     const show=async id=>{const d=page.locator('#'+id);if(!await d.evaluate(e=>e.open))await d.locator('summary').click()}
     console.log('Privacy browser: opening native screen',width)
     await page.goto(path,{waitUntil:'networkidle'});assert.match(await page.locator('#customer-privacy').innerText(),/Unlinked personal text/);await show('privacy-holders-panel')

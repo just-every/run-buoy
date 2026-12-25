@@ -81,7 +81,8 @@ The journey reuses the inherited axe, keyboard, reflow and painted-background co
 
 The installation owner can open a customer’s privacy controls, record an external
 holder inventory, and export or erase the current customer record by entering its
-exact name. A changed revision requires reloading and reviewing again. Admins,
+exact name. State how you checked who asked and the day the request came in. The page
+makes a reference: note it beside the request in your own records. A changed revision requires reloading and reviewing again. Admins,
 members and agent credentials cannot perform these requests.
 
 The JSON export includes current memberships, typed values/history, received
@@ -97,9 +98,11 @@ name on their own accounts, or with their name and address on another. The notes
 open work and playbook steps from that product are searched in the preview like
 every other note, and a replacement is made only where the owner chooses it. A
 stop the person gave stays, as a one-way mark without a name or address. To write
-to them again, somebody has to record a new permission. If somebody erased earlier
-still shows in the record from the previous product, record them once more as a
-contact of that account, under the name shown there, and erase that contact.
+to them again, somebody has to record a new permission. Somebody who only stands in
+the record from the previous product has no page of their own yet: search for them to
+find the account, record them under **Customer people** as a contact of that account,
+with the name shown there, and erase that contact. Do the same when somebody erased
+earlier still shows in that record.
 
 Receipts list explicitly recorded external system names, including reviewed usage
 sources. The manual holder inventory is unverified: Buoy does not claim to discover
