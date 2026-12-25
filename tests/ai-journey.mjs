@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {startWorker} from './worker.mjs'
+import {pairedWorker} from './cohort-journey.mjs'
 import {scriptedQuestions,scriptedResponse} from './ai-question-edge.mjs'
 
-export async function aiFixture({clock:initialClock=Date.parse('2026-10-25T12:00:00Z')}={}){
+export async function aiFixture({clock:initialClock=Date.parse('2026-10-25T12:00:00Z'),paired=false}={}){
  let clock=initialClock
  const sent=[];let invalid=false,fail=false,generatedInvalid=false,onProvider,indexes=null,selectedProposals=null,scripted=false,configuration={name:'Weekly activity and urgent ticket risk',weeklyDropPercent:30,urgentTickets:1}
- const app=await startWorker({clock:()=>clock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8000',AI_OPENAI_API_KEY:'synthetic-buoy-8010'}),providerFetch:async request=>{
+ const app=await (paired?pairedWorker:startWorker)({...(paired?{mailSink:true}:{}),clock:()=>paired?Date.now():clock,bindings:()=>({AI_ANTHROPIC_API_KEY:'synthetic-buoy-8000',AI_OPENAI_API_KEY:'synthetic-buoy-8010'}),providerFetch:async request=>{
   assert.equal(request.headers.get(new URL(request.url).hostname==='api.anthropic.com'?'x-api-key':'authorization'),new URL(request.url).hostname==='api.anthropic.com'?'synthetic-buoy-8000':'Bearer synthetic-buoy-8010','Provider selection never forwards another provider credential');const body=await request.json();sent.push({url:request.url,body});if(fail)return new Response('unavailable',{status:503})
   const payload=JSON.parse(body.messages[0].content.slice(body.messages[0].content.indexOf('{')))
   if(onProvider)await onProvider()
@@ -123,7 +124,7 @@ export async function aiControlJourney(){
   await configure({provider:'compatible'});count=sent.length;assert.equal((await call('/ai/questions','POST',{question:'Missing selected-provider credential',consent:true})).status,409);assert.equal(sent.length,count)
   await configure({provider:'openai',model:'synthetic-buoy-openai',budgetMinor:2});count=sent.length;assert.equal((await call('/ai/questions','POST',{question:'Over budget',consent:true})).status,403);assert.equal(sent.length,count)
   await configure({requestsPerMinute:1});count=sent.length;assert.equal((await call('/ai/questions','POST',{question:'Minute cap',consent:true})).status,429);assert.equal(sent.length,count)
-  await configure();await api('/agents/settings','PUT',{disabled:true});count=sent.length;assert.equal((await call('/ai/questions','POST',{question:'Killed',consent:true})).status,409);assert.equal(sent.length,count);await api('/agents/settings','PUT',{disabled:false})
+  await configure()
   await configure({enabled:false});count=sent.length;assert.equal((await call('/ai/questions','POST',{question:'Off',consent:true})).status,403);assert.equal(sent.length,count)
   const page=await(await app.request('/app/ai',{cookie:app.cookie})).text();assert.doesNotMatch(page,/id="ai-question"|id="ai-conversation"/)
   await configure({provider:'anthropic',model:'synthetic-buoy-anthropic'});f.setFail(true);assert.equal((await call('/ai/questions','POST',{question:'Provider unavailable',consent:true})).status,502);assert.ok((await api('/ai')).costs.some(c=>c.status==='unknown'&&c.heldMinor>0))
@@ -132,7 +133,7 @@ export async function aiControlJourney(){
 }
 
 export async function aiScheduleJourney(){
- const f=await aiFixture(),{app,api,call,sent,configure}=f
+ const f=await aiFixture({paired:true}),{app,api,call,sent,configure}=f
  try{
   await configure()
   await app.scheduled('0 * * * *',Date.parse('2026-10-25T12:00:00Z'));assert.equal(sent.length,0,'No standing consent means no scheduled request')
@@ -145,6 +146,21 @@ export async function aiScheduleJourney(){
   assert.equal(row.feature,grant.feature);assert.equal(row.name,grant.name);assert.equal(row.account_id,grant.accountId);assert.equal(row.question,grant.question);assert.equal(row.hour_utc,grant.hourUtc);assert.deepEqual(row.policy,(await api('/ai')).settings,'Standing consent records the entire reviewed model, classes, tariffs and limits');assert.deepEqual((await api('/ai/schedules')).schedules,[row])
   await app.scheduled('0 * * * *',Date.parse('2026-10-25T11:00:00Z'));assert.equal(sent.length,0)
   await Promise.all([app.scheduled('0 * * * *',Date.parse('2026-10-25T12:00:00Z')),app.scheduled('0 * * * *',Date.parse('2026-10-25T12:00:00Z'))]);assert.equal(sent.length,1,'Concurrent replay reserves only one provider call');assert.doesNotMatch(JSON.stringify(sent),/Outside Coastal|synthetic-buoy-8003/)
+  // The owner's Pause and the Business's Stop hold Buoy's own AI. What came due meanwhile is asked once.
+  const pause=disabled=>api('/agents/settings','PUT',{disabled})
+  const cron=time=>app.scheduled('0 * * * *',Date.parse('2026-10-'+time+':00:00Z')),daily=async()=>(await api('/ai/schedules')).schedules[0]
+  assert.equal((await app.request('/agents/api/pause',{method:'POST',cookie:app.cookie,body:{paused:true}})).status,200);await cron('26T12');await cron('27T12')
+  assert.deepEqual([(await daily()).last_slot,(await daily()).waiting],['2026-10-25','2026-10-27'])
+  const pressed=await call('/ai/questions','POST',{question:'Paused',consent:true});assert.equal(pressed.status,409);assert.match((await pressed.json()).error,/Agents are paused/)
+  assert.match(await(await app.request('/app/settings/ai',{cookie:app.cookie})).text(),/Agents are paused/)
+  await app.stopBusiness();await cron('28T09')
+  assert.equal(sent.length,1,'Neither a Pause nor a Stop lets the AI start by itself')
+  assert.equal((await call('/ai/go-on','POST',{},admin)).status,403);await api('/ai/go-on','POST',{})
+  await cron('28T09');assert.equal(sent.length,1,'The Pause pressed before the Stop still stands');await pause(false)
+  await cron('28T10');await cron('28T11');assert.equal(sent.length,2,'The latest missed day is asked once')
+  f.setOnProvider(()=>pause(true));await cron('28T12');f.setOnProvider(undefined);await pause(false);await cron('28T13')
+  assert.equal(sent.length,3,'An answer that comes after the Pause is paid once and not asked again')
+  const held=(await api('/audit?action=ai.schedule')).entries;assert.equal(held.filter(e=>e.action==='ai.schedule-completed').length,2);assert.equal(held.filter(e=>/while the model answered/.test(e.detail)).length,1)
   assert.equal((await call('/ai/schedules/'+row.id,'DELETE',{revision:row.revision},admin)).status,403)
   await api('/ai/schedules/'+row.id,'DELETE',{revision:row.revision})
   const count=sent.length;await app.scheduled('0 * * * *',Date.parse('2026-10-26T12:00:00Z'));assert.equal(sent.length,count,'Revocation stops subsequent scheduled requests')

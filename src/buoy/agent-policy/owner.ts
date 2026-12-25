@@ -4,7 +4,8 @@ import { COST_LABEL, policyFromRow, type PolicyRow } from './policy'
 export async function agentState(db: D1Database, actor: Actor) {
  requirePerson(actor, true)
  const results = await db.batch<Record<string, unknown>>([
-  db.prepare('SELECT disabled FROM buoy_agent_settings WHERE singleton=1'),
+  // Saving this switch also sets the Pause of the Agents page, so it shows that one too.
+  db.prepare('SELECT disabled OR EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused<>0) AS disabled FROM buoy_agent_settings WHERE singleton=1'),
   db.prepare('SELECT id,label,expires_at AS expiresAt,revoked_at AS revokedAt,scopes,data_classes,requests_per_minute,budget_minor FROM buoy_agent_tokens ORDER BY expires_at DESC,id'),
   db.prepare('SELECT id,token_id AS tokenId,command,status,reason,spent_minor AS spentMinor,occurred_at AS occurredAt FROM buoy_agent_ledger ORDER BY occurred_at DESC,id DESC LIMIT 100')])
  return {disabled: !!results[0].results[0].disabled, agents: results[1].results.map(row => ({id: row.id, label: row.label, expiresAt: row.expiresAt, revokedAt: row.revokedAt,

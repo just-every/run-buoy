@@ -5,7 +5,7 @@ import {authority,guard,insist,now,Problem,requirePerson,stmt,type Actor} from '
 // Whoever pauses or stops the agents stops what Buoy does by itself too: its own AI, playbook webhooks and
 // onboarding follow-up. This file alone decides that, and every such write carries the same SQL again.
 
-/** 'switch': Pause all agents under Audit. 'here': Pause at /agents. 'business': the signed pause of this installation's
+/** 'switch': Pause all agents under Audit, which clears a Pause at /agents too. 'here': Pause at /agents, which a Stop closes to the owner. 'business': the signed pause of this installation's
  * own Business. 'stopped': the link to the Business was stopped. No Resume can come from there, so the owner goes on here. */
 export type Hold='switch'|'here'|'business'|'stopped'
 const KEY='ai-after-stop'
@@ -16,7 +16,7 @@ const quoted=(value='')=>"'"+value.replaceAll("'","''")+"'"
 export const holdSql=(env:Bindings)=>`(SELECT CASE
  WHEN h.stopped AND (h.ended IS NULL OR h.paused>h.ended) THEN 'stopped'
  WHEN EXISTS(SELECT 1 FROM buoy_agent_settings WHERE singleton=1 AND disabled=1) THEN 'switch'
- WHEN EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused<>0) THEN 'here'
+ WHEN EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused<>0) THEN CASE WHEN h.stopped THEN 'switch' ELSE 'here' END
  WHEN h.paused IS NOT NULL AND NOT h.stopped THEN 'business' END
  FROM (SELECT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1) AS stopped,
   (SELECT json_extract(y.value,'$.seq') FROM buoy_settings y JOIN bs_settings b ON b.singleton=1 AND json_extract(y.value,'$.stop')=b.token WHERE y.key='${KEY}') AS ended,
@@ -26,7 +26,7 @@ export const runsSql=(env:Bindings)=>holdSql(env)+' IS NULL'
 
 const ALSO='Playbook webhooks and onboarding follow-up wait too.'
 const WHY:Record<Hold,string>={
- switch:'The owner paused all agents under Audit, so Buoy’s own AI is paused too. It goes on when the owner clears Pause all agents there.',
+ switch:'All agents are paused under Audit, so Buoy’s own AI is paused too. It goes on when the owner clears Pause all agents there.',
  here:'Agents are paused in this Buoy, so Buoy’s own AI is paused too. It goes on when the owner resumes agents under Agents.',
  business:'Your Business paused its agents, so Buoy’s own AI is paused too. It goes on when agents are resumed there.',
  stopped:'The link to your Business was stopped, so Buoy’s own AI stopped too. It goes on when the owner lets it go on under AI settings.',
