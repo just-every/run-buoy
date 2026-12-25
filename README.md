@@ -4,15 +4,6 @@ Customer success and renewals for a small B2B software company. Keep confirmed r
 
 The public website and owner guides are at [run-buoy.com](https://run-buoy.com).
 
-## Listing metadata
-
-| Field | Value |
-| --- | --- |
-| Listing id | `buoy` ([seed.json](seed.json)) |
-| Run URL | [Run Buoy](https://run-buoy.com/run) |
-| Stores files | Yes. The import door retains original upload bytes in D1 (`ik_originals` and `ik_d1_original_chunks`); no R2 binding is configured. See [original storage](src/modules/import-kit/src/d1/originals.ts) and [bindings](wrangler.jsonc). |
-| App capture | [Renewal runway at 1440 pixels](.github/assets/release/buoy-runway-1440.png), captured with `rer dev --demo` using the shipped Tidewell account data. |
-
 ## Run locally
 
 On macOS, Linux or Windows with WSL2, run one line, the same as [run-buoy.com/run](https://run-buoy.com/run):
@@ -114,3 +105,12 @@ Verify builds, typechecks, and runs the public Worker/D1 and browser suites, ord
 `rer build --site` writes the public homepage, `/run`, `/docs` and owner guides to `dist/site`. Guides are compiled from [docs/](docs/index.md). Edit those Markdown files to update the website. The installed `/` is the Buoy Lobby. `rer dev` also prints `RER_SITE` for the local run-site preview when the site starts.
 
 The run-site workflow remains disabled unless the release gate enables `RUN_SITE_DEPLOY`. No site deployment is part of a local build.
+
+## Listing metadata
+
+| Field | Value |
+| --- | --- |
+| Listing id | `buoy` ([seed.json](seed.json)) |
+| Run URL | [Run Buoy](https://run-buoy.com/run) |
+| Stores files | Yes. The import door retains original upload bytes in D1 (`ik_originals` and `ik_d1_original_chunks`); no R2 binding is configured. See [original storage](src/modules/import-kit/src/d1/originals.ts) and [bindings](wrangler.jsonc). |
+| App capture | [Renewal runway at 1440 pixels](.github/assets/release/buoy-runway-1440.png), captured with `rer dev --demo` using the shipped Tidewell account data. |

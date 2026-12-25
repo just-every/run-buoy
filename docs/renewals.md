@@ -149,6 +149,13 @@ mail with nothing in it. No agent is needed for this.
   mail could help, is mailed at the next hourly check from 8 am, once.
 - A day that had already gone by when Buoy first knew of it is named once, while
   its terms still run. If it went by before this week, it waits for the weekly mail.
+- A contract without a day to give notice, which nobody confirmed renews itself, is
+  named by its last day instead, once, in the weekly mail up to 60 days before. The
+  mail says that no day to give notice is recorded. If the contract is recorded so
+  late that it ends before the next weekly mail could help, the mail comes at the next
+  hourly check from 8 am. A confirmed automatic renewal, or a subscription that runs
+  on by itself, is not named so. After that one mail the contract stays on the list on
+  the pages until it ends or the answer is recorded.
 - One mail names up to 100 days. What is left comes a week later.
 - A notice period longer than the renewal lead time makes no difference.
 - A contract and a subscription that are one agreement are named once, on the
@@ -161,18 +168,23 @@ mail with nothing in it. No agent is needed for this.
 
 **The first mail after you turn this version on.** It comes on the first day from
 8 am, to the same people. It holds the days of the next two weeks, counted from
-Monday, and then the days that had gone by while their terms still run, newest
-first, up to 100 in all. A company with years of old renewals gets no flood: terms
-that have ended are not named, nobody gets a second long mail before the next
-Monday, and the number that is left stands at the end.
+Monday, then the contracts that end within 60 days without a day to give notice, and
+then the days that had gone by while their terms still run, newest first, up to 100
+in all. A company with years of old renewals gets no flood: terms that have ended are
+not named, nobody gets a second long mail before the next Monday, and the number that
+is left stands at the end. Coming from 0.1.37 or later, only those contracts are new,
+and a colleague who already had this week's mail reads them on Monday.
 
 **Turn it off.** An owner or administrator opens **Task reminders and cover** on the
 first page and sets **Weekly mail about last notice days** to off. It stops for
 everybody, and the list on the pages stays. To get no first mail either, set it
 before 8 am or while mail is off.
 
-A notice period that nobody recorded gives no day, so Buoy cannot name it. The
-mail goes to colleagues only. A customer's stop does not hold it, and nothing is
+A notice period that nobody recorded gives no day, so Buoy cannot name that day. It
+names the end of the contract instead, which can be too late to give notice: record
+the notice period from the contract.
+
+The mail goes to colleagues only. A customer's stop does not hold it, and nothing is
 sent to a customer. A colleague with an
 [assigned profile](https://github.com/just-every/run-buoy/blob/main/docs/roles.md)
 gets the customer's name and the dates, without amounts or the offer.

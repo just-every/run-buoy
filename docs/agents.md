@@ -367,9 +367,10 @@ with `source` `planhat`, `format` `json` and these columns:
   states, and every note or task description cut after 2,000 characters. Tell the
   owner, and create a task with `buoy.task.create`, due some days earlier, for each of
   those days: the weekly mail does not name them.
-- **Contracts that simply end.** One that does not renew by itself has no notice day,
-  and the weekly mail does not name its end either. Tell the owner how many there are,
-  and create a task with its `renewalId` for each. A renewal opens 120 days before the
+- **Contracts that simply end.** One that does not renew by itself has no notice day.
+  The weekly mail names it once, up to 60 days before its end, to whoever looks after
+  the customer. Tell the owner how many there are. For each that needs more time than
+  that, create a task with its `renewalId`. A renewal opens 120 days before the
   end. To have a task for the later ones now, the owner raises the days at
   `/app/renewals`, under **Configure renewal generation**; the renewals open within the
   hour, and the list of renewals grows with them.
@@ -722,6 +723,10 @@ agreement is listed once. `inDoubt` holds what a subscription bills when nobody 
 said yet whether it is the same agreement: name that sum as in doubt and add it to
 no other. Start `from` earlier to see days that went by while the
 terms still run. [What people get](/docs/renewals#hear-of-the-last-days-to-give-notice).
+
+A contract that ends without a day to give notice has no row in this list. The same
+mail names it once, up to 60 days before its end. You find it earlier in the
+`worklist` by `dueOn`.
 
 `notice-not-confirmed` says that `noticeDeadline` is unknown: nobody stated a
 notice period, or the recorded terms end on another day than the account says.

@@ -112,8 +112,12 @@ is the read instant, never the customer's creation date. A source's threshold is
 configurable from 1 to 365 whole UTC calendar days, 30 by default. Changing it
 changes no observation. `GET /api/buoy/billing?on=YYYY-MM-DD` evaluates the retained
 evidence's freshness for that real calendar date. Failures retain the last
-success, counts, cursor and redacted error; owner/admin inboxes receive a
-reconnection notice. Disconnected, missing-credential, missing, stale and failed
+success, counts, cursor and redacted error. One failed read shows on the connection
+and tells nobody. When the next hourly or manual read fails too, each owner and
+administrator receives one reconnection notice, which their mail settings can also
+send by mail, and no other until a read has succeeded again. A read for a Stripe event
+counts as a failed one but never sends the notice itself, because several events can
+arrive in one bad moment. Disconnected, missing-credential, missing, stale and failed
 sources remain visibly qualified, and consumers receive reduced confidence that
 names Stripe billing.
 
@@ -180,4 +184,4 @@ Provider references: [subscription items](https://docs.stripe.com/api/subscripti
 
 Revenue and retention reports read the immutable Stripe observations at their actual read instants. The account revenue panel shows native and USD ARR and MRR, with the effective rate and table. Reporting converts exact provider fractions before half-up cent rounding. Rate edits preserve subscriptions, invoices and payments. Actual subscription changes and retained invoices have direct drilldown links. A non-subscription invoice is an explicit unmatched-source exception rather than recurring revenue.
 
-The source threshold on the billing page also controls the customer inventory threshold shown on Connections. Customer inventory observations record the read instant, not the customer's creation date. Failed reads and explicit disconnection create in-app reconnection notices for current owners and admins, including sources without account bindings. They authorize no outbound message. Existing account signal notices disclose reduced confidence while their Stripe source is failed, disconnected or stale. Key scope and provider-side revocation remain separately unverified.
+The source threshold on the billing page also controls the customer inventory threshold shown on Connections. Customer inventory observations record the read instant, not the customer's creation date. A failed read of that inventory, even a single one, and explicit disconnection create in-app reconnection notices for current owners and admins, including sources without account bindings. They authorize no outbound message. Existing account signal notices disclose reduced confidence while their Stripe source is failed, disconnected or stale. Key scope and provider-side revocation remain separately unverified.
