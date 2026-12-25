@@ -95,7 +95,7 @@ export default withDemo({
     await scheduledSegments(env.DB, at)
     await runPlaybooks(env,at)
     await advanceJourneys(env.DB,at)
-    await runOnboarding(env.DB,at)
+    await runOnboarding(runtimeBindings(env),at)
     await runReminders(runtimeBindings(env), at)
     await runNoticeMails(runtimeBindings(env), at)
     await runNotifications(runtimeBindings(env), at)

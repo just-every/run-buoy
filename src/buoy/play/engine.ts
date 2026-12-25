@@ -1,3 +1,4 @@
+import {runsSql} from '../ai/hold'
 import {doorAuthority} from '../door/authority'
 import {stopRun} from './stop'
 import {publicationWrites} from './publication'
@@ -149,8 +150,7 @@ async function advanceWebhook(env:Bindings,r:Run,step:Step,attempt:number,image:
    if(at>=r.due_at)await result(r,unconfirmedWebhook,true)
    return false
   }
-  const running=`NOT EXISTS(SELECT 1 FROM buoy_agent_settings WHERE singleton=1 AND disabled=1)
-   AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=1)`
+  const running=runsSql(env)
   const url=webhookEndpoint(step.url,env)
   const permission=`EXISTS(SELECT 1 FROM buoy_playbook_versions v JOIN oa_operators o ON v.published_by='person:'||o.id
    JOIN oa_operators holder ON holder.id=? AND holder.status='active'

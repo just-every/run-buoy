@@ -1,16 +1,17 @@
+import type {Bindings} from '../../auth.server'
+import {runsSql} from '../ai/hold'
 import {stmt} from '../core'
 import {FROM,LIVE} from './authority'
 
-export function recordPortalReminder(db:D1Database,planId:string,taskId:string,on:string,stamp:string,expiresAfter:number){
- return stmt(db,`INSERT INTO buoy_onboarding_portal_reminders(task_id,plan_id,person_id,operator_id,recorded_at)
+export function recordPortalReminder(env:Bindings,planId:string,taskId:string,on:string,stamp:string,expiresAfter:number){
+ return stmt(env.DB,`INSERT INTO buoy_onboarding_portal_reminders(task_id,plan_id,person_id,operator_id,recorded_at)
   SELECT ?,g.plan_id,g.person_id,g.operator_id,? FROM ${FROM}
   WHERE ${LIVE} AND g.plan_id=?
   AND EXISTS(SELECT 1 FROM json_each(g.task_ids) WHERE value=?)
   AND EXISTS(SELECT 1 FROM buoy_tasks t JOIN json_each(p.document,'$.onboarding.tasks') j ON t.id=json_extract(j.value,'$.taskId')
    WHERE t.id=? AND t.account_id=g.account_id AND t.type='onboarding' AND t.completed_at IS NULL AND t.due_date<?
    AND json_extract(j.value,'$.customer')=1)
-  AND (SELECT disabled FROM buoy_agent_settings WHERE singleton=1)=0
-  AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=1)
+  AND ${runsSql(env)}
   ON CONFLICT DO NOTHING`,taskId,stamp,expiresAfter,planId,taskId,taskId,on)
 }
 

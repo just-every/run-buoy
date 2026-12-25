@@ -5,6 +5,7 @@ import {authority,date,guard,id,insist,now,object,requirePerson,stmt,text,type A
 import {auditRecord} from '../audit-records'
 import {account} from '../accounts'
 import {provider,settings} from './index'
+import {landAi} from './hold'
 import type {CommunicationScore} from './communication-health'
 
 const SOURCE_SQL=`SELECT json_group_array(json_object('id',id,'accountId',account_id,'personId',person_id,'dataClass',data_class,'observedOn',observed_on,'body',body)) AS snapshot FROM (SELECT * FROM buoy_communications WHERE account_id=? ORDER BY observed_on,id)`
@@ -33,7 +34,7 @@ export async function scoreCommunications(env:Bindings,actor:Actor,input:Record<
  insist(Array.isArray(result.citations)&&result.citations.length>0&&result.citations.length<=20&&Array.isArray(result.themes)&&result.themes.length<=20,'Cited sentiment and themes required.',502)
  const citations=result.citations.map(citation),themes=result.themes.map(value=>{const t=object(value);insist(['frustration','competitor','budget','champion change'].includes(String(t.theme)),'Unknown model risk theme.',502);return {theme:String(t.theme),...citation(t)}})
  const document:CommunicationScore={score:result.score,band:result.score<40?'at-risk':result.score<70?'watch':'healthy',month,requestId,themes,citations}
- await db.batch([...fence(),stmt(db,'INSERT INTO buoy_communication_scores VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET document=excluded.document',current.id,JSON.stringify(document)),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),current.id),auditRecord(db,actor,'ai.sentiment-scored','account:'+current.id),stmt(db,'DELETE FROM buoy_assertions')]);return {...document,cost}
+ await landAi(env,[...fence(),stmt(db,'INSERT INTO buoy_communication_scores VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET document=excluded.document',current.id,JSON.stringify(document)),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),current.id),auditRecord(db,actor,'ai.sentiment-scored','account:'+current.id),stmt(db,'DELETE FROM buoy_assertions')]);return {...document,cost}
 }
 export const communicationApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 communicationApi.post('/api/buoy/ai/communications',async c=>c.json(await ingest(c.env.DB,c.get('actor'),await jsonBody(c.req.raw)),201))

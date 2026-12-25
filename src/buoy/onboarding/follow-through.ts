@@ -1,3 +1,5 @@
+import type {Bindings} from '../../auth.server'
+import {runsSql} from '../ai/hold'
 import {accountAudit} from '../audit-records'
 import {guard,id,insist,now,stmt,type Actor} from '../core'
 import {recordPortalReminder} from '../portal/onboarding-reminders'
@@ -19,21 +21,19 @@ const PROJECTS=`SELECT p.id,p.account_id AS accountId,p.revision,p.staff_owner_i
  (SELECT owner_id FROM buoy_account_owners WHERE account_id=p.account_id) AS csmId,
  json_extract(p.document,'$.onboarding') AS config,${SNAPSHOT} AS taskSnapshot
  FROM ${PROJECT_TABLES} WHERE json_type(p.document,'$.onboarding')='object'`
-const RUN_ALLOWED=`(SELECT disabled FROM buoy_agent_settings WHERE singleton=1)=0
- AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=1)`
 const CURRENT=`EXISTS(SELECT 1 FROM ${PROJECT_TABLES} WHERE p.id=? AND p.account_id=? AND p.revision=? AND ${SNAPSHOT}=?)`
 const currentParams=(p:Project)=>[p.id,p.accountId,p.revision,p.taskSnapshot]
 const STAFF=`SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
  AND NOT EXISTS(SELECT 1 FROM buoy_portal_recipients r WHERE r.operator_id=o.id OR r.email=o.email)`
-function notice(db:D1Database,project:Project,personId:string,source:string,title:string,body:string,stamp:string,type:'assignment'|'signal',recipientCheck:string,...recipientParams:string[]){
- return stmt(db,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at,email)
- SELECT ?,?,?,?,?,?,?,?,'in-app' WHERE ${CURRENT} AND ${RUN_ALLOWED} AND EXISTS(${STAFF}) AND (${recipientCheck})
+function notice(env:Bindings,project:Project,personId:string,source:string,title:string,body:string,stamp:string,type:'assignment'|'signal',recipientCheck:string,...recipientParams:string[]){
+ return stmt(env.DB,`INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at,email)
+ SELECT ?,?,?,?,?,?,?,?,'in-app' WHERE ${CURRENT} AND ${runsSql(env)} AND EXISTS(${STAFF}) AND (${recipientCheck})
  ON CONFLICT(person_id,source) DO NOTHING`,id(),personId,project.accountId,type,source,title,body,stamp,...currentParams(project),personId,...recipientParams)
 }
 
-export async function runOnboarding(db:D1Database,at:Date){
- const stamp=at.toISOString()
- const projects=(await db.prepare(`${PROJECTS} AND ${RUN_ALLOWED} ORDER BY p.id`).all<Project>()).results
+export async function runOnboarding(env:Bindings,at:Date){
+ const db=env.DB,runs=runsSql(env),stamp=at.toISOString()
+ const projects=(await db.prepare(`${PROJECTS} AND ${runs} ORDER BY p.id`).all<Project>()).results
  for(const project of projects){
   const config=JSON.parse(project.config) as Onboarding
   const {tasks,timeZone}=JSON.parse(project.taskSnapshot) as TaskSnapshot
@@ -43,16 +43,16 @@ export async function runOnboarding(db:D1Database,at:Date){
   for(const task of tasks){
    if(task.completedAt||task.dueDate>=today)continue
    if(config.tasks.find(t=>t.taskId===task.id)?.customer){
-    statements.push(recordPortalReminder(db,project.id,task.id,today,stamp,Math.max(at.getTime(),Date.now())))
+    statements.push(recordPortalReminder(env,project.id,task.id,today,stamp,Math.max(at.getTime(),Date.now())))
    }else{
     const handler=task.ownerId??project.staffOwnerId
-    if(handler)statements.push(notice(db,project,handler,'onboarding-task:'+task.id,'Overdue onboarding task',
+    if(handler)statements.push(notice(env,project,handler,'onboarding-task:'+task.id,'Overdue onboarding task',
      `${task.title} was due ${task.dueDate}.`,stamp,'assignment','1'))
    }
   }
   if(changes.length){
    statements.push(stmt(db,`INSERT INTO buoy_onboarding_reschedules(plan_id,id,plan_revision,task_snapshot,changes,prepared_at)
-    SELECT ?,?,?,?,?,? WHERE ${CURRENT} AND ${RUN_ALLOWED}
+    SELECT ?,?,?,?,?,? WHERE ${CURRENT} AND ${runs}
     ON CONFLICT(plan_id) DO UPDATE SET id=excluded.id,plan_revision=excluded.plan_revision,
      task_snapshot=excluded.task_snapshot,changes=excluded.changes,prepared_at=excluded.prepared_at
     WHERE excluded.prepared_at>=buoy_onboarding_reschedules.prepared_at AND
@@ -61,7 +61,7 @@ export async function runOnboarding(db:D1Database,at:Date){
   }
   if(project.csmId&&blockers.length){
    const source='onboarding-risk:'+JSON.stringify([project.id,config.goLiveOn,blockers.map(t=>t.id)])
-   statements.push(notice(db,project,project.csmId,source,'Onboarding go-live at risk',
+   statements.push(notice(env,project,project.csmId,source,'Onboarding go-live at risk',
     `Target ${config.goLiveOn}. Blocking tasks: ${blockers.map(t=>t.title+' (due '+t.dueDate+')').join('; ')}.`,
     stamp,'signal','EXISTS(SELECT 1 FROM buoy_account_owners WHERE account_id=? AND owner_id=?)',project.accountId,project.csmId))
   }

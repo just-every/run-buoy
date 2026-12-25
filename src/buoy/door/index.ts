@@ -6,6 +6,7 @@ import { createAgentDoor, isAgentDoorPath, type Trust } from '../../modules/agen
 import { businessSettings } from './business'
 import { buoyPeople } from './people'
 import { currentDoorScopes, doorLocalCredentials, finishLocalDoorRequest, finalizeLocalDoorResponse } from './credentials'
+import { withOwnAi } from './own-ai'
 import { experimentResource } from './experiments'
 import { buoyResources } from './resources'
 import { buoyTools } from './tools'
@@ -48,7 +49,7 @@ export async function agentDoorResponse(request: Request, original: Bindings): P
  const name = await businessSettings(env).resolve('display_name', branding.name)
  try {
   const response = await buoyDoor(env, String(name)).handle(request)
-  return response ? await finalizeLocalDoorResponse(request, response) : null
+  return response ? await withOwnAi(env, request, await finalizeLocalDoorResponse(request, response)) : null
  } catch (cause) {
   await finishLocalDoorRequest(request, 500)
   throw cause

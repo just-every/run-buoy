@@ -5,6 +5,7 @@ import {portalApi,sharingState,sharePlan,withdrawPlan} from './portal'
 import {withdrawable} from './withdrawal'
 import {integrationApi} from './integration'
 import {aiApi} from './ai'
+import {holdState} from './ai/hold'
 import {communicationApi} from './ai/communications'
 import {scheduleApi} from './ai/schedules'
 import {experimentsApi,proposeExperiment,experimentReport} from './experiments'
@@ -326,7 +327,7 @@ buoyApi.delete('/api/buoy/accounts/:id', async c => {
 buoyApi.get('/api/buoy/imports', async c => {requirePerson(c.get('actor'), true); return c.json(await imports.history(c.env.DB, c.get('actor')))})
 buoyApi.get('/api/buoy/imports/:id', async c => {requirePerson(c.get('actor'), true); return c.json(await imports.job(c.env.DB, c.get('actor'), c.req.param('id')))})
 buoyApi.post('/api/buoy/imports/:id/undo', async c => {requirePerson(c.get('actor'), true); await jsonBody(c.req.raw); return c.json(await imports.undo(c.env.DB, c.get('actor'), c.req.param('id')))})
-buoyApi.get('/api/buoy/agents', async c => c.json(await agentState(c.env.DB, c.get('actor'))))
+buoyApi.get('/api/buoy/agents', async c => c.json({...await agentState(c.env.DB, c.get('actor')), hold: await holdState(c.env)}))
 buoyApi.put('/api/buoy/agents/settings', async c => c.json(await setAgentSettings(c.env.DB, c.get('actor'), await jsonBody(c.req.raw))))
 buoyApi.post('/api/buoy/agent-tokens', async c => c.json(await mintAgent(c.env.DB, c.get('actor'), await jsonBody(c.req.raw)), 201))
 buoyApi.delete('/api/buoy/agent-tokens/:id', async c => {

@@ -4,6 +4,7 @@ import {state} from '../accounts'
 import {projectState,roleAccess,roleFence,scopeFence,scopeImage} from '../roles'
 import {sourceFact} from './facts'
 import {provider,settings} from './index'
+import {landAi} from './hold'
 import {renewalSponsorEvidence} from './renewal-sponsors'
 
 interface Fact {accountId:string;accountName:string;field:string;revision:string;value:unknown;quote:string;citation:string}
@@ -45,6 +46,6 @@ export async function answer(env:Bindings,actor:Actor,input:Record<string,unknow
   const citations=claim.sources.map(value=>{const source=object(value);insist(Number.isInteger(source.index)&&Number(source.index)>=0&&Number(source.index)<facts.length,'Generated citation was outside permitted evidence.',502);const fact=facts[Number(source.index)];insist(source.quote===fact.quote,'Generated citation did not quote the supporting record.',502);return fact})
   return {text:claim.text,citations}
  })
- await env.DB.batch([...fences,stmt(env.DB,'DELETE FROM buoy_assertions')])
+ await landAi(env,[...fences,stmt(env.DB,'DELETE FROM buoy_assertions')])
  return {claims,missing,cost,interpretation:'Model-generated interpretation with quoted supporting records; not a verified fact, guarantee or prediction.'}
 }
