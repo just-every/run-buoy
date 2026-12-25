@@ -101,9 +101,9 @@ test('IMPORT-001 AGENT-001 a company leaves Planhat with its people, notes, open
   const later = done(await plan(lists))
   assert.deepEqual([later.updatesEarlierImport, later.customers.new, later.customers.changed, later.customers.unchanged], [true, 0, 1, 2])
 
-  // Of two licences that end on one day, the earlier notice day is followed and the other one is named.
+  // Of licences that end on one day, the earlier notice day is followed and another one is named. A licence with that same day is followed too.
   const licence = (number, product, noticePeriod) => ({ ...lists.licenses[0], _id: '65b0000000000000000000' + number, companyId: lists.companies[2]._id, product, noticePeriod })
-  lists.licenses.push(licence('90', 'Desk', 30), licence('91', 'Vault', 90))
+  lists.licenses.push(licence('90', 'Desk', 30), licence('91', 'Vault', 90), licence('92', 'Lift', 90))
   const both = done(await plan(lists, { replacePlanId: later.planId })), reviewed = await owner.planUpload(new URL(both.reviewUrl).searchParams.get('upload'))
   assert.deepEqual(both.notFollowed.records.find(row => row.name === 'Cobalt Railways').reasons, [`Notice day not followed here: ${plus(9)}, 30 days before ${plus(39)}, for Desk`])
   assert.ok(Object.values(reviewed.sourceReview.customers).some(text => text.startsWith(`Cobalt Railways · last day ${plus(39)} · 90 days notice · `)))

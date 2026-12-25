@@ -25,11 +25,11 @@ function period(license:Row,lastDay:string):number{
 }
 /** Planhat uses a notice period only on a licence that renews by itself. */
 const notice=(license:Row,lastDay:string)=>license.autoRenews===true&&present(license.noticePeriod)?period(license,lastDay):null
-/** A stated notice day that the customer does not arrive with, in words. */
-function unfollowedNotice(license:Row,lastDay:string):string[]{
+/** A stated notice day that the customer does not arrive with, in words. One that falls on the day they do arrive with is followed. */
+function unfollowedNotice(license:Row,lastDay:string,followed:string|null):string[]{
  if(!present(license.noticePeriod))return []
  const name=(words(license.product,80)??'Licence')+(license.autoRenews===true?'':', which Planhat does not mark as renewing by itself')
- let day='';try{const days=period(license,lastDay);day=`${shift(lastDay,-days)}, ${days} days before ${lastDay}`}catch{day=`${words(String(license.noticePeriod),20)} ${words(license.noticeUnit,20)??''}`.trim()+` before ${lastDay}`}
+ let day='';try{const days=period(license,lastDay);if(shift(lastDay,-days)===followed)return [];day=`${shift(lastDay,-days)}, ${days} days before ${lastDay}`}catch{day=`${words(String(license.noticePeriod),20)} ${words(license.noticeUnit,20)??''}`.trim()+` before ${lastDay}`}
  return [`Notice day not followed here: ${day}, for ${name}`]
 }
 /** A licence ends on the day the next term starts, unless Planhat says that toDate itself is covered. */
@@ -55,7 +55,7 @@ export function planhatTerm(licenses:Row[],companyRenewal:unknown,companyField:s
  const currencies=new Set(licenses.map(license=>words(license._currency,40)?.toUpperCase()??null)),[currency]=currencies
  const amounts=licenses.map(license=>license.arr),known=currencies.size===1&&amounts.every((value):value is number=>typeof value==='number'&&Number.isFinite(value))
  const lines=terms.map(({license,lastDay})=>`${words(license.product,80)??'Licence'}, ${present(license.arr)?`${license._currency??''} ${license.arr} a year`.trim():'no amount'}, ${start(license)??'start unknown'} to ${lastDay}${typeof license.autoRenews==='boolean'?license.autoRenews?', renews by itself':', does not renew by itself':''}`)
- const noticeDays=notice(first.license,first.lastDay),unfollowed=terms.flatMap(({license,lastDay})=>license===first.license&&noticeDays!==null?[]:unfollowedNotice(license,lastDay))
+ const noticeDays=notice(first.license,first.lastDay),followed=noticeDays===null?null:shift(first.lastDay,-noticeDays),unfollowed=terms.flatMap(({license,lastDay})=>unfollowedNotice(license,lastDay,followed))
  const evidence=[...unfollowed,'Planhat licence'+(lines.length>1?'s':'')+': '+lines.join('; ')].join('. ')
  return {lastDay:first.lastDay,noticeDays,unfollowed,evidence:evidence.length>500?evidence.slice(0,499)+'…':evidence,
   contract:{amount:known?String(Math.round(amounts.reduce((sum,value)=>sum+value,0)*100)/100):null,currency:currencies.size===1?currency:null,startDate:start(first.license)}}
