@@ -2,7 +2,7 @@ import {TOGETHER_PATH} from '../renewals/judged'
 import {months} from '../renewals/offer-match'
 import type {OfferRow} from '../renewals/together-offers'
 import type {OutcomeRow,Price} from '../renewals/together-outcomes'
-import {TOGETHER_LIMIT,type Together,type TogetherResult,type TogetherRow} from '../renewals/together'
+import {pageSize,type Together,type TogetherResult,type TogetherRow} from '../renewals/together'
 import {actorName} from './band'
 import {apiCall} from './actions'
 import {button,date,escape,form,hidden,money,section} from './html'
@@ -34,9 +34,10 @@ function outcomeBody(row:OutcomeRow,twice:boolean){
   +`<p>Prepared by ${actorName(row.preparedBy)} on ${date(row.preparedAt)}</p>`
 }
 type Offer=Extract<OfferRow,{kind:'offer'}>
+const each={monthly:'Each month',annual:'Each year',term:'The whole term'}
 function offerBody(row:Offer){
- const {message}=row
- return facts([['Price',priceText(row.price)],['Until now',priceText(row.before)],['Length',months(row.price.months!)],['For',escape(row.quantities??'No quantity stated')],['First day',date(row.firstDay)],['Last covered day',date(row.lastDay)],
+ const {message,rate}=row
+ return facts([['Price',priceText(row.price)],['Price is for',`${each[rate.frequency]}: ${money(rate.amountMinor,row.price.currency)}`],['Until now',priceText(row.before)],['Length',months(row.price.months!)],['For',escape(row.quantities??'No quantity stated')],['First day',date(row.firstDay)],['Last covered day',date(row.lastDay)],
    ['Last day to give notice',row.noticeDay?`${date(row.noticeDay)}<br>if the notice period stays ${row.noticeDays} days`:'Notice period not confirmed'],['The running terms end',running(row)],['Reason or reference',escape(row.reference)],['Replaces your saved decision',row.replaces&&escape(row.replaces)],
    ['Who gets the message',message&&`<strong>${escape(message.name)}</strong><br>${escape(message.email)}`],['How you know they want it',message&&escape(message.source)],['Sent from',message&&escape(message.sender??'Not set')]])
   +(message?.first?`<p>The first message about this renewal went to ${escape(message.first.contact??'somebody else')} on ${date(message.first.day)}. This is the second and last one.</p>`:'')
@@ -59,18 +60,23 @@ function resultsView(results:TogetherResult[]){
  const order=Object.keys(said),count=(...states:string[])=>results.filter(result=>states.includes(result.status)).length
  const summary=[[count('done'),'done'],[count('already'),'there already'],[count('partly'),'to look at'],[count('changed','failed'),'not approved']].filter(([number])=>number).map(([number,words])=>number+' '+words).join(', ')
  return section('What your press did',`<p role="status"><strong>${summary}.</strong></p><ul class="journal">${results.toSorted((a,b)=>order.indexOf(a.status)-order.indexOf(b.status)).map(({account,renewalId,status,message})=>
-  `<li class="record"><p><strong>${said[status]}: ${renewalId?`<a href="${escape(renewalHref(renewalId))}">${escape(account)}</a>`:escape(account)}.</strong> ${escape(message)}</p></li>`).join('')}</ul>`,'together-results')
+  `<li class="record"><p><strong>${said[status]}: ${renewalId?`<a href="${escape(renewalHref(renewalId))}">${escape(account)}</a>`:escape(account)}.</strong> ${escape(message)}</p></li>`).join('')}</ul>`,'together-results').replace('<section','<section data-answer')
 }
 
 /** One page on which the owner reads several prepared answers or offers and says yes to those they tick. */
 export async function togetherPage(api:Api,request:Request,state:State,results?:TogetherResult[]){
  if(!canManage(state))return section('Approve several renewals','<p>Only the owner or an administrator can approve renewals.</p>')
  const query=new URL(request.url).searchParams,offers=linkedOffers(query),asked=Math.max(0,Math.floor(Number(query.get('from'))||0))
- const start=offers.length?Math.min(asked,offers.length-1):asked,shown=offers.slice(start,start+TOGETHER_LIMIT)
- const page=await apiCall<Together>(api,request,door+'?'+(offers.length?'offers='+encodeURIComponent(JSON.stringify(shown.map(offer=>offer.asked))):'from='+start))
- const {rows,outdated}=page,total=offers.length||page.total,from=offers.length?start:page.from
+ const size=pageSize(offers.map(offer=>offer.asked)),start=offers.length?Math.min(asked,offers.length-1):asked,shown=offers.slice(start,start+size)
  const here=(at:number)=>togetherPath+'?'+new URLSearchParams([['from',String(at)],...[...query].filter(([name])=>name!=='from'&&name!=='success')])
- const more=total>rows.length?`<p>This page shows ${from+1} to ${from+rows.length} of ${total}. One press answers this page only.${from?` <a href="${escape(here(Math.max(0,from-TOGETHER_LIMIT)))}">Show the ones before</a>`:''}${from+rows.length<total?` <a href="${escape(here(from+rows.length))}">Show the next ones</a>`:''}</p>`:''
+ let page:Together
+ try{page=await apiCall<Together>(api,request,door+'?'+(offers.length?'offers='+encodeURIComponent(JSON.stringify(shown.map(offer=>offer.asked))):'from='+start))}catch(caught){
+  // After a press its answer comes first, also when nothing more can be read in this request.
+  if(request.method!=='POST')throw caught
+  return (results?resultsView(results):'')+section('What still waits could not be read',`<p>${results?'What your press did stands above. ':'Buoy cannot tell what your press did. '}<a href="${escape(here(start))}">Open this page again</a>, read what still waits and tick it. Nothing is done twice.</p>`)
+ }
+ const {rows,outdated}=page,total=offers.length||page.total,from=offers.length?start:page.from
+ const more=total>rows.length?`<p>This page shows ${from+1} to ${from+rows.length} of ${total}. One press answers this page only.${from?` <a href="${escape(here(Math.max(0,from-size)))}">Show the ones before</a>`:''}${from+rows.length<total?` <a href="${escape(here(from+rows.length))}">Show the next ones</a>`:''}</p>`:''
  const intro=offers.length?'<p>These offers were filled in for you. Read each one and tick what you mean. Nothing is saved or sent before you press, and the customers have agreed to nothing by it. You can change an offer until the customer’s answer is recorded. A message that left cannot be taken back.</p>'
   :'<p>These answers of customers were prepared for you. Read each one and tick what you mean. Each is recorded on its own, as if you had approved it on its renewal, and none can be undone.</p>'
  // Enter in a tick box presses the first button of a form. This one closes a dialog, and there is none, so only the button at the end approves.

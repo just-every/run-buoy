@@ -41,8 +41,8 @@ function letterView({letter,seal}:OfferLetter,renewal:RenewalPage['records'][num
 
 /** One page on which the owner reads the offer, the person, the words and the sum, and answers once. An agent fills in the link. */
 export async function offerLetterPage(api:Api,request:Request,state:State,posted?:Fields){
- if(!canManage(state))return section('Offer to a customer','<p>Only the owner or an administrator can offer another term.</p>')
  const asked:Fields=posted??Object.fromEntries(new URL(request.url).searchParams)
+ if(state.operator.role!=='owner')return section('Offer to a customer','<p>Only the owner can save an offer and send its message in one step.</p>'+(canManage(state)?`<p>You can <a href="${escape(offerHref(asked.renewal??''))}">save the offer alone</a> on the renewal.</p>`:''))
  const renewal=(await apiCall<RenewalPage>(api,request,'/api/buoy/renewals')).records.find(record=>record.id===asked.renewal)
  if(!renewal||renewal.outcome)return section('Offer to a customer','<p>This renewal is not open. <a href="/app/renewals">Open the renewal pipeline</a></p>')
  const {currency}=renewal,saved=renewal.offer?.decision==='offer'?renewal.offer:undefined,minor=/^\d{1,15}$/.test(asked.amountMinor??'')?majorAmount(Number(asked.amountMinor),currency):undefined

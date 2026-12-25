@@ -172,7 +172,11 @@ buoyApi.use('/api/buoy/*', async (c, next) => {
  await reconcile(c.env.DB, actor)
  await observeOutcomes(c.env.DB,actor)
  await next()
- if(c.req.method!=='GET'&&c.res.status<400)await refreshAccountConsumers(c.env,actor)
+ if(c.req.method!=='GET'&&c.res.status<400){
+  const refreshed=refreshAccountConsumers(c.env,actor)
+  // What several approvals did is told even when this fails. The next request and the hourly job catch up.
+  await(c.req.path==='/api/buoy/renewals/together'?refreshed.catch(error=>console.error('Refresh after several approvals failed',error instanceof Error?error.name:'')):refreshed)
+ }
 })
 buoyApi.onError((error, c) => {
  if (error instanceof Problem) return c.json({error: error.message}, error.status as 400)

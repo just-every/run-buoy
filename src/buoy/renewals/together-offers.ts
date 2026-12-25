@@ -11,12 +11,12 @@ import {offerWorth,renewalOffer} from '../revenue/model'
 import {offerBasis,offerTerms,quantityText} from './offer-match'
 import {saveRenewalPaperwork,UNANSWERED} from './paperwork'
 import {runningPrice,type Price} from './together-outcomes'
-import {CHANGED,settle,type Said} from './together-said'
+import {CHANGED,settle,type Told} from './together-said'
 
 const person=['name','email','template','source'] as const,known=['renewalId','revision','offer','reference',...person]
 /** One offer as the filled-in link gives it. With a person or a text it is a letter too. */
 export type AskedOffer=Record<string,unknown>
-const isLetter=(asked:AskedOffer)=>person.some(key=>asked[key]!==undefined)
+export const isLetter=(asked:AskedOffer)=>person.some(key=>asked[key]!==undefined)
 const letterOf=({offer,reference,name,email,template,source}:AskedOffer)=>({offer,reference,name,email,template,source})
 
 /** The offer against the record, and whether this very offer, with its message, is there already. */
@@ -40,7 +40,7 @@ async function offerRow(env:Bindings,actor:Actor,asked:AskedOffer){
  const account=JSON.parse((await stmt(db,'SELECT document FROM buoy_accounts WHERE id=?',record.accountId).first<string>('document'))!) as Account
  const noticeDays=paperwork.noticeDays?.value??account.noticeDays,ends=lastDay(offer.firstDay,offer.months),replaces=paperwork.offer
  const row={kind:'offer' as const,renewalId,account:record.account,what:isLetter(asked)?'offer and message':'offer',
-  price:{currency:offer.currency,...offerWorth(offer)!,months:offer.months} as Price,before:runningPrice(document),firstDay:offer.firstDay,lastDay:ends,runningTo:document.renewalDate,
+  price:{currency:offer.currency,...offerWorth(offer)!,months:offer.months} as Price,rate:{amountMinor:offer.amountMinor,frequency:offer.frequency},before:runningPrice(document),firstDay:offer.firstDay,lastDay:ends,runningTo:document.renewalDate,
   noticeDay:noticeDate({renewalDate:ends,noticeDays}),runningNoticeDay:document.noticeDeadline,noticeDays,
   quantities:offer.quantities?.length?quantityText(offer.quantities):null,reference:offer.reference,
   replaces:settled||!replaces?null:replaces.decision==='offer'?offerTerms(replaces):'not to offer another term',
@@ -71,7 +71,7 @@ export async function askedOffers(env:Bindings,actor:Actor,asked:AskedOffer[]):P
 
 const NOTHING=' Nothing was saved for this one.',ONCE=' Nothing was done twice.'
 /** One person's yes to one offer they read, by the same doors as the renewal's own form and letter page. */
-export async function yesToOffer(env:Bindings,actor:Actor,{asked,seal}:{asked:AskedOffer;seal:string}):Promise<Said>{
+export async function yesToOffer(env:Bindings,actor:Actor,{asked,seal}:{asked:AskedOffer;seal:string}):Promise<Told>{
  let row:Awaited<ReturnType<typeof offerRow>>
  try{row=await offerRow(env,actor,asked)}catch(error){return {status:'changed',message:reason(error)+NOTHING}}
  if(row.settled)return {status:'already',message:row.settled+ONCE}
@@ -87,5 +87,5 @@ export async function yesToOffer(env:Bindings,actor:Actor,{asked,seal}:{asked:As
   const {saved,settled}=await facts(env,asked)
   if(settled)return {status:'already',message:settled+ONCE}
   return saved?{status:'partly',message:'The offer is saved. '+(refused?'This press sent no message.':'Nobody can say whether its message left.')+' Open the renewal and look before you write again.'}:null
- })
+ },!row.letterSeal)
 }

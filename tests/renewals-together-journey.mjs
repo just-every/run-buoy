@@ -61,7 +61,18 @@ export async function renewalsTogether(lab){
  assert.equal((await together([{...last,seal:'0'}]))[0].status,'changed')
  const twice=(await Promise.all([together([last]),together([last])])).flat().map(r=>r.status).sort()
  assert.ok(twice.includes('done')&&twice.filter(s=>s==='done').length===1&&!twice.includes('changed'),twice.join())
- assert.equal((await api('/state')).decisions.filter(d=>d.accountId.startsWith('t-')).length,4)
+ const decided=async()=>(await api('/state')).decisions.filter(d=>d.accountId.startsWith('t-')).length
+ assert.equal(await decided(),4)
+
+ // A press that runs out of queries after the first names what is approved and what is not. The same press again does the rest, once.
+ const many=[]
+ for(const [index,name] of ['one','two','three'].entries()){many.push(await customer('t-cut-'+name,undefined,70+index,false));await propose(many.at(-1))}
+ const limited=await get(),all=many.flatMap(one=>box(limited,one)),states=html=>['one','two','three'].map(name=>told(html,'t-cut-'+name))
+ await app.db.prepare("CREATE TRIGGER lab_limit BEFORE INSERT ON buoy_decisions WHEN EXISTS(SELECT 1 FROM buoy_decisions WHERE account_id LIKE 't-cut-%') BEGIN SELECT RAISE(ABORT,'Too many API requests by single Worker invocation.');END").run()
+ const cut=await press(all)
+ assert.deepEqual([cut.status,states(cut.html),await decided()],[200,['Done','Not approved','Not approved'],5])
+ await app.db.prepare('DROP TRIGGER lab_limit').run()
+ assert.deepEqual([states((await press(all)).html),await decided()],[['Already there','Done','Done'],7])
 
  // Offers come by one link: each group is what the link of one renewal carries. A letter among them is read word by word.
  await settings({templates:{'check-in':{subject:'Your renewal',body:'Hello {{contact.name}}, {{offer.quantities}}: {{offer.price}} from {{offer.start}}.'}}})
@@ -69,19 +80,22 @@ export async function renewalsTogether(lab){
  for(const [index,name] of ['plain','letter','refused','typo'].entries())offered[name]=await customer('o-'+name,undefined,60+index,false)
  const group=async(one,extra={})=>new URLSearchParams({renewal:one.id,revision:(await of(one)).revision,amountMinor:'13000',frequency:'annual',months:'12',reference:'Same plan',...extra}).toString()
  const letter=one=>group(one,{name:'Ada '+one.accountId,email:one.accountId+'@customer.example.test',template:'check-in',source:'Asked on the phone'})
- const query='?'+[await group(offered.plain),await letter(offered.letter),await letter(offered.refused),await group(offered.typo,{amountMinor:'much'})].join('&')
+ const query='?'+[await group(offered.plain,{frequency:'monthly',amountMinor:'1100'}),await letter(offered.letter),await letter(offered.refused),await group(offered.typo,{amountMinor:'much'})].join('&')
  assert.equal((await read(offered.plain.id)).permit.together,app.origin+path,'The agent is told where to join them')
  const offers=await get(query),words=plain(offers),sent=mails.length
- for(const part of ['Lab o-plain','$130 for 12 months','Ada o-letter','o-letter@customer.example.test','Asked on the phone','1 × Service: 130 USD from '+day(61+1),'Lab o-typo'])assert.ok(words.includes(part),part)
+ for(const part of ['Lab o-plain','Each month: $11','$132 for 12 months','Ada o-letter','o-letter@customer.example.test','Asked on the phone','1 × Service: 130 USD from '+day(61+1),'Lab o-typo'])assert.ok(words.includes(part),part)
  assert.deepEqual([boxes(offers).length,box(offers,offered.typo).length,mails.length],[3,0,sent])
  assert.ok(!(await Promise.all(Object.values(offered).map(of))).some(r=>r.offer),'Reading saves nothing')
  // The mail service refuses one. Its offer stands, the page says that nothing went out, and the others are not held up.
  relay.answer=({to})=>to.startsWith('o-refused')?Response.json({},{status:401}):Response.json({messageId:'<t@relay.example.test>'},{status:202})
  const yes=await press(boxes(offers),query)
+ assert.ok(/<section[^>]* data-answer/.test(yes.html),'The answer takes the focus')
  assert.deepEqual(['o-plain','o-letter','o-refused'].map(name=>told(yes.html,name)),['Done','Done','Look at this one'])
- assert.deepEqual((await Promise.all(Object.values(offered).map(of))).map(r=>r.offer?.termMinor??null),[13000,13000,13000,null])
+ assert.deepEqual((await Promise.all(Object.values(offered).map(of))).map(r=>r.offer?.termMinor??null),[13200,13000,13000,null])
  const received=()=>mails.filter(m=>m.to==='o-letter@customer.example.test').length
  assert.equal(received(),1)
+ const eleven=await app.dispatch(new Request(app.origin+'/api/buoy/renewals/together',{method:'POST',headers:{cookie:app.cookie,origin:app.origin,'content-type':'application/json'},body:JSON.stringify({items:Array(11).fill(box(offers,offered.letter)[0].item)})}))
+ assert.ok(eleven.status===400&&(await eleven.text()).includes('1 to 10 at a time'),'Messages keep one press within the limits of one request')
  const repeated=await together(boxes(offers).map(b=>b.item))
  assert.deepEqual(repeated.slice(0,2).map(r=>r.status),['already','already'])
  assert.deepEqual([received(),(await read(offered.letter.id)).delivery.status],[1,'accepted'])

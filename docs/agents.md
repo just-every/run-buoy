@@ -157,7 +157,7 @@ whenever a new customer may have signed.
    running term. The link fills in the form and saves nothing, and it ends when
    the renewal changes. They save the decision under **Offer for the next term**
    on that page. If you also know who should get the offer, give them the link in
-   `outreach.permit.letter` instead. It opens [one page](/docs/renewals#offer-it-and-write-to-the-customer-in-one-step)
+   `outreach.permit.letter` instead. For the owner only, it opens [one page](/docs/renewals#offer-it-and-write-to-the-customer-in-one-step)
    with the offer, the person, the sum and every word, and one press saves the offer,
    records the permission and sends the message. You then need no approval and no
    `buoy.renewal.offer_sent`: read `outreach.delivery` afterwards. Say truthfully how

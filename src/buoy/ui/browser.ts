@@ -22,7 +22,8 @@ export const browserScript = `(() => {
   if (saved && storage && saved.endsWith('|delete')) { for (const key of Object.keys(storage)) if (key.startsWith('buoy:draft:')) storage.removeItem(key); }
   if (saved) { url.searchParams.delete('saved'); history.replaceState(null, '', url); }
   const error = document.querySelector('[data-form-error]');
-  if (error) { error.tabIndex = -1; error.focus(); }
+  const answer = error || document.querySelector('[data-answer]');
+  if (answer) { answer.tabIndex = -1; answer.focus(); }
   for (const form of document.querySelectorAll('form[data-draft]')) {
     const key = 'buoy:draft:' + location.pathname + ':' + form.getAttribute('id');
     const fields = [...form.elements].filter(el => el.name && !['hidden','submit'].includes(el.type));

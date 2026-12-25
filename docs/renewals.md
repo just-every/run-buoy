@@ -32,19 +32,24 @@ terms says that it states none. Read them, tick those you mean and select **Appr
 Nothing is ticked for you, and the Enter key in a tick box approves nothing.
 
 An agent can also give you a link with several offers filled in, with or without a message to the
-customer. The same page then shows those offers, and for a message the person, how you know they
-want it and every word.
+customer. The same page then shows those offers, whether the price is for each month, each year or
+the whole term, and for a message the person, how you know they want it and every word. Only the
+owner can approve an offer with a message.
 
 Each one is checked and recorded on its own, as if you had pressed the button on its renewal. The
 answer lists every customer you ticked:
 
 - **Done**: recorded or saved, and the message handed to the mail service if there was one.
 - **Already there**: it was approved before, so nothing was done twice.
-- **Look at this one**: the offer is saved, but its message was refused or nobody can say whether it left.
+- **Look at this one**: the offer is saved, but its message was refused or nobody can say whether it
+  left. Or Buoy cannot tell whether this one was saved. Open the renewal before you answer again.
 - **Not approved**: it changed after you opened the page, was prepared anew, or failed. The reason
   stands beside it, and the others are not held up.
 
-A page shows up to 20, and one press answers one page. Two prepared outcomes for the same customer
+A page shows up to 20, or up to 10 when a message goes with one of them, because Cloudflare limits
+how much one press can do. One press answers one page. If a press still reaches that limit, the
+answer names what was approved and what was not. Tick the rest and press again: nothing is done
+twice. Two prepared outcomes for the same customer
 cannot both go through: the first changes the account, and the second has to be prepared again.
 Recorded outcomes cannot be undone. An offer can be changed until the customer's answer is recorded,
 and a message that left cannot be taken back. Only the owner or an administrator can use the page.
@@ -255,8 +260,9 @@ Nothing is saved or sent before you press. If the price, the text, the person or
 renewal changed since the page opened, the answer does not count and the page shows
 the new state. The approved text has to name the offer. Someone who asked for no mail
 cannot be written to here either. When the mail service refuses the message, the offer
-stays saved and the page says that nothing went out. Only the owner or an
-administrator can answer, and the customer has agreed to nothing by it.
+stays saved and the page says that nothing went out. Only the owner can open this
+page and answer. An administrator can save the offer alone, on the renewal. The
+customer has agreed to nothing by it.
 
 ### Let renewals signed exactly as offered go without asking
 

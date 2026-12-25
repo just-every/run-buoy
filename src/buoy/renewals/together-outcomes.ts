@@ -7,7 +7,7 @@ import {approve} from '../work'
 import type {Renewal} from './index'
 import {nextNotice,nextTerms,outcomeWords} from './next-terms'
 import {outcomeName} from './outcome-names'
-import {CHANGED,settle,type Said} from './together-said'
+import {CHANGED,settle,type Said,type Told} from './together-said'
 
 /** A price with the months it is for, or a yearly rate when nobody stated a whole number of months. */
 export interface Price {currency:string;arrMinor:number;termMinor:number|null;months:number|null}
@@ -55,7 +55,7 @@ export async function preparedOutcomes(db:D1Database,start:number,limit:number){
 
 const who=(label:string|null)=>label?.split(':').slice(2).join(':')||'a colleague'
 /** One person's yes to one prepared answer, by the same door as the button on its own renewal. */
-export async function yesToOutcome(db:D1Database,actor:Actor,{proposalId,seal}:{proposalId:string;seal:string},answered:Set<string>):Promise<Said>{
+export async function yesToOutcome(db:D1Database,actor:Actor,{proposalId,seal}:{proposalId:string;seal:string},answered:Set<string>):Promise<Told>{
  const read=()=>stmt(db,SELECT+' WHERE p.id=?',proposalId).first<Stored>()
  const recorded=async():Promise<Said|null>=>{
   const now=await read()
@@ -72,5 +72,5 @@ export async function yesToOutcome(db:D1Database,actor:Actor,{proposalId,seal}:{
   await approve(db,actor,proposalId)
   answered.add(stored.accountId)
   return {status:'done',message:`Recorded: ${row.what}.`}
- },recorded)
+ },recorded,true)
 }
