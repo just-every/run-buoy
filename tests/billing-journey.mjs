@@ -195,7 +195,10 @@ export async function billingJourney(app,source){
  // An older signed event causes a fresh provider read; it cannot roll back the downgrade.
  const late={...event(),created:baseTime-1000};await webhook(late);assert.equal((await read(a1.id)).document.revenue[0].arr.roundedMinor,1500*3*12)
  const retained=(await state()).history.find(r=>r.id===afterUpgrade.observations.find(r=>r.accountId===a1.id).id);assert.equal(retained.document.revenue[0].arr.roundedMinor,5500*3*12)
- for(const invalid of ['money','currency','unsupported','date','live']){
+ // One failed read mails nobody. The connection shows it, and the second in a row warns each owner and administrator once.
+ const warnings=async cookie=>(await api('/notifications','GET',undefined,200,cookie?{cookie}:{})).items.filter(n=>n.title==='Reconnect Stripe billing')
+ const invalids=['money','currency','unsupported','date','live']
+ for(const invalid of invalids){
   const before=await state(),preserved=before.observations.find(o=>o.accountId===a1.id)
   source.invalid=invalid;const r=await api(base+'/sync','POST',{});assert.equal(r.status,'failed',invalid);source.invalid=null
   const after=await state(),current=after.observations.find(o=>o.accountId===a1.id)
@@ -203,11 +206,14 @@ export async function billingJourney(app,source){
   assert.deepEqual(current.document,preserved.document,'The prior valid provider evidence remains unchanged')
   assert.deepEqual(after.history.map(({freshness,confidence,...observation})=>observation),before.history.map(({freshness,confidence,...observation})=>observation),'Malformed source data cannot append or alter immutable billing observations')
   assert.equal(after.connections.find(c=>c.id===connection.id).freshness,'Failed');assert.equal(current.freshness,'Failed');assert.match(current.confidence,/Reduced/)
+  const warned=invalid===invalids[0]?0:1;assert.deepEqual([(await warnings()).length,(await warnings(admin)).length],[warned,warned],invalid)
   const missing=(await api('/scorecards')).accounts.find(a=>a.accountId===a1.id)
   assert.equal(missing.score,null,'Configured connected-source health becomes unknown after provider validation failure')
   assert.ok(missing.breakdown.every(m=>m.value===null&&m.sources.some(source=>source.details?.sourceFreshness==='failed')),'Failed-source numeric and category inputs become missing without replacing their underlying observations')
   const nativeHealth=(await api('/state')).accounts.find(a=>a.id===a1.id).health
   assert.equal(nativeHealth.score,null);assert.match(nativeHealth.reasons.join(' '),/Stripe billing evidence is failed; dependent confidence is reduced/)
+  // Stripe reports an event in the same bad moment. That read alone warns nobody.
+  if(!warned){source.fail=true;await webhook(event(),503);source.fail=false;assert.equal((await warnings()).length,0)}
  }
  source.fail=true;const lastSuccess=(await state()).connections.find(c=>c.id===connection.id).last_success
  const failure=await api(base+'/sync','POST',{});assert.equal(failure.status,'failed');let failed=await state();assert.equal(failed.connections.find(c=>c.id===connection.id).last_success,lastSuccess)
@@ -215,9 +221,9 @@ export async function billingJourney(app,source){
  assert.equal((await segmentReport()).count,0,'Failed source revenue is unavailable to a current-data segment')
  const reduced=(await api('/state')).accounts.find(a=>a.id===a1.id).health;assert.equal(reduced.score,null);assert.match(reduced.reasons.join(' '),/Stripe billing evidence is failed; dependent confidence is reduced/)
  const failedCard=(await api('/scorecards')).accounts.find(a=>a.accountId===a1.id);assert.ok(failedCard.breakdown.every(m=>m.value===null));assert.ok(failedCard.breakdown.every(m=>m.sources.some(s=>s.details?.sourceFreshness==='failed'))) 
- const told=(await api('/notifications')).items.filter(n=>n.title==='Reconnect Stripe billing')
+ const told=await warnings()
  assert.equal(told.length,1,'Owner receives one actionable source failure notice, not one for each linked customer');assert.match(told[0].body,/which 2 customers use/)
- assert.ok((await api('/notifications','GET',undefined,200,{cookie:admin})).items.some(n=>n.title==='Reconnect Stripe billing'),'Admin receives source failure notice')
+ assert.equal((await warnings(admin)).length,1,'Admin receives source failure notice')
  const privateText=JSON.stringify(failed);assert.doesNotMatch(privateText,new RegExp('\\b'+billingFixtureKey+'\\b'));assert.ok(!privateText.includes('Private upstream'))
  source.fail=false;await api('/connections/'+connection.id+'/credential','PUT',{key:billingFixtureKey});await sync();await sync()
  assert.deepEqual((await segmentReport()).accounts.map(a=>a.accountId),[a1.id],'Successful reconnection restores current source segment inputs')
