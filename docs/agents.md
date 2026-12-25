@@ -293,6 +293,10 @@ export has no people, notes, open work or no-mail requests.
    theirs within the hour, unless a person gave them to somebody else. That changes
    their open renewals, so read them again and send a new `suggestOfferHref` for
    each offer the owner has not saved yet.
+   Customers of a colleague who has left need somebody new. Ask the owner who it
+   is, name that person as their owner and as the owner of their open tasks in the
+   export, and plan again. Do it before you record a contract or a task at
+   those customers, since the import leaves alone whom somebody has worked on.
 4. Give the owner the `reviewUrl`. They see the same plan and approve or discard
    it. `buoy.import.read` says which of the two is true.
 5. Prove it. `buoy.import.read` returns every customer as it is here now, with
@@ -384,7 +388,11 @@ Agree one moment for the change:
    customers twice.
 3. After the owner approves and the totals agree, a person turns off the old
    product's plays, mail and synchronisation.
-4. Only then start work here. For each `moveIn.openWork` item without a
+4. Only then start work here, with the nearest notice days first: list
+   `notice_days` with `buoy.renewals.list` for the next four weeks, since the
+   weekly mail may first leave after one of them. For a customer with two signed orders, or a card subscription
+   beside the order, settle first which of them are one agreement and record each
+   agreement on its own. For each `moveIn.openWork` item without a
    `taskId`, call `buoy.task.create` with its `openWorkId`, title and due date.
    It can be brought once, goes to the colleague who had it, and reminds them. Mail stays off
    until the owner turns it on.
@@ -417,7 +425,9 @@ account page, **Someone here wants no mail**. Any member of staff can record it,
 before a first message as well as after one. A colleague whose assigned role
 limits what they see asks one without that limit. A name must stand as it does
 on the page, or come with the email address. `moveIn.contacts` then shows
-`stopped`. Ask the colleague who heard it to record it there: no agent tool does.
+`stopped`. When you have the email address, take the stop yourself with
+`buoy.stops.take`, the same day. A stop you know only by name is recorded there
+by a colleague.
 It is a stop like any other: `buoy.stops.read` lists it with its day, the company's
 mail relay is told, and said again later it is listed again.
 
