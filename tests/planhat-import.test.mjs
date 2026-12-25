@@ -122,7 +122,7 @@ test('Planhat Company workbook reviews, preserves exact bytes and replays in iso
   assert.deepEqual(Buffer.from(originals.map(chunk => chunk.bytes).join(''), 'base64'), workbook)
 
   await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Reconcile native records', exact: true }).click()
+  await page.getByRole('button', { name: 'Compare with the import', exact: true }).click()
   await page.getByText('Native records reconcile with this import.', { exact: true }).waitFor()
   const replayResponse = await planWorkbook(door, workbook)
   assert.equal(replayResponse.status, 200)

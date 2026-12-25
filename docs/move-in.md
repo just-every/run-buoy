@@ -87,7 +87,7 @@ Use `null` for either observation when it is absent. Missing billing or support 
 2. Choose the original account snapshot JSON, Gainsight Company CSV, or Planhat Company workbook and select **Upload and review**.
 3. Read the counts, differences, rejections, credential-removal diagnostics and reviewed fingerprint. Planning changes no accounts.
 4. Check the review confirmation and select **Apply reviewed import**.
-5. Select **Reconcile native records** to compare the accounts with the file you reviewed. It changes nothing. Then return to **Accounts** to inspect the actual evidence.
+5. Select **Compare with the import** to compare the accounts with the file you reviewed. It changes nothing. Then return to **Accounts** to inspect the actual evidence.
 
 The exact reviewed fingerprint binds apply to this plan. Repeated apply resumes or returns its same durable job. The screen also offers **Continue import** when work remains. Imported accounts are inert: importing does not send mail, approve work or grant access.
 
@@ -123,7 +123,7 @@ Both ways give a customer the same identity, so the lists can later update what 
 
 In Planhat **Data Explorer**, select **Company**, check the companies you want, then choose **Export to Excel** from the ellipsis menu. The workbook must contain one worksheet with the Planhat **Id** (also accepted as **Planhat ID** or **_id**), **Name**, and **Renewal** (or **Renewal Date**). [Planhat export instructions](https://help.planhat.com/en/articles/9587178-how-to-export-data-from-planhat-to-excel) · [Company fields](https://help.planhat.com/en/articles/9587345-system-field-glossary)
 
-Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2,000 rows and 256 columns. The installation limit is 500 accounts. Review the field diagnostics and rejected rows, apply the reviewed plan, then select **Reconcile native records**. Use **Update an earlier import from the same source** when reviewing a changed workbook and **Undo import** to reverse unchanged accounts.
+Upload the original `.xlsx` in **Imports**. The file limit is 2 MB, with up to 2,000 rows and 256 columns. The installation limit is 500 accounts. Review the field diagnostics and rejected rows, apply the reviewed plan, then select **Compare with the import**. Use **Update an earlier import from the same source** when reviewing a changed workbook and **Undo import** to reverse unchanged accounts.
 
 Buoy accepts Excel date cells, ISO calendar dates and English dates such as July 26, 2027. Convert slash dates stored as text to `YYYY-MM-DD` after confirming the day and month. If the workbook has Planhat's **Status** column, companies it calls lost, prospect or coming are rejected with that reason. Without that column Buoy cannot tell them apart from customers, so include it or select only customers. Blank renewals, status-only renewals, invalid dates, missing names or IDs, and duplicate IDs are reported with worksheet row numbers.
 

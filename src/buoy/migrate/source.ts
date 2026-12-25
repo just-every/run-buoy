@@ -183,5 +183,5 @@ export const migrationMapping: ImportMapping = {version:'migration-v1',map(recor
  if (record.kind === 'migration-unmapped') return {effects:[],unmapped:[{field:String(payload.collection),reason:`${payload.count} source records: ${payload.reason}`}]}
  if (record.kind !== KIND) return {effects:[],rejection:'Unsupported migration record.'}
  return {effects:[{targetKind:KIND,targetId:String(object(payload.account).id),value:payload.account as Json}],
-  unmapped:[...(payload.unmapped as string[]).map(field=>({field,reason:'Source field retained in import custody; no native field mapping.'})),...((object(payload.account).migrationJourneys??[]) as import('./churnzero-journeys').PausedJourneyDraft[]).flatMap(journey=>journey.unmapped.map(item=>({field:journey.sourceColumn+'#'+journey.sourceId+item.pointer,reason:item.reason})))]}
+  unmapped:[...(payload.unmapped as string[]).map(field=>({field,reason:'Kept with the import. Buoy has no place of its own for this field.'})),...((object(payload.account).migrationJourneys??[]) as import('./churnzero-journeys').PausedJourneyDraft[]).flatMap(journey=>journey.unmapped.map(item=>({field:journey.sourceColumn+'#'+journey.sourceId+item.pointer,reason:item.reason})))]}
 }}

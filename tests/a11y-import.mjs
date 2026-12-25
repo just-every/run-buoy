@@ -58,10 +58,10 @@ export async function importJourney(page, app, width) {
  await page.waitForFunction(() => !document.getElementById('import-confirmed').disabled)
  assert.deepEqual(await state(), before, 'Uploading and reviewing a plan writes no native data')
 
- await activate(page.getByText('Reviewed fingerprint', { exact: true }), 'reviewed fingerprint disclosure')
+ await activate(page.getByText('Fingerprint of this exact plan', { exact: true }), 'reviewed fingerprint disclosure')
  const fingerprint = (await page.locator('#import-fingerprint').innerText()).trim()
  assert.ok(fingerprint, 'The owner can read the fingerprint before approving')
- const approval = page.getByRole('checkbox', { name: 'I reviewed this plan and approve the changes for this fingerprint.', exact: true })
+ const approval = page.getByRole('checkbox', { name: 'I reviewed this plan and approve these changes.', exact: true })
  const apply = page.getByRole('button', { name: 'Apply reviewed import', exact: true })
  assert.equal(await approval.isChecked(), false, 'Review requires explicit owner approval')
  assert.equal(await apply.isDisabled(), true, 'Import cannot apply before approval')
@@ -82,7 +82,7 @@ export async function importJourney(page, app, width) {
   'Completed import identifies the fingerprint the owner reviewed')
  await snapshot('completion')
 
- await activate(page.getByRole('button', { name: 'Reconcile native records', exact: true }), 'reconcile')
+ await activate(page.getByRole('button', { name: 'Compare with the import', exact: true }), 'reconcile')
  await page.locator('#import-reconciliation').waitFor({ state: 'visible' })
  await page.waitForFunction(() => !document.getElementById('import-reconcile').disabled)
  assert.equal(await page.locator('#import-error').isVisible(), false, 'A11Y-001 reconciliation returns without a client error')

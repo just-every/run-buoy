@@ -1,6 +1,6 @@
 // Adapted from Base default-seed/public/import-door.js. One owner-session door
 // handles original upload bytes, reviewed plans, native reconciliation and undo.
-import { diagnostics as diagnosticLines, differences, label, rejections, summarize } from './import-review.js'
+import { counts, diagnostics as diagnosticLines, differences, label, rejections, summarize } from './import-review.js'
 const element = id => document.getElementById('import-' + id)
 const storageKey = 'buoy:import:plan'
 let plan, busy = false, settingsLoaded = false
@@ -50,9 +50,9 @@ function showPlan(next) {
   element('result').hidden = true
   element('confirmed').checked = false
   element('fingerprint').textContent = next.fingerprint
-  element('counts').replaceChildren(...Object.entries({ ...next.summary, ...next.counts }).flatMap(([key, value]) => {
+  element('counts').replaceChildren(...counts(next).flatMap(([name, value]) => {
     const term = document.createElement('dt'), detail = document.createElement('dd')
-    term.textContent = label(key); detail.textContent = summarize(value)
+    term.textContent = name; detail.textContent = String(value)
     return [term, detail]
   }))
   differences(element('differences'), next)
@@ -67,7 +67,7 @@ function showPlan(next) {
   }
   const credentials = diagnostics.filter(item => item.code === 'CREDENTIAL_REMOVED')
   items('credentials', credentials.length ? credentials.map(summarize) : ['No credential removals reported.'])
-  const other = diagnostics.filter(item => item.code !== 'CREDENTIAL_REMOVED')
+  const other = diagnostics.filter(item => !['CREDENTIAL_REMOVED', 'REJECTED'].includes(item.code))
   items('diagnostics', other.length ? diagnosticLines(other) : ['No other diagnostics reported.'])
   notice('Review the counts, differences, rejections and diagnostics. Nothing has been imported yet.')
 }
@@ -81,7 +81,7 @@ async function history() {
     section.className = 'import-history-entry'
     const sourceName = sourceNames.get(sourceForNamespace(entry.namespace)) || 'Buoy JSON'
     title.textContent = `${label(entry.state.replaceAll('_', ' '))} · ${sourceName}`
-    caption.textContent = `${entry.reviewer === entry.approvalRecordId ? 'Approved via Business by' : 'Approved by'} ${entry.owner} · ${new Date(entry.approvedAt).toLocaleString()}${entry.failureCode ? ' · ' + failureMessage(entry.failureCode) : ''}`
+    caption.textContent = `${entry.reviewer === entry.approvalRecordId ? 'Approved via Business by' : 'Approved by'} ${entry.owner} · ${new Date(entry.approvedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}${entry.failureCode ? ' · ' + failureMessage(entry.failureCode) : ''}`
     open.dataset.importPlan = entry.planId
     open.type = 'button'; open.className = 'secondary'; open.textContent = 'Open import'
     open.addEventListener('click', () => { void run(async () => {
@@ -114,7 +114,7 @@ function showJob(data) {
   element('result-title').textContent = job.state === 'completed' ? 'Import completed' : reversed ? 'Import undone' : job.state === 'failed' ? 'Import failed' : reversing ? 'Undo in progress' : 'Import in progress'
   element('result-description').textContent = job.state === 'failed'
     ? `This approval cannot be applied again. ${failureMessage(data.failureCode || job.error)} Undo any applied records, then upload and review a new plan.`
-    : job.state === 'completed' ? 'The imported accounts are ready to inspect. Reconcile checks the native records. Undo protects later account edits and dependent work.'
+    : job.state === 'completed' ? 'The customers are here and nothing else is needed on this page. Compare checks that each still stands as it was imported. Undo puts everything back as it was before, as long as nobody has worked on any of them.'
     : reversed ? 'The reversal finished. Later native edits remain protected.' : reversing ? 'Continue undo to reverse the next batch.' : 'Progress is saved. Continue import to apply the next batch.'
   element('progress').textContent = typeof job.checkpoint === 'number' && typeof job.total === 'number' ? `${job.checkpoint} of ${job.total} records processed.` : `State: ${job.state.replaceAll('_', ' ')}.`
   element('result-approval').textContent = data.caption || ''
@@ -145,7 +145,7 @@ async function apply() {
     const data = await door('apply', { planId: plan.planId, reviewedFingerprint: plan.fingerprint })
     showJob(data)
     if (!['queued', 'applying'].includes(data.job.state)) {
-      notice(data.job.state === 'completed' ? 'Import completed. Reconcile the native records or choose Undo.' : 'The import stopped. Check its saved status.')
+      notice(data.job.state === 'completed' ? 'Import completed.' : 'The import stopped. Check its saved status.')
       await history(); return
     }
     notice(`Applying batch ${batch + 1}… Stay on this page until it says the import is completed.`)
