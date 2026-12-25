@@ -6,6 +6,7 @@ import type {CarriedContact,CarriedNote,CarriedPlaybook,CarriedWork,MoveInRecord
 import {key,stated,words} from './churnzero-records'
 import {statedDay} from './dates'
 import {planhatTerm} from './planhat-terms'
+import {longestText} from './unfollowed'
 
 type Row=Record<string,unknown>
 // Names of the documented API lists. Other lists are counted and stay behind.
@@ -13,7 +14,7 @@ export const planhatLists=['companies','users','endusers','licenses','conversati
 type List=typeof planhatLists[number]
 type Count={collection:List;count:number;brought:number;reasons:Record<string,number>}
 export const planhatColumns=['id','name','renewalDate','mailOptOut'] as const
-const most=200,longest=2000
+const most=200
 /** Company states that are no customer. Any other state arrives and is reviewed. */
 const closed=['lost','prospect','coming']
 export function refuseNoCustomer(status:unknown):void{
@@ -69,11 +70,11 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
   }
   return grouped
  }
- const said=(row:Row)=>[words(row.subject),words(row.description,longest)].filter(Boolean).join(': ')
+ const said=(row:Row)=>[words(row.subject),words(row.description,longestText)].filter(Boolean).join(': ')
  const joined={
   endusers:byCompany('endusers',()=>null),
   licenses:byCompany('licenses',row=>['renewed','lost'].includes(String(row.renewalStatus))?'an earlier term, '+row.renewalStatus:null),
-  conversations:byCompany('conversations',row=>messages.includes(String(row.type))?'a message, not a note':words(row.description,longest)?null:'has no text'),
+  conversations:byCompany('conversations',row=>messages.includes(String(row.type))?'a message, not a note':words(row.description,longestText)?null:'has no text'),
   tasks:byCompany('tasks',row=>row.status==='done'||row.dateDone?'already done':stated(row,'isArchived')?'archived':null),
   workflows:byCompany('workflows',row=>stated(row,'isArchived')||['completed','done','canceled','archived'].includes(String(row.status))?'already finished':null),
  }
@@ -109,7 +110,7 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
      const assignee=person(row.ownerId)
      // Planhat moved the due date from startTime to endTime in 2026.
      return {id:key(row._id)!,title:words(row.action)??'Task '+row._id,dueDate:dayOf(row,'endTime')??dayOf(row,'startTime'),
-      assignee:assignee?.name??null,assigneeEmail:assignee?.email??null,playbook:null,detail:words(row.description,longest)}
+      assignee:assignee?.name??null,assigneeEmail:assignee?.email??null,playbook:null,detail:words(row.description,longestText)}
     }),
     notes:take('conversations',(row):CarriedNote=>{
      const [by]=Array.isArray(row.users)?row.users as Row[]:[],author=person(by?.id)?.name??words(by?.name)
@@ -121,7 +122,7 @@ export function planhatMigration(data:Row,columns:Row,zone:string|undefined,targ
    const account=parseAccount({id:target(id),name:company[String(columns.name)],renewalDate:term.lastDay,noticeDays:term.noticeDays,renewalEvidence:term.evidence,billing:null,support:null})
    arrived.add(native)
    const used=new Set<string>([...Object.values(columns).map(String),'_id','owner','status','h'])
-   return {kind:KIND,sourceId:id,pointer,payload:{account:{...account,moveIn} as unknown as Json,unmapped:Object.keys(company).filter(name=>!used.has(name))}}
+   return {kind:KIND,sourceId:id,pointer,payload:{account:{...account,moveIn} as unknown as Json,unmapped:Object.keys(company).filter(name=>!used.has(name)),...(term.unfollowed.length?{unfollowed:term.unfollowed}:{})}}
   }catch(error){return {kind:'migration-rejected',sourceId:`row-${index+1}`,pointer,payload:{reason:`${words(company.name)??'Company without a name'}: ${error instanceof Error?error.message:'Invalid company.'}`}}}
  })
 

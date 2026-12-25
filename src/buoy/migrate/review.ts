@@ -1,6 +1,7 @@
 import type { SourceRecord } from '../../modules/import-kit/src/types'
 import type { ImportedAccount } from '../imports/validation'
 import { KIND } from '../imports/source'
+import { unfollowed } from './unfollowed'
 
 export type ReviewedRecord = Pick<SourceRecord, 'kind' | 'sourceId' | 'payload'>
 const counted = (count: number, one: string, many: string) => count ? [`${count} ${count === 1 ? one : many}`] : []
@@ -12,12 +13,12 @@ export const yesStays = (names: string[]) => names.length ? [`asked for mail aga
 /** What a person can recognise and check a customer by, for the page where they approve the plan. `again` tells who asked for mail again here. */
 export function reviewedCustomers(records: ReviewedRecord[], again: (email: string | null) => boolean = () => false): Record<string, string> {
   return Object.fromEntries(records.filter(record => record.kind === KIND).map(record => {
-    const { account } = record.payload as unknown as { account: ImportedAccount }
+    const payload = record.payload as unknown as { account: ImportedAccount; unfollowed?: string[] }, { account } = payload
     const { moveIn } = account
     const asked = (moveIn?.contacts ?? []).filter(contact => contact.mail === 'stopped')
     const stopped = asked.filter(contact => !again(contact.email)).map(contact => contact.name)
     const noSurveys = (moveIn?.contacts ?? []).filter(contact => contact.surveys === 'stopped').map(contact => contact.name)
-    return [record.sourceId, [account.name, `last day ${account.renewalDate}`, notice(account.noticeDays), ...(moveIn ? [
+    return [record.sourceId, [account.name, `last day ${account.renewalDate}`, notice(account.noticeDays), ...unfollowed(payload), ...(moveIn ? [
       moveIn.owner?.name ?? 'no colleague named',
       ...counted(moveIn.contacts.length, 'contact', 'contacts'),
       ...(stopped.length ? [`asked for no mail: ${stopped.join(', ')}`] : []),

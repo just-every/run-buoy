@@ -6,6 +6,7 @@ import {COLLEAGUE} from '../staff'
 import {carriedTaskId} from '../carried-work'
 import type {MoveInRecord} from '../migrate/carried'
 import {migrationNamespace,parseMigration,type MigrationSource} from '../migrate/source'
+import {unfollowed} from '../migrate/unfollowed'
 import type {ImportedAccount} from './validation'
 import {DOOR_KEY,importSource} from './door'
 import {keptDifferences} from './kept'
@@ -89,11 +90,13 @@ export async function planImport(env:Bindings,input:PlanInput,authority:()=>D1Sq
 }
 /** What the owner needs to know before approving, read by the parser that applies it. */
 async function arrivals(db:D1Database,records:ReturnType<typeof parseMigration>){
- const accounts=records.flatMap(record=>record.kind==='customer-account'?[(record.payload as unknown as {account:ImportedAccount;unmapped:string[]})]:[])
+ const accounts=records.flatMap(record=>record.kind==='customer-account'?[{...record.payload as unknown as {account:ImportedAccount;unmapped:string[];unfollowed?:string[]},record:record.sourceId}]:[])
+ const attention=accounts.flatMap(row=>{const reasons=unfollowed(row);return reasons.length?[{record:row.record,name:row.account.name,reasons}]:[]})
  const staff=new Set((await stmt(db,`SELECT lower(email) AS email FROM oa_operators WHERE status='active' AND ${COLLEAGUE}`).all<{email:string}>()).results.map(row=>row.email))
  const owners=tally(accounts.map(({account})=>account.moveIn?.owner?.email??'')).map(([email,count])=>({email:email||null,accounts:count,active:staff.has(email)}))
  return {
   noticeNotConfirmed:accounts.filter(({account})=>account.noticeDays===null).length,
+  notFollowed:{count:attention.length,records:attention.slice(0,shown)},
   owners,ownersNotHere:owners.filter(row=>!row.active).reduce((sum,row)=>sum+row.accounts,0),
   carried:records.flatMap(record=>{
    if(record.kind!=='migration-carried')return []

@@ -29,7 +29,7 @@ export function planhatLists(plus) {
     ],
     licenses: [
       license(30, 10, { arr: 7200, autoRenews: true, noticePeriod: 30, noticeUnit: 'day' }),
-      license(31, 10, { product: 'Chat', arr: 600, toDate: day(plus(200)), renewalDate: day(plus(200)) }),
+      license(31, 10, { product: 'Chat', arr: 600, toDate: day(plus(200)), renewalDate: day(plus(200)), noticePeriod: 180, noticeUnit: 'day' }),
       license(32, 10, { renewalStatus: 'renewed', toDate: day(plus(-325)) }),
       license(33, 11, { _currency: 'USD', toDate: day(plus(60)), toDateIncluded: true }),
       license(34, 13, { toDate: null, renewalDate: null, fixedPeriod: false }),
@@ -41,7 +41,7 @@ export function planhatLists(plus) {
       { _id: oid(42), type: 'note', companyId: oid(11), date: day(plus(-5)), subject: '', description: '' },
     ],
     tasks: [
-      { _id: oid(50), companyId: oid(10), action: 'Call Maja', ownerId: oid(1), startTime: day(plus(1)), endTime: day(plus(5)), status: '' },
+      { _id: oid(50), companyId: oid(10), action: 'Call Maja', description: 'Agreed. '.repeat(300), ownerId: oid(1), startTime: day(plus(1)), endTime: day(plus(5)), status: '' },
       { _id: oid(51), companyId: oid(10), action: 'Old call', ownerId: oid(1), startTime: day(plus(-90)), status: 'done', dateDone: day(plus(-90)) },
     ],
     workflows: [{ _id: oid(60), companyId: oid(10), name: 'Renewal 60 days', status: 'ongoing', percentDone: 40, startDate: day(plus(-20)), isArchived: false }],

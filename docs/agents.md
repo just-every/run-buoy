@@ -351,7 +351,11 @@ with `source` `planhat`, `format` `json` and these columns:
   `toDateIncluded` is true. Without licences the same rule applies to the company's
   own date.
 - **Notice.** The licence's notice period arrives in days when it renews by itself.
-  Otherwise it is not confirmed.
+  Otherwise it is not confirmed. A customer arrives with one notice day, that of the
+  licence that sets the date. `notFollowed` names every other notice day the export
+  states, and every note or task description cut after 2,000 characters. Tell the
+  owner, and create a task with `buoy.task.create`, due some days earlier, for each of
+  those days: the weekly mail does not name them.
 - **Left out, with the reason:** companies marked lost, prospect or coming, a
   licence without an end date, earlier licences, done tasks and synced messages.
   Add a customer without an end date by hand once the owner has named the day of

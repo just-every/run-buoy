@@ -1,5 +1,6 @@
 import {addresses,addressKey} from './addresses'
 import {statedDay} from './dates'
+import {longestText} from './unfollowed'
 import type {CarriedContact,CarriedNote,CarriedPlaybook,CarriedWork,MoveInRecord} from './carried'
 
 type Row=Record<string,unknown>
@@ -7,7 +8,7 @@ type Collection={name:string;count:number;brought:number;reasons:Record<string,n
 // Names of the documented REST entities. Other collections stay unmapped.
 export const churnzeroEntities=['Contact','UserAccount','Task','Note','Journey','JourneyMilestone','JourneyProgress','JourneyMilestoneStepProgress'] as const
 type Entity=typeof churnzeroEntities[number]
-const most=200,longest=2000
+const most=200
 
 export const key=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)||typeof value==='string'&&value.trim()?String(value).trim():null
 export const words=(value:unknown,limit=500)=>{
@@ -63,7 +64,7 @@ export function churnzeroRecords(data:Row,zone:string|undefined){
  const milestones=new Map(rows('JourneyMilestone').map(row=>[key(row.Id)!,words(row.Name)??'Milestone '+row.Id]))
  const contacts=byAccount('Contact',()=>null)
  const tasks=byAccount('Task',row=>stated(row,'IsClosed')?'already closed':null)
- const notes=byAccount('Note',row=>words(row.Content,longest)?null:'has no text')
+ const notes=byAccount('Note',row=>words(row.Content,longestText)?null:'has no text')
  const progress=byAccount('JourneyProgress',row=>stated(row,'IsCompleted')?'already finished':null)
  const steps=new Map<string,Row[]>()
  for(const row of rows('JourneyMilestoneStepProgress')){const run=String(row.JourneyInstanceId);steps.set(run,[...steps.get(run)??[],row])}
@@ -94,9 +95,9 @@ export function churnzeroRecords(data:Row,zone:string|undefined){
    openWork:take('Task',tasks,(row):CarriedWork=>{
     const assignee=person(row.UserAccountId)
     return {id:key(row.Id)!,title:words(row.Subject)??'Task '+row.Id,dueDate:date(row,'DueDate'),assignee:assignee?.name??null,assigneeEmail:assignee?.email??null,
-     playbook:row.JourneyId==null?null:journeys.get(key(row.JourneyId)??'')??'Journey '+row.JourneyId,detail:words(row.Comments,longest)}
+     playbook:row.JourneyId==null?null:journeys.get(key(row.JourneyId)??'')??'Journey '+row.JourneyId,detail:words(row.Comments,longestText)}
    }),
-   notes:take('Note',notes,(row):CarriedNote=>({id:key(row.Id)!,on:date(row,'NoteDate'),text:words(row.Content,longest)!,sentiment:words(row.Sentiment)})),
+   notes:take('Note',notes,(row):CarriedNote=>({id:key(row.Id)!,on:date(row,'NoteDate'),text:words(row.Content,longestText)!,sentiment:words(row.Sentiment)})),
    playbooks:take('JourneyProgress',progress,(row):CarriedPlaybook=>{
     const run=steps.get(String(row.JourneyInstanceId))??[],done:string[]=[],remaining:string[]=[]
     if(run.length)brought.push(['JourneyMilestoneStepProgress',run.length])

@@ -36,11 +36,15 @@ test('IMPORT-001 AGENT-001 a company leaves Planhat with its people, notes, open
   assert.doesNotMatch(JSON.stringify(waiting), /not carried/)
   assert.ok(waiting.notCarried.some(row => row.field === 'churn'))
   assert.equal(waiting.ownersNotHere, 3)
+  // Buoy follows one notice day. Another one, and a text that was cut, are named to the agent and the owner.
+  const chat = `Notice day not followed here: ${plus(19)}, 180 days before ${plus(199)}, for Chat, which Planhat does not mark as renewing by itself`
+  assert.deepEqual(waiting.notFollowed, { count: 1, records: [{ record: lists.companies[0]._id, name: 'Alder Couriers', reasons: [chat, `Task of ${plus(5)} cut after 2000 characters`] }] })
 
   const owner = importClient((path, options) => app.request(path, { ...options, headers: { ...options?.headers, 'x-buoy-import-source': 'planhat' } }), app.cookie)
   const review = await owner.planUpload(new URL(waiting.reviewUrl).searchParams.get('upload'))
   assert.equal(review.fingerprint, waiting.fingerprint)
   assert.ok(Object.values(review.sourceReview.customers).some(text => / · asked for no mail: Maja Sorel · asked for no surveys: Ivo Dahl · /.test(text)))
+  assert.ok(Object.values(review.sourceReview.customers).some(text => text.includes(`30 days notice · ${chat} · Task of ${plus(5)} cut`)))
   await owner.apply(review)
 
   const moved = done(await call('import.read', { source: 'planhat' })), byName = new Map(moved.accounts.map(row => [row.name, row]))
@@ -50,6 +54,7 @@ test('IMPORT-001 AGENT-001 a company leaves Planhat with its people, notes, open
   assert.deepEqual(['Alder Couriers', 'Birch Dental', 'Cobalt Rail'].map(name => { const row = byName.get(name); return [row.renewalDate, row.noticeDays, row.contract.amount, row.contract.currency] }),
     [[plus(39), 30, '7800', 'EUR'], [plus(60), null, '7200', 'USD'], [plus(39), null, null, null]])
   const { moveIn, renewalEvidence } = done(await call('account.inspect', { accountId: byName.get('Alder Couriers').id }))
+  assert.ok(renewalEvidence.startsWith(chat + '. Planhat licences: '))
   assert.match(renewalEvidence, /Desk, EUR 7200 a year.*, renews by itself; .*Chat, EUR 600 a year.*, does not renew by itself/)
   assert.deepEqual([moveIn.notes[0].text, moveIn.notes[0].on], ['Tom Reyes: Phone only: Maja wants calls & no mail.', plus(-19)])
   assert.deepEqual([moveIn.openWork[0].dueDate, moveIn.openWork[0].assigneeEmail, moveIn.healthScore], [plus(5), 'ines@tidewright.example.com', '8'])
