@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.43 (2026-12-25)
+
+Several prepared renewals can now be read on one page and approved with one press. When more than one prepared answer waits, the renewals page links to it. Each customer stands there with the price and the price until now, the dates and every sentence that the renewal itself shows. You tick what you have read and mean. Nothing is ticked for you. Each one is checked and recorded on its own, and the answer lists what is done, what was there already, what to look at and what was not approved, with the reason. A renewal that changed after you opened the page is not approved.
+
+An agent can also give you one link with several offers filled in, with or without a message to each customer. For a message you read the person, how you know they want it and every word. Only the owner can approve an offer with a message.
+
+One press answers up to 20 renewals, or up to 10 when a message goes with one of them. That keeps it within what Cloudflare allows for one request. If a press is still cut short, the page names what was approved and what was not. Tick the rest and press again. Nothing is recorded or sent twice.
+
+A message to a customer can now say how many of each product the offer is for, and what the running contract costs. The owner puts {{offer.quantities}} or {{offer.priceBefore}} into the check-in or the review text and saves it. Buoy takes both from its records. If one is not known, the message is held and says why.
+
+When a company leaves Buoy, its file of customers now shows the recorded outcome beside the contract. A customer who gave notice stays in force until the last covered day, so read both columns.
+
+The page that saves one offer and writes to the customer in one step is for the owner only, and Buoy now says so. An administrator can still save an offer without a message on the renewal.
+
+There is no migration, new right or new setting. The known limits of 0.1.42 still apply. Going back to v0.1.42 works on the same data. Before you go back, the owner takes {{offer.quantities}} and {{offer.priceBefore}} out of both saved texts, or turns off both boxes under Customer messages. Version 0.1.42 cannot fill them in and sends the word undefined to the customer. The page for several renewals is not there. What was approved on it stays recorded, and what waits can be approved on each renewal.
+
+Follow Hosted upgrades and recovery in docs/backups.md, and save a copy of the database first as Back up the deployed database before an update says there. Pause agents, schedules, consumers and delivery, and let running work show an outcome. Prepared renewal outcomes that wait can stay: they wait on after the update. Never repeat a call or a message whose outcome is unknown.
+
+From 0.1.42 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. For earlier versions follow docs/updating.md first. Rebuild the app and site and read buoy://renewals/{id} again: outreach.permit has the new fields together and togetherUse, and letterUse says that only the owner can open that page. The customers file of a leaving company has two new columns after Contract.
+
+After the update, open Renewals with the owner. If more than one prepared outcome waits, Waiting for your approval links to the page with all of them. Approve nothing for the owner. No agent can press there. Do not add the new offer fields to a saved text yourself: saving approves the wording, so the owner does it.
+
+To go back, first have the owner take {{offer.quantities}} and {{offer.priceBefore}} out of the check-in and the review text under Renewals, Customer messages, and save, or turn both boxes off. Version 0.1.42 leaves a message with the word undefined in their place. Do this before the switch, while this version still runs. Then switch to signed v0.1.42 on the same stores and undo code, documentation, release metadata and source lock together. Keep 0108 applied. Recorded outcomes, saved offers and sent messages stay as they are, and prepared outcomes go on waiting: approve them there on each renewal. After the return to 0.1.43 the page shows what still waits, and nothing is recorded or sent twice.
+
 ## 0.1.42 (2026-12-25)
 
 The weekly mail to your colleagues now also names contracts that simply end. Those are contracts without a day to give notice that nobody has confirmed renew themselves. Until now no mail named them. Each is named once, up to 60 days before its last day, to whoever looks after the customer. The page with the last days to give notice lists them too, until they end or the answer is recorded. Nothing is sent to a customer.
