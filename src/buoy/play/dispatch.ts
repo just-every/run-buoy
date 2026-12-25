@@ -2,7 +2,7 @@ import type {Bindings} from '../../auth.server'
 import {accountAudit} from '../audit-records'
 import {guard,id,insist,now,stmt} from '../core'
 import {mailChannel,outcomeName,outreachRoute,recipientNow} from '../outreach/mail'
-import {heldReason,nextStepFor} from '../outreach/refusals'
+import {heldReason,nextStepFor,saveOutcome} from '../outreach/refusals'
 import {playReceiver} from '../outreach/receiver'
 import {taskAttribution} from '../task-completion'
 import type {Evidence,SignedRun} from './access'
@@ -38,7 +38,7 @@ export async function dispatchDraft(env:Bindings,e:Evidence,r:SignedRun,choice:C
  // The owner has mail to customers off, so nothing left. Give the claim back
  // and keep the draft on its step until they turn it on.
  const held=outcome==='refused'&&reason===heldReason
- await db.batch([
+ await saveOutcome(db,[
   stmt(db,`UPDATE buoy_delegated_plays SET status=?,reason=?${held?',delivery_id=NULL,reply_hash=NULL,address_hash=NULL':''} WHERE delivery_id=?`,status,reason,deliveryId),
   stmt(db,`INSERT INTO buoy_playbook_events(id,run_id,step_index,attempt,status,inputs,result,recorded_at,event_seq)
    SELECT ?,id,?,1,'handoff','{}',?,?,(SELECT max(event_seq)+1 FROM buoy_playbook_events WHERE run_id=?)

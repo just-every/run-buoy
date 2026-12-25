@@ -115,6 +115,15 @@ test('PLAY-003 lost reply, uncertain receiver, restart and durable single dispat
   assert.equal((await l.reply(0,'replied')).status,204)
   assert.equal((await r.progress()).handoff.response,'replied')
   assert.equal((await r.progress()).handoff.receiverReportedDeliveryAt,null)
+  // The receiver takes one and saving that fails. It is no refusal, and no key hands it over again.
+  l.respond((_body,res)=>res.writeHead(202).end())
+  const unsaved=await (await l.setup('unsaved',[draft])).enroll(),handed=await unsaved.next()
+  await app.db.prepare("CREATE TRIGGER unsaved BEFORE UPDATE OF status ON buoy_delegated_plays WHEN NEW.status<>'unconfirmed' BEGIN SELECT RAISE(ABORT,'not saved'); END").run()
+  assert.equal(code(await l.call('send',handed)),'execution_failed')
+  await app.db.prepare('DROP TRIGGER unsaved').run()
+  assert.equal(code(await l.call('send',handed)),'execution_failed')
+  assert.equal(code(await l.call('send',{...handed,idempotency_key:key()})),'native_conflict')
+  assert.deepEqual([(await unsaved.progress()).handoff.status,requests.length],['unconfirmed',2])
   await l.close()
   closed=true
   await restartedWorker(directory,origin,{...trust,...l.bindings},async mf=>{

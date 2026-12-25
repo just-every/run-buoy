@@ -538,6 +538,10 @@ is recorded under **Customer messages**. A customer who asks for contact is also
 `accepted` means the mail service took the message. It does not show that it
 arrived. `unconfirmed` means the answer was lost, so the message may have been
 sent. Staff check the mail service. Buoy never repeats it, even under a new key.
+`execution_failed` or `approval_uncertain` after a send means the same: Buoy
+could not save the outcome, so the message may have been sent. Read the record,
+ask staff to check the mail service or receiver, do not repeat the send with
+the same key or a new one, and tell the owner.
 `refused` means nothing was sent. `reason` is the mail service's own name for
 the cause and `next` says what to do:
 
@@ -588,8 +592,8 @@ The receiver gets a JSON POST with `deliveryId`, `renewalId`, `accountId`,
 `Idempotency-Key` and protect the per-delivery `Buoy-Reply-Key` as a secret.
 A 2xx means accepted. Redirects and other HTTP errors produce `http-error`.
 An interrupted or uncertain request remains `unconfirmed`. Inspect the
-delivery with the receiver if uncertain. Retry the original operation key to
-retrieve the saved result. The unique claim of each of a renewal's
+delivery with the receiver if uncertain. The original operation key only
+returns the saved answer and sends nothing. The unique claim of each of a renewal's
 two messages prevents another send even under a fresh key.
 
 When a response arrives, POST `{"deliveryId":"<id>","response":"replied"}`

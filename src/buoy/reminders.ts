@@ -66,7 +66,7 @@ async function mail(env: Bindings, sender: ReturnType<typeof operatorMail>, deli
   return result.status === 'accepted' || result.status === 'development' || result.status === 'uncertain' ? result.status : 'failed'
  } catch { return 'failed' }
 }
-const LABELS: Record<string, string> = {'scope-refused':'Email not sent: outside current record scope',pending: 'Email not yet attempted', accepted: 'Email accepted by the mail provider', failed: 'Email refused by the mail provider', uncertain: 'Email outcome unknown: the mail provider did not confirm acceptance', development: 'Email not sent: development mail on this computer', 'no-provider': 'Email not sent: no mail provider is set up', 'no-recipient': 'Email not sent: the person is no longer active or asked for no more mail'}
+const LABELS: Record<string, string> = {'scope-refused':'Email not sent: outside current record scope',pending: 'Email outcome not recorded: it may have been sent, and Buoy will not send it again', accepted: 'Email accepted by the mail provider', failed: 'Email refused by the mail provider', uncertain: 'Email outcome unknown: the mail provider did not confirm acceptance', development: 'Email not sent: development mail on this computer', 'no-provider': 'Email not sent: no mail provider is set up', 'no-recipient': 'Email not sent: the person is no longer active or asked for no more mail'}
 /** The signed-in person's own reminders and escalations, newest first. */
 export async function notifications(db: D1Database, actor: Actor) {
  if (actor.kind !== 'person') return []

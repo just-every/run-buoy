@@ -18,3 +18,12 @@ export function nextStepFor(status:string|null,route:string,reason:string|null){
  if(status==='http-error')return 'The receiver answered with an error and may have acted. Never repeat it. Ask staff to check the receiver for the delivery ID.'
  return null
 }
+
+/** The message may have left, and its outcome is not on record. No Problem and no conflict: those say that nothing happened. */
+export class OutcomeUnsaved extends Error{
+ constructor(cause:unknown){super('A message may have been sent, and its outcome was not saved.',{cause});this.name='OutcomeUnsaved'}
+}
+/** Saves what became of a message that was handed over. The claim made before it already reads as unconfirmed. */
+export async function saveOutcome(db:D1Database,statements:D1PreparedStatement[]){
+ try{await db.batch(statements)}catch(error){throw new OutcomeUnsaved(error)}
+}

@@ -103,6 +103,15 @@ export async function firstSendJourney({show=()=>{},root}={}){
   relay.answer=()=>Response.json({messageId:'<m@relay.example.test>'},{status:202})
   const later=await send({...limited.args,idempotency_key:randomUUID()})
   assert.deepEqual([later.result?.status,later.receipt?.yes],['accepted','standing'])
+  // Taken by the mail service, but not saved: that is no refusal, for the owner or the agent.
+  await takeBack()
+  const taken=await hold('taken')
+  await app.db.prepare("CREATE TRIGGER unsaved BEFORE UPDATE OF status ON buoy_outreach BEGIN SELECT RAISE(ABORT,'not saved'); END").run()
+  assert.equal((await taken.yes('standing')).approval.state,'uncertain')
+  await app.db.prepare('DROP TRIGGER unsaved').run()
+  assert.equal((await send(taken.args)).code,'approval_uncertain')
+  assert.equal((await send({...taken.args,idempotency_key:randomUUID()})).result,undefined)
+  assert.deepEqual([mails.filter(m=>m.to==='taken@customer.example.test').length,await today()],[1,[kind]])
 
   // Company policy still decides: a person each time, or a limit a day.
   await app.refresh({...open(),rules:[...open().rules,{id:'mail',class:'external',do:'approval',approver:['role:owner'],wait:'P30D'}]})

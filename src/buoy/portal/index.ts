@@ -99,7 +99,11 @@ portalApi.post('/api/buoy/portal-invitations',async c=>{
    stmt(c.env.DB,'INSERT OR IGNORE INTO buoy_portal_recipients(operator_id,email,onboarding_person_id) VALUES(?,?,?)',pendingId,email,onboarding.personId)]
    :[stmt(c.env.DB,'INSERT INTO buoy_portal_recipients(operator_id,email) VALUES(?,?)',pendingId,email)]),
   auditRecord(c.env.DB,actor,'portal.invitation-requested','portal-invitation:'+id()),stmt(c.env.DB,'DELETE FROM buoy_assertions')])
- await operatorAuth(c.env).invite(c.req.raw,{email,displayName,role:'member',returnTo:'/portal'})
+ try{await operatorAuth(c.env).invite(c.req.raw,{email,displayName,role:'member',returnTo:'/portal'})}catch(error){
+  // Without a clear yes from the mail service the link is withdrawn, but the mail may be with the customer.
+  if((error as {code?:unknown}).code==='mail_unavailable')throw new Problem(503,'Buoy could not confirm that this invitation was sent. If it was, its link no longer works. Check the mail service before you invite this person again.')
+  throw error
+ }
  return c.json({invited:true},202)
 })
 portalApi.use('/api/buoy/portal/*' ,async(c,next)=>{c.header('cache-control','no-store');c.header('referrer-policy','no-referrer');c.header('x-content-type-options','nosniff');c.set('actor',await actorFor(c.req.raw,c.env));await next()})

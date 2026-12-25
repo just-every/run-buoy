@@ -42,6 +42,20 @@ export async function offerLetter(lab){
  const {offer}=await of(calm.id),{delivery}=await read(calm.id)
  assert.deepEqual([offer.termMinor,offer.sent.reference,delivery.status],[1260000,'Message '+delivery.deliveryId,'accepted'])
 
+ // The mail service took it, and then its outcome or the note on the renewal could not be saved. Neither reads as unsent.
+ for(const [id,status,change] of [['unsaved','unconfirmed','status ON buoy_outreach'],['unnoted','accepted',"paperwork ON buoy_renewals WHEN json_extract(NEW.paperwork,'$.offer.sent') IS NOT NULL"]])for(const failure of ["RAISE(ABORT,'not saved')","json('{')"]){
+  const one=id+failure.length,email=one+'@customer.example.test',path='/api/buoy/renewals/'+(await customer(one,undefined,41,false)).id+'/letter'
+  const letter={offer:{decision:'offer',amountMinor:1260000,frequency:'annual',months:12},reference:'Same plan',name:'Ada '+one,email,template:'check-in',source:'Asked for it on the phone'}
+  const {seal}=await (await app.request(path+'?letter='+encodeURIComponent(JSON.stringify(letter)),{cookie:app.cookie})).json()
+  const answer=()=>app.request(path,{method:'POST',cookie:app.cookie,body:{...letter,seal}})
+  await app.db.prepare('CREATE TRIGGER unsaved BEFORE UPDATE OF '+change+' BEGIN SELECT '+failure+'; END').run()
+  const {status:told,next}=await (await answer()).json()
+  await app.db.prepare('DROP TRIGGER unsaved').run()
+  assert.deepEqual([told,!!next,(await answer()).status],[status,true,409])
+  assert.equal(mails.filter(m=>m.to===email).length,1)
+  mails.pop()
+ }
+
  // Someone who asked for no more mail gets none, and no offer is saved on the way.
  const stopped=await customer('silent',undefined,42,false),last=mails.at(-1)
  assert.equal((await lab.press(last,'response=stop')).status,200)

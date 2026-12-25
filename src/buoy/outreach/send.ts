@@ -9,7 +9,7 @@ import {messageOf,namedBy} from './joined'
 import {OFFER_LEFT,namesOffer,offerValues} from './offer-fields'
 import type {Renewal} from '../renewals'
 import {letterLink,TOGETHER_PATH} from '../renewals/judged'
-import {nextStepFor} from './refusals'
+import {nextStepFor,saveOutcome} from './refusals'
 import {receiver,templates,type Template} from './receiver'
 import {giveBack,makeRoom,messagesAbout,noneSent,secondCheck} from './turns'
 
@@ -144,7 +144,7 @@ export async function sendOutreach(env:Bindings,actor:Actor,renewalId:string,rev
   ...accountAudit(db,actor,row.accountId,'outreach.requested',mail?'By mail, '+template+' text '+mail.approved.revision:''),stmt(db,'DELETE FROM buoy_assertions'),
  ])
  const {status,reason,later}:Outcome=await channel.send({deliveryId,renewalId,accountId:row.accountId,contactId:row.contactId,template})
- await db.batch([stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId),...giveBack(db,deliveryId,other)])
+ await saveOutcome(db,[stmt(db,'UPDATE buoy_outreach SET status=?,reason=? WHERE id=?',status,reason,deliveryId),...giveBack(db,deliveryId,other)])
  // The message is the evidence that the offer went out. Until somebody records it, the renewal reads as never offered.
  const outcome=outcomeName(status,route),next=outcome==='accepted'&&mail&&namesOffer(mail.approved)?OFFER_LEFT:nextStepFor(outcome,route,reason)
  // A sending limit ends by itself. Any other refusal needs somebody to act.

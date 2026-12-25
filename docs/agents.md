@@ -270,8 +270,10 @@ call after they approve. Without consent for the call, leave the proposal for a
 person to approve in the app.
 
 An `approval_uncertain` answer can arrive with HTTP 200 and hide work that took
-effect, such as one task or one recorded outcome. Never repeat it, with the same
-key or a new one. Ask staff to check the account and the audit log.
+effect, such as one task, one recorded outcome or one message to a customer.
+`execution_failed` says the same of a call that needed no approval. Never repeat
+it, with the same key or a new one. Read the record, ask staff to check it, the
+audit log and, for a message, the mail service or receiver, and tell the owner.
 
 The history names the agent and its sponsor, never a person's approval. Correct
 account evidence by saving it again, and terms by recording them with `corrects`.

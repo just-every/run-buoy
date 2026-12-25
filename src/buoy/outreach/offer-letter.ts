@@ -10,6 +10,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {namesOffer,offerValues} from './offer-fields'
 import {outreachRoute,shownMessage} from './mail'
 import {messagePermission,permitRenewalMessage} from './permission'
+import {nextStepFor,OutcomeUnsaved} from './refusals'
 import {movedSinceOffer,outreachPreview,sendOutreach,stillOpen} from './send'
 
 const REVIEW='The approved text does not name the offer, so this message would not carry it. The owner can put {{offer.price}}, {{offer.quantities}}, {{offer.start}} and {{offer.end}} into it under Customer messages.'
@@ -75,26 +76,31 @@ export async function sendOfferLetter(env:Bindings,actor:Actor,renewalId:string,
   insist(mail?.text===letter.words&&mail.to===person.email,'The message is no longer the one you read.',409)
   result=(await sendOutreach(env,actor,...message.slice(1) as [string,string,string,typeof template,string])).result
  }catch(error){
+  // The message was handed over. Only its outcome is missing from the record.
+  if(error instanceof OutcomeUnsaved){
+   console.error('Offer message outcome not saved',error.name)
+   return {to:person,status:'unconfirmed' as const,reason:null,next:nextStepFor('unconfirmed','mail',null)}
+  }
   // The offer stands by now. Say so, instead of a refusal that reads as if nothing had happened.
   if(isConflict(error))return {to:person,status:'not-sent' as const,reason:error instanceof Problem?error.message:'The renewal changed at the same moment. Open this page again.',next:null}
   throw error
  }
  const next=result.status!=='accepted'?'next' in result?result.next:null
-  :await recordSent(db,actor,renewalId,result.deliveryId)?null:'The renewal changed at the same moment, so record there yourself that the offer went out.'
+  :await recordSent(db,actor,renewalId,result.deliveryId)?null:'Buoy could not note on the renewal that the offer went out, so record that there yourself. Do not send it again.'
  return {to:person,status:result.status,reason:'reason' in result?result.reason:null,next}
 }
 
 /** The accepted message is the evidence that the offer went out. A second one leaves the first day as it stands.
- * The message has left by now, so a renewal that changed meanwhile must not read as one that was never sent. */
+ * The message has left by now, so no failure here may read as one that was never sent. */
 async function recordSent(db:D1Database,actor:Actor,renewalId:string,deliveryId:string){
- const {revision,paperwork:{offer}}=await renewalRecord(db,renewalId)
- if(offer?.decision==='offer'&&offer.sent)return true
  try{
+  const {revision,paperwork:{offer}}=await renewalRecord(db,renewalId)
+  if(offer?.decision==='offer'&&offer.sent)return true
   await saveRenewalPaperwork(db,actor,renewalId,{revision,item:'offerSent',value:now().slice(0,10),reference:'Message '+deliveryId})
   return true
  }catch(error){
-  if(isConflict(error))return false
-  throw error
+  if(!isConflict(error))console.error('Sent offer not noted on the renewal',error instanceof Error?error.name:'Error')
+  return false
  }
 }
 export type LetterAnswer=Awaited<ReturnType<typeof sendOfferLetter>>
