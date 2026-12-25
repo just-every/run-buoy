@@ -44,7 +44,7 @@ export function planhatLists(plus) {
       { _id: oid(50), companyId: oid(10), action: 'Call Maja', description: 'Agreed. '.repeat(300), ownerId: oid(1), startTime: day(plus(1)), endTime: day(plus(5)), status: '' },
       { _id: oid(51), companyId: oid(10), action: 'Old call', ownerId: oid(1), startTime: day(plus(-90)), status: 'done', dateDone: day(plus(-90)) },
     ],
-    workflows: [{ _id: oid(60), companyId: oid(10), name: 'Renewal 60 days', status: 'ongoing', percentDone: 40, startDate: day(plus(-20)), isArchived: false }],
+    workflows: [{ _id: oid(60), companyId: oid(10), name: 'Renewal 60 days, Ivo Dahl', status: 'ongoing', percentDone: 40, startDate: day(plus(-20)), isArchived: false }],
     churn: [{ _id: oid(70), companyId: oid(14), churnDate: day(plus(-100)) }],
   }
 }

@@ -6,7 +6,7 @@ import type {Match} from './discovery'
 // proofs and routing fields never participate in a text replacement.
 interface Store {kind:string;table:string;columns:string[];jsonColumn:string|null;fields:string[];accountColumn?:string;versioned?:boolean}
 const evidenceFields=['renewalEvidence','billing.reference','billing.failedPayment.reason','support.reference','subscription.reference',
- 'moveIn.contacts.*.name','moveIn.contacts.*.email','moveIn.notes.*.text','moveIn.openWork.*.title','moveIn.openWork.*.detail','moveIn.playbooks.*.done.*','moveIn.playbooks.*.remaining.*']
+ 'moveIn.contacts.*.name','moveIn.contacts.*.email','moveIn.notes.*.text','moveIn.openWork.*.title','moveIn.openWork.*.detail','moveIn.playbooks.*.name','moveIn.playbooks.*.done.*','moveIn.playbooks.*.remaining.*']
 /** Every text a declared field names, with its own path. `*` is each row of a list. */
 function texts(value:unknown,[key,...rest]:string[],at:string[]=[]):[path:string,text:string][]{
  if(value===null||typeof value!=='object')return []

@@ -86,8 +86,25 @@ test('IMPORT-001 AGENT-001 a company leaves Planhat with its people, notes, open
   const wish = name => { const row = people.findLast(row => row[2] === name); return ['Asked for no mail', 'Asked for no surveys'].map(column => row[header.indexOf(column)]) }
   assert.deepEqual([wish('Maja Sorel'), wish('Ivo Dahl')], [['yes', 'no'], ['no', 'yes']])
 
+  // Going back: the colleague Planhat named, and the workflow that was running there, are in the files.
+  const file = async name => { const [names, ...rows] = csvRows(await (await app.request('/api/buoy/company-files/' + name + '.csv', { cookie: app.cookie })).text()); return rows.map(row => Object.fromEntries(names.map((column, index) => [column, row[index]]))) }
+  assert.deepEqual((await file('customers')).filter(row => row.Customer === 'Alder Couriers').map(row => [row.Owner, row['Owner email']]), [['Ines Holt', 'ines@tidewright.example.com']])
+  assert.deepEqual((await file('work')).filter(row => row.Task.startsWith('Renewal 60 days')).map(row => [row.Customer, row.State, row.Evidence]), [['Alder Couriers', 'open, playbook from planhat', 'Started on ' + plus(-20)]])
+
+  // An erasure finds the name in a workflow's title too.
+  const ivo = (await app.api('/customer-people')).records.find(row => row.name === 'Ivo Dahl')
+  const { matches } = await app.api('/customer-people/' + ivo.id + '/privacy/preview', 'POST', { revision: ivo.revision, emails: [] })
+  assert.ok(matches.some(row => row.path === 'moveIn.playbooks.0.name'), JSON.stringify(matches))
+
   // The next export updates the same customers.
   lists.companies[2].name = 'Cobalt Railways'
   const later = done(await plan(lists))
   assert.deepEqual([later.updatesEarlierImport, later.customers.new, later.customers.changed, later.customers.unchanged], [true, 0, 1, 2])
+
+  // Of two licences that end on one day, the earlier notice day is followed and the other one is named.
+  const licence = (number, product, noticePeriod) => ({ ...lists.licenses[0], _id: '65b0000000000000000000' + number, companyId: lists.companies[2]._id, product, noticePeriod })
+  lists.licenses.push(licence('90', 'Desk', 30), licence('91', 'Vault', 90))
+  const both = done(await plan(lists, { replacePlanId: later.planId })), reviewed = await owner.planUpload(new URL(both.reviewUrl).searchParams.get('upload'))
+  assert.deepEqual(both.notFollowed.records.find(row => row.name === 'Cobalt Railways').reasons, [`Notice day not followed here: ${plus(9)}, 30 days before ${plus(39)}, for Desk`])
+  assert.ok(Object.values(reviewed.sourceReview.customers).some(text => text.startsWith(`Cobalt Railways · last day ${plus(39)} · 90 days notice · `)))
 })
