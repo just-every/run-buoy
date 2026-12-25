@@ -740,7 +740,8 @@ the day and words, counts as `taken` and is listed again after every earlier mar
 so a tool with a yes in between hears of it. `newer_yes` lists people for
 whom the owner lifted a stop after that time: their yes stays. Buoy keeps a one-way
 hash and names only an address it still holds. `address_unknown` counts the others,
-such as an erased person. With a Business it keeps the address of somebody it does
+such as an erased person. It counts marks, not people: one person can leave a mark for
+their address and one for their name at a customer. With a Business it keeps the address of somebody it does
 not know only until the relay has heard the stop.
 
 A letter is every customer message, every playbook message or draft, every survey

@@ -110,7 +110,8 @@ playbook messages under **Renewals, Customer messages**.
    lasting yes that should not be there. Updating does not remove one that already came back.
 3. Have the agent ask again for each request the update closed.
 4. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
-   `address_unknown` is people Buoy holds without an address to name.
+   `address_unknown` counts stops Buoy holds without an address to name. One person can
+   have left more than one.
 
 ## Going back
 
