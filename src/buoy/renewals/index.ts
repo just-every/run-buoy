@@ -1,3 +1,4 @@
+import {duplicateReasons,duplicateTermsSql} from './duplicates'
 import {generateBillingRenewals} from './billing'
 import {saveRenewal} from './pipeline'
 import {Hono} from 'hono'
@@ -55,7 +56,9 @@ export async function generateRenewals(db:D1Database,at=new Date()){
  })){
   const account=JSON.parse(row.document) as Account
   const renewals=byAccount.get(row.id)??[],key=periodKey(contract),period=(key:string)=>renewals.find(r=>r.periodKey===key),exact=period(key)
-  const left=replaced.filter(r=>r.open)
+  // When the dates return to an answered period, joining an old open copy
+  // into it would delete the copy and reassign its snapshot items and history.
+  const left=exact&&!exact.open?[]:replaced.filter(r=>r.open)
   const linked=[...links.get(row.id)!.values()].filter(link=>link.version===versionId),same=renewals.filter(r=>linked.some(link=>!link.why&&link.billed.key===r.periodKey))
   const own=exact??left[0],terms=contractPairing(contract,linked,book.answers(row.id),own?stored(own):null)
   // A subscription of the same agreement has no renewal of its own. What stood on one goes to the contract's.
@@ -93,10 +96,17 @@ export async function generateRenewals(db:D1Database,at=new Date()){
 export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearchParams()){
  insist(actor.kind==='person','Renewals require a staff session.',403)
  const quarter=query.get('quarter');insist(!quarter||/^\d{4}-Q[1-4]$/.test(quarter),'Choose a quarter such as 2027-Q1.')
- const records=(await db.prepare(`SELECT id,document,paperwork,revision,created_at AS createdAt,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id ORDER BY json_extract(document,'$.renewalDate'),id`)
-  .all<{id:string;document:string;paperwork:string|null;revision:string;createdAt:string;judgedAt:string|null}>()).results
+ const [history,rows]=await db.batch<Record<string,string>>([
+  db.prepare(`SELECT (${duplicateTermsSql()}) AS accounts`),
+  db.prepare(`SELECT id,document,paperwork,revision,created_at AS createdAt,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id ORDER BY json_extract(document,'$.renewalDate'),id`),
+ ])
+ const duplicates=duplicateReasons(JSON.parse(history.results[0].accounts))
+ const records=rows.results
   .map(({document,paperwork,judgedAt,...row})=>({...readRenewal({...JSON.parse(document),...row} as Renewal,paperwork,judgedAt),paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))
-  .map(renewal=>({...renewal,...renewalBasis(renewal)}))
+  .map(renewal=>{
+   const reason=duplicates.get(renewal.id)
+   return {...renewal,...renewalBasis(renewal),...(reason?{counted:false,basis:reason}:{})}
+  })
  const all=records.map(r=>({...r,quarter:r.renewalDate.slice(0,4)+'-Q'+Math.ceil(Number(r.renewalDate.slice(5,7))/3)}))
  const visible=all.filter(r=>!quarter||r.quarter===quarter)
  const evidence=visible.length&&['owner','admin'].includes(actor.role)?await renewalReadinessState(db,actor,visible,now().slice(0,10)):null

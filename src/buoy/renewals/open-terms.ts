@@ -54,7 +54,11 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    return !contract&&r.renewalDate===contractEnd
   })
   const deferred=last?.renewal
-  if(contract&&deferred?.outcome==='deferred'){
+  // The existing corrected opportunity carries its own stage, paperwork
+  // and revision. The earlier deferral remains a signal, not its outcome.
+  const continued=deferred?.outcome==='deferred'&&last?.current!==deferred?last?.current:undefined
+  if(contract&&continued)open.push(continued)
+  else if(contract&&deferred?.outcome==='deferred'){
    // Even a return to the original dates can change the signed amount. Keep
    // the answer and its paperwork intact and project today's work separately.
    const amount=deferred.agreement?.sum==='stripe'?{}:{currency:contract.currency,expectedArrMinor:annualTotals(contract).arrMinor}
@@ -84,7 +88,9 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    // Without recorded terms there is no renewal to name, so a loss a person approved is the whole answer.
    const termless=!term&&!contract
    if(termless&&loose?.outcome==='churned')return []
-   return [{account,term,dueOn,daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
+   const prior=term===continued?deferred:term
+   const deferredAt=prior?.outcome==='deferred'?prior.approvedAt:null
+   return [{account,term,deferredAt,dueOn,daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
     /** Subscriptions that may be this agreement or a second one. Their sums are in doubt. */
     questions:term?asked(term):beside?due.filter(r=>r.apart==='question'&&!r.noticeDeadline).flatMap(asked):[],
     /** Recorded terms without a renewal of their own yet, next to one read from billing. */

@@ -1,3 +1,4 @@
+import {duplicateReason} from './duplicates'
 import {accountAudit} from '../audit-records'
 import {guard,insist,now,stmt,type Actor} from '../core'
 import {spokenAmount} from '../currencies'
@@ -98,7 +99,7 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  const row=await stmt(db,'SELECT document,paperwork,revision FROM buoy_renewals WHERE id=? AND account_id=?',payload.renewalId,account.id).first<{document:string;paperwork:string|null;revision:string}>()
  if(!row||row.revision!==payload.renewalRevision)return null
  const renewal=JSON.parse(row.document) as Renewal,paperwork=JSON.parse(row.paperwork??'{}') as RenewalPaperwork,contract=nextTerms(payload)
- if(renewal.outcome)return null
+ if(renewal.outcome||await duplicateReason(db,account.id,payload.renewalId))return null
  const {currency,expectedArrMinor:before}=renewal,after=Number(payload.resultArrMinor),{termMonths:length,termMinor}=signedTerm(renewal)
  const ending=length===null?`a yearly rate of ${spokenAmount(before,currency)}`:`${spokenAmount(termMinor!,currency)} for ${months(length)}, a yearly rate of ${spokenAmount(before,currency)}`
  const words=[`Records that ${account.name} ${answer}. The terms in question run ${renewal.contractStart} through ${renewal.renewalDate}: ${ending}.`]

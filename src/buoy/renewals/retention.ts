@@ -99,9 +99,10 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
   const current=groups.map(g=>g.standing.source)
   const periods=new Set(contracts.map(v=>periodKey(v.terms.contract)))
   for(const group of groups){
-   // An explicit correction does not replace the evidence of an answer.
-   // Ordinary same-start date refreshes still displace the old due date.
-   const key=group.explicit&&group.answeredKey?group.answeredKey:group.key
+   // A generated duplicate cannot displace the only final answer. Ordinary
+   // same-start date refreshes still move a deferred or unanswered term.
+   const keepAnswer=group.explicit||group.duplicate&&group.renewal?.outcome!=='deferred'
+   const key=keepAnswer&&group.answeredKey?group.answeredKey:group.key
    const r=group.conflict?undefined:group.opportunities.get(key)
    const versions=group.periods.get(key)!.map(v=>v.source)
    const latest=key===group.key?group.standing.source:versions[0]

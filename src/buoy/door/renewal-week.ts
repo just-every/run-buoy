@@ -56,14 +56,14 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const left=new Map(departures.results.map(r=>[r.accountId,r.day]))
  const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
- const rows=open.rows.flatMap(({account,term,dueOn,daysLeft,held,loose,termless,currency,arrMinor,notice,questions,beside})=>{
+ const rows=open.rows.flatMap(({account,term,deferredAt,dueOn,daysLeft,held,loose,termless,currency,arrMinor,notice,questions,beside})=>{
   const {id:accountId,name,revision}=account
   // Its customer already has the row of the renewal read from billing, with every other signal.
   if(beside&&!notice.soon)return []
   const inWindow=dueOn!==null&&dueOn<to&&(dueOn>=from||dueOn<today)
   const signals=healthSignals(account,today)
   if(!held&&term?.forecast==='at-risk')signals.push(...(term.riskReasons.length?term.riskReasons:['Forecast at-risk with no reason recorded.']).map(detail=>({kind:'recorded-risk',detail})))
-  if(term?.outcome==='deferred')signals.push({kind:'deferred',detail:`This decision was deferred on ${term.approvedAt?.slice(0,10)}.`})
+  if(deferredAt)signals.push({kind:'deferred',detail:`This decision was deferred on ${deferredAt.slice(0,10)}.`})
   if(loose&&!term?.outcome)signals.push({kind:'unlinked-decision',detail:`A person approved "${loose.outcome}" on ${String(loose.recordedAt).slice(0,10)} ${termless?'before any terms were recorded, so the renewal and its amount are':'without naming this renewal, so its amount is'} not recorded.`})
   if(left.has(accountId))signals.push({kind:'champion-left',detail:`Champion departure confirmed ${left.get(accountId)}. No current champion.`})
   const grows=growth.results.filter(r=>r.accountId===accountId).map(r=>({kind:'growth',detail:`${r.title} (${r.stage})`}))

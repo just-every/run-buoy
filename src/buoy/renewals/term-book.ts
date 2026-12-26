@@ -54,13 +54,19 @@ export function termBook<Version extends Stated,Row extends Opportunity>(
  }
  return groups.map(group=>{
   const {key,opportunities}=group
-  const answers=[...opportunities].filter(([,row])=>row.outcome)
-  // A generated duplicate is not another forecast. Never choose between
-  // two recorded answers by SQL order or delete either piece of evidence.
-  const conflict=answers.length>1
+  // A deferral records the decision to wait. It cannot contradict a final
+  // answer on the corrected opportunity. Never rank competing final answers.
+  const decisions=[...opportunities].filter(([,row])=>row.outcome)
+  const finals=decisions.filter(([,row])=>row.outcome!=='deferred')
+  const answers=finals.length?finals:decisions
+  const conflict=finals.length>1
   const answeredKey=answers.length===1?answers[0][0]:undefined
   const only=opportunities.size===1?[...opportunities.values()][0]:undefined
   const renewal=conflict?undefined:opportunities.get(answeredKey??key)??only
-  return {...group,conflict,renewal,answeredKey,duplicate:opportunities.size>1}
+  // An older Worker may already have opened the corrected period. Use its
+  // own ID and revision for the next decision, keeping the deferral intact.
+  const standing=opportunities.get(key)
+  const current=renewal?.outcome==='deferred'&&standing&&!standing.outcome?standing:renewal
+  return {...group,conflict,renewal,current,answeredKey,duplicate:opportunities.size>1}
  })
 }

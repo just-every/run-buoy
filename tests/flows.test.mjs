@@ -1,4 +1,4 @@
-import {correctedBookJourney} from './corrected-book.mjs'
+import {correctedBookJourney,deferredDecisionJourney} from './corrected-book.mjs'
 import {renewalWorklistJourney,answeredCorrectionJourney} from './renewal-worklist.mjs'
 import {firstRenewalJourney} from './first-renewal-journey.mjs'
 import {renewedTermsJourney} from './renewed-terms-journey.mjs'
@@ -740,6 +740,7 @@ test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',async()
  await termCohortJourney()
  await answeredCorrectionJourney()
  await correctedBookJourney()
+ await deferredDecisionJourney()
 })
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
 test('RENEW-001 PLAY-002 each person hears of their customers’ last notice days in time and once',noticeMailJourney)
