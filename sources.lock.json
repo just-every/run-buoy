@@ -2352,7 +2352,7 @@
       "executable": false
     },
     "src/buoy/door/notice-list.ts": {
-      "sha256": "ab9bbf1153941a3d9c374434d3f510a9036777fcedb6ca341d92bcefdd641313",
+      "sha256": "9b14d8e075e87762f35ae324bf1b523093d4e605670b658760b559d519d9f034",
       "executable": false
     },
     "src/buoy/door/notice-signals.ts": {
@@ -2400,7 +2400,7 @@
       "executable": false
     },
     "src/buoy/door/renewal-week.ts": {
-      "sha256": "aeb0c3e884be287fc99a46c6ac694c433b9a1621fc9af4116e3af76e17f1c65c",
+      "sha256": "a84328a99b756a9db39f1f12722709179da533076a044485001e83024ce0593b",
       "executable": false
     },
     "src/buoy/door/resources.ts": {
@@ -2428,7 +2428,7 @@
       "executable": false
     },
     "src/buoy/door/term-cohorts.ts": {
-      "sha256": "fc9a478757ab64b77a6f9d3d10a0053bf380592ada5dc39e875dc33b33958122",
+      "sha256": "56dd0e443e655745f6f57d056a55d553108203a932ac533855f9545a13d89671",
       "executable": false
     },
     "src/buoy/door/tools.ts": {
@@ -3020,7 +3020,7 @@
       "executable": false
     },
     "src/buoy/renewals/open-terms.ts": {
-      "sha256": "9860f79bc163854a8e5ff4e1e1dff66c81c3a785983304085f94c2426a226c54",
+      "sha256": "3da502d06911efd5acafe22b1a6e93bce3ec35d4f9142ff2d123bc7895f3c380",
       "executable": false
     },
     "src/buoy/renewals/outcome-names.ts": {
@@ -3064,7 +3064,11 @@
       "executable": false
     },
     "src/buoy/renewals/retention.ts": {
-      "sha256": "6ad58feab6d059213a209511ac9397e4948151754cec5abafe8e234e389791e4",
+      "sha256": "94178c6a048dde744500d9fe888c32c6110fce6c8a8cec80d03a1f5c9b5444b5",
+      "executable": false
+    },
+    "src/buoy/renewals/term-book.ts": {
+      "sha256": "580a055deed4510f673973141710099469c763b5626d110ed71453a189660939",
       "executable": false
     },
     "src/buoy/renewals/together-offers.ts": {
@@ -6567,6 +6571,10 @@
       "sha256": "5de21ceb26e0150e9b56a5492aedaaae7249e605db4c48d342fc319623cb87dd",
       "executable": false
     },
+    "tests/corrected-book.mjs": {
+      "sha256": "526180e0554f2b80b25481327c1d0e15876d73371fe1c0ab68f74744efddfed5",
+      "executable": false
+    },
     "tests/custom-objects-browser.mjs": {
       "sha256": "821984695117f4b312cf3cdb1b0b9b296cb91758314f5e4ba338e126e63bd4fa",
       "executable": false
@@ -6644,7 +6652,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "864c15763ab1ec057c2707835b36fae547c6f68c42877b13f954c37c646160df",
+      "sha256": "d2438d16c1cad2c1d48c5cc1a8f1e3ff2f0ea032bed4a69b713f53b3213f5cc9",
       "executable": false
     },
     "tests/forecast-evidence.mjs": {

@@ -100,7 +100,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  const waiting=await openRequests(db,book.accounts.map(a=>a.id),[],LIMIT)
  return {rows:rows.slice(0,LIMIT).map(({row},index)=>({rank:index+1,...row})),omitted:Math.max(rows.length-LIMIT,0),unlisted:book.accounts.length-listed,
   contactRequests:waiting.requests.map(({id,accountId,accountName,message,askedAt,stopped,ownerActive})=>({requestId:id,accountId,name:accountName,message,askedAt,stopped,ownerActive})),contactRequestsOmitted:waiting.omitted,
-  coverage:'complete',reason:'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.'
+  coverage:open.warning?'partial':'complete',reason:(open.warning??'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.')
    +(unrated.size?` Rows of one priority are in order of days left, after those with a last notice day this week, because no exchange rate is entered for ${[...unrated].sort().join(', ')}.`:'')}
 }
 

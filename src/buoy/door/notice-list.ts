@@ -12,7 +12,7 @@ const LIMIT=50
 export const noticeDefinition=`Last days to give notice in [from,to) on terms that have not ended and have no recorded answer, nearest first, then those already gone by. Once a week each person is mailed the days of the next ${NOTICE_AHEAD} days for the customers they look after. goesTo is who that is, and why says so when they do not look after the customer themselves, or why it is nobody. told is who was mailed about that day, when, and what the mail service said. An empty told means no mail named the day to anybody, so name it to your owner yourself. yearlyMinor is a yearly rate. amountConfirmed false means only the sheet the customer was moved in with states it. inDoubt is what a Stripe subscription bills that may be this agreement or a second one. It is in no other amount, and buoy.renewal.agreement answers it. periodConfirmed false means the notice period on the account is assumed for these terms. renewsItself null means nobody confirmed what the terms do when nobody acts. Terms that end without a notice period or automatic renewal have no such day and no row here. The same mail names each of them once, up to ${ENDS_AHEAD} days before its end. Find them earlier in the worklist by dueOn.`
 /** The list of the weekly mail as an agent reads it, for the days it asks about. */
 export async function noticeRows(db:D1Database,book:Awaited<ReturnType<typeof state>>,{from,to,asOf}:{from:string;to:string;asOf:string}){
- const today=asOf.slice(0,10),{rows}=await openTerms(db,book.accounts,book.decisions,today)
+ const today=asOf.slice(0,10),{rows,warning}=await openTerms(db,book.accounts,book.decisions,today)
  const days=listNoticeDays(rows,await noticesTold(db),(day,_,endsOn)=>day>=from&&day<to&&endsOn>=today),{readers}=await noticeReaders(db,days,today)
  const {noticeMail}=await taskTiming(db),nobody=(why:string)=>({goesTo:null,why})
  // Whoever is mailed comes after a colleague who asked for no mail, and speaks for the day.
@@ -21,7 +21,7 @@ export async function noticeRows(db:D1Database,book:Awaited<ReturnType<typeof st
  return {rows:days.slice(0,LIMIT).map(({accountId,name,renewalId,day,left,endsOn,assumed,yearly,inDoubt,autoRenew,offer,told})=>({accountId,name,renewalId,day,daysLeft:left,endsOn,periodConfirmed:!assumed,
   currency:yearly?.currency??null,yearlyMinor:yearly?.minor??null,amountConfirmed:yearly?.confirmed??null,inDoubt,renewsItself:autoRenew,offerSentOn:offer?.sentOn??null,
   goesTo:null,why:null,...goesTo.get(accountId+' '+day),told:told.map(({name,on,mail})=>({name,on,mail}))})),
-  omitted:Math.max(days.length-LIMIT,0),coverage:'complete',reason:'Every visible account with a known notice period assessed. One without a notice period has no such day until somebody records it.'}
+  omitted:Math.max(days.length-LIMIT,0),coverage:warning?'partial':'complete',reason:warning??'Every visible account with a known notice period assessed. One without a notice period has no such day until somebody records it.'}
 }
 const text={type:'string'},nullable={type:['string','null']},flag={type:['boolean','null']}
 const fields=(properties:Record<string,JsonSchema>)=>objectSchema(properties,Object.keys(properties))
