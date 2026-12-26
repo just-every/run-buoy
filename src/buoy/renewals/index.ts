@@ -14,7 +14,7 @@ import {JUDGED_SQL,NOT_JUDGED,readRenewal,type Forecast} from './judged'
 import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
-import {asContract,joinRenewals,periodKey,replacedRenewals,stored} from './replaced'
+import {asContract,contractDates,joinRenewals,periodKey,replacedRenewals,stored} from './replaced'
 import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,UNANSWERED,type RenewalPeriod} from './paperwork'
 
 export {saveRenewal}
@@ -48,19 +48,18 @@ export async function generateRenewals(db:D1Database,at=new Date()){
  const book=await agreementBook(db),links=new Map<string,ReadonlyMap<string,Link>>()
  const statements:D1PreparedStatement[]=[],joins:D1PreparedStatement[]=[]
  let again=false
- for(const {row,versionId,contract,followed,left} of rows.flatMap(row=>{
-  const renewals=byAccount.get(row.id)??[],replaced=replacedRenewals(row.terms,renewals),standing=standingTerms(row.terms)
+ for(const {row,versionId,contract,followed,replaced} of rows.flatMap(row=>{
+  const renewals=byAccount.get(row.id)??[],replaced=replacedRenewals(row.terms,renewals,r=>contractDates(stored(r))),standing=standingTerms(row.terms)
   links.set(row.id,agreementLinks(standing,book.billed(row.id,renewals),book.answers(row.id)))
-  return standing.map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1,left:replaced.get(versionId)??[]}))
+  return standing.map(({id:versionId,contract},index,all)=>({row,versionId,contract,followed:index<all.length-1,replaced:replaced.get(versionId)??[]}))
  })){
   const account=JSON.parse(row.document) as Account
   const renewals=byAccount.get(row.id)??[],key=periodKey(contract),period=(key:string)=>renewals.find(r=>r.periodKey===key),exact=period(key)
-  // An end recorded as the day after the last covered day and answered since keeps that answer, and gets no second renewal beside it.
-  const late=period(periodKey({...contract,contractEnd:daysBefore(contract.contractEnd,-1)}))
+  const left=replaced.filter(r=>r.open)
   const linked=[...links.get(row.id)!.values()].filter(link=>link.version===versionId),same=renewals.filter(r=>linked.some(link=>!link.why&&link.billed.key===r.periodKey))
   const own=exact??left[0],terms=contractPairing(contract,linked,book.answers(row.id),own?stored(own):null)
   // A subscription of the same agreement has no renewal of its own. What stood on one goes to the contract's.
-  const opens=!followed&&!late&&isOpen(on,contract.contractEnd,renewalNoticeDeadline(contract.contractEnd,account,own?.confirmedNoticeDays),settings.leadDays),answered=same.find(r=>{const {outcome,renewalDate,currency}=stored(r);return outcome&&endsTogether(contract,renewalDate)&&currency===terms.currency})
+  const opens=!followed&&!replaced.some(r=>!r.open)&&isOpen(on,contract.contractEnd,renewalNoticeDeadline(contract.contractEnd,account,own?.confirmedNoticeDays),settings.leadDays),answered=same.find(r=>{const {outcome,renewalDate,currency}=stored(r);return outcome&&endsTogether(contract,renewalDate)&&currency===terms.currency})
   const [first,second]=[...(exact?[exact]:[]),...left,...(exact||opens?same.filter(r=>r.open):[]),...(exact?.open&&answered?[answered]:[])]
   if(second){
    joins.push(...await joinRenewals(db,row.id,first,second))

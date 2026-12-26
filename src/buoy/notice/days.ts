@@ -39,7 +39,8 @@ export async function noticeDays(db:D1Database,today:string):Promise<NoticeDay[]
  const [accounts,decisions]=await db.batch<Record<string,string>>([
   db.prepare(`SELECT a.document,o.owner_id AS ownerId FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY a.id`),
   db.prepare(`SELECT d.account_id AS accountId,d.renewal_date AS renewalDate,COALESCE(o.outcome,d.outcome) AS outcome,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt
-   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY d.recorded_at DESC,d.id`),
+   FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id
+   WHERE json_extract(p.payload,'$.renewalId') IS NULL ORDER BY d.recorded_at DESC,d.id`),
  ])
  const book=accounts.results.map(row=>({...JSON.parse(row.document) as Account,ownerId:row.ownerId??null}))
  const [{rows},told]=await Promise.all([openTerms(db,book,decisions.results,today),noticesTold(db)])

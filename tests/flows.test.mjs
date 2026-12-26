@@ -1,3 +1,4 @@
+import {renewalWorklistJourney,answeredCorrectionJourney} from './renewal-worklist.mjs'
 import {firstRenewalJourney} from './first-renewal-journey.mjs'
 import {renewedTermsJourney} from './renewed-terms-journey.mjs'
 import {accountOwnershipJourney} from './account-ownership-journey.mjs'
@@ -734,7 +735,10 @@ test('AGENT-005 EMAIL-002 a stop said to another tool of the company holds every
 test('AGENT-005 EMAIL-002 the company’s mail relay hears of each stop once and is asked before a letter',()=>relayStopsJourney())
 
 test('AGENT-005 EMAIL-002 a stop said elsewhere holds the drafts and surveys that staff send',()=>staffLetterStopsJourney())
-test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',termCohortJourney)
+test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',async()=>{
+ await termCohortJourney()
+ await answeredCorrectionJourney()
+})
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
 test('RENEW-001 PLAY-002 each person hears of their customers’ last notice days in time and once',noticeMailJourney)
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
@@ -748,7 +752,10 @@ test('RENEW-001 REPORT-001 verified renewal cash by settlement and refund date',
 test('RENEW-001 signed agent takes a new installation to a decided renewal',async()=>{
  await Promise.all(['autonomous','held'].map(firstRenewalJourney))
 })
-test('RENEW-001 REPORT-001 terms agreed ahead count from their first day',renewedTermsJourney)
+test('RENEW-001 REPORT-001 terms agreed ahead count from their first day',async()=>{
+ await renewedTermsJourney()
+ await renewalWorklistJourney()
+})
 test('ACCOUNT-001 RENEW-001 signed agent brings in a customer for the person it works for',accountOwnershipJourney)
 test('RENEW-001 signed pipeline update, replay, native history and independent retention',renewalPipelineJourney)
 test('RENEW-001 signed pipeline concurrent edits and company review',pipelineReviewJourney)

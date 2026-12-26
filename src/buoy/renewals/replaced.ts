@@ -9,22 +9,25 @@ import {NOT_JUDGED} from './judged'
 import {ONLY_OWNER} from './owner'
 import {UNANSWERED,contractNoticeRisk,subscriptionNoticeRisk,type RenewalPeriod} from './paperwork'
 
-export const periodKey=({contractStart,contractEnd}:Stated['contract'])=>JSON.stringify([contractStart,contractEnd])
+type Dates=Pick<Stated['contract'],'contractStart'|'contractEnd'>
+export const periodKey=({contractStart,contractEnd}:Dates)=>JSON.stringify([contractStart,contractEnd])
 export type Stored=Omit<Renewal,'id'|'revision'|'createdAt'>
 export const stored=(renewal:Pick<RenewalPeriod,'document'>)=>JSON.parse(renewal.document) as Stored
 
+export const contractDates=({sourceKind,contractStart,renewalDate}:Pick<Renewal,'sourceKind'|'contractStart'|'renewalDate'>):Dates|null=>
+ sourceKind?null:{contractStart,contractEnd:renewalDate}
+
 /**
- * Unanswered renewals whose dates no standing terms carry any more, by the
- * version that took the place of theirs. The renewal goes along with those
- * terms: it is the same question to the customer, now with the right dates.
+ * Renewals whose dates no standing terms carry any more, by the version
+ * that took their place. Only unanswered ones can move. An answered one
+ * keeps its date but still prevents a second opportunity for the same terms.
  */
-export function replacedRenewals(terms:readonly Stated[],renewals:readonly RenewalPeriod[]){
- const carried=new Set(standingTerms(terms).map(v=>periodKey(v.contract))),moved=new Map<string,RenewalPeriod[]>()
+export function replacedRenewals<Row>(terms:readonly Stated[],renewals:readonly Row[],dates:(row:Row)=>Dates|null){
+ const carried=new Set(standingTerms(terms).map(v=>periodKey(v.contract))),moved=new Map<string,Row[]>()
  for(const renewal of renewals){
-  if(!renewal.open||carried.has(renewal.periodKey))continue
-  const {sourceKind,contractStart,renewalDate}=stored(renewal)
-  if(sourceKind)continue
-  const by=inPlaceOf(terms,{contractStart,contractEnd:renewalDate})
+  const period=dates(renewal)
+  if(!period||carried.has(periodKey(period)))continue
+  const by=inPlaceOf(terms,period)
   if(by)moved.set(by.id,[...moved.get(by.id)??[],renewal])
  }
  return moved

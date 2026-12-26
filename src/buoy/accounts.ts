@@ -72,7 +72,9 @@ export async function state(db: D1Database, actor: Actor) {
   db.prepare('SELECT a.document,a.revision,o.owner_id AS ownerId FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY json_extract(a.document,\'$.renewalDate\'),a.id'),
   db.prepare('SELECT id,account_id AS accountId,kind,payload,status,account_revision AS accountRevision,snapshot,prepared_by AS preparedBy,prepared_at AS preparedAt,approved_by AS approvedBy,approved_at AS approvedAt FROM buoy_proposals ORDER BY prepared_at DESC,id'),
   db.prepare(TASKS_SQL).bind(taskDay, taskDay),
-  db.prepare(`SELECT d.id,d.account_id AS accountId,d.proposal_id AS proposalId,COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.renewal_date AS renewalDate,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt,json_extract(r.document,'$.renewalDate') AS termEnd FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId') ORDER BY d.recorded_at DESC,d.id`),
+  db.prepare(`SELECT d.id,d.account_id AS accountId,d.proposal_id AS proposalId,COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.renewal_date AS accountDate,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt,
+   json_extract(p.payload,'$.renewalId') AS renewalId,COALESCE(json_extract(r.document,'$.renewalDate'),d.renewal_date) AS renewalDate
+   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId') ORDER BY d.recorded_at DESC,d.id`),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
  const subscriptions = new Map(accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; return [a.id, a.subscription] as const}))
  const picklistRow = picklist?.results[0]
@@ -94,6 +96,6 @@ export async function state(db: D1Database, actor: Actor) {
    return {...row, payload, snapshot: JSON.parse(String(row.snapshot)), ...(source ? {approval: await outcomeWords(db, {...JSON.parse(String(source.document)) as Account, revision: String(source.revision)}, {accountRevision: String(row.accountRevision), payload})} : {})}
   })),
   // An approved renewal and what reported billing shows about it stay separate facts.
-  // Billing is judged against the linked term, as in every report.
-  tasks: tasks.results, decisions: decisions.results.map(({termEnd, ...row}): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(termEnd ?? row.renewalDate), subscriptions.get(String(row.accountId)))}))}
+  // The account date at approval can differ from the linked term. Keep both, and judge billing against the term.
+  tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(row.renewalDate), subscriptions.get(String(row.accountId)))}))}
 }

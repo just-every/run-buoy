@@ -52,7 +52,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
    WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.response='stop',o.responded_at,o.id`,ids),
  ])
  const open=await openTerms(db,book.accounts,book.decisions,today),rates=revenueRateTable(open.rates)
- const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
+ const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown;payload:{renewalId?:string};snapshot:{renewalDate?:string}}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
  const left=new Map(departures.results.map(r=>[r.accountId,r.day]))
  const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
@@ -79,7 +79,10 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
   if(inWindow&&!held&&daysLeft!<=SOON)signals.push({kind:'due-soon',detail:daysLeft!<0?`Ended ${-daysLeft!} days ago with no decision.`:`Due in ${daysLeft} days with no decision.`})
   if(pressed)signals.push({kind:'message-answered',detail:`On ${pressed.day} the customer ${answerWords[pressed.response]}`})
   signals.push(...notice.notes.filter(note=>!signals.some(s=>s.detail===note.detail)))
-  const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt),draft=drafts.find(p=>p.accountId===accountId)
+  // Account-wide tasks still matter. Linked work follows its renewal through corrections.
+  const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt&&(t.renewalId===null||t.renewalId===term?.id))
+  const matching=drafts.filter(p=>p.accountId===accountId&&(p.payload.renewalId?p.payload.renewalId===term?.id:p.snapshot.renewalDate===dueOn))
+  const draft=matching.find(p=>p.accountRevision===revision)??matching[0]
   const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
   if(usd===null&&arrMinor!==null&&currency)unrated.add(currency)
   return [{noticeLeft:notice.soon?notice.left!:Infinity,weight:usd===null?-1:usd/Math.max(daysLeft??365,1),row:{

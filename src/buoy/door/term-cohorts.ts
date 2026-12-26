@@ -1,3 +1,4 @@
+import {replacedRenewals} from '../renewals/replaced'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import type {TermQuery} from './cohorts'
 import {awaitsBilling} from '../subscription'
@@ -72,7 +73,11 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
    if(!periods.has(key)&&(standing.has(key)||term.outcome))periods.set(key,term)
   }
   if(metric==='renewals'){
+   // An answered opportunity stays in its original due window. Its corrected
+   // terms have no second opportunity and must not add an unknown to the total.
+   const answered=replacedRenewals(stated,stated.filter(v=>v.term.outcome),v=>v.contract)
    for(const term of periods.values()){
+    if(!term.outcome&&!term.forecast&&answered.has(term.versionId))continue
     if(term.end<from||term.end>=to)continue
     denominator++
     if(renewed(term))numerator++
