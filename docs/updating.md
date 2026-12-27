@@ -36,8 +36,9 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
-| [0.1.43](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0143-2026-12-25) | none | Before you ever go back, the owner takes two new fields out of the saved texts: see [Going back](#going-back) | Nothing starts by itself. When several prepared renewals wait, the owner or an administrator can read them on [one page](/docs/renewals#approve-several-in-one-go) and approve those they tick. A customer message can state the offered quantities and the price until now |
+| [0.1.45](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0145-2026-12-27) | none | Note the open renewals, the forecast and the [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md). **Do not go back to 0.1.44 on live data**: see [Going back](#going-back) | Nothing starts by itself. Where a paper corrected recorded terms, renewals, forecasts, last notice days and past periods can change, because each answer now counts once, with the terms it was given for. A renewal that was put off returns to the list of work, and [its final answer can be recorded](/docs/renewals#finish-a-deferred-contract-renewal). Until then the forecast shows it once, in the corrected month, at the corrected price |
 | [0.1.44](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0144-2026-12-25) | none | none | Nothing starts by itself. When the result of a message could not be saved, agents and pages now say that it may have been sent. Look in your mail service before anybody writes to that customer again |
+| [0.1.43](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0143-2026-12-25) | none | Before you ever go back, the owner takes two new fields out of the saved texts: see [Going back](#going-back) | Nothing starts by itself. When several prepared renewals wait, the owner or an administrator can read them on [one page](/docs/renewals#approve-several-in-one-go) and approve those they tick. A customer message can state the offered quantities and the price until now |
 | [0.1.42](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0142-2026-12-25) | none | Tell your colleagues that the weekly mail can name more customers. After the update, record the notice period of each contract it names from the signed order. If you moved from Planhat before, compare the notice periods of customers with more than one licence | **The weekly mail also names contracts that end without a day to give notice**, [once each](/docs/renewals#hear-of-the-last-days-to-give-notice). A failed read of Stripe billing asks you to reconnect only when the next one fails too. A colleague can finish work that came over in a move, and the steps of a renewal. A permission for a message is refused where somebody at the customer pressed stop |
 | [0.1.41](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0141-2026-12-25) | none | After the update, the owner looks once at [AI settings](https://github.com/just-every/run-buoy/blob/main/docs/ai-schedules.md#when-agents-are-paused-or-stopped), above all if agents are paused or the Business link was stopped | Pause and Stop now also hold Buoy’s own AI, playbook webhooks and onboarding follow-up. After Resume, the latest missed daily question is asked once |
 | [0.1.40](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0140-2026-12-24) | none | Let every yes that was already pressed show an outcome first. After the update, the owner looks once at **Goes out without asking you** on **Agents** | A lasting yes that was taken back no longer returns when an earlier yes finishes late. One that already came back stays until the owner takes it back. Company policy can still let the next message go, see [after a take-back](https://github.com/just-every/run-buoy/blob/main/docs/agent-door.md#after-a-lasting-yes-is-taken-back) |
@@ -106,7 +107,8 @@ playbook messages under **Renewals, Customer messages**.
 ## After the update
 
 1. Compare the number of customers, yearly revenue and open renewals with what you noted
-   before. A changed figure should have a reason in the rows for 0.1.31, 0.1.32 or 0.1.35.
+   before. A changed figure should have a reason in the rows for 0.1.31, 0.1.32, 0.1.35 or 0.1.45.
+   Where Buoy names a duplicate or conflicting decisions, check the original approvals. Delete nothing.
 2. Before agents start again, the owner checks **Goes out without asking you**,
    waiting requests and the [rules for sending](#who-decides) on **Agents**, then
    any unknown outcomes under **Renewals, Customer messages**. Take back any
@@ -117,6 +119,15 @@ playbook messages under **Renewals, Customer messages**.
    have left more than one.
 
 ## Going back
+
+**From 0.1.45 to 0.1.44: not on live data.** Version 0.1.44 can open a second renewal for corrected
+terms that already have an answer. **Opening a staff page is enough**, and so are a save or the hourly
+job. The second renewals stay after you return to 0.1.45. They do not count twice there, but 0.1.44
+itself reports wrong figures and takes a second answer, and then neither answer counts. An offer saved
+on 0.1.45 is not on the second renewal. If something is wrong, pause agents, schedules and delivery,
+keep 0.1.45 and your data as they are, and wait for a corrected version. To look at 0.1.44, use a [separate restored copy](/docs/backups#rehearse-a-source-upgrade)
+without schedules, delivery or connections, and throw it away. Never bring that copy back. The steps below
+for older versions apply only to such a copy once you have run 0.1.45.
 
 **From 0.1.44 to 0.1.43.** This works on the same data. There, an answer such as "nothing was sent" or
 "The record no longer accepts this change" can come after a message that did leave. Look in your mail
@@ -162,6 +173,8 @@ archive also brings no sign-ins and no agent requests back.
 
 ### What older versions miss
 
+- Before 0.1.45, a staff page, a save or the hourly job can open a second renewal for corrected terms
+  that already have an answer. Open such a version only on a copy you throw away.
 - Turn off both boxes under **Renewals, Customer messages** and stop the receivers first.
   Before 0.1.27, Buoy does not know a stop from another tool, a move or a relay, and
   **writes to those people**. Before 0.1.31 an agent’s first letter can leave without asking.

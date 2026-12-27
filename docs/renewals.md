@@ -31,6 +31,10 @@ and quantities on that paper. For a term corrected to end on February 28,
 permission to send. If the renewal changed during review, reload it and
 check the dates, quantities and price before approving a new offer.
 
+Buoy sends no message about a deferred renewal and answers "This renewal is closed". Send the offer
+your own way, then use **Record that the offer was sent**. This section covers recorded contracts.
+A deferred renewal read from Stripe alone takes no final answer.
+
 When the customer answers, choose **Prepare a renewal outcome** on the
 renewal, or have the agent prepare it as follows.
 

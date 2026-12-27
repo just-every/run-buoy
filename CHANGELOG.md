@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.1.45 (2026-12-27)
+
+When a paper corrects recorded contract terms, Buoy now keeps every renewal answer with the terms it was given for, and a renewal that was put off can be finished. Before, a correction could take an approved result out of the report of renewals by due date and open a second renewal for an agreement that already had an answer. A renewal that was put off took no final answer itself, and it left the list of work once the next terms were recorded.
+
+This touches companies that correct recorded terms around a renewal, or put a renewal off. We found it with invented data. We looked at no live book, so we cannot say whether yours is affected.
+
+What counts now:
+
+- **Answered, then corrected.** A final answer keeps its date, amount and paper. The corrected date is not a second renewal and takes no second answer.
+- **Corrected, then answered.** The answer counts on the corrected date and is compared with the corrected amount.
+- **Put off.** A decision to wait is not a result. The work stays on the list at the corrected date and amount, also when the next terms are already recorded. The final answer goes on the same renewal, and the decision to wait keeps its own date and amount in the history. For example, USD 3,000 a year due on 31 January is put off, a paper corrects it to USD 3,600 due on 28 February, and the customer accepts USD 3,300. February then shows USD 3,600 due, USD 3,300 kept and USD 300 less. January shows nothing.
+- **Forecast and offer.** While you wait for the answer, the forecast shows the corrected amount once, in the corrected month, and still says that the renewal was put off. In the example, February shows USD 3,600, or USD 4,600 together with another open renewal of USD 1,000. An offer starts from the corrected price and, if you state no first day, from March 1. An offer changes no forecast. The final answer does: February then shows USD 4,300.
+- **Next terms.** Terms that follow are a renewal of their own, with their own date and amount.
+- **Changed in between.** If the terms change after an answer or an offer was prepared, Buoy refuses to approve it. Have it prepared again.
+- **Two final answers for one agreement.** Neither counts. Buoy shows both and calls the agreement unresolved until a person has checked the original approvals.
+- **Missing evidence.** What is not known stays unknown. If a later paper states another amount for the same dates, the report by due date leaves the amount due and the result open, even after a final answer. The forecast keeps the approved amount. If the final answer comes after that paper, on a renewal that was put off, it settles it.
+
+A second renewal that an older version opened for the same agreement stays on record and does not count twice.
+
+Known limits:
+
+- **Buoy sends no message about a renewal that was put off**, as before. It says "This renewal is closed", although the final answer can still be recorded. Version 0.1.44 could write about the second renewal it opened for corrected terms. Send the offer your own way, then use **Record that the offer was sent**.
+- A renewal that was put off without a correction has no sum in the forecast, so the total of that month stays unknown.
+- An answer that names no renewal finishes nothing. The renewal stays on the list and in the forecast, but takes no more offers. Record the final answer on the renewal itself.
+- A renewal read from Stripe alone that was put off takes no final answer, as before.
+
+What to do. Before the update, note your open renewals, the forecast and the report by due date, and compare them after it. The forecast can rise where a paper changed the price of a renewal that was put off, because 0.1.44 showed no sum there. Look at the original approvals wherever Buoy names a duplicate or conflicting decisions. The guide [Which renewals did the book keep?](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) explains the figures.
+
+There is no migration, new right or new setting. The known limits of 0.1.44 still apply. Do not go back to v0.1.44 on your live data: there, opening a staff page or the hourly job is enough to open second renewals, and they stay after you return. We tested with invented terms on local copies, not on a hosted installation, and with no live billing or mail.
+
+Follow Hosted upgrades and recovery in docs/backups.md, and save a copy of the database first as Back up the deployed database before an update says there. Pause agents, schedules, consumers and delivery, and let running work show an outcome. Prepared renewal outcomes can wait. One on a second renewal for an agreement that already has a final answer is refused after the update with 409. Never repeat a call or a message whose outcome is unknown.
+
+From 0.1.44 there is no migration, binding, setting, tool, scope or grant change. Preserve the migration ledger through 0108 and all existing renewals, decisions, authority, approvals, lasting yeses with their take-backs, audit, erasures, opt-outs, answers, tasks, queues, receipts and import journals. Delete or join no duplicate renewal. For earlier versions follow docs/updating.md first. Rebuild the app and site.
+
+To finish a contract renewal that was put off, take renewalId, dueOn, currency and arrMinor from its row in the worklist cohort of buoy.renewals.list. That row has the corrected terms. buoy.account.inspect and the renewal's resource keep the date and amount of the deferral and show the corrected terms beside them as currentTerms. Prepare with buoy.renewal.prepare, compare the answer with arrMinor of the row, and have a person approve it or record it with buoy.renewal.record under company policy. An answer without renewalId earns no credit. On 409 read the worklist and prepare again. To repeat a recording, send the same call with the same idempotency key. See docs/renewals.md.
+
+To say what was due, retained and expanded, call buoy.renewals.retention with from included and to excluded, in UTC. Read one entry of native at a time and never add currencies. Amounts are yearly rates in minor units. dueArrMinor covers only the knownDue terms, so compare that number with counts.due.commitments. retainedArrMinor is the smaller of the due and the approved amount, over the comparable terms only. expansionArrMinor is what the approved amount adds, and the two together make resultArrMinor. Compare them with resolvedDueArrMinor, not with dueArrMinor. unresolvedArrMinor has no result yet. null means not known, 0 is a measured zero.
+
+State the limits with the figures: the window, coverage, missingHistoryAccounts, the gaps of each row and every entry in excluded. The report holds only terms due in the window, in the accounts your sponsor can read now. It is no retention rate of the whole customer base and says nothing about cash. complete means that all recorded terms in that selection were assessed, not that every contract is recorded. A later read of the same window can hold other terms: match account, contractStart, source and renewalId before you explain a change. See docs/renewal-retention.md.
+
+buoy.renewals.forecast counts a put-off term once, at the corrected rate and in the corrected month. Its gap deferred means that no final answer is known, so call the sum open and never won. Without a correction the sum is null. On an empty month the sums are null and count is 0. Forecast and retention answer different questions: after a final answer the forecast holds the approved rate, and retention sets it against the rate that was due.
+
+When you suggest an offer for a put-off term, leave firstDay out to start on the day after the corrected end. Buoy sends no message about that renewal: do not retry a 409 there, and tell the owner to send the offer another way and record that it was sent.
+
+For duplicate_opportunity, work only on the renewal the worklist names, if it names one. For conflicting_decisions, bring both original approvals to the owner and choose none yourself. Report a gap as a gap.
+
+There is no return to v0.1.44 for work on the live stores. Its staff reads, saves and hourly job can open a second renewal for corrected terms that already have an answer, and a plain staff GET is enough. The records stay after a return to 0.1.45. An offer saved on 0.1.45 is not on the second renewal that 0.1.44 opens. If a fault appears, pause as above, keep the stores and 0.1.45, and ask for a corrected release. To look at v0.1.44, use a separate restored copy with no schedule, delivery or provider connection, and throw the copy away. Undo code, documentation, release metadata and source lock together in that checkout and keep 0108 applied. Never bring that copy back as live data.
+
 ## 0.1.44 (2026-12-25)
 
 When a message may have left, Buoy now says so. Before, when the mail service had taken a message and Buoy could then not save the result, the answer could read as if nothing had left: "The record no longer accepts this change", "nothing was sent", "Refused" or "try again".
