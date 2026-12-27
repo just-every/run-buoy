@@ -36,6 +36,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.46](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0146-2026-12-27) | none | Keep the applied group, its size, selected UTC dates and download date with each [weekly health CSV](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time). It still holds only dates and counts | Nothing starts by itself. One of four now fills a quarter of a bar in every range. The guide header still overflows by 20 pixels at 320 pixels wide |
 | [0.1.45](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0145-2026-12-27) | none | Note the open renewals, the forecast and the [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md). **Do not go back to 0.1.44 on live data**: see [Going back](#going-back) | Nothing starts by itself. Where a paper corrected recorded terms, renewals, forecasts, last notice days and past periods can change, because each answer now counts once, with the terms it was given for. A renewal that was put off returns to the list of work, and [its final answer can be recorded](/docs/renewals#finish-a-deferred-contract-renewal). Until then the forecast shows it once, in the corrected month, at the corrected price |
 | [0.1.44](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0144-2026-12-25) | none | none | Nothing starts by itself. When the result of a message could not be saved, agents and pages now say that it may have been sent. Look in your mail service before anybody writes to that customer again |
 | [0.1.43](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0143-2026-12-25) | none | Before you ever go back, the owner takes two new fields out of the saved texts: see [Going back](#going-back) | Nothing starts by itself. When several prepared renewals wait, the owner or an administrator can read them on [one page](/docs/renewals#approve-several-in-one-go) and approve those they tick. A customer message can state the offered quantities and the price until now |
@@ -117,8 +118,21 @@ playbook messages under **Renewals, Customer messages**.
 4. Have the agent read `buoy.stops.read` and carry stops between your tools. A number in
    `address_unknown` counts stops Buoy holds without an address to name. One person can
    have left more than one.
+5. In **Portfolio health over time**, apply two ranges that share a week. Check **Applied filters**
+   each time. With the same accounts and the same inclusive UTC dates for that row, the chart,
+   table and CSV should agree on all five counts. They should total the group size. A partial
+   week ends on the last selected day. Check current access and segment membership before
+   comparing an older file.
 
 ## Going back
+
+**From 0.1.46 to 0.1.45.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
+Pause agents, schedules, consumers and delivery and let running work settle. Return the app,
+site, release files and source lock together to signed v0.1.45 on the same paused store.
+Keep 0108 applied and all records intact. Restore no backup and replay no work. The largest
+band count in the range fills a bar again, so one of four can look full or half full.
+Check the group yourself and compare both UTC dates and the five counts in the table and CSV
+before resuming. **Stop at 0.1.45 on live data.**
 
 **From 0.1.45 to 0.1.44: not on live data.** Version 0.1.44 can open a second renewal for corrected
 terms that already have an answer. **Opening a staff page is enough**, and so are a save or the hourly

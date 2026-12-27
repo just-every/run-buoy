@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.46 (2026-12-27)
+
+In **Portfolio health over time**, one account on Watch out of four now fills a quarter of the bar in every range. Before, the largest count in any band across the selected weeks filled a bar. If that count rose from one to two when you added a week, the same one account went from a full bar to half a bar. The counts have not changed.
+
+Choose **Apply filters** and check the group, its size and the inclusive UTC dates under **Applied filters**. Until you apply edits, the chart, table and CSV link keep the previous selection. The table keeps both dates with the counts as you scroll.
+
+Compare the same group at the same UTC cutoff. Monday to Sunday weeks stop at the selected boundaries. A row ending Tuesday uses the last retained band through Tuesday, even if it came from before the range. A change on Wednesday counts only at a later cutoff. Never add weekly snapshots together.
+
+Healthy, Watch, At risk, Unknown and Missing history add up to the group size. Unknown is a recorded band. Missing history means there was no retained band by that cutoff. An empty group shows zeros and no bars. These counts cannot identify who changed bands or predict churn.
+
+The CSV still contains only dates and counts. Keep the applied group name, group size, selected dates and date of download with the file. Each read uses current access and current segment membership, so the same selection can cover different accounts later. See [Portfolio health over time](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time).
+
+There is no migration. The limits and warnings of 0.1.45 still apply. At a width of 320 pixels the guide header still overflows by 20 pixels. Never run v0.1.44 on live data. Even opening a staff page or running the hourly job can create duplicate renewals that persist after you return.
+
+Follow docs/updating.md and Hosted upgrades and recovery in docs/backups.md. Pause agents, schedules, consumers and delivery. Let running work settle and never repeat a call or message with an unknown outcome. Stop the app and back up with the old checkout before updating. From 0.1.45 there is no change to migrations, settings, bindings, tools, grants or scheduled work. Keep the migration ledger through 0108. Rebuild the app and site.
+
+Check an overlapping week in two ranges with the same accounts and UTC cutoff. Match both dates and all five counts across the chart, table and CSV. Check that a full bar represents the whole applied group in both ranges. Record the applied group and selection date alongside each export.
+
+To go back, pause and drain work again under the same hosted rules. Return the app, site, release files and source lock together to signed v0.1.45 on the same paused store. Keep 0108 and all later records, approvals, stops, queues, receipts and audit history intact. Do not restore a backup or replay work. The range-dependent bar scale returns and the applied group and UTC boundaries are harder to see. Compare the table and CSV by date and count before resuming. Stop at v0.1.45. Even a staff read or hourly timer on v0.1.44 can create a second renewal for corrected terms that already have an answer.
+
 ## 0.1.45 (2026-12-27)
 
 When a paper corrects recorded contract terms, Buoy now keeps every renewal answer with the terms it was given for, and a renewal that was put off can be finished. Before, a correction could take an approved result out of the report of renewals by due date and open a second renewal for an agreement that already had an answer. A renewal that was put off took no final answer itself, and it left the list of work once the next terms were recorded.
