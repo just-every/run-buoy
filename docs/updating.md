@@ -6,6 +6,12 @@ Each version links to its full notes.
 
 ## Before you update
 
+**Before a renewal, recheck accounts flagged for an overdue invoice.** With fictional invoices entered on v0.1.40 (c4319e2b), v0.1.44 (324e6cb9) and v0.1.46 (7a6145bc), an open balance could look overdue simply because a day passed, with no new observation. These findings cover only those three revisions and entered invoices. They tell us nothing about intermediate releases, deployed copies or Stripe.
+
+Start with the nearest notice deadlines and any messages waiting to go out. Check the current invoice, credits, payments allocated to that invoice and open support tickets at their sources before acting. In `buoy.account.inspect`, compare `billing.observedAt` with `billing.dueDate`. If the last observation was on or before the due date, the customer may already have paid. Refresh the evidence and review earlier renewal decisions, approvals, tasks and queued messages with the owner before proceeding.
+
+**Never run v0.1.44 on live data, even for reads.** See [Going back](#going-back).
+
 **Still running 0.1.31 to 0.1.39?** An earlier yes can finish late and put back a
 lasting yes the owner took back. While you still work on that version, check the
 [rules for sending](#who-decides) and use **Yes to this one only** for any
@@ -36,6 +42,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.47](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0147-2026-12-27) | none | [Recheck entered invoices](#before-you-update) and any queued work. A balance observed after the due day shows arrears only as of that observation | No automatic outreach. An earlier open balance stays on the worklist as **Check billing** after the due day without raising priority by itself. With no other risk, standard health becomes **Unknown** and the runway shows the projected change before renewal |
 | [0.1.46](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0146-2026-12-27) | none | Keep the applied group, its size, selected UTC dates and download date with each [weekly health CSV](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time). It still holds only dates and counts | Nothing starts by itself. One of four now fills a quarter of a bar in every range. The guide header still overflows by 20 pixels at 320 pixels wide |
 | [0.1.45](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0145-2026-12-27) | none | Note the open renewals, the forecast and the [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md). **Do not go back to 0.1.44 on live data**: see [Going back](#going-back) | Nothing starts by itself. Where a paper corrected recorded terms, renewals, forecasts, last notice days and past periods can change, because each answer now counts once, with the terms it was given for. A renewal that was put off returns to the list of work, and [its final answer can be recorded](/docs/renewals#finish-a-deferred-contract-renewal). Until then the forecast shows it once, in the corrected month, at the corrected price |
 | [0.1.44](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0144-2026-12-25) | none | none | Nothing starts by itself. When the result of a message could not be saved, agents and pages now say that it may have been sent. Look in your mail service before anybody writes to that customer again |
@@ -125,6 +132,15 @@ playbook messages under **Renewals, Customer messages**.
    comparing an older file.
 
 ## Going back
+
+**From 0.1.47 to 0.1.46.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
+Pause agents, schedules, consumers and delivery and let running work settle.
+Return the app, site, release files and source lock together to the original signed
+v0.1.46 on the same paused store. Keep 0108 applied and all records, approvals,
+stops, queues, receipts and audit history intact. Restore no backup and replay no work.
+The invoice fault returns. A day passing can again make an earlier open balance look
+overdue. Keep work paused while you recheck the source and review pending actions.
+Never run v0.1.44 on live data, even for reads.
 
 **From 0.1.46 to 0.1.45.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
 Pause agents, schedules, consumers and delivery and let running work settle. Return the app,
