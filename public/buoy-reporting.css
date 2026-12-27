@@ -18,11 +18,12 @@
 .page-head { flex: 1 1 320px; }
 
 #portfolio-health .portfolio-health-filters {
- grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end;
+ grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; margin-bottom: 16px;
 }
+#portfolio-health time { white-space: nowrap; }
 .portfolio-health-scroll { max-width: 100%; overflow-x: auto; }
 .portfolio-health-weeks {
- display: grid; grid-auto-flow: column; grid-auto-columns: minmax(10rem, 1fr); gap: 12px;
+ display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: 12px;
  list-style: none; margin: 0; padding: 2px 2px 12px;
 }
 .portfolio-health-weeks > li { padding: 12px; border: 1px solid var(--buoy-line); border-radius: 8px; }
@@ -39,5 +40,29 @@
 .portfolio-health-weeks meter::-webkit-meter-bar { background: var(--buoy-line); border: 0; }
 .portfolio-health-weeks meter::-webkit-meter-optimum-value { background: var(--band-color); }
 .portfolio-health-weeks meter::-moz-meter-bar { background: var(--band-color); }
-#portfolio-health table { width: 100%; border-collapse: collapse; }
+.portfolio-health-table { margin-block: 8px 12px; }
+.portfolio-health-hint { display: none; }
+@media screen and (max-width: 660px) {
+ .portfolio-health-hint { display: block; }
+}
+@media screen {
+ .portfolio-health-table { max-height: 65vh; }
+}
+#portfolio-health table { width: 100%; border-spacing: 0; }
+#portfolio-health thead { position: sticky; top: 0; z-index: 1; background: var(--buoy-card); }
 #portfolio-health :is(th, td) { padding: 6px 8px; text-align: left; white-space: nowrap; }
+@media screen and (max-width: 760px) {
+ /* Keep both ends of the period together while the band columns scroll. */
+ #portfolio-health tr {
+  display: grid; grid-auto-flow: column; grid-template-rows: auto auto;
+  grid-template-columns: 8.5rem; grid-auto-columns: minmax(5.5rem, 1fr);
+  border-bottom: 1px solid var(--buoy-line);
+ }
+ #portfolio-health tr > :nth-child(-n+2) {
+  position: sticky; left: 0; background: var(--buoy-card); padding-block: 2px;
+  border-right: 1px solid var(--buoy-line);
+ }
+ #portfolio-health tr > :nth-child(n+3) {
+  grid-row: span 2; align-content: center; white-space: normal; text-align: center;
+ }
+}

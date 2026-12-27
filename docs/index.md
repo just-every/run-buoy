@@ -19,6 +19,7 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 - [Getting started](/docs/getting-started) — launch locally, finish setup and sign in.
 - [Product usage intake](/docs/usage) — server credentials, authenticated relays and reviewed account/user attribution.
 - [Accounts and evidence](/docs/accounts) — record terms, understand health and refresh sources.
+- [Portfolio health over time](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time) — compare weekly UTC cutoffs, distinguish missing history from a zero count and reconcile the CSV.
 - [Playbooks](/docs/playbooks) — prepare, approve and complete follow-up work.
 - [Renewal decisions](/docs/renewals) — retain the outcome, reason, evidence and approver.
 - [Renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) — check how much carried forward, what increased and which answers are still missing.

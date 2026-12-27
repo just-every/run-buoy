@@ -34,7 +34,7 @@ while you retain account access.
 The same report is available at `GET /api/buoy/reports/shared-risk`. Its
 `arrMinor` totals are decimal strings representing exact whole minor units.
 
-## Saved definitions and sharing
+## Current dashboard starters
 
 Use **Start from a dashboard** to explicitly choose **Current portfolio health
 distribution** or **Current CSM book size**, then choose all permitted accounts
@@ -46,20 +46,45 @@ CSV rather than invented groups. Both starters reevaluate membership, ownership
 and source evidence on each read. They describe current evidence, not historical
 trends or predictions. No role share, schedule or outbound delivery is created.
 
-Open **Portfolio health over time** under **Prebuilt dashboards** to see weekly
-health-band counts from retained scorecards. The default range is the last 28
-UTC dates, including today. You can select an inclusive range of up to 366 days
-and optionally filter it by a current segment.
+## Portfolio health over time
 
-Weeks run Monday through Sunday in UTC, clipped to the selected dates. Each
-week uses the last scorecard retained through that week's selected end date,
-including a scorecard from before the range if it was still the latest one.
-The chart, table and CSV all distinguish an explicitly recorded **Unknown**
-band from **Missing history**. These are observations with no churn prediction.
+Open **Portfolio health over time** under **Prebuilt dashboards** for weekly
+counts from retained scorecards. A fresh visit from Reports shows the last 28
+UTC dates, including today. Choose up to 366 days ending today or earlier,
+select a current segment if needed, then choose **Apply filters**. Until you
+apply changes, the chart, table and CSV link keep the dates and group shown
+under **Applied filters**.
+
+**Read each week as a snapshot.** Week start and Week end are inclusive UTC
+dates. Monday–Sunday weeks stop at the selected boundaries. Each matching
+account counts once, using its last retained band through the end date in
+that row. An earlier band carries forward even from before the range.
+For example, a Watch reading at 23:59 UTC on Sunday counts for Sunday.
+A Healthy reading at 00:00 UTC on Monday first counts in the next week.
+Ending the range on Tuesday uses Tuesday as the cutoff, even if the band
+changes again on Wednesday.
+
+**Check the five counts.** Healthy, Watch, At risk and Unknown are recorded
+bands. **Missing history** counts accounts with no retained band by the
+cutoff. A zero means no accounts in that column for that week. Even an empty
+group gets a row of zeros for each selected week. Weeks outside the range
+have no row.
+
+**Reconcile the CSV.** Match both dates to a chart column and table row.
+On a small screen, scroll sideways for more weeks or for the remaining bands.
+The five counts should add up to the displayed group size, which is also
+the full length of a bar. Compare counts at the same cutoff instead of
+adding weeks together. The CSV contains only dates and counts. Keep the
+applied segment and download date with your copy. When comparing an older
+file, check whether the group has changed. These counts cannot tell you
+which accounts changed bands or predict churn.
+
 Each read uses current account permissions and current segment membership.
 CSMs see their own book, managers with team export see their team's accounts,
 and report-only viewers see the accounts they are currently authorized to read.
 Each CSV download records a data export in the audit log.
+
+## Saved definitions and sharing
 
 Dashboards collect saved reports. Explicit role sharing applies separately to the
 dashboard and its reports. Sharing a definition grants no account or commercial

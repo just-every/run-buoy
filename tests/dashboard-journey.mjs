@@ -314,7 +314,13 @@ export async function portfolioHealthJourney({browser} = {}) {
     const table = page.getByRole('table', {name: 'Weekly health-band counts'})
     assert.deepEqual(await table.locator('thead th').allTextContents(), headers)
     assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.textContent.trim()))), expectedRows(expected))
+    assert.deepEqual(await table.getByRole('rowheader').allTextContents(), dates.flat())
     const chart = page.getByRole('region', {name: 'Weekly health chart'})
+    const scales = await chart.getByRole('meter').evaluateAll(meters => meters.map(meter => meter.max))
+    assert.deepEqual(scales, expected.flatMap(counts => {
+     const total = counts.reduce((sum, count) => sum + count, 0)
+     return counts.map(() => total)
+    }))
     const palette = await chart.evaluate((element, tokens) => tokens.map(token => getComputedStyle(element).getPropertyValue(token).trim()),
      ['--buoy-green-ink', '--buoy-amber-ink', '--buoy-red-ink', '--buoy-muted', '--buoy-muted'])
     assert.ok(palette.every(Boolean) && new Set(palette).size === 4, 'Buoy provides distinct health-band colors')
