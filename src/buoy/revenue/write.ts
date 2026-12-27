@@ -21,6 +21,10 @@ export async function contractWrites(db:D1Database,actor:Actor|null,accountId:st
   guard(db,"NOT EXISTS(SELECT 1 FROM buoy_recurring_contract_versions WHERE account_id=? AND source_kind<>'person-confirmed')",accountId),
   stmt(db,'INSERT INTO buoy_recurring_contract_versions(id,account_id,revision,source_kind,document,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?)',versionId,accountId,contractRevision,'person-confirmed',JSON.stringify(contract),recordedBy,stamp),
   stmt(db,'INSERT INTO buoy_recurring_contract_current(account_id,version_id) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET version_id=excluded.version_id',accountId,versionId),
+  // A deferred renewal keeps the exact paper it was approved on. Expire
+  // old offer forms even though generation does not rewrite that document.
+  stmt(db,`UPDATE buoy_renewals SET revision=lower(hex(randomblob(16))) WHERE account_id=?
+   AND json_extract(document,'$.sourceKind') IS NULL AND json_extract(document,'$.outcome')='deferred'`,accountId),
  ]}
 }
 

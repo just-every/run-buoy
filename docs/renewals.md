@@ -17,8 +17,22 @@ Owners, admins and members can prepare a decision. A scoped [agent](/docs/agents
 ## Finish a deferred contract renewal
 
 A deferral records the decision to wait. If the terms were corrected, the
-original approval keeps the old date and amount in history. The agent can
-finish the renewal even if the next term is open.
+original approval keeps the old date and amount in history. The renewal
+board, [forecast](#forecast-and-weekly-snapshots) and offer review use the
+corrected paper, even when only the rate changed. When the renewal ID stays
+the same, the renewal record and `buoy.account.inspect` show these terms
+under `currentTerms` alongside the original deferral. A later contract has
+its own renewal.
+
+Use **Offer for the next term** to revise the offer. Leaving the first day
+and quantities blank uses the day after the corrected end and the products
+and quantities on that paper. For a term corrected to end on February 28,
+2054, the default is March 1. Saving the offer sends nothing and gives no
+permission to send. If the renewal changed during review, reload it and
+check the dates, quantities and price before approving a new offer.
+
+When the customer answers, choose **Prepare a renewal outcome** on the
+renewal, or have the agent prepare it as follows.
 
 1. Read the **worklist** cohort of `buoy.renewals.list`. Find the deferred
    row by account and corrected `dueOn`. Use its `renewalId` and compare
@@ -40,7 +54,9 @@ finish the renewal even if the next term is open.
 
 The decisions report keeps the deferral and final answer with their own
 dates and rates. Check `buoy.renewals.retention` for one result in the
-corrected due period. A later contract has its own renewal.
+corrected due period. If a correction changed the amount on the same dates,
+retention keeps both sources visible and the result unresolved until the
+final answer establishes the comparison.
 
 ## Approve the decision
 
@@ -400,6 +416,12 @@ at-risk ARR includes open at-risk opportunities. These are unweighted judgments,
 not guaranteed predictions. A native closed actual is an outcome a person approved
 or an agent recorded under company policy, held back while reported billing does not show the new term; a Stripe actual requires a later provider observation. Deferred, open or
 missing actuals remain unavailable, including for a closed period.
+
+A deferral alone leaves the expected amount unknown. A correction supplies
+the open rate in the corrected period. On a term corrected to USD 3,600 a
+year, an offer of USD 3,300 leaves USD 3,600 in the forecast until the
+customer's answer is recorded. The [final approval](#finish-a-deferred-contract-renewal)
+then supplies the result, subject to the same billing checks.
 
 An owner/admin can **Capture this week’s forecast**. The hourly job also captures
 once per UTC week (Monday through Sunday). Repeating capture keeps that week’s

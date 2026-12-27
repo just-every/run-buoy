@@ -17,9 +17,10 @@ const REVIEW='The approved text does not name the offer, so this message would n
 const RECEIVER='Your company’s receiver writes its own words, and Buoy cannot show them here. Save the offer and record the permission on the renewal itself.'
 
 export const renewalRecord=async(db:D1Database,renewalId:string)=>{
- const row=await stmt(db,`SELECT r.account_id AS accountId,r.revision,r.document,r.paperwork,json_extract(a.document,'$.name') AS account,${movedSinceOffer} AS moved
+ const row=await stmt(db,`SELECT r.account_id AS accountId,r.revision,r.document,r.paperwork,json_extract(a.document,'$.name') AS account,
+  a.revision AS accountRevision,json_extract(a.document,'$.noticeDays') AS noticeDays,${movedSinceOffer} AS moved
   FROM buoy_renewals r JOIN buoy_accounts a ON a.id=r.account_id WHERE r.id=?`,renewalId)
-  .first<{accountId:string;revision:string;document:string;paperwork:string|null;account:string;moved:number}>()
+  .first<{accountId:string;revision:string;document:string;paperwork:string|null;account:string;accountRevision:string;noticeDays:number|null;moved:number}>()
  insist(row,'Renewal not found.',404)
  return {...row,document:JSON.parse(row.document) as Renewal,paperwork:(row.paperwork?JSON.parse(row.paperwork):{}) as RenewalPaperwork}
 }
@@ -56,7 +57,7 @@ export async function readOfferLetter(env:Bindings,actor:Actor,renewalId:string,
 export type OfferLetter=Awaited<ReturnType<typeof readOfferLetter>>
 
 export const sameOffer=(saved:RenewalPaperwork['offer'],offer:Omit<OfferLetter['letter']['offer'],'arrMinor'|'termMinor'>):saved is SavedOffer=>saved?.decision==='offer'
- &&(['amountMinor','frequency','months','firstDay','reference'] as const).every(key=>saved[key]===offer[key])&&JSON.stringify(saved.quantities)===JSON.stringify(offer.quantities)
+ &&(['currency','amountMinor','frequency','months','firstDay','reference'] as const).every(key=>saved[key]===offer[key])&&JSON.stringify(saved.quantities)===JSON.stringify(offer.quantities)
 
 /** One answer to one letter: the offer is saved, this person may get this message, and it goes out as it was read. */
 export async function sendOfferLetter(env:Bindings,actor:Actor,renewalId:string,{seal,...input}:Record<string,unknown>){

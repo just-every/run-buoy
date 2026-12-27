@@ -9,7 +9,7 @@ import type {Actor} from '../core'
 import type {ConfirmedContract} from '../revenue/types'
 import {TERM_MEANING,statedBy} from '../revenue/model'
 import type {Renewal} from '../renewals'
-import {renewalBasis} from '../renewals/agreements'
+import {accountRenewals} from '../renewals/duplicates'
 import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
 import type {RoleAccess} from '../roles/access'
 import {nativeAuthority} from './native'
@@ -78,7 +78,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
     ${renewalSources} LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=r.id WHERE r.id=?`).bind(decodeURIComponent(uri.slice(renewalPrefix.length))).first<RenewalRow>()
    if(!row||!canReadRenewal(row,evidence))return null
    const {agreement,questions,separate,...renewal}=readRenewal(JSON.parse(row.document) as Renewal,row.paperwork,row.judgedAt)
-   const where=renewalBasis({...renewal,agreement,questions,separate})
+   const {currentTerms,...where}=(await accountRenewals(env.DB,row.accountId)).details(row.id,{...renewal,agreement,questions,separate})
    const contract=row.sourceKind==='stripe-test'?null:await env.DB.prepare(`SELECT id,revision,source_kind AS sourceKind,recorded_by AS recordedBy,recorded_at AS recordedAt,document
     FROM buoy_recurring_contract_versions WHERE account_id=? AND id=?`).bind(row.accountId,renewal.sourceVersionId).first<ContractRow>()
    const {document,...stored}=contract??{},source={...stored,...(contract?{sourceKind:statedBy(contract.sourceKind,contract.recordedBy)}:{})}
@@ -88,7 +88,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    }:undefined
    return {untrusted:true,json:{
     // What Stripe bills is billing evidence. Without it the reader still learns that something is open.
-    ...renewal,...(evidence.billing?{...where,agreement}:{counted:where.counted,sumFrom:where.sumFrom,dayFrom:where.dayFrom,openQuestions:where.questions.length}),amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    ...renewal,currentTerms,...(evidence.billing?{...where,agreement}:{counted:where.counted,sumFrom:where.sumFrom,dayFrom:where.dayFrom,openQuestions:where.questions.length}),amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
     ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),

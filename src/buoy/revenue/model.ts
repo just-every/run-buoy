@@ -18,7 +18,8 @@ function line(value:unknown):RecurringLine {
  insist(typeof row.entitlements==='string'&&row.entitlements.length<=2000,'Entitlements must be text of at most 2000 characters.')
  return {id:row.id===undefined?id():shortText(row.id,'Line ID',100),product:shortText(row.product,'Product',200),quantity:integer(row.quantity,'Quantity',1),amountMinor:integer(row.amountMinor,'Period total in minor units'),frequency:row.frequency,entitlements:row.entitlements}
 }
-export function annualTotals(contract:ConfirmedContract){
+export type PricedLine=Pick<RecurringLine,'amountMinor'|'frequency'|'quantity'>
+export function annualTotals(contract:{lines:PricedLine[]}){
  let arr=0n,seats=0n
  for(const item of contract.lines){arr+=BigInt(item.amountMinor)*(item.frequency==='monthly'?12n:1n);seats+=BigInt(item.quantity)}
  insist(arr<=BigInt(Number.MAX_SAFE_INTEGER),'Annual recurring total exceeds safe integer minor units.')

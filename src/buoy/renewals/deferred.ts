@@ -1,16 +1,18 @@
 import {insist,stmt} from '../core'
 import type {Account} from '../health'
 import {recordedTerms} from '../revenue/change'
-import {annualTotals} from '../revenue/model'
+import {annualTotals,type PricedLine} from '../revenue/model'
 import type {ConfirmedContract} from '../revenue/types'
 import type {Renewal} from './index'
 import {renewalNoticeDeadline} from './paperwork'
 import {periodKey} from './replaced'
 import {termBook} from './term-book'
 
+type PricedTerm=Pick<ConfirmedContract,'contractStart'|'contractEnd'|'currency'>&{lines:PricedLine[]}
+
 /** The worklist and the decision must use the same paper and yearly rate.
  * A prior agreement to use the billed sum still applies. */
-export function deferredTerms(renewal:Renewal,{id,contract}:{id:string;contract:ConfirmedContract},account:Account,noticeDays?:number){
+export function deferredTerms(renewal:Renewal,{id,contract}:{id:string;contract:PricedTerm},account:Pick<Account,'renewalDate'|'noticeDays'>,noticeDays?:number){
  const {contractStart,contractEnd:renewalDate}=contract
  const {currency,expectedArrMinor}=renewal.agreement?.sum==='stripe'?renewal:{currency:contract.currency,expectedArrMinor:annualTotals(contract).arrMinor}
  return {contractStart,renewalDate,currency,expectedArrMinor,sourceVersionId:id,noticeDeadline:renewalNoticeDeadline(renewalDate,account,noticeDays)}

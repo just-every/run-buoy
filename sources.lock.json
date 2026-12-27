@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/renewal-forecast.md": {
-      "sha256": "3488645d97da1465482ab434ced4c46c0f61bd8983d1399d1627c3b46ec41da4",
+      "sha256": "1ec1cbfc03e522e2ff36835fbe27a6cb8e52d3e07e2e803f7a1b2bf975238e80",
       "executable": false
     },
     "docs/renewal-retention.md": {
@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "e2cbd77c9a0b12799ad36a0a9d3a80553df58813f1f50f4054897cf45a5a4c2e",
+      "sha256": "1c88217dcbff4ca971c20c9ce414d6902ed0ec0c96bc51ee1bd2cf4d762d8639",
       "executable": false
     },
     "docs/reports.md": {
@@ -2280,7 +2280,7 @@
       "executable": false
     },
     "src/buoy/door/account.ts": {
-      "sha256": "f4ca286cc0dfe6a4345c7eb8b10978c0618068299104432949d87285f83afefb",
+      "sha256": "4e984ec46765961addb35db144aac3998f0df597167a03c4c60b94d1728f149a",
       "executable": false
     },
     "src/buoy/door/agreement.ts": {
@@ -2324,7 +2324,7 @@
       "executable": false
     },
     "src/buoy/door/forecast-summary.ts": {
-      "sha256": "bec797f1a4544c1550bc3a5c31c3e03a70688831ca0d62418b88c213b4415cdd",
+      "sha256": "a1619ae05cd3d3126ae3e68592f83182b33a489b0ebf7f954041de955106a4d7",
       "executable": false
     },
     "src/buoy/door/forecast.ts": {
@@ -2404,7 +2404,7 @@
       "executable": false
     },
     "src/buoy/door/resources.ts": {
-      "sha256": "714a90048c56c43194fdb8d567d8d43d5fd65d001fc7e480784a787fa17be6ec",
+      "sha256": "484ea292a445b6023e6722c834f8075ee3b0b9383115708f74aae51d52a65b29",
       "executable": false
     },
     "src/buoy/door/retention-schema.ts": {
@@ -2772,7 +2772,7 @@
       "executable": false
     },
     "src/buoy/outreach/offer-letter.ts": {
-      "sha256": "0db603ad69e472525eb4d1efde02a9fd2b92e15d56721b7b4564556aef5a365e",
+      "sha256": "9e38f0f8bab30afe49a5190a2321bf861b1370c568af5f3c9d4bac9ea319089c",
       "executable": false
     },
     "src/buoy/outreach/page.ts": {
@@ -2988,11 +2988,11 @@
       "executable": false
     },
     "src/buoy/renewals/deferred.ts": {
-      "sha256": "26507ce3875f78fea23afac82716067133057a8e2c9dc022192ec0f84cc61b0f",
+      "sha256": "3408a2fbf40f13eba029fc7041892dee6755ae563edad80a67ef800cb56dd3ed",
       "executable": false
     },
     "src/buoy/renewals/duplicates.ts": {
-      "sha256": "ef72ed615e94760eaf91a3c05ede015759fa18db487ce87a00824d1c6e322b30",
+      "sha256": "471f268fe9bca01ecbc9fb97a7c1d7f7d3114e98f6c3ded418898aeba5bb6aa3",
       "executable": false
     },
     "src/buoy/renewals/fields.ts": {
@@ -3000,15 +3000,15 @@
       "executable": false
     },
     "src/buoy/renewals/forecast-currencies.ts": {
-      "sha256": "4e16a248fb96316a4a1775c67304b05eb7f71cef922ea06399d5dfd2e19bc5c0",
+      "sha256": "9d2368f89614edf3cb35e4c85cb6663d4b5e3fb6f882b86ce5901a607cbf0f62",
       "executable": false
     },
     "src/buoy/renewals/forecast.ts": {
-      "sha256": "9567122e81b3bc6f93053abe505ffc78fee05b6d9bf6f4ace88436dc76868b03",
+      "sha256": "8012f8013a93e947eb4fdfef8ce9879c0838d0c8b6ff90c5b6f79d442500d9a4",
       "executable": false
     },
     "src/buoy/renewals/index.ts": {
-      "sha256": "798fa06ae4cbffe3d0d01dffbb85002794fed095127621650d75d40b9747f7d7",
+      "sha256": "bdbeaf390f54c1029787a6805691023cfdfe2d8066db1190cb87ffb93b025387",
       "executable": false
     },
     "src/buoy/renewals/judged.ts": {
@@ -3024,7 +3024,7 @@
       "executable": false
     },
     "src/buoy/renewals/offer-sent.ts": {
-      "sha256": "723acae059b6b9b96ec6e1dbae255feb97bd2bd7eb81d3b3414d05562edf8980",
+      "sha256": "b5f1a4eebaa433b19c2703d1e6d945eb0eedb86fe251a07e1455884d31363061",
       "executable": false
     },
     "src/buoy/renewals/open-terms.ts": {
@@ -3044,7 +3044,7 @@
       "executable": false
     },
     "src/buoy/renewals/paperwork.ts": {
-      "sha256": "82f7bbe2045ffca5620690bae8f4d100269729cd79896539fc8f9b64452f56ed",
+      "sha256": "82d225c2bb1bb77b61b18dec591d0d68b8be9aa5cdab444e580742084b704bd5",
       "executable": false
     },
     "src/buoy/renewals/pipeline-access.ts": {
@@ -3080,7 +3080,7 @@
       "executable": false
     },
     "src/buoy/renewals/together-offers.ts": {
-      "sha256": "3eb6d760af57a5c8df5988798bdd83ed65ec84613a0b06212837cd047a52e033",
+      "sha256": "8a8cb5c0f890ec2cdcdf992938624ba2c637cbbc71f04f557c2b22eabd9cd666",
       "executable": false
     },
     "src/buoy/renewals/together-outcomes.ts": {
@@ -3132,7 +3132,7 @@
       "executable": false
     },
     "src/buoy/revenue/model.ts": {
-      "sha256": "dbe41a6648aa32a8fabbea0def770a2c184ca28036c009e267fd52c98661fe0f",
+      "sha256": "8e41f0805be3b736321f776abb4fca33db4482c6e6013838be4ec488bf67ec4c",
       "executable": false
     },
     "src/buoy/revenue/monthly.ts": {
@@ -3184,7 +3184,7 @@
       "executable": false
     },
     "src/buoy/revenue/write.ts": {
-      "sha256": "035bdc5c39062de7439d3bb0940f64101ddaee9b73b31e2672b921bdfa7d5307",
+      "sha256": "d11aba777df9adbabc4ed54f61914b28678789424b0ee074043a7d6837296d2c",
       "executable": false
     },
     "src/buoy/revenue/year.ts": {
@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/buoy/ui/renewals.ts": {
-      "sha256": "02334adf56e792c3d548598e64bfccb5386067943e0cf441fd86c4e6134eba99",
+      "sha256": "826922f127fe76f589564baad9fb98db48886c1436a9d260643e28dca7ded8c1",
       "executable": false
     },
     "src/buoy/ui/reporting.ts": {
@@ -6580,7 +6580,7 @@
       "executable": false
     },
     "tests/corrected-book.mjs": {
-      "sha256": "4b2de72e33180ead4d29fb4791d88f28d0c49df53dad849aa1d3a3a108c88e5d",
+      "sha256": "9d47709c72d8ed9b1fb353b2789030be4c1e32dfa113eaf6ebe0764d7d04e00f",
       "executable": false
     },
     "tests/custom-objects-browser.mjs": {
@@ -7048,7 +7048,7 @@
       "executable": false
     },
     "tests/renewal-worklist.mjs": {
-      "sha256": "744ed6a147587ace23a57fb5f4917b9550e713146cf008acd5985a67927d54a6",
+      "sha256": "e6f984eea5b894531598ca92b33ae90f84df83df48e314a4d7160750bd97ae18",
       "executable": false
     },
     "tests/renewals-together-journey.mjs": {

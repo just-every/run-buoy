@@ -106,6 +106,10 @@ export async function answeredCorrectionJourney(){
    const start='2053-03-01'
    await write(id,terms(start,original,300000))
    ids.push((await close(id,original,outcome,300000)).id)
+   if(outcome==='deferred'){
+    const {summary}=await api('/renewals/forecast?period=quarter&start='+quarter.from)
+    assert.deepEqual([summary.count,summary.expectedUsdMinor,summary.actualCount],[2,null,1])
+   }
    const corrected=terms(start,end,360000)
    await write(id,{...corrected,corrects:start})
    await write(id,corrected)
@@ -121,8 +125,11 @@ export async function answeredCorrectionJourney(){
   assert.deepEqual([history.renewed,history.deferred],[{terms:1,arrMinor:300000},{terms:1,arrMinor:300000}])
   const counts=await rows('renewals')
   assert.deepEqual([counts.numerator,counts.denominator,counts.forecasts,counts.unknown],[1,2,0,1])
-  const {summary}=await api('/renewals/forecast?period=quarter&start='+quarter.from)
-  assert.deepEqual([summary.count,summary.expectedUsdMinor,summary.actualCount],[2,null,1])
+  const {summary,records:forecast}=await api('/renewals/forecast?period=quarter&start='+quarter.from)
+  // Only the still-pending term follows its correction. The other keeps its approved rate.
+  assert.deepEqual(forecast.map(r=>[r.accountId,r.renewalDate,r.forecastUsdMinor,r.actualUsdMinor]).sort(),
+   [['elm',original,300000,300000],['oak',end,360000,null]])
+  assert.deepEqual([summary.count,summary.expectedUsdMinor,summary.actualCount,summary.actualUsdMinor],[2,660000,1,null])
 
   // A new contract can be due in the requested month before it has an opportunity.
   // Neither a prior loss nor work still open on a different term can hide its notice.
@@ -137,5 +144,49 @@ export async function answeredCorrectionJourney(){
   assert.deepEqual(upcoming.map(r=>[r.accountId,r.renewalId,r.arrMinor]),[['ash',null,150000],['fir',null,150000]])
   assert.deepEqual((await rows('notice_days',october)).rows.map(r=>[r.accountId,r.day]),[['ash','2054-10-24'],['fir','2054-10-24']])
   assert.equal((await rows('renewals',october)).denominator,2)
+
+  // A new rate and seat count on the very same dates must also retire a
+  // stale offer form. Another open customer contributes its own rate once.
+  const first='2053-05-01',last='2054-04-30',month={period:'month',start:quarter.to}
+  await account('ivy',last)
+  await write('ivy',terms(first,last,147500))
+  const ivy=async()=>(await api('/renewals')).records.find(r=>r.accountId==='ivy')
+  const {id,revision,stage,ownerId}=await ivy()
+  await api('/renewals/'+id,'PUT',{revision,stage,ownerId,forecast:'at-risk',riskReasons:['Budget review']})
+  await close('ivy',last,'deferred',147500)
+  await api('/renewals/'+id+'/paperwork','PUT',{revision:(await ivy()).revision,item:'offer',
+   value:{decision:'offer',amountMinor:150000,frequency:'annual',months:12},reference:'One seat'})
+  const old=await ivy(),revised=terms(first,last,360000)
+  revised.lines[0].quantity=6
+  await write('ivy',{...revised,corrects:first})
+  await account('pine',last)
+  await write('pine',terms(first,last,100000))
+  const {summary:book}=content(await app.call('buoy.renewals.forecast',month))
+  assert.deepEqual([book.count,book.expectedUsdMinor,book.currencies[0].expectedMinor,book.actualUsdMinor,book.gaps],
+   [2,460000,460000,null,['deferred']])
+  assert.deepEqual([book.atRiskUsdMinor,book.currencies[0].atRiskMinor,book.notJudgedCount],[360000,360000,1])
+  assert.equal((await api('/renewals/forecast?'+new URLSearchParams(month))).summary.expectedUsdMinor,460000)
+  const save=revision=>app.request('/api/buoy/renewals/'+id+'/paperwork',{method:'PUT',cookie:app.cookie,
+   body:{revision,item:'offer',value:{decision:'offer',amountMinor:330000,frequency:'annual',months:12},reference:'Six seats'}})
+  assert.equal((await save(old.revision)).status,409)
+  const current=await ivy()
+  assert.deepEqual([current.expectedArrMinor,current.currentTerms.expectedArrMinor,current.offer],[147500,360000,old.offer])
+  const page=await (await app.request('/app/renewals?renewal='+id,{cookie:app.cookie})).text()
+  assert.ok(page.includes('1 × Workspace')&&page.includes('name="firstDay" type="date" value=""'))
+  assert.ok(/name="quantities"[^>]*><\/textarea>/.test(page))
+  assert.equal((await save(current.revision)).status,200)
+  const {offer}=await ivy()
+  assert.deepEqual([offer.firstDay,offer.quantities],['2054-05-01',[{product:'Workspace',quantity:6}]])
+  const nextContract=terms(offer.firstDay,'2055-04-30',330000)
+  nextContract.lines[0].quantity=6
+  const payload={renewalId:id,nextContract,outcome:'renewed-with-contraction',reason:'Price',evidence:'Signed for six'}
+  const proposal=content(await app.call('buoy.renewal.prepare',{accountId:'ivy',payload,idempotency_key:crypto.randomUUID()}))
+  assert.match(proposal.approval.join(' '),/Exactly the offer .*6 × Workspace/)
+  const approve=()=>api('/proposals/'+proposal.id+'/approve','POST',{})
+  assert.deepEqual(await approve(),await approve())
+  const {summary:after}=content(await app.call('buoy.renewals.forecast',month))
+  assert.deepEqual([after.count,after.expectedUsdMinor,after.actualCount,after.actualUsdMinor,after.gaps],[2,430000,1,null,[]])
+  assert.deepEqual([after.atRiskUsdMinor,after.worstUsdMinor],[0,330000])
+  assert.deepEqual(app.outbound,[])
  }finally{await app.close()}
 }

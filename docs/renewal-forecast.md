@@ -61,6 +61,15 @@ Renewals set aside this way stay in `summary.count` and in the signed term
 figures. A renewal that is both counts once, as not offered. The end of a
 Stripe billing period sets nothing aside, because the subscription can run on.
 
+After a deferral, a correction supplies the open rate once in the corrected
+due period. A rate change on unchanged dates works the same way. The
+`deferred` gap stays visible and the actual stays unknown. A deferral
+without a correction still has no expected amount. An offer alone changes
+neither amount. For example, a USD 3,600 corrected annual rate and another
+open USD 1,000 give USD 4,600 expected. Approving a linked USD 3,300 renewal
+changes that total to USD 4,300. Only one of the two now has an actual. An
+earlier weekly snapshot keeps its own dates, terms and rates.
+
 One agreement is in every figure once, also when a contract and a subscription
 both state it. `inQuestionCount` above zero means that the total can still
 rise by `inQuestionUsdMinor`. `inQuestionMinor` names the same sum in the currency

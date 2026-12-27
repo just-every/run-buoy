@@ -3,7 +3,8 @@ import {rm} from 'node:fs/promises'
 import {pairedWorker} from './cohort-journey.mjs'
 import {restartedWorker} from './restarted-worker.mjs'
 import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
-import {code,content,fixture} from './retention-fixture.mjs'
+import {code,content,fixture,rpc as request} from './retention-fixture.mjs'
+import {compare,scope as forecastScope,staff} from './forecast-lab.mjs'
 import {rpc} from './task-fixture.mjs'
 
 const january={from:'2054-01-01',to:'2054-02-01'},february={from:january.to,to:'2054-03-01'}
@@ -276,19 +277,68 @@ export async function correctedDeferralJourney(){
   const {id}=await close(accountId,jan,'deferred',300000)
   const inspect=call=>call('account.inspect',{accountId})
   const [prior]=(await inspect(call)).decisions
+  const month={period:'month',start:february.from}
+  const offer={decision:'offer',amountMinor:330000,frequency:'annual',months:12}
+  const reviewOffer=async extra=>(await api('/renewals/together?offers='+encodeURIComponent(JSON.stringify([
+   {renewalId:id,reference:'Cedar proposal',offer,...extra}])))).rows[0]
+  const save=async item=>(await api('/renewals/together','POST',{items:[item]})).results[0].status
+  const old=await reviewOffer()
+  assert.equal(old.firstDay,february.from)
   const fixed=await record(accountId,first,feb,360000,first,true)
   assert.equal(fixed.renewalId,id)
   const [row]=await list(call,'worklist')
   assert.deepEqual([row.renewalId,row.dueOn,row.arrMinor],[id,feb,360000])
   assert.ok(row.signals.some(s=>s.kind==='deferred'))
+  const forecast=async start=>compare(app,await signed(forecastScope),{...month,start})
+  assert.equal((await forecast(january.from)).comparison,'empty')
+  const open=await forecast(february.from)
+  assert.deepEqual([open.comparison,open.summary.count,open.summary.expectedUsdMinor,open.summary.signedTermUsdMinor,
+   open.summary.actualCount,open.summary.actualUsdMinor,open.summary.gaps],['open',1,360000,390000,0,null,['deferred']])
+  assert.equal(open.summary.currencies[0].expectedMinor,360000)
+  const [current]=(await staff(app,month)).records
+  assert.deepEqual([current.id,current.renewalDate,current.nativeArrMinor,current.termMonths,current.sourceVersionId],
+   [id,feb,360000,13,(await call('renewals.retention',february)).rows[0].source.id])
+  const page=await (await app.request('/app/renewals?renewal='+id,{cookie:app.cookie})).text()
+  assert.ok(page.includes('$3,600 expected ARR')&&page.includes('$3,900 for 13 months'))
+  assert.ok(page.includes('name="resultArrMinor" type="number" value="360000"'))
+  assert.ok(!page.includes('/app/renewals/letter?renewal='+id))
+  assert.equal(await save(old),'changed')
+  assert.equal((await inspect(call)).renewals[0].offer,null)
+  const revised=await reviewOffer()
+  assert.deepEqual([revised.before,revised.runningTo,revised.runningNoticeDay,revised.firstDay,revised.lastDay],
+   [{currency:'USD',arrMinor:360000,termMinor:390000,months:13},feb,null,'2054-03-01','2055-02-28'])
+  const letter=await reviewOffer({name:'Lab',email:'lab@example.test',source:'Order',template:'check-in'})
+  assert.equal(letter.seal,null)
+  assert.match(letter.problem,/closed|no more messages/)
+  assert.deepEqual([await save(revised),await save(revised)],['done','already'])
+  const [saved]=(await inspect(call)).renewals
+  assert.deepEqual([saved.renewalDate,saved.arrMinor,saved.outcome,saved.offer.firstDay,saved.offer.sent],[jan,300000,'deferred','2054-03-01',null])
+  assert.deepEqual([saved.currentTerms.renewalDate,saved.currentTerms.expectedArrMinor,saved.currentTerms.termMinor],[feb,360000,390000])
+  const {result}=await request(app,await signed('renewals.list'),'resources/read',{uri:row.uri})
+  const evidence=JSON.parse(result.contents[0].text)
+  assert.deepEqual([evidence.confirmedContract.id,evidence.currentTerms],[original.versionId,saved.currentTerms])
+  assert.deepEqual(await forecast(february.from),open)
+  await api('/renewals/forecast/snapshots','POST',{})
+  const {baseline}=await staff(app,month)
+  assert.deepEqual(baseline.map(r=>[r.id,r.sourceVersionId,r.forecastUsdMinor,r.actualUsdMinor]),[[id,current.sourceVersionId,360000,null]])
   const payload={renewalId:row.renewalId,outcome:'renewed-with-contraction',resultArrMinor:330000,reason:'Fewer seats',evidence:'Signed order Cedar'}
   const prepare=payload=>app.call('buoy.renewal.prepare',{accountId,payload,idempotency_key:crypto.randomUUID()})
   assert.equal(code(await prepare({...payload,outcome:'renewed',resultArrMinor:300000})),'invalid_arguments')
   assert.equal(code(await prepare({...payload,outcome:'deferred',resultArrMinor:360000})),'native_conflict')
+  const approve=proposal=>app.request('/api/buoy/proposals/'+proposal.id+'/approve',{method:'POST',cookie:app.cookie,body:{}})
+  const signedNext=content(await prepare({...payload,nextContract:{contractStart:'2054-03-01',contractEnd:'2055-02-28',currency:'USD',
+   source:{reference:payload.evidence,confirmedOn:'2054-02-12'},lines:[{product:'Seats',quantity:1,amountMinor:330000,frequency:'annual',entitlements:'Team'}]}}))
+  assert.match(signedNext.approval.join(' '),/Exactly the offer .*from 2054-03-01/)
+  // A new source must invalidate reviews even at exactly the same price.
+  const alternative=await reviewOffer({offer:{...offer,amountMinor:340000}})
+  await record(accountId,first,feb,360000,first,true)
+  assert.equal(await save(alternative),'changed')
+  assert.equal((await approve(signedNext)).status,409)
   const stale=content(await prepare(payload))
   const successor=await record(accountId,'2054-03-01',march,450000,undefined,true)
   assert.ok(successor.renewalId&&successor.renewalId!==id)
-  const approve=proposal=>app.request('/api/buoy/proposals/'+proposal.id+'/approve',{method:'POST',cookie:app.cookie,body:{}})
+  assert.deepEqual(await forecast(february.from),open)
+  assert.equal((await forecast('2054-03-01')).summary.expectedUsdMinor,450000)
   assert.equal((await approve(stale)).status,409)
   const proposal=content(await prepare(payload))
   assert.match(proposal.approval.join(' '),/2053-02-01 through 2054-02-28.*3,600 USD.*3,300 USD/)
@@ -339,9 +389,14 @@ export async function correctedDeferralJourney(){
    const report=await call('renewals.retention',february),[final]=report.rows,[money]=report.native
    assert.deepEqual([report.rows.length,final.renewalId,final.source.id,final.bucket,final.gaps],[1,id,due.source.id,'contracted',[]])
    assert.deepEqual([money.comparable,money.dueArrMinor,money.contractionArrMinor,money.resultArrMinor],[1,360000,30000,330000])
+   const {summary}=await call('renewals.forecast',month)
+   assert.deepEqual([summary.count,summary.expectedUsdMinor,summary.actualCount,summary.actualUsdMinor,summary.gaps],[1,330000,1,330000,[]])
    return report
   }
   const after=await check(call)
+  assert.deepEqual((await staff(app,month)).baseline,baseline)
+  assert.deepEqual((await staff(app,{...month,on:february.to})).accuracy,
+   {forecastUsdMinor:360000,actualUsdMinor:330000,errorUsdMinor:-30000,absoluteErrorUsdMinor:30000})
   assert.deepEqual(app.outbound,[])
   await app.close()
   app=null

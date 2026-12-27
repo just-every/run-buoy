@@ -29,7 +29,7 @@ function flags(rows:ForecastRecord[]){
   if(!row.rate)found.add('missing_fx')
   if(row.gaps.includes(billingGaps.stale))found.add('stale_billing')
   if([billingGaps.disconnected,billingGaps.changed,billingGaps.failed].some(g=>row.gaps.includes(g)))found.add('billing_unavailable')
-  if(row.outcome==='deferred')found.add('deferred')
+  if(row.outcome==='deferred'||row.correctedDeferral)found.add('deferred')
   else if(row.outcome&&row.actualNativeMinor===null)found.add('missing_actual')
  }
  return issues.filter(issue=>found.has(issue))

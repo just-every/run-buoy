@@ -1,4 +1,4 @@
-import {duplicateReasons,duplicateTermsSql,disputed,type DuplicateTerms} from './duplicates'
+import {resolveRenewals,nativeTermsSql,disputed,type NativeTerms} from './duplicates'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
@@ -13,13 +13,13 @@ import {JUDGED_SQL,NOT_JUDGED,judgedForecast} from './judged'
 import type {Team} from '../team-plan'
 import {COLLEAGUE} from '../staff'
 import {heldByBilling,type Subscription} from '../subscription'
-import {currencyTotals,rateGap} from './forecast-currencies'
+import {atRisk,currencyTotals,deferredGap,expected,rateGap} from './forecast-currencies'
 
 // Current inputs, rate versions and source authority are fenced together. A
 // retained weekly item owns its own rate and evidence, never a mutable total.
 const IMAGE=`SELECT json_object(
  'renewals',json((SELECT json_group_array(json_object('id',r.id,'revision',r.revision,'offer',json_extract(r.paperwork,'$.offer.decision'),'document',json(r.document))) FROM(SELECT * FROM buoy_renewals ORDER BY id) r)),
- 'duplicates',json((${duplicateTermsSql()})),
+ 'terms',json((${nativeTermsSql()})),
  'judged',json((SELECT json_group_object(record_id,judgedAt) FROM (${JUDGED_SQL} ORDER BY record_id))),
  'subscriptions',json((SELECT json_group_object(id,json_extract(document,'$.subscription')) FROM(SELECT * FROM buoy_accounts WHERE json_type(document,'$.subscription')='object' ORDER BY id))),
  'rateDocument',(SELECT v.document FROM buoy_fx_current c JOIN buoy_fx_versions v ON v.id=c.version_id WHERE c.singleton=1),
@@ -28,13 +28,13 @@ const IMAGE=`SELECT json_object(
  'people',json((SELECT json_group_array(json_object('id',id,'name',display_name)) FROM(SELECT * FROM oa_operators WHERE status='active' AND ${COLLEAGUE} ORDER BY id))),
  'segments',json((SELECT json_group_array(json_object('id',s.id,'name',json_extract(s.document,'$.name'),'accountId',e.account_id)) FROM buoy_segments s LEFT JOIN buoy_segment_entries e ON e.segment_id=s.id AND e.exited_at IS NULL)),
  'providers',json((SELECT json_group_array(json_object('accountId',p.account_id,'customerId',s.customer_id,'observedAt',s.observed_at,'disconnected',c.disconnected_at,'credential',k.connection_id,'error',b.last_error,'staleDays',b.stale_days)) FROM buoy_billing_current p JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id JOIN buoy_connections c ON c.id=s.connection_id JOIN buoy_billing_settings b ON b.connection_id=c.id LEFT JOIN buoy_connection_credentials k ON k.connection_id=c.id)))`
-interface Image {duplicates:DuplicateTerms;renewals:{id:string;revision:string;offer:'offer'|'do-not-offer'|null;document:Renewal&{approvedBy?:string;forecastOverride?:Override}}[];judged:Record<string,string>;subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
+interface Image {terms:NativeTerms;renewals:{id:string;revision:string;offer:'offer'|'do-not-offer'|null;document:Renewal&{approvedBy?:string;forecastOverride?:Override}}[];judged:Record<string,string>;subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
 /** Why an unanswered renewal brings nothing to the forecast: the owner decided against another term, or its term ended. */
 export type SetAside='not-offered'|'ended'
 interface Override {from:string;to:string;reason:string;actor:string;at:string}
 /** A sum nobody has said belongs to the recorded contract or stands beside it. */
 type InQuestion=ReturnType<typeof renewalBasis>['questions'][number]&{usdMinor:number|null}
-export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
+export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;correctedDeferral?:boolean;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
 async function image(db:D1Database){const raw=(await db.prepare(IMAGE+' AS snapshot').first<{snapshot:string}>())!.snapshot;return {raw,value:JSON.parse(raw) as Image}}
 function rates(v:Image):RateTable{return v.rateDocument?{...JSON.parse(v.rateDocument),revision:v.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}}
 // These labels are part of the retained weekly document format.
@@ -45,11 +45,13 @@ export const billingGaps={
  stale:'Stripe source stale; expected ARR is retained evidence',
 } as const
 function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
- const duplicates=duplicateReasons(value.duplicates)
+ const {reasons,correction,waiting}=resolveRenewals(value.terms)
  const table=rates(value),teams=(JSON.parse(value.teams) as {teams:Team[]}).teams
  return value.renewals.filter(row=>!visible||visible.has(row.document.accountId)).map(row=>{
-  const reason=duplicates.get(row.id)
-  const r=row.document,rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
+  const reason=reasons.get(row.id),change=correction(row.id,row.document)
+  const r=change?{...row.document,...change}:row.document
+  const correctedDeferral=!!change||!r.outcome&&waiting.has(row.id)
+  const rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
   if(reason)gaps.push(reason)
   if(!rate)gaps.push(rateGap(r.currency,r.renewalDate))
   if(r.sourceKind==='stripe-test'||r.agreement?.sum==='stripe'){
@@ -62,12 +64,17 @@ function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
   const usd=convertMinor(r.expectedArrMinor,r.currency,rate),actualNative=!reason&&r.outcome&&r.outcome!=='deferred'&&!awaiting?(r.sourceKind==='stripe-test'?r.billingActual?.arrMinor??null:r.resultArrMinor??null):null
   if(awaiting)gaps.push('Approved renewal is not yet shown by reported billing')
   else if(!reason&&r.outcome&&r.outcome!=='deferred'&&actualNative===null)gaps.push('Approved outcome has no later provider actual')
-  if(r.outcome==='deferred')gaps.push('Deferred outcome has no closed actual')
-  const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate),term=signedTerm(r)
+  if(r.outcome==='deferred'||correctedDeferral)gaps.push(deferredGap)
+  const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate),{termMonths,termMinor}=change??signedTerm(r)
   // The end of a Stripe billing period says nothing about a signed term: the subscription can run on.
-  const setAside:SetAside|null=r.outcome?null:row.offer==='do-not-offer'?'not-offered':!r.sourceKind&&r.renewalDate<on?'ended':null
+  const setAside:SetAside|null=r.outcome&&!correctedDeferral?null:row.offer==='do-not-offer'?'not-offered':!r.sourceKind&&r.renewalDate<on?'ended':null
+  const money={renewalDate:r.renewalDate,category:judgedForecast(r.forecast,value.judged[row.id]),currency:r.currency,
+   nativeArrMinor:r.expectedArrMinor,termMonths,termMinor,setAside,actualNativeMinor:actualNative,outcome:r.outcome,gaps,...(correctedDeferral?{correctedDeferral}:{})}
+  const forecastUsdMinor=reason?null:setAside||r.apart?0:expected(money)===null?null:actualNative===null?usd:actual
   const {basis,questions}=renewalBasis(r),asked=questions.map(question=>({...question,usdMinor:convertMinor(question.billed.arrMinor,question.billed.currency,selectedRate(table,question.billed.currency,question.billed.until))}))
-  return {id:row.id,revision:row.revision,...(reason?{apart:'same' as const}:r.apart?{apart:r.apart}:{}),basis:reason??basis,...(asked.length?{questions:asked}:{}),...(r.sourceKind?{sourceKind:r.sourceKind}:{}),accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],renewalDate:r.renewalDate,stage:r.stage,category:judgedForecast(r.forecast,value.judged[row.id]),currency:r.currency,nativeArrMinor:r.expectedArrMinor,usdArrMinor:usd,...term,usdTermMinor:term.termMinor===null?null:convertMinor(term.termMinor,r.currency,rate),forecastUsdMinor:reason?null:setAside||r.apart?0:r.outcome&&r.outcome!=='deferred'?actual:gaps.length?null:usd,setAside,actualUsdMinor:actual,actualNativeMinor:actualNative,actualSource:actualNative===null?null:r.sourceKind==='stripe-test'?r.billingActual!.sourceReference:(r.approvedBy?.startsWith('agent:')?'Agent-recorded outcome ':'Human-approved outcome ')+r.evidence,rate,sourceReference:r.sourceReference,sourceVersionId:r.sourceVersionId,outcome:r.outcome,override:r.forecastOverride??null,gaps}
+  return {id:row.id,revision:row.revision,...(reason?{apart:'same' as const}:r.apart?{apart:r.apart}:{}),basis:reason??basis,...(asked.length?{questions:asked}:{}),...(r.sourceKind?{sourceKind:r.sourceKind}:{}),accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],stage:r.stage,
+   ...money,usdArrMinor:usd,usdTermMinor:termMinor===null?null:convertMinor(termMinor,r.currency,rate),forecastUsdMinor,actualUsdMinor:actual,
+   actualSource:actualNative===null?null:r.sourceKind==='stripe-test'?r.billingActual!.sourceReference:(r.approvedBy?.startsWith('agent:')?'Agent-recorded outcome ':'Human-approved outcome ')+r.evidence,rate,sourceReference:r.sourceReference,sourceVersionId:r.sourceVersionId,override:r.forecastOverride??null}
  })
 }
 const week=(on:string)=>{const d=new Date(on+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
@@ -95,7 +102,7 @@ function totals(listed:ForecastRecord[]){
  const rows=counted(listed),questions=questionsOf(listed)
  const aside=(why:SetAside)=>{const found=rows.filter(r=>r.setAside===why);return {count:found.length,usdMinor:sum(found.map(r=>r.usdArrMinor))}}
  const notOffered=aside('not-offered'),ended=aside('ended')
- return {count:rows.length,currencies:currencyTotals(rows,questions),inQuestionCount:questions.length,inQuestionUsdMinor:sum(questions.map(question=>question.usdMinor)),notOfferedCount:notOffered.count,notOfferedUsdMinor:notOffered.usdMinor,endedCount:ended.count,endedUsdMinor:ended.usdMinor,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(r=>!r.outcome&&r.category==='at-risk').map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
+ return {count:rows.length,currencies:currencyTotals(rows,questions),inQuestionCount:questions.length,inQuestionUsdMinor:sum(questions.map(question=>question.usdMinor)),notOfferedCount:notOffered.count,notOfferedUsdMinor:notOffered.usdMinor,endedCount:ended.count,endedUsdMinor:ended.usdMinor,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(atRisk).map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
  // ARR totals are yearly rates. This is the money the same contracts bring over their own signed terms.
  signedTermUsdMinor:sum(rows.map(r=>r.usdTermMinor??null)),signedTermCount:rows.filter(r=>r.termMinor!=null).length,
  notJudgedCount:rows.filter(r=>!r.setAside&&(!r.outcome||r.outcome==='deferred')&&r.category===NOT_JUDGED).length}}
