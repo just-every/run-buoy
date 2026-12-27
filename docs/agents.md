@@ -702,6 +702,20 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
 - Priority 3 is any other renewal in the window.
 - Priority 4 is due later with a signal.
 
+Read the account's `invoice` separately from renewal ARR. It is null without a
+recorded invoice. Otherwise `balanceMinor` is the balance in its own `currency`
+at `observedAt`, after credits and allocated payments. Check `reference`,
+`dueDate` and `stale` before acting.
+
+- `open` means the due day has yet to end. `no-balance` means the observation
+  showed zero outstanding.
+- `check-billing` means the last open balance was observed on or before the
+  due date and that date has passed. The `check-billing` signal keeps the
+  account visible without raising its priority. Check the source for a newer
+  observation. Payment could already have arrived.
+- `overdue` means the source showed a balance after the due date. Report it
+  as of `observedAt`. A stale observation still records what happened then.
+
 Read `result.structuredContent.cohort.contactRequests` alongside the rows. It gives
 the 50 longest waits across accounts, even outside the renewal window. Check
 `contactRequestsOmitted` separately from `omitted`. Have the owner check the Inbox

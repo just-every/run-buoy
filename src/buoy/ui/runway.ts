@@ -1,11 +1,12 @@
+import { nextInvoiceCheck } from '../health';
 import { band } from './band';
 import { date, day, escape, healthLabel, money, pathId, pill } from './html';
 import type { Account, State } from './types';
 
 // The renewal runway: accounts as lanes on one time axis, each a ribbon in the
 // band of its health today (the pill's band), solid to today and dashed ahead to
-// its renewal flag. A day ahead on which today's evidence turns stale or a judgment
-// expires is a small marker on the ribbon, never a recolouring of it. Positions are
+// its renewal flag. A projected change in health is a small marker on the
+// ribbon, never a recolouring of it. Positions are
 // percentages of the axis, written as one generated stylesheet the shell hashes
 // into its CSP (no inline styles).
 const DAY = 86_400_000;
@@ -65,17 +66,19 @@ const tint = (id: string) => tints[[...id].reduce((sum, character) => sum + char
 const initials = (name: string) => name.split(/\s+/).filter(word => /^[A-Za-z0-9]/.test(word)).slice(0, 2).map(word => word[0].toUpperCase()).join('');
 
 const shift = (value: string, days: number) => iso(ms(value) + days * DAY);
-/** Each day ahead on which the lane's projected band changes (account.outlook), with what turns stale or expires
- * that day: today's billing or support evidence passing its threshold, or the CSM judgment's last counted day. */
-function turns(account: Account): { at: string; reasons: string[]; status: string }[] {
+/** Explain each projected band change from the evidence we have today. */
+function turns(account: Account) {
   const reasons = new Map<string, string[]>(), add = (at: string, reason: string) => reasons.set(at, [...reasons.get(at) ?? [], reason]);
+  const {billing} = account;
+  const checkOn = nextInvoiceCheck(billing, account.health.evaluatedOn);
+  if (billing && checkOn) add(checkOn, `Check billing for the balance observed ${date(billing.observedAt)}, due ${date(billing.dueDate)}`);
   for (const kind of ['billing', 'support'] as const) {
     const observation = account[kind], days = account.health.evidence.find(item => item.kind === kind)?.staleAfterDays;
     if (observation && days !== undefined) add(shift(observation.observedAt, days + 1), `${kind === 'billing' ? 'Billing' : 'Support'} evidence from ${date(observation.observedAt.slice(0, 10))} is older than ${days} days`);
   }
   const sentiment = account.health.sentiment;
   if (sentiment && !sentiment.expired) add(shift(sentiment.expiresOn, 1), `CSM sentiment counted through ${date(sentiment.expiresOn)} expires`);
-  return account.outlook.slice(1).map(segment => ({ at: segment.from, status: segment.status, reasons: reasons.get(segment.from) ?? [] }));
+  return account.outlook.slice(1).map(segment => ({ at: segment.from, status: segment.status, checkBilling: segment.from === checkOn, reasons: reasons.get(segment.from) ?? [] }));
 }
 
 function lane(account: Account, sheet: Sheet, axis: Axis, open: boolean, openHref: string, picklist?: string): string {
@@ -89,7 +92,8 @@ function lane(account: Account, sheet: Sheet, axis: Axis, open: boolean, openHre
   for (const turn of turns(account)) {
     const text = `${day(turn.at)}: ${[...turn.reasons, `health would read ${healthLabel(turn.status)} until newer evidence is recorded`].join('; ')}.`;
     said.push(text);
-    marks.push(`<span class="rw-turn ${sheet.place(turn.at)}" tabindex="0" role="note" aria-label="${escape(`${account.name}, ${text}`)}"><span class="rw-tip" aria-hidden="true"><b>${turn.reasons.some(reason => reason.includes('evidence')) ? 'Stale' : 'Expires'} ${day(turn.at)}</b> ${text.slice(text.indexOf(':') + 2)}</span></span>`);
+    const label = turn.checkBilling ? 'Check billing' : turn.reasons.some(reason => reason.includes('evidence')) ? 'Stale' : 'Expires';
+    marks.push(`<span class="rw-turn ${sheet.place(turn.at)}" tabindex="0" role="note" aria-label="${escape(`${account.name}, ${text}`)}"><span class="rw-tip" aria-hidden="true"><b>${label} ${day(turn.at)}</b> ${text.slice(text.indexOf(':') + 2)}</span></span>`);
   }
   const inNotice = account.noticeDate !== null && account.noticeDate < today && account.renewalDate >= today;
   const notice = sheet.place(account.noticeDate ?? account.renewalDate);

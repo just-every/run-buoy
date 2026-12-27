@@ -20,12 +20,13 @@ export const STRIPE_FIELDS:ScorecardField[]=[
  {key:'stripe.failedPayments',name:'Stripe failed payments',kind:'billing',valueType:'number'},
  {key:'stripe.overdueInvoices',name:'Stripe overdue invoices',kind:'billing',valueType:'number'},
 ]
-export function applyStripeHealth<T extends {status:string;reasons:string[];evidence:{kind:string;sourceSystem:string|null;staleAfterDays:number;missing:boolean;stale:boolean}[]}>(result:T,row:StripeEvidence|undefined,on:string):T{
+export function applyStripeHealth<T extends {status:string;reasons:string[];evidence:{kind:string;sourceSystem:string|null;staleAfterDays:number;missing:boolean;stale:boolean}[]}>(result:T,row:StripeEvidence|undefined,on:string,checkInvoice:boolean):T{
  if(!row)return result
  const freshness=stripeFreshness(row,on),risks=row.document?.risks??[],reasons=result.reasons.filter(r=>!r.startsWith('Billing evidence is ')&&!r.startsWith('Current billing and support snapshots'))
  reasons.push(...risks.map(r=>'Stripe '+(r.kind==='failed-payment'?'failed payment':'overdue invoice')+' · '+r.currency+' '+majorAmount(r.amountMinor,r.currency)+' · '+r.reference+'.'))
  if(freshness!=='current')reasons.push('Stripe billing evidence is '+freshness+'; dependent confidence is reduced.')
  else if(!risks.length)reasons.push('Current Stripe billing observations show no failed or overdue payment signal.')
- const remainingGap=freshness!=='current'||result.evidence.some(e=>e.kind!=='billing'&&(e.missing||e.stale))
+ // A current Stripe read cannot settle a separately recorded invoice.
+ const remainingGap=checkInvoice||freshness!=='current'||result.evidence.some(e=>e.kind!=='billing'&&(e.missing||e.stale))
  return {...result,status:risks.length?'at-risk':remainingGap&&result.status!=='at-risk'?'unknown':result.status==='unknown'&&!remainingGap?'healthy':result.status,reasons,evidence:[...result.evidence.filter(e=>e.kind!=='billing'||!e.missing),{kind:'billing',sourceSystem:'stripe-test',staleAfterDays:row.staleDays,missing:!row.document,stale:freshness!=='current'}]}
 }

@@ -1,3 +1,4 @@
+import { invoiceBalance } from '../health';
 import { outcomeName } from '../renewals/outcome-names';
 import { button, clock, day, escape, form, hidden, healthLabel, money, pathId } from './html';
 import type { Sheet } from './runway';
@@ -15,8 +16,11 @@ interface Pin { at: string; text: string; tag: string; tone: string }
 function pins(state: State, account: Account, today: string): Pin[] {
   const list: Pin[] = [], billing = account.billing, support = account.support, sentiment = account.health.sentiment;
   if (billing) {
-    const balance = billing.totalMinor - billing.creditsMinor - billing.allocatedMinor, overdue = balance > 0 && billing.dueDate < today;
-    list.push({ at: billing.observedAt, text: overdue ? `${money(balance, billing.currency)} overdue` : `${money(billing.totalMinor, billing.currency)} invoiced${balance > 0 ? '' : ', paid'}`, tag: 'Billing', tone: overdue ? 'bad' : 'good' });
+    const {balanceMinor, status} = invoiceBalance(billing, today);
+    const text = status === 'no-balance' ? `${money(billing.totalMinor, billing.currency)} invoiced, no balance`
+      : `${money(balanceMinor, billing.currency)} ${status === 'overdue' ? 'overdue' : 'open'} · due ${day(billing.dueDate)}`;
+    const tone = status === 'overdue' || (balanceMinor > 0 && billing.failedPayment) ? 'bad' : status === 'check-billing' ? 'watch' : 'good';
+    list.push({ at: billing.observedAt, text, tag: status === 'check-billing' ? 'Check billing' : 'Billing', tone });
   }
   if (support) list.push({ at: support.observedAt, text: support.urgentTickets ? `${escape(support.urgentTickets)} urgent of ${escape(support.openTickets)} open tickets` : `${escape(support.openTickets)} open tickets, none urgent`, tag: 'Support', tone: support.urgentTickets ? 'bad' : 'good' });
   if (sentiment) list.push({ at: sentiment.recordedAt, text: `${escape(capital(sentiment.rating))} sentiment · ${escape(sentiment.by)}`, tag: 'CSM', tone: sentiment.expired ? '' : sentiment.rating === 'red' ? 'bad' : sentiment.rating === 'green' ? 'good' : 'watch' });

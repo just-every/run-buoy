@@ -25,7 +25,9 @@ Select **Include billing observation** and supply the observation date, source r
 
 Amounts are nonnegative whole minor units at the currency's ISO 4217 exponent: `100` means `1.00` USD, `100` means ¥100, and `1500` means 1.500 KWD. Any active ISO 4217 code works, as do codes withdrawn since 2023 (HRK, ANG, BGN, SLL and ZWL) for earlier invoices. Codes without minor units, such as XAU or XDR, are refused. Credits plus allocated payments cannot exceed the invoice total.
 
-Only payments allocated to that invoice reduce its outstanding amount. For example, a total of `120000`, credits of `10000` and allocated payments of `30000` leave `80000` minor units outstanding. If its payment due date is before today, that is an at-risk signal.
+Only credits and payments allocated to that invoice reduce its outstanding amount. For example, a total of `120000`, credits of `10000` and allocated payments of `30000` leave `80000` minor units outstanding.
+
+Buoy treats the due date as inclusive. If the last observation showed an open balance on or before that date, the next day’s worklist asks you to check billing. The customer may already have paid. Refresh the invoice from the source. Only a balance observed **after** the due date shows arrears, and only as of that observation. A zero balance clears the warning.
 
 An integration can also record the date and reason of a `failedPayment` on that invoice. It is an at-risk signal while the invoice has an outstanding amount, whatever its due date. An account can carry one `subscription` observation too: its annual recurring amount, current term, latest change and any recorded cancellation. A cancellation or a lower annual amount is an at-risk signal while it is reported. Both appear under **Recorded evidence**. Saving the account form keeps them; evidence for a different invoice drops the failed payment. See [Carry billing evidence](/docs/agents#carry-billing-evidence).
 
@@ -40,7 +42,7 @@ Observation dates cannot be in the future. Use the date of the source observatio
 Health names the recorded signals and gaps:
 
 - **At risk** — an overdue unpaid invoice, a failed payment on an unpaid invoice, a cancelled or reduced subscription, or an urgent open support ticket is recorded. Missing or stale evidence is also shown when present.
-- **Unknown** — no defined risk signal is recorded, but billing or support evidence is missing or stale.
+- **Unknown** — no defined risk signal is recorded, but billing or support evidence is missing or stale, or an open invoice needs a check after its due date.
 - **Healthy** — fresh billing and support snapshots show no defined risk signal.
 
 An old risk signal still appears as **At risk**, alongside its stale-evidence warning. Missing observations remain unknown; they never become a paid invoice or zero tickets. Health explains the evidence Buoy holds and is not a prediction of whether the customer will renew.
@@ -59,7 +61,7 @@ On an account, use **Record CSM sentiment** to add your judgment: a red, amber o
 
 A new rating replaces the current one. Earlier ratings stay in the account's history until the account is erased.
 
-To see what will be stale or expired on a later date, read `GET /api/buoy/accounts/<id>/health?on=YYYY-MM-DD`. The date can be from today up to 366 days ahead, and the read changes nothing.
+To see when billing will need a check or evidence will become stale or expire, read `GET /api/buoy/accounts/<id>/health?on=YYYY-MM-DD`. The date can be from today up to 366 days ahead, and the read changes nothing.
 
 ## Refresh sources
 

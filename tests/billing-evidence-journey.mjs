@@ -2,6 +2,63 @@ import assert from 'node:assert/strict'
 import {pairedWorker} from './cohort-journey.mjs'
 import {code,content} from './retention-fixture.mjs'
 
+// A day passing can call for a fresh read. Only a later observation can show arrears.
+export async function invoiceObservationJourney(){
+ let today='2031-03-13'
+ const app=await pairedWorker({clock:()=>Date.parse(today+'T12:00:00Z')}),{api,call}=app
+ try{
+  const billing={observedAt:'2031-03-03',reference:'INV-C1',currency:'USD',totalMinor:120000,allocatedMinor:0,creditsMinor:0,dueDate:'2031-03-14'}
+  const support={observedAt:today,reference:'Queue',openTickets:0,urgentTickets:0}
+  const account={id:'c1',name:'Customer C1',renewalDate:'2031-04-24',noticeDays:30,renewalEvidence:'Signed order',billing,support}
+  let saved=await api('/accounts','POST',account)
+  const refresh=async(changes,queue=support)=>{
+   saved=await api('/accounts/c1','PUT',{...account,revision:saved.revision,billing:{...billing,...changes},support:queue})
+  }
+  const row=async(to='2031-05-01')=>content(await call('buoy.renewals.list',{cohort:{metric:'worklist',from:today,to}})).cohort.rows[0]
+  const next=async day=>{today=day;await app.refresh()}
+  const summary=({health,priority,signals})=>[health,priority,signals.map(s=>s.kind).sort()]
+  const quiet=['healthy',3,[]],check=['unknown',3,['check-billing']]
+  assert.deepEqual(summary(await row()),quiet)
+  await next(billing.dueDate)
+  const due=await row()
+  assert.deepEqual(summary(due),quiet)
+  const projected=(await api('/accounts/c1/health?on=2031-03-15')).health
+  const [listed]=content(await call('buoy.renewals.list',{})).accounts
+  await next('2031-03-15')
+  const pending=await row(),current=content(await call('buoy.account.inspect',{accountId:'c1'}))
+  assert.deepEqual(summary(pending),check)
+  assert.equal(due.invoice.status,'open')
+  assert.deepEqual(listed.outlook[1],{from:today,status:pending.health})
+  assert.equal(projected.status,pending.health)
+  assert.deepEqual([current.revision,current.billing,current.health.status],[saved.revision,billing,pending.health])
+  assert.deepEqual(pending.invoice,{reference:billing.reference,currency:'USD',balanceMinor:120000,observedAt:billing.observedAt,dueDate:billing.dueDate,status:'check-billing',stale:false})
+  assert.equal((await row('2031-04-01')).priority,4)
+  await refresh({observedAt:'2031-03-12',allocatedMinor:120000})
+  assert.deepEqual(summary(await row()),quiet)
+  await refresh({observedAt:billing.dueDate})
+  assert.deepEqual(summary(await row()),check)
+  await refresh({observedAt:today,creditsMinor:10000,allocatedMinor:20000})
+  const overdue=await row()
+  assert.deepEqual([overdue.health,overdue.priority],['at-risk',1])
+  assert.deepEqual(overdue.invoice,{...pending.invoice,status:'overdue',observedAt:today,balanceMinor:90000})
+  await refresh({observedAt:today,allocatedMinor:120000})
+  assert.deepEqual(summary(await row()),quiet)
+  await refresh({observedAt:today,creditsMinor:120000})
+  const credited=await row()
+  assert.deepEqual([credited.invoice.balanceMinor,credited.invoice.status,summary(credited)],[0,'no-balance',quiet])
+  await refresh({observedAt:'2031-02-01'})
+  const stale=await row()
+  assert.deepEqual(summary(stale),check)
+  assert.equal(stale.invoice.stale,true)
+  await refresh({observedAt:'2031-02-01',dueDate:'2031-01-31'})
+  const prior=await row()
+  assert.deepEqual([prior.health,prior.priority,prior.invoice.status,prior.invoice.stale],['at-risk',1,'overdue',true])
+  await refresh({},{...support,openTickets:1,urgentTickets:1})
+  assert.deepEqual(summary(await row()),['at-risk',1,['check-billing','health']])
+  assert.equal(app.outbound.length,0)
+ }finally{await app.close()}
+}
+
 // An agent carries what another billing tool shows through the integration API,
 // works the signals through its signed door, and wins only what billing shows.
 export async function billingEvidenceJourney(){

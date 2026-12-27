@@ -15,7 +15,7 @@ function totals(accounts: Account[]): string[] {
     sum.unpaid += Math.max(0, billing.totalMinor - billing.creditsMinor - billing.allocatedMinor);
     sums.set(billing.currency, sum);
   }
-  return [...sums].map(([currency, { total, unpaid }]) => `${money(total, currency)} invoiced, ${unpaid ? money(unpaid, currency) : 'none'} unpaid`);
+  return [...sums].map(([currency, { total, unpaid }]) => `${money(total, currency)} invoiced, ${unpaid ? money(unpaid, currency) : 'none'} unpaid when recorded`);
 }
 
 export function runwayHead(title: string, accounts: Account[], today: string): string {
