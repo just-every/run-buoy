@@ -1,3 +1,4 @@
+import {reviewedRenewal} from './deferred'
 import {digest} from '../access'
 import {stmt,type Actor} from '../core'
 import {noticeDate,type Account} from '../health'
@@ -29,7 +30,7 @@ async function fresh(db:D1Database,row:Stored){
 /** Everything one yes would agree to, or null when the draft is outdated. The seal stands for all of it. */
 async function outcomeRow(db:D1Database,stored:Stored){
  if(!await fresh(db,stored))return null
- const payload=JSON.parse(stored.payload) as Record<string,string>,account=JSON.parse(stored.account) as Account,renewal=JSON.parse(stored.renewal) as Renewal
+ const payload=JSON.parse(stored.payload) as Record<string,string>,account=JSON.parse(stored.account) as Account,renewal=reviewedRenewal(JSON.parse(stored.renewal),payload)
  const words=await outcomeWords(db,{...account,revision:stored.revision},{accountRevision:stored.accountRevision,payload})
  if(!words)return null
  const contract=nextTerms(payload),{currency}=renewal,leaves=payload.outcome==='churned',yearly=Number(payload.resultArrMinor)
@@ -46,7 +47,11 @@ export type OutcomeRow=NonNullable<Awaited<ReturnType<typeof outcomeRow>>>
 
 /** Prepared answers that a yes can still record, the first renewal date first, and those that have to be prepared again. */
 export async function preparedOutcomes(db:D1Database,start:number,limit:number){
- const {results}=await stmt(db,SELECT+" WHERE p.kind='renewal' AND p.status='prepared' AND json_extract(r.document,'$.outcome') IS NULL ORDER BY json_extract(r.document,'$.renewalDate'),json_extract(a.document,'$.name'),p.id").all<Stored>()
+ const {results}=await stmt(db,SELECT+` WHERE p.kind='renewal' AND p.status='prepared'
+  AND (json_extract(r.document,'$.outcome') IS NULL OR
+   json_extract(r.document,'$.outcome')='deferred' AND json_extract(p.payload,'$.resumedTerms') IS NOT NULL)
+  ORDER BY COALESCE(json_extract(json_extract(p.payload,'$.resumedTerms'),'$.renewalDate'),json_extract(r.document,'$.renewalDate')),
+   json_extract(a.document,'$.name'),p.id`).all<Stored>()
  const stands=await Promise.all(results.map(row=>fresh(db,row)))
  const open=results.filter((_,index)=>stands[index]),from=open.length?Math.min(Math.max(0,Math.floor(start/limit)),Math.floor((open.length-1)/limit))*limit:0
  const rows=(await Promise.all(open.slice(from,from+limit).map(row=>outcomeRow(db,row)))).filter(row=>row!==null)

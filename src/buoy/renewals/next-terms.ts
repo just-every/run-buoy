@@ -1,3 +1,4 @@
+import {reviewedRenewal} from './deferred'
 import {duplicateReason} from './duplicates'
 import {accountAudit} from '../audit-records'
 import {guard,insist,now,stmt,type Actor} from '../core'
@@ -65,6 +66,7 @@ const answerOf=({outcome}:Payload)=>ANSWERS[outcome]??outcomeName(outcome)
 
 /** What an owner or administrator is asked to approve, short enough for a subject line. The reason and the evidence stay in Buoy. */
 export function approvalNotice(name:string,renewal:Renewal|null,payload:Payload){
+ if(renewal)renewal=reviewedRenewal(renewal,payload)
  const answer=answerOf(payload),contract=nextTerms(payload)
  const yearly=(amount:number)=>spokenAmount(amount,renewal!.currency)+' a year'
  const before=renewal&&yearly(renewal.expectedArrMinor),after=renewal&&yearly(Number(payload.resultArrMinor))
@@ -98,11 +100,12 @@ export async function outcomeWords(db:D1Database,account:Account&{revision:strin
  if(!payload.renewalId)return [`Records that ${account.name} ${answer}. No renewal is named, so renewal reports do not count it.`,...last]
  const row=await stmt(db,'SELECT document,paperwork,revision FROM buoy_renewals WHERE id=? AND account_id=?',payload.renewalId,account.id).first<{document:string;paperwork:string|null;revision:string}>()
  if(!row||row.revision!==payload.renewalRevision)return null
- const renewal=JSON.parse(row.document) as Renewal,paperwork=JSON.parse(row.paperwork??'{}') as RenewalPaperwork,contract=nextTerms(payload)
+ const renewal=reviewedRenewal(JSON.parse(row.document),payload),paperwork=JSON.parse(row.paperwork??'{}') as RenewalPaperwork,contract=nextTerms(payload)
  if(renewal.outcome||await duplicateReason(db,account.id,payload.renewalId))return null
  const {currency,expectedArrMinor:before}=renewal,after=Number(payload.resultArrMinor),{termMonths:length,termMinor}=signedTerm(renewal)
  const ending=length===null?`a yearly rate of ${spokenAmount(before,currency)}`:`${spokenAmount(termMinor!,currency)} for ${months(length)}, a yearly rate of ${spokenAmount(before,currency)}`
  const words=[`Records that ${account.name} ${answer}. The terms in question run ${renewal.contractStart} through ${renewal.renewalDate}: ${ending}.`]
+ if(payload.resumedTerms)words.push('This is the final answer after a deferral. The earlier decision to wait stays in the history.')
  if(contract){
   const change=termChange(await recordedTerms(db,account.id),contract)
   words.push(...(change.unchanged?['The next terms are already recorded: '+describeTerms(contract)]:['Records the next terms: '+describeTerms(contract),`Their source: ${contract.source.reference}, confirmed ${contract.source.confirmedOn}`,...changeWords(change)]),...(payload.yearConfirmed?[payload.yearConfirmed]:[]),

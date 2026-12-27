@@ -10,7 +10,7 @@ const movement=new Map<string,Bucket>([
  ['renewed','retained'],['renewed-with-expansion','expanded'],['renewed-with-contraction','contracted'],['churned','lost'],
 ])
 type Evidence={
- start:string;end:string;currency:string;renewal?:Opportunity;duplicate?:boolean;conflictingDecisions?:boolean
+ start:string;end:string;currency:string;renewal?:Opportunity;pending?:Pick<Opportunity,'id'|'revision'>;duplicate?:boolean;conflictingDecisions?:boolean
  due:Source|null;opening:Source|null;billing:Source|null;conflict?:Source;subscription:Subscription|null
 }
 type Exclusion={accountId:string;dueOn:string;reason:string;renewalId:string|null;sourceId:string|null;replacementId:string|null}
@@ -42,7 +42,9 @@ function detail(accountId:string,term:Evidence,window:Window){
  const future=window.from>window.asOf.slice(0,10)
  const opening=future?null:term.opening
  const gaps:string[]=[]
- const status=decision(r,window,gaps,term.conflictingDecisions)
+ // A deferral on the superseded date supplies the link only. Its approval
+ // and amount belong to that date, never to this still-open decision.
+ const status=term.pending?{outcome:null,approvedAt:null,bucket:'unresolved' as const,timing:'open'}:decision(r,window,gaps,term.conflictingDecisions)
  if(term.duplicate)gaps.push('duplicate_opportunity')
  // The owner said that this agreement goes by the sum Stripe bills.
  const answered=r?.agreement?.sum==='stripe'
@@ -76,8 +78,8 @@ function detail(accountId:string,term:Evidence,window:Window){
  // decision prose, provider customer identities and contacts stay private.
  const source=(s:Source|null)=>s&&({id:s.id,on:s.on,recordedAt:s.recordedAt,currency:s.currency,arrMinor:s.arrMinor})
  return {
-  accountId,href:r?'/app/forecast?period=month&start='+end.slice(0,7)+'-01#forecast-'+encodeURIComponent(r.id):'/app/accounts/'+encodeURIComponent(accountId),
-  renewalId:r?.id??null,revision:r?.revision??null,
+  accountId,href:term.pending?'/app/renewals?renewal='+encodeURIComponent(term.pending.id):r?'/app/forecast?period=month&start='+end.slice(0,7)+'-01#forecast-'+encodeURIComponent(r.id):'/app/accounts/'+encodeURIComponent(accountId),
+  renewalId:r?.id??term.pending?.id??null,revision:r?.revision??term.pending?.revision??null,
   sourceKind:r?.sourceKind??due?.statedBy??'person-confirmed',contractStart:start,dueOn:end,currency,...status,
   source:source(due),opening:source(opening),conflictingSource:source(conflict??null),billing:source(billing),differenceMinor,
   dueArrMinor,approvedArrMinor,resultArrMinor,gaps,
@@ -128,6 +130,7 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
    // confirmation changes that period. Do not quietly reprice the decision.
    const conflict=due&&(due.currency!==latest.currency||due.arrMinor!==latest.arrMinor)?latest:undefined
    const row=detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription,
+    pending:!r&&group.current?.outcome==='deferred'?group.current:undefined,
     duplicate:group.duplicate,conflictingDecisions:group.conflict},window)
    if(!group.conflict&&!r?.outcome){
     // Keep the evidence gaps from earlier deferrals, never their outcome,

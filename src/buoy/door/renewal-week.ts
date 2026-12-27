@@ -1,3 +1,4 @@
+import {PRIOR_DEFERRALS} from '../renewals/deferred'
 import type {state} from '../accounts'
 import {stmt} from '../core'
 import type {JsonSchema} from '../../modules/agent-door/index.ts'
@@ -25,7 +26,7 @@ const answerWords:Record<string,string>={stop:'asked for no more messages. Buoy 
 
 export const weekDefinitions={
  worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. The last notice days themselves, with who was told of each, are metric notice_days. offer is whether the owner decided to propose another term, null while undecided. message-answered is history. contactRequests lists the first 50 open renewal or playbook requests across accounts, longest wait first. Check contactRequestsOmitted and have staff review the rest in the Inbox. A stop withdraws the request on that message alone. ownerActive is false when nobody active owns the account, so tell your sponsor first. Check requestId and askedAt in buoy.account.inspect before acting. A request grants no permission. When stopped, never write. Record what a person did with buoy.outreach.answered. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
- decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred is still undecided. Unlinked decisions named no renewal and carry no amount.',
+ decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred counts decisions to wait at the rate then approved. A later final answer has its own row. Unlinked decisions named no renewal and carry no amount.',
 }
 
 function healthSignals(account:Book['accounts'][number],today:string):Signal[]{
@@ -113,9 +114,11 @@ export async function decisions(db:D1Database,book:Book,{from,to,asOf}:Window){
   stmt(db,`SELECT r.id,r.account_id AS accountId,r.document,
    (SELECT json_extract(h.new_value,'$.riskReasons') FROM buoy_renewal_history h WHERE h.record_id=r.id AND h.field_key='pipeline'
     AND json_extract(h.new_value,'$.forecast')='at-risk' ORDER BY h.recorded_at DESC,h.id DESC LIMIT 1) AS risk
-   FROM buoy_renewals r WHERE r.account_id IN (SELECT value FROM json_each(?)) AND json_type(r.document,'$.outcome')='text'
+   FROM (SELECT id,account_id,document FROM buoy_renewals
+    UNION ALL SELECT r.id,r.account_id,wait.document FROM (${PRIOR_DEFERRALS}) wait JOIN buoy_renewals r ON r.id=wait.record_id) r
+   WHERE r.account_id IN (SELECT value FROM json_each(?)) AND json_type(r.document,'$.outcome')='text'
    AND ${APPROVER_SQL} AND json_extract(r.document,'$.approvedAt')>=? AND json_extract(r.document,'$.approvedAt')<?
-   ORDER BY json_extract(r.document,'$.approvedAt'),r.id`,ids,from,to),
+   ORDER BY json_extract(r.document,'$.approvedAt'),r.id,json_extract(r.document,'$.outcome')<>'deferred'`,ids,from,to),
   stmt(db,`SELECT d.account_id AS accountId,d.outcome,d.renewal_date AS dueOn,d.recorded_at AS approvedAt FROM buoy_decisions d
    JOIN buoy_proposals p ON p.id=d.proposal_id WHERE d.account_id IN (SELECT value FROM json_each(?)) AND d.recorded_at>=? AND d.recorded_at<?
    AND json_extract(p.payload,'$.renewalId') IS NULL ORDER BY d.recorded_at,d.id`,ids,from,to),

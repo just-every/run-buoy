@@ -14,6 +14,34 @@ Enter **Decision reason** and **Decision evidence reference**, then select **Pre
 
 Owners, admins and members can prepare a decision. A scoped [agent](/docs/agents) can prepare one too. Preparation alone changes no renewal outcome.
 
+## Finish a deferred contract renewal
+
+A deferral records the decision to wait. If the terms were corrected, the
+original approval keeps the old date and amount in history. The agent can
+finish the renewal even if the next term is open.
+
+1. Read the **worklist** cohort of `buoy.renewals.list`. Find the deferred
+   row by account and corrected `dueOn`. Use its `renewalId` and compare
+   the customer's answer with its `arrMinor` in the displayed currency.
+   An older installation may already have a separate opportunity for the
+   correction. Use the ID on the worklist in either case.
+2. Call `buoy.renewal.prepare` with the account ID and a payload containing
+   that renewal ID, the final outcome, `resultArrMinor`, reason and evidence.
+   For example, if the yearly rate changed from 300000 to 360000 USD cents
+   in a correction and the customer accepted 330000, choose
+   `renewed-with-contraction`. An answer without a renewal ID earns no
+   retention credit.
+3. Review the corrected dates and both rates in **Pending renewal approvals**.
+   Approve the proposal there or have the agent pass the proposal ID to
+   `buoy.renewal.record` under company policy. The receipt's `renewalDate`
+   is the account date. Its `effect` identifies the term just decided.
+   If the source changes, read the worklist and prepare again.
+   To retry a recording, repeat the same call with the same idempotency key.
+
+The decisions report keeps the deferral and final answer with their own
+dates and rates. Check `buoy.renewals.retention` for one result in the
+corrected due period. A later contract has its own renewal.
+
 ## Approve the decision
 
 An owner or admin reviews the proposal in **Proposals awaiting review and approval history**. Check the outcome, reason, evidence reference and retained snapshot in **Proposal audit**, then select **Approve renewal decision**.
@@ -104,8 +132,8 @@ the history says so. It keeps the messages to the customer of both, with their a
 links, and the remarks, tasks and paperwork of both. A permission to write that named
 the other one holds for the same person and the same text. The messages of both count
 together: nobody gets a second one, and after two there is no third.
-Nothing is recorded as won or lost. An answered opportunity keeps its date and gets
-no second one.
+Nothing is recorded as won or lost. A final answer fixes the opportunity’s date. A deferral leaves
+the [corrected terms open for a final answer](#finish-a-deferred-contract-renewal).
 
 The board and list show quarter, stage, owner, forecast, risk reasons, expected ARR
 in the contract’s native minor units. The notice deadline uses confirmed notice

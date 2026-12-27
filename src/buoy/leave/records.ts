@@ -1,3 +1,4 @@
+import {DECISION_DATE,PRIOR_DEFERRALS} from '../renewals/deferred'
 import type {Account} from '../health'
 import {messageOf} from '../outreach/joined'
 import {STOPS_SQL} from '../outreach/recorded-stops'
@@ -24,8 +25,9 @@ const reads={
    ORDER BY x.outcome='deferred',json_extract(p.payload,'$.renewalId') IS NULL,x.recorded_at DESC,x.id LIMIT 1)
   LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY json_extract(r.document,'$.renewalDate'),r.id`),
  // Every recorded answer with the last day of the terms it is about, the furthest day first and a final answer before a deferral.
- outcomes:list(`SELECT d.account_id AS accountId,COALESCE(o.outcome,d.outcome) AS outcome,d.renewal_date AS accountDate,COALESCE(json_extract(r.document,'$.renewalDate'),d.renewal_date) AS endsOn
+ outcomes:list(`SELECT d.account_id AS accountId,COALESCE(o.outcome,d.outcome) AS outcome,d.renewal_date AS accountDate,${DECISION_DATE} AS endsOn
   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId')
+   LEFT JOIN (${PRIOR_DEFERRALS}) wait ON wait.record_id=r.id AND d.outcome='deferred'
   ORDER BY endsOn DESC,d.outcome='deferred',d.recorded_at DESC,d.id`),
  tasks:list(`SELECT t.id,t.account_id AS accountId,t.title,t.due_date AS dueOn,${person('t.owner_id')} AS owner,t.completed_at AS completedAt,t.outcome,t.evidence
   FROM buoy_tasks t ORDER BY t.due_date,t.id`),

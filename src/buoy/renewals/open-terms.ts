@@ -7,7 +7,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {renewalBasis} from './agreements'
 import type {Renewal} from './index'
-import {renewalNoticeDeadline} from './paperwork'
+import {deferredTerms} from './deferred'
 import {contractDates,periodKey} from './replaced'
 import {termBook} from './term-book'
 import {JUDGED_SQL,readRenewal} from './judged'
@@ -44,27 +44,21 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
   }))
   const groups=termBook(versions,contracts,r=>r.contractStart),last=groups.at(-1)
   const represented=last?last.opportunities.size>0:all.some(r=>r.renewalDate===contractEnd)
-  const superseded=new Set(groups.filter(g=>g.duplicate).flatMap(g=>[...g.opportunities.values()].filter(r=>r!==g.renewal)))
+  const superseded=new Set(groups.filter(g=>g.duplicate).flatMap(g=>[...g.opportunities.values()].filter(r=>r!==g.current)))
   duplicates||=groups.some(g=>g.duplicate)
   const counted=all.filter(r=>!superseded.has(r))
-  // Only the last agreement can still be deferred. A billed period stands on its own.
-  const open=counted.filter(r=>{
-   if(r.outcome!=='deferred')return !r.outcome
-   if(r.sourceKind)return r.separate||r.renewalDate>=contractEnd
-   return !contract&&r.renewalDate===contractEnd
-  })
-  const deferred=last?.renewal
-  // The existing corrected opportunity carries its own stage, paperwork
-  // and revision. The earlier deferral remains a signal, not its outcome.
-  const continued=deferred?.outcome==='deferred'&&last?.current!==deferred?last?.current:undefined
-  if(contract&&continued)open.push(continued)
-  else if(contract&&deferred?.outcome==='deferred'){
-   // Even a return to the original dates can change the signed amount. Keep
-   // the answer and its paperwork intact and project today's work separately.
-   const amount=deferred.agreement?.sum==='stripe'?{}:{currency:contract.currency,expectedArrMinor:annualTotals(contract).arrMinor}
-   const corrected={...deferred,...amount,contractStart:contract.contractStart,renewalDate:contractEnd,
-    noticeDeadline:renewalNoticeDeadline(contractEnd,account,deferred.noticeDays)}
-   open.push({...corrected,...signedTerm(corrected)})
+  // Every postponed term remains work, even after a successor opens.
+  const open=counted.filter(r=>!r.outcome||r.outcome==='deferred'&&(
+   r.sourceKind?r.separate||r.renewalDate>=contractEnd:!contract&&r.renewalDate===contractEnd))
+  const deferrals=new Map<string,string|undefined>()
+  for(const {renewal,current,standing} of groups){
+   if(renewal?.outcome!=='deferred'||!current)continue
+   deferrals.set(current.id,renewal.approvedAt)
+   // A separate corrected opportunity is already open with its own paperwork.
+   if(current===renewal){
+    const corrected={...renewal,...deferredTerms(renewal,standing,account,renewal.noticeDays)}
+    open.push({...corrected,...signedTerm(corrected)})
+   }
   }
   // A renewal that reported billing does not show is decided, but not won yet.
   const due=[...open,...counted.filter(r=>heldByBilling(r,account.subscription))]
@@ -88,8 +82,7 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    // Without recorded terms there is no renewal to name, so a loss a person approved is the whole answer.
    const termless=!term&&!contract
    if(termless&&loose?.outcome==='churned')return []
-   const prior=term===continued?deferred:term
-   const deferredAt=prior?.outcome==='deferred'?prior.approvedAt:null
+   const deferredAt=term?.outcome==='deferred'?term.approvedAt:term&&deferrals.get(term.id)
    return [{account,term,deferredAt,dueOn,daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
     /** Subscriptions that may be this agreement or a second one. Their sums are in doubt. */
     questions:term?asked(term):beside?due.filter(r=>r.apart==='question'&&!r.noticeDeadline).flatMap(asked):[],

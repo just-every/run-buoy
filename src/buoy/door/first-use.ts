@@ -9,6 +9,7 @@ import {MINOR_UNITS,spokenAmount} from '../currencies'
 import type {Account} from '../health'
 import {keepBillingFacts,parseAccount} from '../imports/validation'
 import {asOfferedWords,coveredByOffer} from '../renewals/as-offered'
+import {contractRenewalId,reviewedRenewal} from '../renewals/deferred'
 import {nextNotice,nextTerms,outcomeWords} from '../renewals/next-terms'
 import {linkedRenewal} from '../renewals/outcomes'
 import {changeWords,describeTerms,namedTerms,recordedTerms,termAmounts,termChange,type TermChange} from '../revenue/change'
@@ -159,8 +160,8 @@ function contractTool(env:Bindings):ToolDefinition{
    const {actor,person,account:{id,revision},contract,change}=await admit(args,ctx)
    await saveContract(db,actor,id,{revision,contract,datesConfirmed:args.datesConfirmed},ctx.approvalBatch)
    await refresh(env,person)
-   const opened=await stmt(db,'SELECT id FROM buoy_renewals WHERE account_id=? AND period_key=?',id,JSON.stringify([contract.contractStart,contract.contractEnd])).first<{id:string}>()
-   return {result:{id,revision:(await account(db,id)).revision,status:calculateRevenue(contract,today()).status,effect:changeWords(change),arrMinor:annualTotals(contract).arrMinor,...termAmounts(contract),currency:contract.currency,amounts:TERM_MEANING,renewalId:opened?.id??null}}
+   const renewalId=await contractRenewalId(db,id,contract)
+   return {result:{id,revision:(await account(db,id)).revision,status:calculateRevenue(contract,today()).status,effect:changeWords(change),arrMinor:annualTotals(contract).arrMinor,...termAmounts(contract),currency:contract.currency,amounts:TERM_MEANING,renewalId}}
   }),
  }
 }
@@ -174,11 +175,15 @@ function recordTool(env:Bindings):ToolDefinition{
   if(!proposal)throw refusal('resource_unavailable')
   const payload=JSON.parse(proposal.payload) as Record<string,string>
   if(!payload.renewalId)throw new ToolRefusal('native_conflict','This proposal names no renewal, so no report could count its outcome.',
-   {next:'Prepare it again with buoy.renewal.prepare, passing renewalId and resultArrMinor from buoy.account.inspect.'})
+   {next:'Use the renewalId on the buoy.renewals.list worklist. Prepare again with buoy.renewal.prepare and the resulting yearly rate as resultArrMinor.'})
   if(!completed&&proposal.status!=='prepared')throw new ToolRefusal('native_conflict','This renewal outcome is already recorded.',{next:'Read it in decisions from buoy.account.inspect.'})
   if(!completed&&proposal.revision!==current.account.revision)throw refusal('revision_conflict',
    {next:'Inspect the account, then prepare the outcome again with buoy.renewal.prepare so it rests on current evidence.'})
-  const {document,paperwork}=await linkedRenewal(db,current.account.id,payload.renewalId),contract=nextTerms(payload)
+  const {document:stored,paperwork}=await linkedRenewal(db,current.account.id,payload.renewalId),contract=nextTerms(payload)
+  // A repeat of the original deferral is still measured at its own rate.
+  const document=completed&&payload.outcome==='deferred'
+   ?{...stored,currency:payload.currency,expectedArrMinor:Number(payload.resultArrMinor),asOffered:undefined}
+   :reviewedRenewal(stored,payload)
   const missing=contract?NEXT_TERMS_SCOPES.filter(scope=>!ctx.scopes.includes(scope)):[]
   if(missing.length)throw new ToolRefusal('insufficient_scope',`This outcome also records the next terms and the renewal date, which needs ${missing.join(' and ')} beside renewal.record.`,
    {next:`Request a token that includes renewal.record, ${NEXT_TERMS_SCOPES.join(' and ')}. An owner or administrator can also approve the prepared outcome in Buoy.`})
@@ -211,7 +216,8 @@ function recordTool(env:Bindings):ToolDefinition{
    await recordRenewal(db,actor,proposal.id,ctx.approvalBatch,asOffered)
    await refresh(env,person)
    const {revision,renewalDate}=await account(db,id)
-   return {result:{id:proposal.id,accountId:id,accountRevision:revision,renewalId:payload.renewalId,outcome:payload.outcome,resultArrMinor:after,currency:renewal.currency,effect:[...(change?changeWords(change):[]),...(asOffered?[asOfferedWords(asOffered)]:[])],renewalDate,status:'recorded'}}
+   const resumed=payload.resumedTerms?[`Recorded the final answer for ${renewal.contractStart} through ${renewal.renewalDate}, previously deferred. The account date is ${renewalDate}.`]:[]
+   return {result:{id:proposal.id,accountId:id,accountRevision:revision,renewalId:payload.renewalId,outcome:payload.outcome,resultArrMinor:after,currency:renewal.currency,effect:[...resumed,...(change?changeWords(change):[]),...(asOffered?[asOfferedWords(asOffered)]:[])],renewalDate,status:'recorded'}}
   }),
  }
 }

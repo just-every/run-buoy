@@ -1,3 +1,4 @@
+import {DECISION_DATE,PRIOR_DEFERRALS} from './renewals/deferred'
 import {trustNotes} from './trust-notes'
 import {COMMUNICATION_SQL,type CommunicationImage} from './ai/communication-health'
 import {stripeEvidence} from './billing-evidence'
@@ -73,8 +74,9 @@ export async function state(db: D1Database, actor: Actor) {
   db.prepare('SELECT id,account_id AS accountId,kind,payload,status,account_revision AS accountRevision,snapshot,prepared_by AS preparedBy,prepared_at AS preparedAt,approved_by AS approvedBy,approved_at AS approvedAt FROM buoy_proposals ORDER BY prepared_at DESC,id'),
   db.prepare(TASKS_SQL).bind(taskDay, taskDay),
   db.prepare(`SELECT d.id,d.account_id AS accountId,d.proposal_id AS proposalId,COALESCE(o.outcome,d.outcome) AS outcome,d.reason,d.evidence,d.renewal_date AS accountDate,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt,
-   json_extract(p.payload,'$.renewalId') AS renewalId,COALESCE(json_extract(r.document,'$.renewalDate'),d.renewal_date) AS renewalDate
-   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId') ORDER BY d.recorded_at DESC,d.id`),
+   json_extract(p.payload,'$.renewalId') AS renewalId,${DECISION_DATE} AS renewalDate
+   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId')
+   LEFT JOIN (${PRIOR_DEFERRALS}) wait ON wait.record_id=r.id AND d.outcome='deferred' ORDER BY d.recorded_at DESC,d.id`),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
  const subscriptions = new Map(accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; return [a.id, a.subscription] as const}))
  const picklistRow = picklist?.results[0]

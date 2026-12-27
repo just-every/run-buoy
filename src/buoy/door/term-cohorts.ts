@@ -75,9 +75,8 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
   const groups=termBook(stated,opportunities)
   if(metric==='renewals'){
    for(const {standing,renewal,duplicate} of groups){
-    // An answer stays in its original window, even if billing still holds
-    // it or its evidence is incomplete. Neither is a second forecast.
-    const end=renewal?.outcome?renewal.term.end:standing.term.end
+    // A final answer fixes the window. A deferral follows the corrected term.
+    const end=renewal?.outcome&&renewal.outcome!=='deferred'?renewal.term.end:standing.term.end
     if(end<from||end>=to)continue
     duplicates||=duplicate
     denominator++

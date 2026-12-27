@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {rm} from 'node:fs/promises'
 import {pairedWorker} from './cohort-journey.mjs'
 import {restartedWorker} from './restarted-worker.mjs'
-import {content,fixture} from './retention-fixture.mjs'
+import {autonomousPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
+import {code,content,fixture} from './retention-fixture.mjs'
 import {rpc} from './task-fixture.mjs'
 
 const january={from:'2054-01-01',to:'2054-02-01'},february={from:january.to,to:'2054-03-01'}
@@ -65,9 +66,9 @@ async function read(call){
 }
 
 function restartCall(mf,{origin,signed}){
- return async(name,args)=>{
+ return async(name,args,disposition)=>{
   const {method,headers,token,body}=rpc('buoy.'+name,args,await signed(name))
-  return content(await (await mf.dispatchFetch(origin+'/mcp',{method,headers:{origin,...headers,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)})).json())
+  return content(await (await mf.dispatchFetch(origin+'/mcp',{method,headers:{origin,...headers,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)})).json(),disposition)
  }
 }
 
@@ -194,6 +195,10 @@ export async function deferredDecisionJourney(){
   assert.deepEqual([records.length,answered.length,records.filter(r=>r.counted).length],[7,4,3])
   const payload={renewalId:target.id,outcome:'renewed-with-expansion',resultArrMinor:420000,reason:'accepted',evidence:'Signed expansion'}
   const proposal=(accountId,payload)=>({accountId,kind:'renewal',payload})
+  // Only the already-open corrected copy can take a final answer here.
+  const original=answered.find(r=>r.accountId==='wait')
+  assert.equal((await post('/proposals',proposal('wait',{...payload,renewalId:original.id}))).status,409)
+  assert.equal((await post('/proposals',proposal('wait',{...payload,outcome:'deferred',resultArrMinor:360000}))).status,409)
   const duplicate={...payload,renewalId:shadow.id}
   assert.equal((await post('/proposals',proposal('done',duplicate))).status,409)
   // A still revision-matching proposal prepared by an older Worker must
@@ -252,6 +257,98 @@ export async function deferredDecisionJourney(){
    const result=await restartCall(mf,{origin,signed})('renewals.forecast',{period:'quarter',start:january.from})
    assert.deepEqual(result.retained,{on:jan,count:3,expectedUsdMinor:420000,gaps:[]})
    assert.deepEqual([result.comparison,result.accuracy],['cohort_changed',null])
+  },now)
+ }finally{await app?.close();await rm(directory,{recursive:true,force:true})}
+}
+
+// A normal correction after a deferral leaves just one opportunity. The
+// customer answers after a separate successor is already in the pipeline.
+export async function correctedDeferralJourney(){
+ let now=Date.parse('2054-02-12T12:00:00Z')
+ let app=await pairedWorker({clock:()=>now,keepPersistence:true})
+ const {api,directory,origin,trust,signed}=app,{account,close}=fixture(api),record=recorder(app,()=>now+=1000)
+ const accountId='cedar',first='2053-02-01',march='2054-03-31',window={from:january.from,to:'2054-04-01'}
+ const call=async(name,args)=>content(await app.call('buoy.'+name,args))
+ const list=async(call,metric)=>(await call('renewals.list',{cohort:{metric,...window}})).cohort.rows
+ try{
+  await account(accountId,jan)
+  const original=await record(accountId,first,jan,300000)
+  const {id}=await close(accountId,jan,'deferred',300000)
+  const inspect=call=>call('account.inspect',{accountId})
+  const [prior]=(await inspect(call)).decisions
+  const fixed=await record(accountId,first,feb,360000,first,true)
+  assert.equal(fixed.renewalId,id)
+  const [row]=await list(call,'worklist')
+  assert.deepEqual([row.renewalId,row.dueOn,row.arrMinor],[id,feb,360000])
+  assert.ok(row.signals.some(s=>s.kind==='deferred'))
+  const payload={renewalId:row.renewalId,outcome:'renewed-with-contraction',resultArrMinor:330000,reason:'Fewer seats',evidence:'Signed order Cedar'}
+  const prepare=payload=>app.call('buoy.renewal.prepare',{accountId,payload,idempotency_key:crypto.randomUUID()})
+  assert.equal(code(await prepare({...payload,outcome:'renewed',resultArrMinor:300000})),'invalid_arguments')
+  assert.equal(code(await prepare({...payload,outcome:'deferred',resultArrMinor:360000})),'native_conflict')
+  const stale=content(await prepare(payload))
+  const successor=await record(accountId,'2054-03-01',march,450000,undefined,true)
+  assert.ok(successor.renewalId&&successor.renewalId!==id)
+  const approve=proposal=>app.request('/api/buoy/proposals/'+proposal.id+'/approve',{method:'POST',cookie:app.cookie,body:{}})
+  assert.equal((await approve(stale)).status,409)
+  const proposal=content(await prepare(payload))
+  assert.match(proposal.approval.join(' '),/2053-02-01 through 2054-02-28.*3,600 USD.*3,300 USD/)
+  const pending=await list(call,'worklist')
+  assert.deepEqual(pending.map(r=>[r.renewalId,r.dueOn,r.arrMinor,r.decisionDraft]),[
+   [id,feb,360000,'waiting-for-approval'],[successor.renewalId,march,450000,null]])
+  const [review]=(await api('/renewals/together')).rows
+  assert.deepEqual([review.proposalId,review.runningTo,review.before.arrMinor],[proposal.id,feb,360000])
+  const [due]=(await call('renewals.retention',february)).rows
+  assert.deepEqual([due.renewalId,due.dueArrMinor,due.resultArrMinor,due.bucket,due.gaps],[id,360000,null,'unresolved',['deferred']])
+  const counts=async window=>(await call('renewals.list',{cohort:{metric:'renewals',...window}})).cohort
+  assert.deepEqual([(await counts(january)).denominator,(await counts(february)).unknown],[0,1])
+  // The corrected commitment exceeds the limit. Neither the deferred
+  // amount nor the smaller result alone would require a person's approval.
+  await app.refresh({...autonomousPolicy(),rules:[
+   {id:'small',class:'commitment',do:'autonomous',max:{amount:340000,currency:'USD'}},
+   {id:'ask',class:'commitment',do:'approval',approver:['sponsor'],wait:'PT1H'},
+   {id:'rest',class:'*',do:'autonomous'}]})
+  const input={accountId,proposalId:proposal.id,idempotency_key:crypto.randomUUID()}
+  const answer=await app.call('buoy.renewal.record',input)
+  assert.equal(code(answer),'approval_required')
+  assert.deepEqual((await inspect(call)).decisions,[prior])
+  const path='/agents/api/approvals/'+answer.result._meta['com.runeditrun/error'].approval.id
+  const {approval}=await (await app.request(path,{cookie:app.cookie})).json()
+  assert.deepEqual(approval.summary.items,proposal.approval)
+  const {revision,summary_sha256}=approval
+  const yes=await app.request(path+'/approve',{method:'POST',cookie:app.cookie,body:{revision,summary_sha256}})
+  assert.equal((await yes.json()).approval.state,'executed')
+  const receipt=content(await app.call('buoy.renewal.record',input),'approval')
+  assert.deepEqual([receipt.renewalId,receipt.resultArrMinor],[id,330000])
+  assert.match(receipt.effect.join(' '),/2053-02-01 through 2054-02-28/)
+  assert.equal(code(await app.call('buoy.renewal.record',{...input,idempotency_key:crypto.randomUUID()})),'native_conflict')
+  const history=(await api('/renewals')).fields.history.filter(h=>h.recordId===id&&h.key==='outcome')
+  assert.equal(history.length,2)
+  const final=history.find(h=>h.newValue.outcome===payload.outcome)
+  assert.deepEqual([final.oldValue.sourceVersionId,final.oldValue.expectedArrMinor,final.oldValue.evidence],[original.versionId,300000,prior.evidence])
+  assert.deepEqual([final.newValue.sourceVersionId,final.newValue.expectedArrMinor,final.newValue.evidence],[due.source.id,360000,payload.evidence])
+  assert.equal(code(await prepare(payload)),'native_conflict')
+  const check=async call=>{
+   const {decisions,renewals}=await inspect(call)
+   assert.equal(renewals.length,2)
+   assert.deepEqual(decisions.slice(1),[prior])
+   assert.deepEqual([decisions[0].renewalId,decisions[0].renewalDate,decisions[0].outcome],[id,feb,payload.outcome])
+   assert.deepEqual((await list(call,'worklist')).map(r=>r.renewalId),[successor.renewalId])
+   assert.deepEqual((await list(call,'decisions')).map(r=>[r.renewalId,r.dueOn,r.beforeArrMinor,r.afterArrMinor,r.outcome]),[
+    [id,jan,300000,300000,'deferred'],[id,feb,360000,330000,payload.outcome]])
+   assert.deepEqual((await call('renewals.retention',january)).rows,[])
+   const report=await call('renewals.retention',february),[final]=report.rows,[money]=report.native
+   assert.deepEqual([report.rows.length,final.renewalId,final.source.id,final.bucket,final.gaps],[1,id,due.source.id,'contracted',[]])
+   assert.deepEqual([money.comparable,money.dueArrMinor,money.contractionArrMinor,money.resultArrMinor],[1,360000,30000,330000])
+   return report
+  }
+  const after=await check(call)
+  assert.deepEqual(app.outbound,[])
+  await app.close()
+  app=null
+  await restartedWorker(directory,origin,trust,async mf=>{
+   const call=restartCall(mf,{origin,signed})
+   assert.deepEqual(await call('renewal.record',input,'approval'),receipt)
+   assert.deepEqual(await check(call),after)
   },now)
  }finally{await app?.close();await rm(directory,{recursive:true,force:true})}
 }

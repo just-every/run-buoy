@@ -1,3 +1,4 @@
+import {reviewedRenewal} from '../renewals/deferred'
 import {guard,insist,stmt,text,type Actor} from '../core'
 import {approveWithAuthorization} from '../work'
 import {hierarchyApprovalFence,hierarchyApprovalImage} from '../hierarchy-approval'
@@ -40,7 +41,7 @@ export async function scopedRenewalApprovals(db:D1Database,actor:Actor,provided?
   if(payload.renewalId){
    const source=await stmt(db,'SELECT revision,document FROM buoy_renewals WHERE id=? AND account_id=?',payload.renewalId,row.account_id).first<{revision:string;document:string}>()
    if(!source||source.revision!==payload.renewalRevision)continue
-   const renewal=JSON.parse(source.document) as {expectedArrMinor:number;currency:string;outcome?:string}
+   const renewal=reviewedRenewal(JSON.parse(source.document),payload)
    if(renewal.outcome)continue
    review.renewal={expectedArrMinor:renewal.expectedArrMinor,resultArrMinor:Number(payload.resultArrMinor),currency:renewal.currency}
    fences.push(guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND account_id=? AND revision=?)',payload.renewalId,row.account_id,source.revision))
