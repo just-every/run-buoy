@@ -55,11 +55,11 @@ export function billingRisks({billing, subscription}: Account, today: string) {
    : `${open} was overdue as of ${observedAt} (due ${dueDate}) in ${reference}.`)
   if (status === 'check-billing') check = `Check billing. The last observation on ${observedAt} showed ${open} open, due ${dueDate} (${reference}).`
  }
- return {invoice, check, risks: [...reasons, ...subscriptionRisks(subscription)]}
+ return {invoice, check, invoiceReasons: reasons, risks: [...reasons, ...subscriptionRisks(subscription)]}
 }
 // DATA-001: evidence is stale when its observation date is more than the source
 // kind's threshold in whole UTC days before today. Every observation is a manual snapshot today.
-export function health(account: Account, today = new Date().toISOString().slice(0, 10), sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
+export function assessHealth(account: Account, today = new Date().toISOString().slice(0, 10), sentiment: Sentiment | null = null, limits: Staleness = DEFAULT_STALENESS, adoption: ConsumerEvaluation[] = [], scorecard?:ScorecardHealth, stripe?:StripeEvidence,communications?:CommunicationImage) {
  const reasons: string[] = [], gaps: string[] = [], judged = judgment(sentiment, today)
  const evidence = (['billing', 'support'] as const).map(kind => {
   const observation = account[kind], staleAfterDays = kind === 'billing' ? limits.billingDays : limits.supportDays
@@ -81,8 +81,14 @@ export function health(account: Account, today = new Date().toISOString().slice(
  const evidenceRisk = reasons.length > 0
  if (judged && !judged.expired && judged.rating === 'red') reasons.push(judged.line)
  const notes = [...(judged && (judged.expired || judged.rating !== 'red') ? [judged.line] : []), ...(account.noticeDays === null ? [NOTICE_UNCONFIRMED] : [])]
- return communicationHealth(applyConsumerHealth(weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? [NO_RISK_SIGNAL] : []), ...notes],
-  evidence, sentiment: judged && {rating: judged.rating, reason: judged.reason, by: judged.by, recordedAt: judged.recordedAt, expiresOn: judged.expiresOn, expired: judged.expired} }, stripe, today, !!billing.check), scorecard), adoption),communications,account.id)
+ const weighted = weightedHealth(applyStripeHealth({ interpretation: HEALTH_INTERPRETATION, evaluatedOn: today, status: reasons.length ? 'at-risk' : gaps.length ? 'unknown' : 'healthy', reasons: [...reasons, ...gaps, ...(!evidenceRisk && !gaps.length ? [NO_RISK_SIGNAL] : []), ...notes],
+  evidence, sentiment: judged && {rating: judged.rating, reason: judged.reason, by: judged.by, recordedAt: judged.recordedAt, expiresOn: judged.expiresOn, expired: judged.expired} }, stripe, today, !!billing.check), scorecard)
+ const result = communicationHealth(applyConsumerHealth(weighted, adoption), communications, account.id)
+ // Only the notification job needs the risk inputs. Keep them off public health reads.
+ return {result, billing, reasons, stripe, card: weighted.scorecard}
+}
+export function health(...args: Parameters<typeof assessHealth>) {
+ return assessHealth(...args).result
 }
 // Adapted from Locket's confirmed-term deadline path. Calendar dates use UTC
 // arithmetic, never browser-local parsing; no billing period implies renewal.

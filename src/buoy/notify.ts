@@ -1,9 +1,10 @@
 import {billingAccountSignals} from './billing/storage'
-import { authority, commit, guard, id, insist, now, stmt, text, type Actor } from './core'
+import { authority, commit, guard, id, insist, now, stmt, text, usDay, type Actor } from './core'
 import { ACTIVE_COLLEAGUE } from './staff'
 import { notifications } from './reminders'
-import { accountHealth } from './sentiment'
+import { accountAssessment } from './sentiment'
 import type { Account } from './health'
+import { majorAmount } from './currencies'
 import {commercialFor,readableIds,roleAccess,roleFence,scopeFence,scopeImage,type RoleAccess} from './roles/access'
 import {dismissalInput} from './signal-dismissal'
 
@@ -151,14 +152,73 @@ export async function mention(db: D1Database, actor: Actor, accountId: string, i
   stmt(db, "INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) VALUES(?,?,?,'mention',?,?,?,?)", noticeId, personId, accountId, `mention:${noticeId}`, `${actor.displayName} mentioned you`, note, now())])
  return {id: noticeId}
 }
+type Assessment = Awaited<ReturnType<typeof accountAssessment>>
+
+// Workspace reads the band at index 1. Keep observation dates, freshness warnings
+// and calculation timestamps in the explanation, outside the risk identity.
+function riskFingerprint(ownerId: string, account: Account, {result, billing, reasons, stripe, card, notes}: Assessment) {
+ const {invoice, invoiceReasons} = billing
+ const failed = account.billing?.failedPayment
+ const communication = result.communication
+ return JSON.stringify([ownerId, result.status, {
+  invoice: invoice && invoiceReasons.length ? [invoice.reference, invoice.currency, invoice.balanceMinor, invoice.dueDate,
+   invoice.status === 'overdue', failed && [failed.on, failed.reason]] : null,
+  other: reasons.slice(invoiceReasons.length),
+  stripe: stripe?.document?.risks.map(r => [r.kind, r.reference, r.currency, r.amountMinor]),
+  scorecard: card && [card.versionId, card.selectedSegment, card.band, card.score,
+   card.breakdown.map(m => [m.key, m.rawValue, m.score, m.effectiveWeight, m.missingTreatment])],
+  adoption: result.adoptionMeasures?.filter(m => m.enabled && m.health).map(m => [m.ruleId, m.reason]),
+  communication: communication && [communication.band, communication.score, communication.month, communication.themes.map(t => t.theme)],
+  notes
+ }])
+}
+
+// Older jobs stored the displayed reasons. Compare the complete previous state
+// for this recipient, including independent risks, before adopting the new format.
+function sameLegacyAlert(previous: string, ownerId: string, account: Account, {result, billing}: Assessment) {
+ let saved: unknown
+ try { saved = JSON.parse(previous) } catch { return false }
+ if (!Array.isArray(saved) || saved[0] !== ownerId || saved[1] !== result.status || !Array.isArray(saved[2])) return false
+ const {invoice, invoiceReasons, check} = billing
+ const open = invoice && `${invoice.currency} ${majorAmount(invoice.balanceMinor, invoice.currency)}`
+ const overdue = invoice && `${open} overdue in ${invoice.reference}.`
+ // .46 could call this same balance overdue solely because the due day
+ // passed. Reclassifying it as a check must not repeat an independent alert.
+ const prior: string[] = saved[2].filter(line => !check || line !== overdue)
+ const current = check && prior.length === result.reasons.length - 1 ? result.reasons.filter(r => r !== check) : result.reasons
+ if (prior.length !== current.length) return false
+ return current.every((line, index) => {
+  const old = prior[index]
+  if (old === line) return true
+  if (!invoice || typeof old !== 'string' || (!invoiceReasons.includes(line) && line !== check)) return false
+  const {reference, dueDate} = invoice
+  // Match the entire old line, including any dates or punctuation in user text.
+  const dated = (before: string, after: string) => old.startsWith(before) && old.endsWith(after)
+   && /^\d{4}-\d{2}-\d{2}$/.test(old.slice(before.length, -after.length))
+  if (line === check) return dated('Check billing. The last observation on ', ` showed ${open} open, due ${dueDate} (${reference}).`)
+  const failed = account.billing?.failedPayment
+  if (failed && line === invoiceReasons[0]) {
+   const prefix = `Payment failed ${usDay(failed.on)} (${failed.reason}): ${open} open in ${reference}`
+   return old === prefix + '.' || dated(prefix + ' as of ', `, due ${dueDate}.`)
+  }
+  return old === overdue || dated(`${open} was overdue as of `, ` (due ${dueDate}) in ${reference}.`)
+ })
+}
+
 /** Current health alerts, one per changed risk state and recipient. SIGNAL-001
  * must use this inbox before adding configurable signals. No source is invented. */
 export async function recordHealthAlerts(db: D1Database) {
  const rows = (await db.prepare("SELECT a.id,a.document,o.owner_id AS ownerId FROM buoy_accounts a JOIN buoy_account_owners o ON o.account_id=a.id JOIN oa_operators p ON p.id=o.owner_id AND p.status='active' ORDER BY a.id").all<{id: string; document: string; ownerId: string}>()).results
  for (const row of rows) {
-  const h = await accountHealth(db, JSON.parse(row.document) as Account), fingerprint = JSON.stringify([row.ownerId, h.status, h.reasons])
+  const account = JSON.parse(row.document) as Account
+  const assessment = await accountAssessment(db, account), h = assessment.result
+  const fingerprint = riskFingerprint(row.ownerId, account, assessment)
   const previous = await stmt(db, 'SELECT fingerprint FROM buoy_alert_state WHERE account_id=?', row.id).first<{fingerprint: string}>()
   if (previous?.fingerprint === fingerprint) continue
+  if (previous && sameLegacyAlert(previous.fingerprint, row.ownerId, account, assessment)) {
+   await stmt(db, 'UPDATE buoy_alert_state SET fingerprint=? WHERE account_id=? AND fingerprint=?', fingerprint, row.id, previous.fingerprint).run()
+   continue
+  }
   const at = now(), key = id()
   await db.batch([
    stmt(db, `INSERT INTO buoy_inbox(id,person_id,account_id,type,source,title,body,created_at) SELECT ?,?,?,'signal',?,'Account at risk',?,? WHERE ?='at-risk' AND NOT EXISTS(SELECT 1 FROM buoy_alert_state WHERE account_id=? AND fingerprint=?)`, key, row.ownerId, row.id, `health:${key}`, h.reasons.join(' '), at, h.status, row.id, fingerprint),

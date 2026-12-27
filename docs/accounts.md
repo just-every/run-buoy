@@ -29,6 +29,10 @@ Only credits and payments allocated to that invoice reduce its outstanding amoun
 
 Buoy treats the due date as inclusive. If the last observation showed an open balance on or before that date, the next day’s worklist asks you to check billing. The customer may already have paid. Refresh the invoice from the source. Only a balance observed **after** the due date shows arrears, and only as of that observation. A zero balance clears the warning.
 
+**Check billing** alone sends no alert. Inspect the renewal worklist rows even when the Inbox is quiet. Compare the invoice reference and observation date before saving. Never replace a newer observation with an older one.
+
+The hourly job alerts the account owner when risk changes. A later reading of the same overdue balance or the addition of an as-of date alone creates no second alert. A change in the amount outstanding, a new failed payment or an urgent support ticket can trigger another alert. If a check finds the risk cleared and a later check finds it again, the owner gets a new alert. Open the account for the latest evidence. An earlier Inbox entry keeps its original wording and mail outcome.
+
 An integration can also record the date and reason of a `failedPayment` on that invoice. It is an at-risk signal while the invoice has an outstanding amount, whatever its due date. An account can carry one `subscription` observation too: its annual recurring amount, current term, latest change and any recorded cancellation. A cancellation or a lower annual amount is an at-risk signal while it is reported. Both appear under **Recorded evidence**. Saving the account form keeps them; evidence for a different invoice drops the failed payment. See [Carry billing evidence](/docs/agents#carry-billing-evidence).
 
 ## Add support evidence

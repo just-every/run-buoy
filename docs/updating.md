@@ -10,6 +10,10 @@ Each version links to its full notes.
 
 Start with the nearest notice deadlines and any messages waiting to go out. Check the current invoice, credits, payments allocated to that invoice and open support tickets at their sources before acting. In `buoy.account.inspect`, compare `billing.observedAt` with `billing.dueDate`. If the last observation was on or before the due date, the customer may already have paid. Refresh the evidence and review earlier renewal decisions, approvals, tasks and queued messages with the owner before proceeding.
 
+**Check billing** alone sends no staff alert. Inspect the renewal worklist rows even when the Inbox is quiet. Compare observation dates before saving. Never replace a newer observation with an older one.
+
+The hourly job keeps earlier Inbox entries and mail outcomes. A later reading of the same overdue balance alone creates no new alert. A changed balance, a new risk or a return to risk after a check found it clear can alert the owner again. An older alert may omit the due date, so a correction to that date alone can go unnoticed on the first check. Compare the invoice with the source. If you go back to 0.1.46, its hourly job can alert again for risks already reported. Keep delivery paused while you review them.
+
 **Never run v0.1.44 on live data, even for reads.** See [Going back](#going-back).
 
 **Still running 0.1.31 to 0.1.39?** An earlier yes can finish late and put back a

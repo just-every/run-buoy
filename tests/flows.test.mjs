@@ -78,8 +78,9 @@ test('AGENT-001 delegated account onboarding and recovery under signed company p
  await accountJourney('review')
 })
 test('RENEW-001 AGENT-003 carried billing evidence opens work and confirms a renewal', async () => {
- const {billingEvidenceJourney,invoiceObservationJourney}=await import('./billing-evidence-journey.mjs')
+ const {billingEvidenceJourney,invoiceObservationJourney,invoiceAlertJourney}=await import('./billing-evidence-journey.mjs')
  await invoiceObservationJourney()
+ await invoiceAlertJourney()
  await billingEvidenceJourney()
 })
 test('RENEW-001 AGENT-003 joined renewal evidence agrees across the worklist, reports and erasure', async () => {

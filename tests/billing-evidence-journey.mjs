@@ -59,6 +59,55 @@ export async function invoiceObservationJourney(){
  }finally{await app.close()}
 }
 
+// The hourly job records changes in risk, even when an earlier mail outcome is uncertain.
+export async function invoiceAlertJourney(){
+ let today='2031-03-15'
+ const clock=()=>Date.parse(today+'T09:00:00Z')
+ const app=await pairedWorker({clock,mailSink:true})
+ try{
+  const accountId='cedar',billing={observedAt:'2031-03-14',dueDate:'2031-03-14',reference:'INV-CEDAR',currency:'USD',totalMinor:120000,allocatedMinor:0,creditsMinor:0}
+  const support={observedAt:today,reference:'Queue',openTickets:0,urgentTickets:0}
+  let revision
+  const save=async changes=>{
+   revision=content(await app.call('buoy.account.save',{accountId,accountRevision:revision,...changes,idempotency_key:crypto.randomUUID()})).revision
+  }
+  const run=async expected=>{
+   await app.scheduled('0 * * * *',clock())
+   const signals=(await app.api('/notifications')).items.filter(n=>n.accountId===accountId&&n.type==='signal')
+   assert.equal(signals.length,expected)
+   assert.equal(app.mails.length,expected)
+   return signals
+  }
+  await save({owner:'sponsor',name:'Cedar',renewalDate:'2031-06-30',noticeDays:30,renewalEvidence:'Signed order',billing,support})
+  await run(0)
+  billing.observedAt=today
+  await save({billing})
+  app.setMailStatus(500)
+  const [first]=await run(1)
+  assert.equal(first.email,'uncertain')
+  app.setMailStatus(200)
+  today='2031-03-16'
+  await app.refresh()
+  assert.deepEqual(await run(1),[first])
+  const health=content(await app.call('buoy.account.inspect',{accountId})).health
+  assert.ok(health.reasons.some(reason=>reason.includes(billing.observedAt)))
+  for(const [allocatedMinor,expected] of [[0,1],[20000,2],[120000,2],[20000,3]]){
+   await save({billing:{...billing,observedAt:today,allocatedMinor}})
+   await run(expected)
+  }
+  const failed={...billing,observedAt:today,allocatedMinor:20000,failedPayment:{on:today,reason:'Declined'}}
+  await save({billing:failed})
+  await run(4)
+  today='2031-03-17'
+  await app.refresh()
+  await save({billing:{...failed,observedAt:today}})
+  await run(4)
+  await save({support:{...support,openTickets:1,urgentTickets:1}})
+  const signals=await run(5)
+  assert.ok(signals.some(n=>n.id===first.id&&n.email==='uncertain'))
+ }finally{await app.close()}
+}
+
 // An agent carries what another billing tool shows through the integration API,
 // works the signals through its signed door, and wins only what billing shows.
 export async function billingEvidenceJourney(){

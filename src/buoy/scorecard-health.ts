@@ -30,7 +30,7 @@ export function projectScorecard(card:ScorecardHealth,on:string):ScorecardHealth
 }
 /** A published numeric card determines its band. Manual red sentiment and
  * explicitly configured adoption consumers keep their separate risk duties. */
-export function weightedHealth<T extends {evaluatedOn:string;status:string;reasons:string[];sentiment:{rating:string;expired:boolean}|null}>(base:T,recorded?:ScorecardHealth){
+export function weightedHealth<T extends {evaluatedOn:string;status:string;reasons:string[];sentiment:{rating:string;expired:boolean}|null}>(base:T,recorded?:ScorecardHealth):T & {scorecard?:ScorecardHealth;score?:number|null;recalculatedAt?:string}{
  if(!recorded)return base
  const card=projectScorecard(recorded,base.evaluatedOn),status=base.sentiment?.rating==='red'&&!base.sentiment.expired?'at-risk':card.band
  const projected=base.evaluatedOn>card.calculatedAt.slice(0,10)?` Projected on ${base.evaluatedOn} from retained observations; adoption values remain at their recorded measurement.`:''

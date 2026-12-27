@@ -711,8 +711,11 @@ at `observedAt`, after credits and allocated payments. Check `reference`,
   showed zero outstanding.
 - `check-billing` means the last open balance was observed on or before the
   due date and that date has passed. The `check-billing` signal keeps the
-  account visible without raising its priority. Check the source for a newer
-  observation. Payment could already have arrived.
+  account visible without raising its priority. Check billing alone sends no
+  alert. Inspect the worklist rows even if the Inbox is quiet. Payment could
+  already have arrived. Check the source for a newer observation. Compare
+  its date with `billing.observedAt` in `buoy.account.inspect` and never
+  replace a newer observation with an older one.
 - `overdue` means the source showed a balance after the due date. Report it
   as of `observedAt`. A stale observation still records what happened then.
 

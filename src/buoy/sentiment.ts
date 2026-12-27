@@ -5,7 +5,7 @@ import {currentScores,recalculateScorecards} from './scorecards'
 import {consumerMeasurements} from './adoption/consumers'
 import { insist, text, stmt, commit, id, now, type Actor } from './core'
 import { account } from './accounts'
-import { health, type Account, type Sentiment } from './health'
+import { assessHealth, type Account, type Sentiment } from './health'
 import { staleness } from './settings'
 
 // HEALTH-002: a CSM's rating is a person's judgment with a reason and an end.
@@ -20,10 +20,14 @@ export async function latestSentiments(db: D1Database) {
 export async function latestSentiment(db: D1Database, accountId: string) {
  return await stmt(db, `${LATEST} AND s.account_id=?`, accountId).first<Sentiment>() ?? null
 }
-export async function accountHealth(db: D1Database, current: Account, on = today()) {
+export async function accountAssessment(db: D1Database, current: Account, on = today()) {
  const communications=JSON.parse((await db.prepare(COMMUNICATION_SQL).first<{snapshot:string}>())!.snapshot) as CommunicationImage
- const result=health(current, on, await latestSentiment(db, current.id), await staleness(db), (await consumerMeasurements(db,on)).get(current.id)??[],(await currentScores(db)).get(current.id),(await stripeEvidence(db)).find(r=>r.accountId===current.id),communications)
- return {...result,reasons:[...result.reasons,...(await trustNotes(db,current.id)).get(current.id)??[]]}
+ const assessment=assessHealth(current, on, await latestSentiment(db, current.id), await staleness(db), (await consumerMeasurements(db,on)).get(current.id)??[],(await currentScores(db)).get(current.id),(await stripeEvidence(db)).find(r=>r.accountId===current.id),communications)
+ const notes=(await trustNotes(db,current.id)).get(current.id)??[]
+ return {...assessment,notes,result:{...assessment.result,reasons:[...assessment.result.reasons,...notes]}}
+}
+export async function accountHealth(db: D1Database, current: Account, on = today()) {
+ return (await accountAssessment(db,current,on)).result
 }
 export async function recordSentiment(db: D1Database, actor: Actor, accountId: string, input: Record<string, unknown>) {
  insist(actor.kind === 'person', 'Sentiment is a person’s judgment. Agents cannot record it.', 403)
