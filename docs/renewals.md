@@ -80,6 +80,9 @@ When upgrading from before 0.1.38, review the list once. It can include replies 
 
 A decision stays attached to the renewal date and source snapshot it approved. Refreshing an account’s terms later does not rewrite earlier decisions. An outcome alone does not advance the account’s renewal date; use **Refresh account sources** when you have confirmed new terms.
 
+To explain what the renewals due last quarter kept, follow [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md).
+In a checkout, open [`docs/renewal-retention.md`](renewal-retention.md) for the matching read-only example of later answers, corrected dates and the next term.
+
 An agent can prepare the outcome together with the next terms the customer agreed. The proposal then lists every part before you approve: the answer, the next terms and what they bring, the new renewal date, the notice period and whether it changes, and whether they are exactly the offer you saved: the same price, length, quantity and first day. If not, it names what is the same and what differs. While nothing shows that the offer was sent, it says so. One approval by an owner or admin records all of it. The running terms still count until the next ones start. A recorded outcome cannot be undone.
 
 Pending proposals are bound to the account revision. A source refresh, another approval or task completion changes it. If Buoy marks a proposal stale, review the current account and prepare a new proposal before approval.

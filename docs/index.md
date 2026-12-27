@@ -21,6 +21,7 @@ There is no preloaded business data. Enter your own confirmed terms and observat
 - [Accounts and evidence](/docs/accounts) — record terms, understand health and refresh sources.
 - [Playbooks](/docs/playbooks) — prepare, approve and complete follow-up work.
 - [Renewal decisions](/docs/renewals) — retain the outcome, reason, evidence and approver.
+- [Renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md) — check how much carried forward, what increased and which answers are still missing.
 - [Agents](/docs/agents) — give an assistant a credential for listing and preparation.
 - [Move in](/docs/move-in) — review a Gainsight Company CSV, Planhat Company workbook or account JSON upload, apply it and understand undo.
 - [Backup, restore and upgrade](/docs/backups) — save an adapted installation and rehearse recovery in a separate checkout.

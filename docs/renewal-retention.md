@@ -1,12 +1,131 @@
 # Which renewals did the book keep?
 
-Ask `buoy.renewals.retention` for contracts **due** between two UTC dates.
-The read uses the sponsor's current book and the latest retained evidence.
-A December renewal approved in January appears in December with
-`timing: "after_end"`. It does not imply that the team knew the result on
-December 31.
+Start with **what came due**, then ask how much of that yearly rate carried
+forward and how much was extra. `buoy.renewals.retention` reads the current
+book and the evidence available now. A December term approved in January
+counts in December. The team may have had no answer on December 31.
 
-## Run the local lab
+## Read the figures
+
+1. Choose UTC dates. Include `from` and stop **before** `to`. Match each
+   `dueOn` to the account, contract start, source and renewal ID. Two terms
+   for one account count twice under `commitments` and once under `accounts`.
+   A date on the account alone is insufficient.
+2. Check `timing` and `bucket` together. `decidedByEnd` and `decidedLater`
+   count resolved terms only, including losses. A decision to wait can have
+   a date and still be unresolved. `after_end` includes approvals on `to`.
+3. Read one `native` currency at a time. Annual recurring revenue (ARR) is
+   a yearly rate in minor units, even for a short term. Compare `knownDue`
+   with the number due, then check how many have a reliable pair of amounts
+   (`comparable`). `unresolvedArrMinor` sums only **known** amounts still open.
+   A missing sum is `null`. A measured loss can have a result of zero.
+4. For each comparable pair, carry forward the smaller of the two amounts.
+   Their sum is `retainedArrMinor`. Only the excess over due is expansion.
+   Add expansion to the amount carried forward to get `resultArrMinor`.
+   Equivalently start with `resolvedDueArrMinor`, add expansion and subtract
+   contraction and loss once. `counts.retained` counts unchanged terms only.
+   `counts.renewed` also counts expansions and contractions.
+
+Opening ARR describes the same terms before the window, where known. An
+amendment can change the amount due before a renewal. Subtracting the
+opening sum from the result mixes that change with the renewal and may
+even compare different sets of terms. These figures describe renewals due.
+For retention across the whole starting portfolio, see [Revenue](revenue-reporting.md).
+
+## Try two quarters without setting up Buoy
+
+From the checkout root with Node 22.20.0, install the pinned dependencies
+once if needed. Run the [invented book](../tests/retention-book.mjs) and
+its [checks](../tests/retention-read.test.mjs). These call `dueBook`, `counts`
+and `nativeTotals` in memory. No build, account, Worker or database is needed.
+
+```sh
+npm_config_ignore_scripts=false corepack pnpm@10.12.4 install --frozen-lockfile
+node tests/retention-book.mjs
+node --test --test-concurrency=1 tests/retention-read.test.mjs
+```
+
+The `first` read is on April 3, 2026. The July 3 visit shows `again` (the same
+January–March window) and `following` (April–June). All figures are in
+**native minor units**. For example, USD 96,000 here means $960 a year.
+
+| Paper | First visit | What to count on return |
+| --- | --- | --- |
+| Reed R1 | March 1, USD 40,000 reduced to 30,000 | Same term, 30,000 kept and 10,000 contracted |
+| Clay C1 | March 31, USD 96,000 approved at 120,000 on April 1 | Still March, 96,000 kept and 24,000 expansion. The corrected April 30 date C2 is excluded |
+| Mint M1 | February 28, EUR 60,000 deferred | Its correction M2 is due April 1 at EUR 54,000, still unresolved. Find M1 under the earlier window's exclusions |
+| Clay C3 | No such paper yet | A separate May–June term due June 30 at USD 120,000. It has no renewal result of its own |
+
+Both visits give **USD 126,000 carried forward** (30,000 + 96,000) and
+**USD 150,000 resulting ARR** (126,000 + 24,000) for January–March. One
+answer arrived later. The number due falls from three to two because Mint
+moved. April–June has two commitments and no comparable pair in either
+currency. Clay's second 120,000 is due on a new term. Counting it as
+another win would double count the approval.
+
+For another invented case, change the dates and figures in this small
+example. Supply papers in descending confirmation order, including earlier
+versions. The last date in `read` is the day of the visit. A paper takes
+an ID, start, end and yearly rate in USD minor units. You can add the
+confirmation day and options such as `{currency:'EUR', corrects:'2025-01-01'}`
+when a correction names an earlier start. Group each account's papers in
+one `entry`. Give `opportunity` the exact paper behind the answer. Omit
+the answer for an open opportunity. Use one renewal record per start and
+end pair. Repeated confirmations belong in the list of papers.
+
+```sh
+node --input-type=module <<'JS'
+import {entry, opportunity, paper, read} from './tests/retention-book.mjs'
+const term = paper('A1', '2025-06-01', '2026-05-31', 45000)
+const answer = opportunity(term, 'renewed-with-expansion', 52000, '2026-06-02')
+const book = [entry('Aster', [term], [answer])]
+console.dir(read(book, '2026-05-01', '2026-06-01', '2026-06-10'), {depth:null})
+JS
+```
+
+Expect one May term, one later answer, 45,000 USD minor units retained
+and 7,000 expansion. The examples use separate sets of records for each
+visit. Changing the read date alone cannot recreate an earlier book.
+For example, Mint first has just M1 and its `deferred` record. The later
+example includes both papers and both records, with `opportunity(revised)`
+representing the open M2. The [two sets of inputs](../tests/retention-book.mjs)
+are in `quarters()`.
+
+## Reconcile a return visit
+
+* Use the same dates and owner filter. Compare the read times (`asOf`),
+  membership, `missingHistoryAccounts`, row `gaps` and `excluded` with the
+  earlier report. Even an unchanged count can hide different terms. Without
+  the earlier evidence you cannot say what was known then, or attribute a
+  change in totals to renewals alone.
+* A corrected end date moves an open or deferred term, including across a
+  boundary. A `deferred` gap on an open row can refer to the earlier paper.
+  A wait missing its approval date or evidence stays `unverified_decision`.
+  If the corrected term has a new opportunity, use its own ID. The earlier
+  deferral supplies no result on it.
+  With one final answer, keep its original date, revision and paper, even
+  when only the date changed. Look in `excluded` in the window of the
+  displaced date. `replacementId` points to the source used for the count,
+  which can be the older paper.
+* `duplicate_opportunity` means there was another record for this agreement.
+  A single verified final answer can still count, including one after a
+  deferral. When a correction joins two periods with competing final answers,
+  count one unresolved term on the corrected date. Look for
+  `conflicting_decisions` in `excluded` under the original dates to identify
+  both renewals and sources. Neither wins.
+* A conflicting amount or currency for the **same period** leaves the old
+  `source`, the `conflictingSource` and any verified `approvedArrMinor`
+  visible. Keep the comparison unknown until the evidence agrees.
+  Use `resultArrMinor` for totals. An approval alone may supply no result.
+* Check whether the next paper corrects earlier terms or covers a new
+  term. A correction can name an earlier start. Older papers can also
+  overlap under the [recorded term rules](revenue-reporting.md). A genuine
+  successor has its own due date and can appear before it has a renewal ID.
+  Match the starts and sources even if two terms end on the same day.
+
+## Separate signed integration lab
+
+The following integration checks are separate from the read-only exercise.
 
 From the seed root, with Node 22.20.0 and the pinned package manager, run
 the following commands. On Cloud, place `"$HOME/reap"` immediately before
@@ -57,7 +176,7 @@ uses the emitted Worker's own origin as the MCP audience.
 node - <<'JS'
 async function run() {
   const {pairedWorker} = await import('./tests/cohort-journey.mjs')
-  const {managerBook, mixedBook, rpc, content} = await import('./tests/retention-fixture.mjs')
+  const {managerBook, mixedBook, rpc, content, window} = await import('./tests/retention-fixture.mjs')
   const app = await pairedWorker({mailSink:true})
   try {
     const {rep, signed} = await managerBook(app)
@@ -66,7 +185,7 @@ async function run() {
     await rpc(app, grant, 'tools/list', {})
     const answer = await rpc(app, grant, 'tools/call', {
       name: 'buoy.renewals.retention',
-      arguments: {from:'2025-12-01', to:'2026-01-01'}
+      arguments: window
     })
     const {counts, native} = content(answer)
     console.log(JSON.stringify({counts, native}, null, 2))
@@ -91,7 +210,7 @@ it to `buoy.renewals.retention` for the call.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buoy.renewals.retention","arguments":{"from":"2025-12-01","to":"2026-01-01"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buoy.renewals.retention","arguments":{"from":"2053-12-01","to":"2054-01-01"}}}
 ```
 
 Read `result.structuredContent`. Each row includes the account, renewal
@@ -117,8 +236,8 @@ or proof of payment. A null section means this detail was withheld.
 
 ## Hand reconciliation
 
-The lab reads on January 20, 2026 at 12:00 UTC. December 1 counts,
-January 1 does not. The seven commitments belong to six accounts.
+The lab reads on January 20, 2054 at 12:00 UTC. December 1, 2053 counts,
+January 1, 2054 does not. The seven commitments belong to six accounts.
 
 | Account | Due in December | Currency | Opening ARR | Due ARR | Approved result | Outcome |
 | --- | ---: | --- | ---: | ---: | ---: | --- |
@@ -148,19 +267,13 @@ January 1 does not. The seven commitments belong to six accounts.
 
 ## Evidence and limits
 
-* `from` is inclusive and `to` exclusive. `asOf` is the Worker read time.
-  `unfinished` flags windows still open. Only dated, evidenced decisions
-  qualify, approved by a person or recorded by an agent under company policy. An outcome without an approval time is `current_only`
-  and unresolved. A forecast, deferred approval or missing opportunity
-  supplies no closed result. `counts.renewed` includes unchanged, expanded
-  and contracted terms. Accounts are distinct within each group and can
-  appear in several groups.
-* Confirmed versions group by account and contract period. Confirmation date,
-  recording time, current version on ties and version ID order the evidence.
-  The original approved source stays visible. A conflicting same-period
-  amount or currency keeps both sources and withholds movement credit.
-  A later end-date correction with the same start displaces the older date
-  even when it moves outside the window. Successive starts remain distinct.
+* `unfinished` flags windows still open. Only dated, evidenced decisions
+  qualify, approved by a person or recorded by an agent under company policy.
+  An outcome without an approval time is `current_only` and unresolved.
+  Accounts are distinct within each group and can appear in several groups.
+* Within a period, the last recording of the same paper can correct its
+  confirmation date. Confirmation date, recording time, current version on
+  ties and version ID order the remaining evidence.
 * Stripe opportunities use the native customer, subscription, exact period
   and currency. A changed end for the same subscription start displaces
   the older date. A concurrent confirmed contract takes precedence over
@@ -187,18 +300,17 @@ January 1 does not. The seven commitments belong to six accounts.
   While it does not show the new term, an approved renewal of a confirmed term
   stays `unresolved` with the gap `billing_not_confirmed`.
 * Check `coverage`, `missingHistoryAccounts`, row `gaps` and `excluded`
-  before presenting the totals. The lab changes the approved source for
-  grow and moves wait into January. USD known due drops to 3,600. It also
-  rechecks report scope after assignment and ownership changes.
+  before presenting the totals. A later confirmation of 2,200 for grow
+  disputes the original 2,000. Its 2,600 approval stays visible but drops
+  out of the result. Moving wait to January removes another 700 from
+  December. USD known due falls to 6,300 − 2,000 − 700 = **3,600**.
+  Of that, 500 is open, leaving 3,100 comparable and 2,100 retained.
 
-## Undo with the same store
+## Local reversal and older records
 
-Pause agent work and withdraw the new consent through Business. For a code
-rollback use the prior Worker from `f3a169b1d2e579f0160e83baa0090beff727f56d`
-against the retained installation. No schema, provider setting or renewal
-data conversion is involved. Keep the current policy, decisions, audit,
-revocations and erasure records. The prior Worker lacks this tool and its
-cleanup for retained approval projections. Keep agent work paused and use
-the updated Worker for any erasure of accounts included in those reads.
-Do not restore a pre-revocation or pre-erasure store. The read has no
-commercial effect to reverse.
+The in-memory exercise leaves no records to undo. The report reads retained
+versions and decisions in place, including older duplicate opportunities.
+It requires no data conversion. Reversing a source patch in a disposable
+checkout only changes that checkout. **Never put an older reader on a
+newer live store.** It may count a decision twice. Keep the compatible
+reader and the recorded history while investigating a discrepancy.

@@ -1,5 +1,6 @@
 import {RENEWAL_OUTCOMES,namedApprover} from './outcomes'
 import {awaitsBilling,type Subscription} from '../subscription'
+import {standingTerms} from '../revenue/terms'
 import {termBook} from './term-book'
 import {periodKey} from './replaced'
 import {replacementObservation,subscriptionEvidence,type BookAccount,type Opportunity,type Source,type Window} from './retention-sources'
@@ -99,28 +100,43 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
   const current=groups.map(g=>g.standing.source)
   const periods=new Set(contracts.map(v=>periodKey(v.terms.contract)))
   for(const group of groups){
-   // A generated duplicate cannot displace the only final answer. Ordinary
-   // same-start date refreshes still move a deferred or unanswered term.
-   const keepAnswer=group.explicit||group.duplicate&&group.renewal?.outcome!=='deferred'
-   const key=keepAnswer&&group.answeredKey?group.answeredKey:group.key
+   // One final answer fixes the period even if no second opportunity was
+   // generated. A decision to wait leaves the corrected terms outstanding.
+   const key=group.answeredKey&&group.renewal?.outcome!=='deferred'?group.answeredKey:group.key
    const r=group.conflict?undefined:group.opportunities.get(key)
-   const versions=group.periods.get(key)!.map(v=>v.source)
-   const latest=key===group.key?group.standing.source:versions[0]
+   const versions=group.periods.get(key)!
+   const latest=key===group.key?group.standing.source:standingTerms(versions)[0].source
    const {start,end}=latest
    for(const [other,history] of group.periods){
-    if(other===key)continue
-    const prior=history[0].source,record=group.opportunities.get(other)
-    if(inWindow(prior.end))exclude(prior.end,record&&group.duplicate?'duplicate_opportunity':'superseded_date',record,prior.id,r?.sourceVersionId??latest.id)
+    const record=group.opportunities.get(other),day=history[0].source.end
+    if(!inWindow(day))continue
+    if(group.conflict&&record){
+     // Cite each answer's own paper in its own window. No answer wins.
+     const final=record.outcome&&record.outcome!=='deferred'
+     exclude(day,final?'conflicting_decisions':'duplicate_opportunity',record)
+    }else if(other!==key){
+     exclude(day,record&&group.duplicate?'duplicate_opportunity':'superseded_date',record,
+      record?.sourceVersionId??standingTerms(history)[0].id,r?.sourceVersionId??latest.id)
+    }
    }
    if(!inWindow(end))continue
-   if(group.conflict&&group.opportunities.has(key))exclude(end,'conflicting_decisions',group.opportunities.get(key))
-   const due=r?versions.find(v=>v.id===r.sourceVersionId)??null:latest
-   const opening=start<window.from?versions.find(v=>v.on<window.from)??null:null
+   const due=r?versions.find(v=>v.id===r.sourceVersionId)?.source??null:latest
+   // A repeated paper can correct its own confirmation date. Resolve the
+   // eligible versions of this exact period just as for the standing terms.
+   const opening=start<window.from?standingTerms(versions.filter(v=>v.source.on<window.from))[0]?.source??null:null
    // A closed opportunity keeps its own version even if a subsequent
    // confirmation changes that period. Do not quietly reprice the decision.
    const conflict=due&&(due.currency!==latest.currency||due.arrMinor!==latest.arrMinor)?latest:undefined
-   rows.push(detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription,
-    duplicate:group.duplicate,conflictingDecisions:group.conflict},window))
+   const row=detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription,
+    duplicate:group.duplicate,conflictingDecisions:group.conflict},window)
+   if(!group.conflict&&!r?.outcome){
+    // Keep the evidence gaps from earlier deferrals, never their outcome,
+    // approval time or amount on the corrected opportunity.
+    const prior:string[]=[]
+    for(const record of group.opportunities.values())if(record.outcome==='deferred')decision(record,window,prior)
+    row.gaps.push(...new Set(prior))
+   }
+   rows.push(row)
   }
   for(const [key,r] of renewals){
    const end=r.renewalDate,start=r.contractStart
