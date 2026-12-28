@@ -35,7 +35,7 @@ function sheetYearly({source,contract}:Pick<MoveInRecord,'source'|'contract'>){
 }
 /** The last notice days still without an answer: those of the next two weeks, and those that went by while the terms still run.
  * With them the terms that just end within ENDS_AHEAD days, which no notice day would ever name. */
-export async function noticeDays(db:D1Database,today:string):Promise<NoticeDay[]>{
+export async function noticeDays(db:D1Database,today:string,at:Date):Promise<NoticeDay[]>{
  const [accounts,decisions]=await db.batch<Record<string,string>>([
   db.prepare(`SELECT a.document,o.owner_id AS ownerId FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY a.id`),
   db.prepare(`SELECT d.account_id AS accountId,d.renewal_date AS renewalDate,COALESCE(o.outcome,d.outcome) AS outcome,d.recorded_by AS recordedBy,d.recorded_at AS recordedAt
@@ -43,7 +43,9 @@ export async function noticeDays(db:D1Database,today:string):Promise<NoticeDay[]
    WHERE json_extract(p.payload,'$.renewalId') IS NULL ORDER BY d.recorded_at DESC,d.id`),
  ])
  const book=accounts.results.map(row=>({...JSON.parse(row.document) as Account,ownerId:row.ownerId??null}))
- const [{rows},told]=await Promise.all([openTerms(db,book,decisions.results,today),noticesTold(db)])
+ // Use the local day for deadlines. After midnight UTC, that day can exclude a new billing observation.
+ const revenueOn=at.toISOString().slice(0,10)
+ const [{rows},told]=await Promise.all([openTerms(db,book,decisions.results,today,revenueOn),noticesTold(db)])
  return [...listNoticeDays(rows,told,(_,left,endsOn)=>left<NOTICE_AHEAD&&(left>=0||endsOn>=today)),
   ...rows.filter(justEnds).map(row=>noticeDay(row,told,row.dueOn!,row.daysLeft!,true)).filter(({left})=>left>=0&&left<ENDS_AHEAD)]
   .sort((a,b)=>place(a)-place(b)||nearest(a,b))

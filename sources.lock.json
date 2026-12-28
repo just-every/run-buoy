@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "7169b3128302ece5ab06b346c90cab7269368604e2b5288276c478eeff83c7b8",
+      "sha256": "6a19531fa8477c703e18a0b7f4db5b12256ceeddcf0838ff9ff537ffa6d42a53",
       "executable": false
     },
     "docs/reports.md": {
@@ -2688,15 +2688,15 @@
       "executable": false
     },
     "src/buoy/notice/days.ts": {
-      "sha256": "6d72a95e2cf2de9a0a5699e4835997741347a4ff93c15a66dc5e90ac9d6fbd8f",
+      "sha256": "cb12c2f933be136f09682723004cff4e0d50db231397b760fb8b5a59bb993fe2",
       "executable": false
     },
     "src/buoy/notice/mail.ts": {
-      "sha256": "84c117262ba9bda9153d3300e10faab6dd96210fe91383a6c906c51c3f6b1d13",
+      "sha256": "b1d2456509bcc36c8f32fc7ae3b6a3f8c901a334504548d0f69295f265f6fe92",
       "executable": false
     },
     "src/buoy/notice/page.ts": {
-      "sha256": "408b49c8a2d7e68e4e3c7e5a91e1ffbaea9957746f00465ae02424f48803b0ca",
+      "sha256": "eb079bf227b09d1950074b878008bcadd9add3bcc2d2b2fae46c2687d518d95b",
       "executable": false
     },
     "src/buoy/notice/readers.ts": {
@@ -3028,7 +3028,7 @@
       "executable": false
     },
     "src/buoy/renewals/open-terms.ts": {
-      "sha256": "d036515c50ae3f06805f01cd4a0acd9030d637b8c627578c906b9e7617d6c386",
+      "sha256": "b0283798df9a137ba117021eecb4ff1abc204f1fb605b22761b1a3c9c8a76a46",
       "executable": false
     },
     "src/buoy/renewals/outcome-names.ts": {

@@ -246,7 +246,9 @@ mail with nothing in it. No agent is needed for this.
   contract's day. When renewals were joined or terms corrected, only the day that
   counts now is named.
 - Each sum stands in its own currency. A sum [in doubt](#one-agreement-counted-once)
-  is named as one and is in no total.
+  is named as one and is in no total. The mail and the list on the first page use
+  billing observations through the current UTC date, even when your local date
+  is still a day behind. Days left to give notice follow your task time zone.
 - A colleague who asked for no mail gets none. The owner gets their customers
   instead. If the owner asked for none either, nobody is mailed, and the list says so.
 

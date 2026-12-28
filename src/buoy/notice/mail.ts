@@ -29,7 +29,7 @@ export async function runNoticeMails(env:Bindings,at=new Date()){
  // A mail that was refused told nobody. The week stays claimed, and the next day can try again.
  // Read before the days: a mail claims its week together with what it tells, so a claim seen here is never newer than what is known as told.
  const claimed=new Set((await stmt(db,'SELECT person_id AS personId FROM buoy_notice_mails WHERE period=?',week).all<{personId:string}>()).results.map(row=>row.personId))
- const found=await noticeDays(db,on)
+ const found=await noticeDays(db,on,at)
  if(!found.length)return
  const dueFor=({person,days}:Reader)=>{
   const weekly=!claimed.has(person.id)

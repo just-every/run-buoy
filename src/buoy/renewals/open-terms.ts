@@ -16,10 +16,10 @@ type Decision={accountId?:unknown;renewalId?:unknown;renewalDate?:unknown;outcom
 
 /** Every term that still needs an answer, or whose answer billing does not show yet, with the money it is about.
  * The agent's worklist, the weekly mail and the first page read the same ones, so none of them knows a day the others miss. */
-export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[],decisions:Decision[],today:string){
+export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[],decisions:Decision[],today:string,revenueOn=today){
  const renewals=await stmt(db,`SELECT id,account_id AS accountId,document,paperwork,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id
   WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY json_extract(document,'$.renewalDate'),id`,JSON.stringify(accounts.map(a=>a.id))).all<Record<string,string>>()
- const inputs=await revenueInputs(db,today)
+ const inputs=await revenueInputs(db,revenueOn)
  const readTerm=({id,accountId,document,paperwork,judgedAt}:Record<string,string>)=>{
   const paper=JSON.parse(paperwork??'{}') as RenewalPaperwork,autoRenew=paper.autoRenew?.value
   return {...readRenewal({...JSON.parse(document),id,accountId} as Renewal,paperwork,judgedAt),noticeDays:paper.noticeDays?.value,autoRenew:autoRenew??null,renewsItself:autoRenew===true}
