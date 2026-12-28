@@ -22,6 +22,7 @@ import {renewalPipelineJourney,pipelineReviewJourney} from './renewal-pipeline.m
 import {renewalRetentionJourney} from './renewal-retention.mjs'
 import {memberCohortJourney,termCohortJourney} from './cohort-journey.mjs'
 import {customerWeekJourney} from './customer-week.mjs'
+import {noticeBeforeImportJourney} from './notice-before-import.mjs'
 import {noticeMailJourney} from './notice-mail-journey.mjs'
 import branding from '../src/branding.json' with { type: 'json' }
 import {verifiedRiskJourney} from './risk-journey.mjs'
@@ -746,7 +747,10 @@ test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',async()
  await correctedDeferralJourney()
 })
 test('AGENT-003 RENEW-001 REPORT-001 a week of customer renewals in working order and money',()=>customerWeekJourney())
-test('RENEW-001 PLAY-002 each person hears of their customers’ last notice days in time and once',noticeMailJourney)
+test('RENEW-001 PLAY-002 each person hears of their customers’ last notice days in time and once',async()=>{
+ await noticeBeforeImportJourney()
+ await noticeMailJourney()
+})
 test('RENEW-001 RENEW-004 signed forecast binds approvals, usage, withdrawal, Stop and erasure',forecastPolicyJourney)
 test('RENEW-001 RENEW-004 signed forecast evidence, retained FX and incomplete cohorts',forecastEvidenceJourney)
 test('RENEW-001 RENEW-004 signed forecast billing freshness and observed actuals',forecastBillingJourney)

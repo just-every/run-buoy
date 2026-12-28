@@ -144,11 +144,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "d7e4e35200161684f1544e1da0d01befb78012a48ca0a7b1324c929a09588002",
+      "sha256": "6f56e264ab1ec8ea9308b108a170c099609b4748279e39e2dee2553bf36ed669",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "eb4f01eeba3a17c24700fedef16ba6ef3969618805d3c30bc0f08ab35a404d49",
+      "sha256": "3a071603575edc0e227311fe875926dcb00e827f1b1e8d413aa62aa28b0a84c5",
       "executable": false
     },
     "docs/ai-schedules.md": {
@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "6a19531fa8477c703e18a0b7f4db5b12256ceeddcf0838ff9ff537ffa6d42a53",
+      "sha256": "c13b073100ce28e6675df47f7f4d1c38209932ed4f430b47005eac000235033e",
       "executable": false
     },
     "docs/reports.md": {
@@ -2304,7 +2304,7 @@
       "executable": false
     },
     "src/buoy/door/cohorts.ts": {
-      "sha256": "49978bee573cc056364a1ed9286ebffbb4dc0be778a58fe9ae6eabb71bfbafba",
+      "sha256": "c6a937e3f6cd928ce4ccb565f8c631be112aedc4f76e7d8b0416a7a60a3671cb",
       "executable": false
     },
     "src/buoy/door/contact-answered.ts": {
@@ -2352,7 +2352,7 @@
       "executable": false
     },
     "src/buoy/door/notice-list.ts": {
-      "sha256": "9b14d8e075e87762f35ae324bf1b523093d4e605670b658760b559d519d9f034",
+      "sha256": "d9c05f10932f8c5d02b8c3d26bf41900fac54ea22515d36153708abd40c7fd5e",
       "executable": false
     },
     "src/buoy/door/notice-signals.ts": {
@@ -2392,7 +2392,7 @@
       "executable": false
     },
     "src/buoy/door/reads.ts": {
-      "sha256": "7cc505a47ee2f288b70a138a332f8c5a53babdc83c90619e301a0e8a9ae8fb68",
+      "sha256": "8fdbd16ebbce8f4fe6c1b708f9d00c010bde8c05125498fd68fe63c900fad9e8",
       "executable": false
     },
     "src/buoy/door/refusal.ts": {
@@ -6528,7 +6528,7 @@
       "executable": false
     },
     "tests/cohort-journey.mjs": {
-      "sha256": "2a3e0361011b321589e7195e489f3388a534ad8da290a5e30fc5c404c0ea642d",
+      "sha256": "9f2754cc44cdfb3e2eda9fc6fdf5aac052ce0c20e83bee12488066bae17f27ed",
       "executable": false
     },
     "tests/communication-browser.mjs": {
@@ -6660,7 +6660,7 @@
       "executable": false
     },
     "tests/flows.test.mjs": {
-      "sha256": "7079e3e6d033d9ceab0b86e097e227ac880da2776ae407295722771fff868a9d",
+      "sha256": "e6f253437c9fe46719913bbcdfe8ad132b927ac89ec20a26b58e062c286913a9",
       "executable": false
     },
     "tests/forecast-evidence.mjs": {
@@ -6809,6 +6809,10 @@
     },
     "tests/move-in-upgrade.mjs": {
       "sha256": "44b5bc22a7d99cfb3f97c09dbe439923c38b3fb62be070c3ad97ff2a75a41ce6",
+      "executable": false
+    },
+    "tests/notice-before-import.mjs": {
+      "sha256": "e268160e69847e15672dbd8a4f31bc29db3eb4d34e4f047f0aefd09278001358",
       "executable": false
     },
     "tests/notice-mail-journey.mjs": {

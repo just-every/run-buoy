@@ -261,10 +261,13 @@ not named, nobody gets a second long mail before the next Monday, and the number
 is left stands at the end. Coming from 0.1.37 or later, only those contracts are new,
 and a colleague who already had this week's mail reads them on Monday.
 
-**Turn it off.** An owner or administrator opens **Task reminders and cover** on the
-first page and sets **Weekly mail about last notice days** to off. It stops for
-everybody, and the list on the pages stays. To get no first mail either, set it
-before 8 am or while mail is off.
+**Turn it off.** Weekly mail starts On, even with no customers or mail service
+set up. To avoid the first mail, pause it before importing or, for records
+already here, before 8 am or while mail is off. An owner or administrator opens
+**Task reminders and cover** at `/app#task-cover`, sets **Weekly mail about last
+notice days** to **Off** and chooses **Save reminder timing**. Reopen the panel
+to confirm Off or have an authorized agent [check the switch](/docs/agents#check-weekly-staff-mail-before-importing).
+It stops for everybody, and the list on the pages stays.
 
 A notice period that nobody recorded gives no day, so Buoy cannot name that day. It
 names the end of the contract instead, which can be too late to give notice: record
@@ -277,7 +280,7 @@ gets the customer's name and the dates, without amounts or the offer.
 
 The same list stands on top of the accounts page and of **Your workspace**, with
 who was mailed and when. The owner and administrators also see what goes to each
-colleague. If mail is off, that list is the only place, and it says so. A mail the
+colleague. When there are days to show, the list says if mail is off. A mail the
 provider refused counts as nobody told; one whose result is unknown is not sent
 again.
 

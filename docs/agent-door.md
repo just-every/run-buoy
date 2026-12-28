@@ -785,7 +785,9 @@ an owner or admin sponsor. The renewal and churn counts exclude Stripe.
 - **Worklist**, **notice_days** and **decisions** return account rows for a day's
   work, the last days to give notice with who was told, and a period report. See [a week of renewals](agents.md#work-a-week-of-renewals).
   They need an owner or admin sponsor. Local grants need all four data classes.
-  Decisions include outcomes recorded under company policy and are selected by approval date and the other cohorts by due date.
+  `notice_days` selects by last notice day and returns `noticeMail` and
+  `mailConfigured` even with no rows. [Check the switch before importing](agents.md#check-weekly-staff-mail-before-importing).
+  Decisions include outcomes recorded under company policy and are selected by approval date.
   Account erasure removes saved answers that name the account.
 - **Renewals** counts each recorded contract's account, start and end combination
   once by due date. Only evidenced, approved renewals count, including expansion

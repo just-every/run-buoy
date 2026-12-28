@@ -11,6 +11,7 @@ import {renewalCash} from '../revenue/retention'
 import {termCounts} from './term-cohorts'
 import {memberCounts} from './member-cohorts'
 import {state} from '../accounts'
+import {noticeMailOn} from '../notice/mail'
 import {DATA_CLASSES} from '../agent-policy/policy'
 import {noticeDefinition,noticeFields,noticeRows} from './notice-list'
 import {decisionFields,decisions,weekDefinitions,worklist,worklistFields} from './renewal-week'
@@ -137,9 +138,11 @@ export async function cohortRead(env:Bindings,ctx:ToolContext,input:unknown){
  validate(query)
  const book=authority&&'book' in authority?authority.book:null
  const report={...query,timezone:'UTC',definition:definitions[query.metric],
-  source:book?'Recorded account, renewal and approval evidence':query.metric==='renewal_cash'||query.metric==='renewal_recovery'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Recorded contracts and native renewal decisions'}
+  source:query.metric==='notice_days'?'Recorded renewal evidence, notice history, task reminder settings and mail configuration':
+   book?'Recorded account, renewal and approval evidence':query.metric==='renewal_cash'||query.metric==='renewal_recovery'?'Reviewed Stripe billing observations':'event' in query?'Reviewed product usage events':'Recorded contracts and native renewal decisions'}
  if(book)try{
-  return {result:{cohort:{...report,...await weekReads[(query as WeekQuery).metric](env.DB,book,query)}}}
+  const mail=query.metric==='notice_days'?{mailConfigured:noticeMailOn(env)}:{}
+  return {result:{cohort:{...report,...mail,...await weekReads[(query as WeekQuery).metric](env.DB,book,query)}}}
  }catch{throw refusal('read_failure')}
  try{
   if(query.metric==='renewal_cash'||query.metric==='renewal_recovery'){

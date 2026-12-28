@@ -149,6 +149,9 @@ export async function termCohortJourney(){
    const refusal=await response.json()
    assert.equal(refusal.code,'native_authority_refused')
    assert.doesNotMatch(JSON.stringify(refusal),/numerator|denominator|forecasts/)
+   const notices=await command({metric:'notice_days',...window})
+   assert.equal(notices.status,403)
+   assert.doesNotMatch(await notices.text(),/noticeMail|mailConfigured|goesTo/)
    if(dataClass==='account')assert.deepEqual((await (await command(due)).json()).cohort,summary)
   }
   assert.deepEqual(await read(renewals,due),summary)

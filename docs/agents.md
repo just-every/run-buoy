@@ -98,6 +98,40 @@ resources. Prompts, events and subscriptions are undeclared and return
 `capability_not_declared` when called. The repository’s `docs/agent-door.md`
 guide describes transport limits and source versions.
 
+## Check weekly staff mail before importing
+
+For a draft-only start, check the installation **before adding the first customer**.
+The [weekly notice mail](/docs/renewals#hear-of-the-last-days-to-give-notice)
+runs independently of agent drafts and starts **On**. An unrestricted owner or
+administrator must sponsor this read with `renewals.list`. A local grant needs
+all four data classes (`account`, `billing`, `support` and `sentiment`).
+
+Call `buoy.renewals.list` with these arguments, replacing the dates with today
+in UTC and 14 days later (exclusive). No sample customer is needed.
+
+```json
+{"cohort":{"metric":"notice_days","from":"2027-01-04","to":"2027-01-18"}}
+```
+
+1. Read `result.structuredContent.cohort` and report its `asOf`.
+   `noticeMail: true` means the weekly switch is On, even with `rows: []`.
+   `mailConfigured` reports only the scheduler's local configuration check.
+   When it is false, mail could start once setup changes. Neither value proves
+   a pause or delivery.
+2. If On, hold the import. Have the owner or administrator open
+   `/app#task-cover` → **Task reminders and cover**, set **Weekly mail about
+   last notice days** to **Off** and choose **Save reminder timing**. Leave
+   the other timing fields unchanged. The agent can only read this setting.
+3. Repeat the read before importing. Rely on Off only when a fresh result
+   shows `noticeMail: false`, `coverage: "complete"` and `omitted: 0`.
+   Off holds this mailing for everyone. The list stays visible and other mail
+   is unaffected.
+
+If the read fails, is refused or lacks the switch (including on older versions),
+report the setting as unknown. For partial coverage, report `reason`. For
+omitted rows, try smaller windows. Keep the import on hold until the owner can
+verify Off.
+
 ## From an empty installation to a decided renewal
 
 An owner or administrator can grant `account.save`, `account.contract` and
@@ -281,6 +315,8 @@ A recorded outcome has no undo.
 None of these calls bills, messages or proves payment by the customer.
 
 ## Move a company from another product
+
+If staff notices must wait, [check the weekly switch first](#check-weekly-staff-mail-before-importing).
 
 The owner can sponsor an agent with `import.plan` and `import.read`. The agent
 does everything except the one decision that is the owner's: approving the exact
@@ -740,11 +776,11 @@ Once a week read the last notice days themselves, from today to two weeks ahead:
 {"cohort":{"metric":"notice_days","from":"2027-01-04","to":"2027-01-18"}}
 ```
 
-Buoy mails this list to its people every week, each their own customers. `goesTo`
-names the person, and `told` who was mailed about that day, when, and what the mail
-service said. An empty `told` means nobody has heard of the day from Buoy: name it
-to the person you work for. So does a `goesTo` of null, and `why` gives the reason:
-that person asked for no mail, or the owner switched the weekly mail off. Each
+Check [the weekly switch](#check-weekly-staff-mail-before-importing) even when
+the list is empty. `goesTo` names the intended recipient even if mail lacks
+setup. `why` explains cover or a missing recipient. `told` records who was
+mailed about that day, when and what the mail service said. If `told` is empty
+or `goesTo` is null, flag the day to the person you work for. Each
 agreement is listed once. `inDoubt` holds what a subscription bills when nobody has
 said yet whether it is the same agreement: name that sum as in doubt and add it to
 no other. Start `from` earlier to see days that went by while the
