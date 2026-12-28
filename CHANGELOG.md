@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.48 (2026-12-29)
+
+**Check every currency in the weekly renewal notice.** When the local calendar was still a day behind UTC, the list and staff email could miss a newly observed subscription. In a fictional example, the notice showed EUR 3,600 a year and left out USD 3,600. Buoy now uses the UTC date for billing evidence and keeps the task time zone for deadlines and delivery. Each currency has its own total. Amounts in doubt stay out of the totals.
+
+For earlier notices, match each account and contract to the original terms and billing observations in its own currency. Check expected annual revenue in Renewals. An earlier email stays as sent. Do not resend it.
+
+**Check the weekly switch before the first import.** Weekly staff mail starts On. If it must stay paused, have an authorized owner or administrator open `/app#task-cover`, choose **Off** for **Weekly mail about last notice days**, save the timing and reopen the panel. An authorized agent can now call `buoy.renewals.list` with the `notice_days` cohort even on an empty installation. Use today in UTC as `from` and 14 days later as `to`.
+
+Confirm the pause only on a fresh read with `cohort.noticeMail` false, `coverage` complete and `omitted` zero. Empty rows and `mailConfigured` false say nothing about the switch. If evidence is missing or partial, keep the import on hold. Off applies to this weekly mailing for everyone. Other mail is unaffected. This read grants no authority to change settings, import or send.
+
+There is no migration or new permission. Existing settings, schedules and mail history stay in place. The limits of 0.1.47 still apply.
+
+Follow docs/updating.md and Hosted upgrades and recovery in docs/backups.md. Pause agents, schedules, consumers and delivery. Let running work settle and check uncertain outcomes at their source. Stop the app and back up with the old checkout before updating. From 0.1.47 keep the migration ledger through 0108, bindings, settings and grants. Rebuild the app and site. Check that readers accept both new fields, verify the saved switch and reconcile the notice list with the originals by account, contract and currency before resuming.
+
+To go back, follow the same hosted recovery rules. Keep agents, schedules, consumers and delivery paused. Return the whole signed v0.1.47 with its own source lock, app, site and release files on the same current store. Keep 0108 applied and all records, including approvals, stops, queues, receipts and audit history. The currency omission can return and the agent loses the switch evidence. Keep work paused, check the setting with the owner and reconcile each account, contract and currency against the originals. Restore no backup and replay no work or messages. Never run v0.1.44 on live data, even for reads.
+
 ## 0.1.47 (2026-12-27)
 
 **Before a renewal, recheck accounts flagged for an overdue invoice.** With fictional invoices entered on v0.1.40 (c4319e2b), v0.1.44 (324e6cb9) and v0.1.46 (7a6145bc), an open balance could look overdue simply because a day passed, with no new observation. These findings cover only those three revisions and entered invoices. They tell us nothing about intermediate releases, deployed copies or Stripe.

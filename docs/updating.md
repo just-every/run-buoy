@@ -46,6 +46,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.48](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0148-2026-12-29) | none | Reconcile earlier notices by account, contract and currency with the original terms and billing records. [Check the weekly switch before importing](/docs/agents#check-weekly-staff-mail-before-importing) | The list and weekly mail use UTC billing dates. Deadlines and delivery stay local. Agents can check the saved switch even with no rows. No mail is replayed |
 | [0.1.47](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0147-2026-12-27) | none | [Recheck entered invoices](#before-you-update) and any queued work. A balance observed after the due day shows arrears only as of that observation | No automatic outreach. An earlier open balance stays on the worklist as **Check billing** after the due day without raising priority by itself. With no other risk, standard health becomes **Unknown** and the runway shows the projected change before renewal |
 | [0.1.46](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0146-2026-12-27) | none | Keep the applied group, its size, selected UTC dates and download date with each [weekly health CSV](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time). It still holds only dates and counts | Nothing starts by itself. One of four now fills a quarter of a bar in every range. The guide header still overflows by 20 pixels at 320 pixels wide |
 | [0.1.45](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0145-2026-12-27) | none | Note the open renewals, the forecast and the [renewals by due date](https://github.com/just-every/run-buoy/blob/main/docs/renewal-retention.md). **Do not go back to 0.1.44 on live data**: see [Going back](#going-back) | Nothing starts by itself. Where a paper corrected recorded terms, renewals, forecasts, last notice days and past periods can change, because each answer now counts once, with the terms it was given for. A renewal that was put off returns to the list of work, and [its final answer can be recorded](/docs/renewals#finish-a-deferred-contract-renewal). Until then the forecast shows it once, in the corrected month, at the corrected price |
@@ -136,6 +137,15 @@ playbook messages under **Renewals, Customer messages**.
    comparing an older file.
 
 ## Going back
+
+**From 0.1.48 to 0.1.47.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
+Pause agents, schedules, consumers and delivery and let running work settle.
+Return the whole signed v0.1.47 with its own source lock, app, site and release
+files on the same paused store. Keep 0108 applied and all records. Restore no
+backup and replay nothing. A currency can disappear from a notice again, and
+agents lose the switch evidence. Keep work paused. Check the saved switch with
+the owner and match each account, contract and currency to the originals.
+Never run v0.1.44 on live data, even for reads.
 
 **From 0.1.47 to 0.1.46.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
 Pause agents, schedules, consumers and delivery and let running work settle.
