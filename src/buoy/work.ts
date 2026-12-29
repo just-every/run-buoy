@@ -5,6 +5,7 @@ import {refusal} from './door/refusal'
 import {delegatedStep} from './play/engine'
 import {hierarchyApprovalImage,hierarchyApprovalFence} from './hierarchy-approval'
 import {RENEWAL_OUTCOMES,linkedRenewal,renewalPreparation,renewalApproval} from './renewals/outcomes'
+import {accountDecisionGuards} from './renewals/paperwork'
 import {hasAggregateHealth} from './adoption/consumers'
 import {snapshot,fence} from './segments/snapshot'
 import {aggregateProof} from './adoption/proof'
@@ -55,6 +56,7 @@ export async function prepare(db: D1Database, actor: Actor, input: Record<string
  await commit(db, actor, accountId, `${kind}.prepared`, [
   ...(image?[fence(db,image)]:[]),hierarchyApprovalFence(db,hierarchy),
   guard(db, 'EXISTS(SELECT 1 FROM buoy_accounts WHERE id=? AND revision=?)', accountId, current.revision),
+  ...await accountDecisionGuards(db,current,kind,normalized),
   // An agent's new draft withdraws its own earlier one for the same renewal, so nobody approves the outdated answer.
   ...(actor.door&&kind==='renewal'?['DELETE FROM buoy_inbox WHERE account_id=? AND source IN (SELECT \'proposal:\'||id','DELETE FROM buoy_proposals WHERE account_id=? AND id IN (SELECT id'].map(remove=>stmt(db,remove+
    " FROM buoy_proposals WHERE account_id=? AND kind='renewal' AND status='prepared' AND substr(prepared_by,1,length(?))=? AND json_extract(payload,'$.renewalId') IS ?)",accountId,accountId,`agent:${actor.door!.agentId}:`,`agent:${actor.door!.agentId}:`,normalized.renewalId??null)):[]),
@@ -163,6 +165,7 @@ async function applyApproval(db:D1Database,actor:Actor,proposalId:string,authori
  const at = now(), actorLabel = taskAttribution(actor), statements = [...(playFence?[playFence]:[]),hierarchyApprovalFence(db,hierarchy),...linkedWrites,
   ...(image?[fence(db,image)]:[]),
   guard(db, "EXISTS(SELECT 1 FROM buoy_proposals p JOIN buoy_accounts a ON a.id=p.account_id WHERE p.id=? AND p.status='prepared' AND a.revision=p.account_revision)", proposalId),
+  ...await accountDecisionGuards(db,current,proposal.kind,payload),
   stmt(db, "UPDATE buoy_proposals SET status='approved',approved_by=?,approved_at=? WHERE id=?", actorLabel, at, proposalId)]
  if(payload.playRun)statements.push(guard(db,"EXISTS(SELECT 1 FROM buoy_playbook_runs r JOIN buoy_playbooks b ON b.id=r.playbook_id JOIN buoy_playbook_proposals x ON x.run_id=r.id AND x.step_index=r.cursor WHERE r.id=? AND r.cursor=? AND r.status='approval' AND b.enabled=1 AND x.proposal_id=? AND r.account_revision=?)",payload.playRun,payload.playStep,proposalId,current.revision))
  if (payload.segmentEntry) statements.push(guard(db,'EXISTS(SELECT 1 FROM buoy_segment_entries e JOIN buoy_segments s ON s.id=e.segment_id WHERE e.id=? AND e.proposal_id=? AND e.exited_at IS NULL AND s.revision=?)',payload.segmentEntry,proposalId,payload.segmentRevision))

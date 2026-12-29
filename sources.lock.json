@@ -2052,7 +2052,7 @@
       "executable": false
     },
     "src/buoy/accounts.ts": {
-      "sha256": "d86bb4dec1a6108a3345d04976d04cc72febc9eda7b199e1c8ecfa86105f9a87",
+      "sha256": "1c0886c44bcea1c2139cebafe24c17d79c5e184c33a8fceac65da1935d8893c1",
       "executable": false
     },
     "src/buoy/activity.ts": {
@@ -3044,7 +3044,7 @@
       "executable": false
     },
     "src/buoy/renewals/paperwork.ts": {
-      "sha256": "82d225c2bb1bb77b61b18dec591d0d68b8be9aa5cdab444e580742084b704bd5",
+      "sha256": "7f0c6ab5404f730154163ce899347f8154ffd2e8adb08b4727fad9ba0c26488c",
       "executable": false
     },
     "src/buoy/renewals/pipeline-access.ts": {
@@ -3432,7 +3432,7 @@
       "executable": false
     },
     "src/buoy/ui/account.ts": {
-      "sha256": "6c30f6936d5b9190e28ada4e0942be7f8b7de14caa985571cb50fedd3d626c7b",
+      "sha256": "9002d3ba623b2856063403c4875aade5f6aa0915a296aaec270a50c8fe35375a",
       "executable": false
     },
     "src/buoy/ui/actions.ts": {
@@ -3476,7 +3476,7 @@
       "executable": false
     },
     "src/buoy/ui/band.ts": {
-      "sha256": "72fce11903cdff2dc48e7c73e587cad3d969523f1a3896ae1d67d2754e279017",
+      "sha256": "e1f9a4ddfa67c61274791432411b3b2b6a6cbebf78fdf5e4a46dc02c3a9b8e73",
       "executable": false
     },
     "src/buoy/ui/billing-actions.ts": {
@@ -3756,7 +3756,7 @@
       "executable": false
     },
     "src/buoy/ui/types.ts": {
-      "sha256": "ee84b684fa45e61237fa73cf4c978ef59af452b8869b9418c4484939a99e0a91",
+      "sha256": "2ba4bb9b60366d92cd66825ccb503639deb9fa1931943797bde1f9eff649410f",
       "executable": false
     },
     "src/buoy/ui/usage-actions.ts": {
@@ -3768,7 +3768,7 @@
       "executable": false
     },
     "src/buoy/ui/work.ts": {
-      "sha256": "e93b55f3d9e1afd05451546b7dd7421c473682e832498433c92d734ea9e3d935",
+      "sha256": "8af6b5b31f9f7a88f864f89001727bf30c9bc1754fab5375ff0fc101d38b3865",
       "executable": false
     },
     "src/buoy/ui/workspace.ts": {
@@ -3808,7 +3808,7 @@
       "executable": false
     },
     "src/buoy/work.ts": {
-      "sha256": "c507e7c98e0522618866115d6288e02561aba6c839ec6c86faefd80e6343085c",
+      "sha256": "32df615ea97911775da53e9026e239b0a378182b9ac0e6696122980c80eab257",
       "executable": false
     },
     "src/buoy/workspace.ts": {
@@ -6620,7 +6620,7 @@
       "executable": false
     },
     "tests/erase-journey.mjs": {
-      "sha256": "21747a5981fdde37b27d2ef2da50c3f9437c9675b4665fca0a2d08118ec0f5cf",
+      "sha256": "0880202af785ad64f6b3435b8d5fe333a3c34c8f97e883a4ebb18d427c7aa31f",
       "executable": false
     },
     "tests/expansion-journey.mjs": {
@@ -7036,7 +7036,7 @@
       "executable": false
     },
     "tests/renewal-journey.mjs": {
-      "sha256": "5d58e59aa647936e8d37986c9a638c016af4c34455ecc1db9b380915aaacf3db",
+      "sha256": "ad3cbefbb907644f9c4752d5e890ab96b3973c7a077e1009af4850031e8f97a0",
       "executable": false
     },
     "tests/renewal-pipeline.mjs": {

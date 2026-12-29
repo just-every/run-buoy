@@ -32,6 +32,8 @@ export async function eraseJourney({call,json,request,cookie,member,signIn,accou
  // Refuse non-owner staff as well as agents and cross-origin writes.
  await json(await request('/auth/invite',{method:'POST',cookie,body:{email:'privacy-admin@example.test',displayName:'Privacy admin',role:'admin'}}),202)
  const admin=await signIn('privacy-admin@example.test'),agent=await json(await call('/agent-tokens','POST',{label:'Privacy refusal fixture'}),201)
+ // Each person's letter confirms a separate annual renewal of the same account.
+ const renewalDates=[account(ids[1]).renewalDate,'2028-03-31']
  for(const [index,kind] of ['contact','user'].entries()){
   const name='synthetic-buoy-'+(265+index),target=await json(await call('/customer-people','POST',{kind,name,accountIds:ids,source:'Reviewed directory'}),201)
   await json(await call('/customer-people/'+target.id+'/fields','PUT',{revision:(await person(target.id)).revision,values:{privacy_units:7},source:'Customer-confirmed units'}))
@@ -48,7 +50,7 @@ export async function eraseJourney({call,json,request,cookie,member,signIn,accou
   await json(await call('/adoption/person-licenses','PUT',{accountId:base,personId:target.id,licensed:true,reference:'Confirmed customer license',observedAt:new Date().toISOString().slice(0,10)}))
   const otherAccount=(await json(await call('/state'))).accounts.find(a=>a.id===ids[1])
   await json(await call('/surveys/responses','POST',{accountId:ids[1],personId:other.id,surveyName:'Separate account health',kind:'nps',value:0,observedAt:new Date(Date.now()-1000).toISOString(),reference:'Received separate account survey',sourceResponseId:'synthetic-buoy-native-'+index,accountRevision:otherAccount.revision}),201)
-  const nativeSource={...account(ids[1]),name:ids[1],renewalEvidence:'Terms reviewed by '+name,billing:{...account(ids[1]).billing,reference:'Invoice reviewed by '+name},support:{...account(ids[1]).support,reference:'Case opened by '+name}}
+  const nativeSource={...account(ids[1]),name:ids[1],renewalDate:renewalDates[index],renewalEvidence:'Terms reviewed by '+name,billing:{...account(ids[1]).billing,reference:'Invoice reviewed by '+name},support:{...account(ids[1]).support,reference:'Case opened by '+name}}
   await json(await call('/accounts/'+ids[1],'PUT',{...nativeSource,revision:(await json(await call('/state'))).accounts.find(a=>a.id===ids[1]).revision}))
   // Create native narrative records through their ordinary public doors.
   const taskProposal=await json(await call('/proposals','POST',{accountId:ids[1],kind:'playbook',payload:{title:'Follow up with '+name,dueDate:'2027-03-01'}}),201)
@@ -165,6 +167,8 @@ export async function eraseJourney({call,json,request,cookie,member,signIn,accou
   assert.deepEqual(nativeAfter.support,{...nativeSource.support,reference:'Case opened by [redacted]'},'Support quantities survive narrative redaction unchanged')
   assert.equal(nativeAfter.renewalEvidence,'Terms reviewed by [redacted]')
   assert.equal(nativeAfter.renewalDate,nativeSource.renewalDate)
+  assert.deepEqual(nativeState.decisions.filter(d=>d.accountId===ids[1]).map(d=>[d.renewalDate,d.outcome]).sort(),
+   renewalDates.slice(0,index+1).map(date=>[date,'renewed']),'Redaction keeps each approved renewal on its original date')
   assert.ok(!JSON.stringify(nativeState.proposals.filter(p=>[taskProposal.id,renewal.id].includes(p.id))).includes(name))
   assert.equal(erased.receipt.unreviewedMatches,0)
   const requests=(await json(await call('/privacy/requests'))).requests

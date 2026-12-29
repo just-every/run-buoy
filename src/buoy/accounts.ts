@@ -4,6 +4,7 @@ import {COMMUNICATION_SQL,type CommunicationImage} from './ai/communication-heal
 import {stripeEvidence} from './billing-evidence'
 import {currentScores} from './scorecards'
 import {outcomeWords} from './renewals/next-terms'
+import {accountFinals,isAccountFinal} from './renewals/paperwork'
 import {consumerMeasurements} from './adoption/consumers'
 import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
@@ -95,7 +96,11 @@ export async function state(db: D1Database, actor: Actor) {
   // A prepared outcome says what one yes would do. Null means it is outdated and nobody can approve it any more.
   proposals: await Promise.all(proposals.results.map(async row => {
    const payload = JSON.parse(String(row.payload)), source = row.kind === 'renewal' && row.status === 'prepared' ? accounts.results.find(a => (JSON.parse(String(a.document)) as Account).id === row.accountId) : undefined
-   return {...row, payload, snapshot: JSON.parse(String(row.snapshot)), ...(source ? {approval: await outcomeWords(db, {...JSON.parse(String(source.document)) as Account, revision: String(source.revision)}, {accountRevision: String(row.accountRevision), payload})} : {})}
+   const proposal = {...row, payload, snapshot: JSON.parse(String(row.snapshot))}
+   if (!source) return proposal
+   const current = {...JSON.parse(String(source.document)) as Account, revision: String(source.revision)}
+   const answered = isAccountFinal(payload) && accountFinals(decisions.results, current).length > 0
+   return {...proposal, approval: answered ? null : await outcomeWords(db, current, {accountRevision: String(row.accountRevision), payload})}
   })),
   // An approved renewal and what reported billing shows about it stay separate facts.
   // The account date at approval can differ from the linked term. Keep both, and judge billing against the term.

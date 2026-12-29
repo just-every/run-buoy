@@ -1,5 +1,5 @@
 import {accountAudit} from '../audit-records'
-import {authority,guard,id,insist,now,Problem,requirePerson,stmt,type Actor} from '../core'
+import {authority,guard,id,insist,now,Problem,requirePerson,stmt,usDay,type Actor} from '../core'
 import {NOTICE_UNCONFIRMED,noticeDate,type Account} from '../health'
 import {confirmedRenewalTerm,offerSent,renewalOffer,signedRenewalDocument} from '../revenue/model'
 import type {RenewalPaperwork} from '../revenue/types'
@@ -32,6 +32,25 @@ export function noticeRisks(prior:string[]|undefined,deadline:string|null,accoun
 const unansweredSql=(accountId:string,renewalDate:string)=>`NOT EXISTS(SELECT 1 FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
  WHERE d.account_id=${accountId} AND d.renewal_date IN (${renewalDate}) AND d.outcome<>'deferred' AND json_extract(p.payload,'$.renewalId') IS NULL)`
 export const UNANSWERED=unansweredSql('?','?')
+
+type AccountTerm=Pick<Account,'id'|'renewalDate'>
+type Decision={accountId?:unknown;renewalId?:unknown;renewalDate?:unknown;outcome?:unknown}
+export const isAccountFinal=(d:Decision)=>!d.renewalId&&d.outcome!=='deferred'
+
+/** The same answers in the account snapshot. A later deferral does not replace a final answer. */
+export function accountFinals<T extends Decision>(decisions:T[],account:AccountTerm){
+ return decisions.filter(d=>d.accountId===account.id&&d.renewalDate===account.renewalDate&&isAccountFinal(d))
+}
+
+/** A new revision need not be a new term. Check both when preparing and when
+ * approving, including drafts left by an older Worker on the current revision. */
+export async function accountDecisionGuards(db:D1Database,account:AccountTerm,kind:string,payload:Record<string,string>){
+ if(kind!=='renewal'||!isAccountFinal(payload))return []
+ const term=[account.id,account.renewalDate]
+ insist(await stmt(db,`SELECT ${UNANSWERED} AS open`,...term).first<number>('open'),
+  `A final decision is already recorded for ${usDay(account.renewalDate)}. See Renewal decisions on this account.`,409)
+ return [guard(db,UNANSWERED,...term)]
+}
 
 /** What the next offer follows. This view must never replace the stored
  * decision when saving paperwork. The final linked approval owns that move. */

@@ -198,11 +198,94 @@ export async function renewalPaperworkJourney(){
   assert.match(await late.text(),/customer’s answer is already recorded/)
   assert.deepEqual([(await readNext()).outcome,(await readNext()).offer.decision],[null,'offer'])
 
+  // Only a decision naming the opportunity can settle it, even on the same date.
+  const named=await api('/proposals','POST',{accountId,kind:'renewal',payload:{renewalId:next.id,outcome:'churned',resultArrMinor:0,reason:'customer-confirmed',evidence:'Customer letter'}},201)
+  assert.match(await readPage(next.id),/Approve this renewal outcome/)
+  await api('/proposals/'+named.id+'/approve','POST',{},200,admin)
+  assert.equal((await readNext()).outcome,'churned')
+
   await api(`/accounts/${accountId}`,'DELETE',{confirmation:name})
   const erased=await api('/renewals')
   assert.equal(erased.records.length,0)
   assert.equal(erased.fields.history.length,0)
+  await accountDecisionHandoff({app,api,request,admin,day})
  }finally{await app.close()}
+}
+
+// A decision on the account names a date, not an opportunity. The next
+// colleague can arrive with a fresh page or with an older proposal.
+async function accountDecisionHandoff({app,api,request,admin,day}){
+ const accountId='acorn-pier',renewalDate=day(13),path='/app/accounts/'+accountId
+ const account={id:accountId,name:'Acorn Pier Studio',renewalDate,noticeDays:7,renewalEvidence:'Studio order AP-14',billing:null,support:null}
+ const proposal=outcome=>({accountId,kind:'renewal',payload:{outcome,reason:'Studio decision',evidence:outcome==='renewed'?'Order AP-15':'Studio review note'}})
+ const prepare=outcome=>api('/proposals','POST',proposal(outcome),201)
+ const approve=id=>'/proposals/'+id+'/approve'
+ const notices=async()=>(await api('/notice-days')).days.map(d=>d.accountId)
+ const visit=async()=>(await app.request(path,{cookie:admin})).text()
+ const submit=fields=>app.dispatch(new Request(app.origin+path,{method:'POST',headers:{origin:app.origin,cookie:admin},body:new URLSearchParams(fields)}))
+ const mcp=await evidenceClient(app,['account','billing','support','sentiment'])
+ const report=async()=>{
+  const {result}=await mcp('tools/call',{name:'buoy.renewals.list',arguments:{cohort:{metric:'decisions',from:day(-1),to:day(2)}}})
+  assert.equal(result.isError,false)
+  return result.structuredContent.cohort.unlinked.map(r=>[r.accountId,r.dueOn,r.outcome])
+ }
+ await api('/accounts','POST',account,201)
+ assert.deepEqual(await notices(),[accountId])
+ assert.match(await visit(),/<option value="churned"/)
+ const stale=await prepare('churned'),first=await prepare('renewed')
+ assert.deepEqual(await notices(),[accountId])
+ const saved=await api(approve(first.id),'POST',{})
+ assert.deepEqual(await api(approve(first.id),'POST',{},200,admin),saved)
+ assert.equal((await request(approve(stale.id),'POST',{},admin)).status,409)
+ assert.deepEqual(await notices(),[])
+ const before=await api('/state')
+ const page=await visit()
+ assert.match(page,/id="decisions".*Final account decision.*Renewed.*Order AP-15/s)
+ assert.match(page,/href="[^"]*#decisions">Review renewal decisions/)
+ assert.doesNotMatch(page,/href="[^"]*#prepare-decision"|<option value="(?:churned|renewed)"/)
+ const interrupted=await submit({action:'renewal',...proposal('churned').payload})
+ assert.equal(interrupted.status,409)
+ assert.match(await interrupted.text(),/already recorded/)
+ for(const outcome of ['churned','renewed']){
+  const second=await request('/proposals','POST',proposal(outcome),admin)
+  assert.equal(second.status,409)
+  assert.match((await second.json()).error,/already recorded/)
+ }
+ assert.deepEqual(await api('/state'),before)
+ assert.deepEqual(await report(),[[accountId,renewalDate,'renewed']])
+
+ // A draft left by an older Worker can still match the current revision.
+ await app.db.prepare(`INSERT INTO buoy_proposals(id,account_id,kind,account_revision,snapshot,payload,prepared_by,prepared_at)
+  SELECT 'older-draft',id,'renewal',revision,document,?,'person:lab:Colleague',? FROM buoy_accounts WHERE id=?`)
+  .bind(JSON.stringify(proposal('churned').payload),new Date().toISOString(),accountId).run()
+ const pending=await api('/state')
+ assert.equal(pending.proposals.find(p=>p.id==='older-draft').approval,null)
+ const blocked=await submit({action:'approve',id:'older-draft'})
+ assert.equal(blocked.status,409)
+ assert.match(await blocked.text(),/already recorded/)
+ assert.deepEqual(await api('/state'),pending)
+ assert.doesNotMatch(await visit(),/id="approve-older-draft"|id="runway-approve-older-draft"/)
+
+ // Neither new evidence nor a later decision to wait replaces that answer.
+ const revision=async()=>(await api('/state')).accounts.find(a=>a.id===accountId).revision
+ await api('/accounts/'+accountId,'PUT',{...account,revision:await revision(),renewalEvidence:'Updated copy of AP-14'})
+ assert.equal((await request('/proposals','POST',proposal('churned'),admin)).status,409)
+ await api(approve((await prepare('deferred')).id),'POST',{},200,admin)
+ assert.deepEqual(await notices(),[])
+ assert.match(await visit(),/Renewal decision: Renewed<\/strong>/)
+ assert.equal((await request('/proposals','POST',proposal('churned'),admin)).status,409)
+
+ // A new date gets its own answer, including after a deferral.
+ const next=day(15)
+ await api('/accounts/'+accountId,'PUT',{...account,revision:await revision(),renewalDate:next,renewalEvidence:'Studio order AP-16'})
+ await api(approve((await prepare('deferred')).id),'POST',{})
+ assert.deepEqual(await notices(),[accountId])
+ assert.match(await visit(),/<option value="churned"/)
+ await api(approve((await prepare('churned')).id),'POST',{},200,admin)
+ assert.deepEqual(await notices(),[])
+ assert.match(await visit(),/class="rw-sticky">Acorn [^<]*churned</)
+ assert.deepEqual((await report()).sort(),[[accountId,renewalDate,'renewed'],[accountId,renewalDate,'deferred'],[accountId,next,'deferred'],[accountId,next,'churned']].sort())
+ assert.deepEqual((await api('/state')).decisions.find(d=>d.proposalId===first.id),before.decisions[0])
 }
 
 const billingCheck=renewal=>renewal.readiness.checklist.find(check=>check.key==='billing-arr')
