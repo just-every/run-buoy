@@ -1,4 +1,5 @@
 import {button,date,disclosure,escape,field,form,hidden,money,personSelect,section,textarea,valueOf} from './html'
+import {months,renewalBoard,termText} from './renewal-board'
 import {agreementAnswer,agreementQuestion} from './agreement-question'
 import {asOfferedSection,scopeText,type AsOfferedPage} from './as-offered'
 import {offerInputs} from './offer-inputs'
@@ -35,14 +36,6 @@ function readinessSections(readiness:RenewalReadiness,currency:string){
  return section('Renewal readiness checklist',`<ul class="journal">${checks}</ul>`,'renewal-readiness')
   +section('Draft customer timeline',`<p>Proposed dates for review with the customer. All dates are UTC.</p><ol class="journal">${timeline}</ol>`,'renewal-customer-timeline')
 }
-
-const months=(count:number)=>count+(count===1?' month':' months')
-/** ARR is a yearly rate, so every renewal also says what its own signed term brings. */
-export function termText({termMonths,termMinor,currency,sourceKind}:{termMonths?:number|null;termMinor?:number|null;currency:string;sourceKind?:string}){
- if(termMonths!=null&&termMinor!=null)return `Signed for ${months(termMonths)}, ${money(termMinor,currency)} in all`
- return sourceKind==='stripe-test'?'Signed term not known from billing':'Signed term worth unavailable: not a whole number of months. Check that the contract end is the last covered day'
-}
-export const forecastName=(forecast:string)=>forecast==='not-judged'?'Forecast not judged':forecast
 
 // The company's own decision, made before anybody asks for the customer's answer.
 function offerPanel(renewal:Renewal,manage:boolean,owner:boolean,fields?:Fields){
@@ -119,22 +112,12 @@ function paperworkPanel(renewal:Renewal,manage:boolean,fields?:Fields){
  return body
 }
 
-const notCounted=({counted,questions}:Renewal)=>(counted?'':' · Not counted')+(questions.length?' · Open question about its sum':'')
 /** Where the sum and the day come from, what is asked about them, and the answer already given. */
 function agreementPart(renewal:Renewal,accountRevision:string,manage:boolean,fields?:Fields){
  const {id,accountId,basis,questions,agreement,separate,sourceSubscriptionId}=renewal,back='renewal='+encodeURIComponent(id)
  const answered=separate?[sourceSubscriptionId!]:agreement?.answered?agreement.subscriptions.map(({id})=>id):[]
  return '<p>'+escape(basis)+'</p>'+questions.map(question=>agreementQuestion({...question,accountId,accountRevision},path,back,manage,fields)).join('')
   +(manage?answered.map(subscriptionId=>agreementAnswer({accountId,accountRevision,subscriptionId},path,back,'Change the answer about '+subscriptionId,fields)).join(''):'')
-}
-/** Where a renewal stands: its outcome, or what is known while nobody has recorded one. */
-function standing({outcome,offer,renewalDate,decisionTerm,decisionConflict,sourceIssue}:Renewal){
- if(decisionConflict||decisionTerm&&conflicting(decisionTerm))return 'Conflicting decisions'
- if(sourceIssue)return 'Recorded outcome · '+outcomeName(outcome)+' · yearly change unresolved'
- if(decisionTerm?.accountOutcomes.length&&(!outcome||outcome==='deferred'))return outcomeName(decisionTerm.accountOutcomes[0])+' on the account only'
- if(outcome)return outcomeName(outcome)
- const sent=offer?.sent?'Offer sent, no answer recorded yet':''
- return renewalDate<new Date().toISOString().slice(0,10)?(sent||'No decision recorded')+', term ended':sent||'Open'
 }
 function accountNote(renewal:Renewal,state:State,canConfirm:boolean){
  const {accountId,renewalDate}=renewal
@@ -153,8 +136,7 @@ export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview
  const records=data.records.map(r=>({...r,...r.currentTerms,decisionTerm:byId.get(r.id)}))
  const manage=canManage(state),selected=records.find(r=>r.id===selectedId)??records[0],mine=fields?.renewalId===selected?.id?fields:undefined
  let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/expansions">Expansion pipeline</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')+waitingApprovals(state)
- body+=section('Renewal board',data.settings.stages.map(stage=>'<h3>'+escape(stage)+'</h3><ul class="journal">'+records.filter(r=>r.stage===stage).map(r=>'<li class="record"><h4><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a></h4><p>'+escape(r.quarter)+' · '+money(r.expectedArrMinor,r.currency)+(r.sourceIssue?' a year at approval · ':' expected ARR, a yearly rate · ')+escape(forecastName(r.forecast))+notCounted(r)+'</p><p>'+(r.sourceIssue?'At approval · ':'')+escape(termText(r))+'.</p><p>'+(r.sourceKind==='stripe-test'?'Billing period ends ':'Last covered day ')+date(r.renewalDate)+' · Notice '+(r.noticeDeadline?date(r.noticeDeadline):'not confirmed; the deadline may be earlier than the renewal date')+'</p><p>Owner '+escape(personName(state,r.ownerId))+' · '+escape(standing(r))+'</p></li>').join('')+'</ul>').join(''),'renewal-board')
- body+=section('Renewal list',records.length?'<ul class="journal">'+records.map(r=>'<li class="record"><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a><p>'+escape(r.quarter)+' · '+escape(r.stage)+' · '+money(r.expectedArrMinor,r.currency)+(r.sourceIssue?' a year at approval · ':' a year · ')+escape(standing(r))+notCounted(r)+'</p></li>').join('')+'</ul>':'<p>No confirmed contract is inside the configured lead window. <a href="/app">Record recurring terms on an account</a>.</p>','renewal-list')
+ body+=renewalBoard(records,data.settings.stages,state)
  if(selected){
   const recorded=data.records.find(r=>r.id===selected.id)!
   const pending=selected.outcome==='deferred'&&!selected.sourceKind&&selected.counted

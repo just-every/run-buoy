@@ -46,6 +46,7 @@ On a [health check](#going-back), approve nothing.
 
 | Newer than yours | Migrations | Do or know before | What starts, stops or asks by itself |
 | --- | --- | --- | --- |
+| [0.1.49](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0149-2026-12-30) | none | Compare the original approvals and signed terms by account, contract and currency. Keep final decisions closed | [Check confirmed changes](/docs/renewals#check-a-rate-corrected-after-approval). A disputed result stays unknown. Recorded decisions leave the open stages. No mail or decision is replayed |
 | [0.1.48](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0148-2026-12-29) | none | Reconcile earlier notices by account, contract and currency with the original terms and billing records. [Check the weekly switch before importing](/docs/agents#check-weekly-staff-mail-before-importing) | The list and weekly mail use UTC billing dates. Deadlines and delivery stay local. Agents can check the saved switch even with no rows. No mail is replayed |
 | [0.1.47](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0147-2026-12-27) | none | [Recheck entered invoices](#before-you-update) and any queued work. A balance observed after the due day shows arrears only as of that observation | No automatic outreach. An earlier open balance stays on the worklist as **Check billing** after the due day without raising priority by itself. With no other risk, standard health becomes **Unknown** and the runway shows the projected change before renewal |
 | [0.1.46](https://github.com/just-every/run-buoy/blob/main/CHANGELOG.md#0146-2026-12-27) | none | Keep the applied group, its size, selected UTC dates and download date with each [weekly health CSV](https://github.com/just-every/run-buoy/blob/main/docs/reports.md#portfolio-health-over-time). It still holds only dates and counts | Nothing starts by itself. One of four now fills a quarter of a bar in every range. The guide header still overflows by 20 pixels at 320 pixels wide |
@@ -137,6 +138,16 @@ playbook messages under **Renewals, Customer messages**.
    comparing an older file.
 
 ## Going back
+
+**From 0.1.49 to 0.1.48.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
+Pause agents, schedules, consumers and delivery. Let running work settle.
+Return the whole signed v0.1.48 with its own source lock, app, site and release
+files on the same paused current store. Keep 0108 applied and every record.
+The account can offer another final decision. Conflicting approvals can count
+as losses and a corrected rate can inflate growth again. Keep work paused.
+Reconcile the originals by account, contract and currency. Check the saved
+weekly notice setting. Keep any import hold. Restore no backup, approve
+nothing again and replay no work or mail.
 
 **From 0.1.48 to 0.1.47.** Follow [hosted recovery](/docs/backups#hosted-upgrades-and-recovery).
 Pause agents, schedules, consumers and delivery and let running work settle.

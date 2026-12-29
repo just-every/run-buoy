@@ -43,6 +43,10 @@ blank for a conflict and shows zero for a confirmed loss.
 
 ### Check a rate corrected after approval
 
+On the renewal board, look under **Recorded decisions** for final answers.
+The stage and forecast category in **Snapshot movement** are history.
+A deferral stays in the pipeline while a final answer is due.
+
 Open **Renewal forecast and confirmed changes** from home. Choose the month
 or quarter in which the term ended, then **Compare confirmed changes**.
 From the portfolio Retention summary, **Compare renewals due this month**

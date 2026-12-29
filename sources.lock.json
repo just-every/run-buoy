@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9032f196b6b08e41ce34bdbd912f34c43686815ca8a0c5fc48113d518cfcd8cf",
+      "sha256": "2a90e3ce202aa2fc89489e8af6e6296817e1605052967835a6fb70bbbb9ffa2d",
       "executable": false
     },
     "COMMANDS.md": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/renewal-comparison.md": {
-      "sha256": "699c50859f0f928d3ee147b4ad37299cf02ce75b852cc15832b585640c06da51",
+      "sha256": "07035af3e4e4c0f3eba8e5158dfbd7c82d9380febbb395c0b67add72f8d64850",
       "executable": false
     },
     "docs/renewal-forecast.md": {
@@ -268,7 +268,7 @@
       "executable": false
     },
     "docs/renewals.md": {
-      "sha256": "72537f7bb8e309022530b84e96755e6fd473510545be4cda33ee2bb2dba5b079",
+      "sha256": "a160a4ddd3b58a063c8f0009d4c37cb7ab8ac7eb5e4685a918235704a59582de",
       "executable": false
     },
     "docs/reports.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "6d23aa54938e1d769e9dbd9a7d77986a498c265dafea2d8002efe3548fa401af",
+      "sha256": "fb320bdf38eca47e42ff2e2faf35cf72f78cfd8ee6a04e9bf382268d298e9276",
       "executable": false
     },
     "docs/usage.md": {
@@ -976,7 +976,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "f9e8641e729ddd47619c0ce85a620b356226c1af7931ddb75ba7dcf7e70177f2",
+      "sha256": "5d7b758f3e9db86b59fe003810f5dadd9e72bae04cc7c82d6a7e54bb1e97acd3",
       "executable": false
     },
     "packaging.json": {
@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fd41e814c5ac052b268800c79ec11cbe3918588b1a7e8b533bbac8a17da91d86",
+      "sha256": "9d5c89d2a4458e13aa41abf27c4b8ee2e3a575de09a3566ff6a7fecf7c0d1184",
       "executable": false
     },
     "rer-project.json": {
@@ -1900,7 +1900,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "97326c4c998ebb39e3b614f4bbb38b987de2db156fd813fed7d23b59947a5a04",
+      "sha256": "70f6b30cda3906090cb1f787f8bdafaa70f801dfa5f0f067773b6e19b070b841",
       "executable": false
     },
     "SOURCES.md": {
@@ -3560,7 +3560,7 @@
       "executable": false
     },
     "src/buoy/ui/forecast.ts": {
-      "sha256": "ab9307010fc6371b7ed5df62e333da4b73ddc76c58a426d296574878d1e00d59",
+      "sha256": "11a57907ddaa1bff058050246915b6a371b94746a6a4dbda565b5e6160ad3157",
       "executable": false
     },
     "src/buoy/ui/health-history.ts": {
@@ -3628,7 +3628,7 @@
       "executable": false
     },
     "src/buoy/ui/offer-letter.ts": {
-      "sha256": "a83c398a87d3dc0c3938c78d6d4441ba9ab1eb8dfdd3addf3a5fe6eb56572c18",
+      "sha256": "301954673bb8a1efdd46d726cd6fc5064d15eb5760aeaa464b1b292834e84059",
       "executable": false
     },
     "src/buoy/ui/offer-suggestion.ts": {
@@ -3671,6 +3671,10 @@
       "sha256": "aced72a94de1bd5f04f0451897856edb34623484134a027b9904185cb2d9703f",
       "executable": false
     },
+    "src/buoy/ui/renewal-board.ts": {
+      "sha256": "5167715214f85b5e42600e2b90f98fd18005687c7162dcb5beb2b7c9db89c67d",
+      "executable": false
+    },
     "src/buoy/ui/renewal-permission.ts": {
       "sha256": "d797f24d6c6271d5281c6ece442316f6e89695524e7e3f3fd02f206dea79534c",
       "executable": false
@@ -3680,7 +3684,7 @@
       "executable": false
     },
     "src/buoy/ui/renewals.ts": {
-      "sha256": "938f8affd6ecdf79c1ef984fc9475ad9bdccc748b4212ffaa751f8de81ed4ab6",
+      "sha256": "29d498cbb1cdab49c2e6b6b1d16028fe60a8298eb879bd4ed1511f7f9be0d13f",
       "executable": false
     },
     "src/buoy/ui/reporting.ts": {
@@ -3696,7 +3700,7 @@
       "executable": false
     },
     "src/buoy/ui/revenue.ts": {
-      "sha256": "850a4e4a8596dc62abaa79d288857f26f0add643e194840d696d973f28227684",
+      "sha256": "6b5af9b3348d9a7bf8283b1e40288a1a928b2d733fa1e7bb61c7ceae75c176fe",
       "executable": false
     },
     "src/buoy/ui/reviews.ts": {

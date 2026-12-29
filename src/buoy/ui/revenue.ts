@@ -5,7 +5,7 @@ import {button,date,disclosure,escape,field,form,hidden,money,section,valueOf} f
 import {annualTotals,confirmedContract,signedTerm} from '../revenue/model'
 import {standingTerms} from '../revenue/terms'
 import {yearQuestion} from '../revenue/year'
-import {termText} from './renewals'
+import {termText} from './renewal-board'
 import type {ConfirmedContract} from '../revenue/types'
 import {canManage,type Fields,type State} from './types'
 const dayBefore=(day:string)=>new Date(Date.parse(day)-86400000).toISOString().slice(0,10)

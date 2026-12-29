@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.49 (2026-12-30)
+
+**Which renewals count after a correction?** In **Renewal forecast and confirmed changes**, choose the due month or quarter and open **Compare confirmed changes**. Each currency shows how many contracts have two reliable yearly rates. Follow **Check contract rates** to see the original rate, the approved result and the correction. An owner or administrator can open **Recurring contract history** to check both versions against the signed terms.
+
+Suppose one renewal went from $750 to $900, then new paperwork put the original rate at $810. The $900 approval stays in history. Until the original rate is settled, only a separate $500 to $650 renewal counts. Confirmed growth is $150 and the full USD actual is unknown. A €420 to €390 renewal still shows a €30 decrease. In the renewals CSV, both yearly amounts for the disputed rate are blank. **Open question** explains why. A confirmed loss shows zero after renewal.
+
+Buoy checks for an existing final decision when someone prepares or approves another answer. **Conflicting decisions** leads to the original approvals. Neither answer settles the result. Keep agreements separate even if they end on the same day. The board groups recorded decisions separately from open work. A deferral can still receive a final answer on the corrected dates. Earlier weekly snapshots keep their evidence.
+
+Compare Forecast and due-term Retention over the same dates and accounts. The decisions report uses approval dates. Check totals against the original records by account, contract and currency. Correct only a verified recording error. Never approve again to make the reports agree.
+
+There is no migration or new permission. Weekly notice settings and mail history stay in place. On narrow screens, the Agents and Update Buoy guides still require some sideways scrolling.
+
+Follow docs/updating.md and Hosted upgrades and recovery in docs/backups.md. Pause agents, schedules, consumers and delivery. Let running work settle and resolve uncertain outcomes at their source. Stop the app and back up with the old checkout. Keep the migration ledger through 0108, bindings, settings and grants. Rebuild the app and site. Check that readers handle missing amounts, sourceGap, sourceIssue, decisionConflict and confirmed comparisons by currency. Verify the saved weekly notice setting and reconcile renewals before resuming. Keep any existing import hold in place.
+
+To go back, follow the same hosted recovery steps. Return the whole signed v0.1.48 with its own source lock, app, site and release files on the same paused current store. Keep 0108 applied and every record, approval, stop, queue, receipt and audit entry. Earlier versions can offer another final decision, count conflicting approvals as losses and report unsupported growth after a rate correction. Keep work paused and reconcile the original evidence by account, contract and currency. Restore no backup, approve nothing again and replay no work or mail. Never run v0.1.44 on live data, even for reads.
+
 ## 0.1.48 (2026-12-29)
 
 **Check every currency in the weekly renewal notice.** When the local calendar was still a day behind UTC, the list and staff email could miss a newly observed subscription. In a fictional example, the notice showed EUR 3,600 a year and left out USD 3,600. Buoy now uses the UTC date for billing evidence and keeps the task time zone for deadlines and delivery. Each currency has its own total. Amounts in doubt stay out of the totals.
