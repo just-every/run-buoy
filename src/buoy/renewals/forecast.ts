@@ -1,4 +1,5 @@
-import {disputed} from './duplicates'
+import {capturedSourceIssues,disputed} from './duplicates'
+import {sumMinor as sum,type SourceIssue} from './comparison'
 import {verifiedDecision} from './outcomes'
 import {byDecisionDate,conflicting,decisionBook,decisionSql,type DecisionImage} from './decisions'
 import {Hono} from 'hono'
@@ -36,7 +37,9 @@ export type SetAside='not-offered'|'ended'
 interface Override {from:string;to:string;reason:string;actor:string;at:string}
 /** A sum nobody has said belongs to the recorded contract or stands beside it. */
 type InQuestion=ReturnType<typeof renewalBasis>['questions'][number]&{usdMinor:number|null}
-export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;decisionConflict?:boolean;correctedDeferral?:boolean;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
+export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;
+ /** Missing in snapshots taken before contract prices were compared. */
+ contractStart?:string;sourceIssue?:SourceIssue|null;approvedArrMinor?:number|null;approvedSource?:string|null;decisionConflict?:boolean;correctedDeferral?:boolean;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
 async function image(db:D1Database){const raw=(await db.prepare(IMAGE+' AS snapshot').first<{snapshot:string}>())!.snapshot;return {raw,value:JSON.parse(raw) as Image}}
 function rates(v:Image):RateTable{return v.rateDocument?{...JSON.parse(v.rateDocument),revision:v.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}}
 // These labels are part of the retained weekly document format.
@@ -47,12 +50,24 @@ export const billingGaps={
  stale:'Stripe source stale; expected ARR is retained evidence',
 } as const
 const conflictGap='Conflicting decisions. An owner or admin can compare the original approvals on the account.'
+const sourceGap=(issue:SourceIssue)=>issue.gap==='conflicting_source'
+ ?'Conflicting contract rates for the same dates. Review the original and corrected terms before comparing ARR.'
+ :'The original contract is missing. Check the source of the approved rate.'
+// Keep the original decision and its receipt visible as history only.
+// Use the same rule on live rows and weeks saved before the check existed.
+function checkSource(row:ForecastRecord,issue:SourceIssue|null,approved=row.actualNativeMinor,approvedSource=row.actualSource):ForecastRecord{
+ if(!issue)return {...row,sourceIssue:null}
+ return {...row,sourceIssue:issue,approvedArrMinor:approved,approvedSource,
+  actualNativeMinor:null,actualUsdMinor:null,actualSource:null,forecastUsdMinor:null,
+  termMinor:null,usdTermMinor:null,gaps:[...row.gaps,sourceGap(issue)]}
+}
 function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
- const {reasons,correction,waiting,disputedIds}=decisionBook(value.decisions)
+ const {reasons,correction,waiting,disputedIds,sourceIssues}=decisionBook(value.decisions)
  const table=rates(value),teams=(JSON.parse(value.teams) as {teams:Team[]}).teams
  return value.renewals.filter(row=>!visible||visible.has(row.document.accountId)).map(row=>{
   const reason=reasons.get(row.id),decisionConflict=disputedIds.has(row.id),change=correction(row.id,row.document)
   const r=change?{...row.document,...change}:row.document
+  const issue=sourceIssues.get(row.id)??null
   const correctedDeferral=!!change||!r.outcome&&waiting.has(row.id)
   const rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
   if(reason)gaps.push(reason)
@@ -66,25 +81,29 @@ function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
   }
   const usd=convertMinor(r.expectedArrMinor,r.currency,rate)
   let actualNative:number|null=null
+  const approved=verifiedDecision(r)&&r.resultArrMinor!=null&&Number.isSafeInteger(r.resultArrMinor)&&r.resultArrMinor>=0?r.resultArrMinor:null
+  const receipt=approved===null?null:(r.approvedBy?.startsWith('agent:')?'Agent-recorded outcome ':'Human-approved outcome ')+r.evidence
   if(!decisionConflict&&!reason&&r.outcome&&r.outcome!=='deferred'){
    if(heldByBilling(r,value.subscriptions[r.accountId]))gaps.push('Approved renewal is not yet shown by reported billing')
    else if(r.sourceKind==='stripe-test'){
     actualNative=r.billingActual?.arrMinor??null
     if(actualNative===null)gaps.push('Approved outcome has no later provider actual')
-   }else if(verifiedDecision(r)&&r.resultArrMinor!=null&&Number.isSafeInteger(r.resultArrMinor)&&r.resultArrMinor>=0)actualNative=r.resultArrMinor
+   }else if(approved!==null)actualNative=approved
    else gaps.push('Missing approval evidence or yearly amount. Check the original decision.')
   }
   if(r.outcome==='deferred'||correctedDeferral)gaps.push(deferredGap)
-  const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate),{termMonths,termMinor}=change??signedTerm(r)
+  const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate),term=change??signedTerm(r)
+  const {termMonths,termMinor}=term
   // The end of a Stripe billing period says nothing about a signed term: the subscription can run on.
   const setAside:SetAside|null=decisionConflict||r.outcome&&!correctedDeferral?null:row.offer==='do-not-offer'?'not-offered':!r.sourceKind&&r.renewalDate<on?'ended':null
   const money={renewalDate:r.renewalDate,category:judgedForecast(r.forecast,value.judged[row.id]),currency:r.currency,
+   contractStart:r.contractStart,
    nativeArrMinor:r.expectedArrMinor,termMonths,termMinor,setAside,decisionConflict,actualNativeMinor:actualNative,outcome:r.outcome,gaps,...(correctedDeferral?{correctedDeferral}:{})}
   const forecastUsdMinor=reason?null:setAside||r.apart?0:expected(money)===null?null:actualNative===null?usd:actual
   const {basis,questions}=renewalBasis(r),asked=questions.map(question=>({...question,usdMinor:convertMinor(question.billed.arrMinor,question.billed.currency,selectedRate(table,question.billed.currency,question.billed.until))}))
-  return {id:row.id,revision:row.revision,...(reason?{apart:'same' as const}:r.apart?{apart:r.apart}:{}),basis:reason??basis,...(asked.length?{questions:asked}:{}),...(r.sourceKind?{sourceKind:r.sourceKind}:{}),accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],stage:r.stage,
+  return checkSource({id:row.id,revision:row.revision,...(reason?{apart:'same' as const}:r.apart?{apart:r.apart}:{}),basis:reason??basis,...(asked.length?{questions:asked}:{}),...(r.sourceKind?{sourceKind:r.sourceKind}:{}),accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],stage:r.stage,
    ...money,usdArrMinor:usd,usdTermMinor:termMinor===null?null:convertMinor(termMinor,r.currency,rate),forecastUsdMinor,actualUsdMinor:actual,
-   actualSource:actualNative===null?null:r.sourceKind==='stripe-test'?r.billingActual!.sourceReference:(r.approvedBy?.startsWith('agent:')?'Agent-recorded outcome ':'Human-approved outcome ')+r.evidence,rate,sourceReference:r.sourceReference,sourceVersionId:r.sourceVersionId,override:r.forecastOverride??null}
+   actualSource:actualNative===null?null:r.sourceKind==='stripe-test'?r.billingActual!.sourceReference:receipt,rate,sourceReference:r.sourceReference,sourceVersionId:r.sourceVersionId,override:r.forecastOverride??null},issue,approved,receipt)
  })
 }
 const week=(on:string)=>{const d=new Date(on+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
@@ -105,8 +124,12 @@ async function weekly(db:D1Database,snapshot:{id:string;capturedAt:string},curre
  const named=rows.filter(r=>!r.apart||r.apart==='question').map(r=>({...r,uncertain:!!r.apart||!!r.questions?.length}))
  const answers=current.decisions.answers.filter(a=>a.recordedAt<=snapshot.capturedAt)
  const conflicts=new Set(byDecisionDate(named,answers).filter(conflicting).map(t=>t.renewalId))
+ const unchecked=rows.filter(r=>r.sourceIssue===undefined&&!r.apart&&!r.sourceKind&&r.outcome&&r.outcome!=='deferred')
+ const issues=unchecked.length?capturedSourceIssues(current.decisions.terms,unchecked,snapshot.capturedAt):null
  return rows.map(r=>{
   const category=judgedForecast(r.category,current.judged[r.id],snapshot.capturedAt)
+  const issue=issues?.get(r.id)
+  if(issue)r=checkSource(r,issue)
   if(r.decisionConflict===undefined&&r.gaps.includes(disputed))return {...r,category,decisionConflict:true}
   if(r.decisionConflict!==undefined||!conflicts.has(r.id))return {...r,category}
   return {...r,category,decisionConflict:true,setAside:null,actualNativeMinor:null,actualUsdMinor:null,actualSource:null,forecastUsdMinor:null,gaps:[...r.gaps,conflictGap]}
@@ -119,7 +142,6 @@ function window(query:URLSearchParams){
  const end=new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(5,7))+(period==='quarter'?2:0),0)).toISOString().slice(0,10)
  return {period,start,end,on,closed:end<on}
 }
-const sum=(values:(number|null)[])=>values.some(v=>v===null)?null:values.reduce<number>((s,v)=>s+v!,0)
 /** The renewals the totals are made of. One agreement is in here once. */
 export const counted=(rows:ForecastRecord[])=>rows.filter(r=>!r.apart)
 /** Each open question once, also when both renewals it is about are listed. */
@@ -159,7 +181,7 @@ export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchP
  const retained=new Map(baseline.map(r=>[r.id,r]))
  const present=counted(filtered),prior=new Map(counted(baseline).map(r=>[r.id,r.accountId]))
  const sameCohort=prior.size===present.length&&present.every(r=>prior.get(r.id)===r.accountId)
- const conflict=[...filtered,...baseline].some(r=>r.decisionConflict||r.gaps.includes(disputed))
+ const conflict=[...filtered,...baseline].some(r=>r.sourceIssue||r.decisionConflict||r.gaps.includes(disputed))
  const accuracy=w.closed&&!conflict&&present.length>0&&previous&&previous.expectedUsdMinor!==null&&summary.actualUsdMinor!==null&&sameCohort?{forecastUsdMinor:previous.expectedUsdMinor,actualUsdMinor:summary.actualUsdMinor,errorUsdMinor:summary.actualUsdMinor-previous.expectedUsdMinor,absoluteErrorUsdMinor:Math.abs(summary.actualUsdMinor-previous.expectedUsdMinor)}:null
  const book={window:w,records:filtered,baseline,summary,previous,snapshot:selected??null,accuracy}
  const verify=async(...fences:D1PreparedStatement[])=>{
@@ -171,14 +193,15 @@ export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchP
   await db.batch([...fences,roleFence(db,actor,a.role),scopeFence(db,a.scope),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'DELETE FROM buoy_assertions')])
  }
  const staff=()=>{
-  const movements=filtered.map(r=>{const before=retained.get(r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.decisionConflict?null:before?.outcome??null,currentOutcome:r.decisionConflict?null:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
+  const movements=filtered.map(r=>{const before=retained.get(r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.decisionConflict||before?.sourceIssue?null:before?.outcome??null,currentOutcome:r.decisionConflict||r.sourceIssue?null:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
   const grouping=(key:'ownerId'|'teamIds'|'segmentIds')=>[...new Set(filtered.flatMap(r=>key==='ownerId'?[r.ownerId??'unassigned']:r[key]))].sort().map(keyValue=>({id:keyValue,...totals(filtered.filter(r=>key==='ownerId'?(r.ownerId??'unassigned')===keyValue:r[key].includes(keyValue)))}))
   const gaps=[...new Set(filtered.filter(r=>!r.apart||r.gaps.includes(disputed)).flatMap(r=>r.gaps.map(g=>r.name+': '+g)))]
   if(baseline.some(r=>r.decisionConflict))gaps.push('Retained week: '+conflictGap)
+  for(const r of baseline)if(r.sourceIssue)gaps.push('Retained week · '+r.name+' · '+sourceGap(r.sourceIssue))
   if(!selected)gaps.push('No retained weekly snapshot is available for this period')
   if(w.closed&&summary.actualCount<summary.count)gaps.push('Closed period actual coverage is incomplete: '+summary.actualCount+' of '+summary.count)
   const revisions=new Map(a.scope.value.accounts.map(account=>[account.id,account.revision]))
-  return {...book,questions:questionsOf(filtered).map(question=>({...question,accountRevision:revisions.get(question.accountId)!})),mayAnswer:!a.role.restricted&&['owner','admin'].includes(actor.role),snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. Every ARR figure and total is a yearly rate, also for a contract signed for fewer months; the signed term figures show what the contracts bring over their own terms, and what renewing them on the same terms would bring again. A renewal nobody has judged is not judged, never likely. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. An unanswered renewal that the owner decided not to offer, or whose recorded term ended before the evaluation day, brings nothing to any of them and is listed apart: its answer is still to be recorded. The end of a Stripe billing period is not the end of a signed term and stays in. A recorded contract and a Stripe subscription that are one agreement are counted once. Where that is not certain, only the recorded contract counts and the sum in doubt stands beside the totals, in none of them, until an owner or administrator answers the question. No probability weighting. Closed native actuals are outcomes a person approved or an agent recorded under company policy, counted once reported billing shows the new term when an account carries subscription evidence; Stripe actuals require a later provider observation. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
+  return {...book,questions:questionsOf(filtered).map(question=>({...question,accountRevision:revisions.get(question.accountId)!})),mayAnswer:!a.role.restricted&&['owner','admin'].includes(actor.role),snapshots:snapshots.filter(s=>!w.closed||s.evaluationDay<=w.end),movements,groups:{csms:grouping('ownerId'),teams:grouping('teamIds'),segments:grouping('segmentIds')},filters:{people:scopedPeople,teams:scopedTeams,segments:scopedSegments},gaps,canSnapshot:!a.role.restricted&&['owner','admin'].includes(actor.role),interpretation:'Judgments over current retained sources, not guaranteed predictions or proof of causation. Every ARR figure and total is a yearly rate, also for a contract signed for fewer months; the signed term figures show what the contracts bring over their own terms, and what renewing them on the same terms would bring again. A renewal nobody has judged is not judged, never likely. UTC month/quarter; expected and best case use open expected ARR plus known closed actuals, worst case uses commit plus known closed actuals. An unanswered renewal that the owner decided not to offer, or whose recorded term ended before the evaluation day, brings nothing to any of them and is listed apart: its answer is still to be recorded. The end of a Stripe billing period is not the end of a signed term and stays in. A recorded contract and a Stripe subscription that are one agreement are counted once. Where that is not certain, only the recorded contract counts and the sum in doubt stands beside the totals, in none of them, until an owner or administrator answers the question. No probability weighting. Closed native actuals are outcomes a person approved or an agent recorded under company policy, counted once reported billing shows the new term when an account carries subscription evidence; Stripe actuals require a later provider observation. A later correction to the rate or currency for the same dates leaves the approval in history and the comparison unresolved. Deferred, unclosed, stale or missing inputs remain explicit. USD converts each native amount at its renewal-date rate with half-up cents; each weekly snapshot retains its original rate and inputs. Accuracy compares the retained forecast with all closed actuals only for the same complete cohort. Current filters and access apply to both; current data is not historical reconstruction.'}
  }
  return {book,sameCohort,verify,staff}
 }

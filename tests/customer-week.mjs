@@ -96,6 +96,9 @@ export async function customerWeekJourney({customers=[...due,...book.filter(row=
   const saved=report.rows.find(r=>r.accountId==='ashgrove')
   assert.deepEqual([saved.recordedRisks,saved.reason],[['Rota export keeps failing'],'The export ran clean on Wednesday night'])
   assert.equal(report.rows.reduce((sum,r)=>sum+r.beforeArrMinor,0)+2400000-1200000-3600000,30000000)
+  assert.deepEqual(money.confirmed,{contracts:6,unresolvedSources:0,renewed:5,churned:1,comparable:6,
+   resolvedDueArrMinor:32400000,resultArrMinor:30000000,retainedArrMinor:27600000,
+   expansionArrMinor:2400000,contractionArrMinor:1200000,lostArrMinor:3600000})
   assert.deepEqual(report.unlinked,[])
   const left=await cohort('worklist','2054-02-01','2054-03-01'),february=content(await call('renewals.forecast',{period:'month',start:'2054-02-01'})).summary
   say('\nDecided this week');for(const r of report.rows)say(`${r.name}: ${r.outcome}, ${r.beforeArrMinor/100} to ${r.afterArrMinor/100} ${r.currency}${r.saved?' (saved)':''}. ${r.reason}`)

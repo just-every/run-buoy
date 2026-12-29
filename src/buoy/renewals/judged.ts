@@ -24,6 +24,10 @@ export const offerHref=(renewalId:string)=>'/app/renewals?renewal='+encodeURICom
 /** The same form with an offer filled in, for an agent to complete. A changed renewal ends the suggestion. */
 export const suggestOfferHref=(renewalId:string,revision:string)=>'/app/renewals?renewal='+encodeURIComponent(renewalId)+'&revision='+encodeURIComponent(revision)
  +'&amountMinor={amountMinor}&frequency={monthly|annual|term}&months={months}&reference={reference}#renewal-offer-editor'
+/** A final approval still has an offer record, but no editable offer. */
+export function offerLinks(id:string,revision:string,outcome:string|null){
+ return {offerHref:offerHref(id),...(!outcome||outcome==='deferred'?{suggestOfferHref:suggestOfferHref(id,revision)}:{})}
+}
 /** Where an owner or administrator reads several prepared outcomes or offers and answers those they tick. */
 export const TOGETHER_PATH='/app/renewals/together'
 /** One page for the offer, the person, the sum and every word, with one answer. It shows what is true when it opens. */

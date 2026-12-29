@@ -109,7 +109,8 @@ export async function state(db: D1Database, actor: Actor) {
   decisionTerms:terms, decisionConflicts:book.conflicts, tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => {
    const accountId=String(row.accountId),outcome=String(row.outcome),renewalDate=String(row.renewalDate)
    const conflict=book.contested({accountId,outcome,renewalDate,renewalId:row.renewalId as string|null})
-   return {...row,...(conflict?{decisionConflict:true}:{}),approvedBy:approvals.outcome(row.proposalId),
+   const sourceGap=outcome!=='deferred'&&row.renewalId?book.sourceIssues.get(String(row.renewalId))?.gap:null
+   return {...row,...(conflict?{decisionConflict:true}:{}),...(sourceGap?{sourceGap}:{}),approvedBy:approvals.outcome(row.proposalId),
     billing:billingConfirmation(outcome,renewalDate,subscriptions.get(accountId))}
   })}
 }

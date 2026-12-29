@@ -70,3 +70,17 @@ export function termBook<Version extends Stated,Row extends Opportunity>(
   return {...group,conflict,renewal,current,answeredKey,duplicate:opportunities.size>1}
  })
 }
+
+// An answer fixes its period, even after a date correction. Compare the
+// paper it used only with the effective version of those same dates in
+// this agreement. Another contract can end on the very same day.
+export function duePeriod<Version extends Stated,Row extends Opportunity>(
+ group:ReturnType<typeof termBook<Version,Row>>[number],
+){
+ const key=group.answeredKey&&group.renewal?.outcome!=='deferred'?group.answeredKey:group.key
+ const renewal=group.conflict?undefined:group.opportunities.get(key)
+ const versions=group.periods.get(key)!
+ const latest=key===group.key?group.standing:standingTerms(versions)[0]
+ const source=renewal?versions.find(v=>v.id===renewal.sourceVersionId):latest
+ return {key,renewal,versions,latest,source}
+}

@@ -5,10 +5,10 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {afterStep,beforeStep} from './agent-door-journey.mjs'
 import {content,fixture,managerBook,rpc} from './retention-fixture.mjs'
 import {fromResource,grants,hold,pipelineLab,read,update} from './pipeline-lab.mjs'
-import {compare,forecast,holdForecast,january,name,refused,scope,staff} from './forecast-lab.mjs'
+import {compare,forecast,holdForecast,january,name,refused,scope,staff,unconfirmed} from './forecast-lab.mjs'
 
 const noneSetAside={notOfferedCount:0,notOfferedUsdMinor:0,endedCount:0,endedUsdMinor:0,inQuestionCount:0,inQuestionUsdMinor:0}
-const inUsd=fields=>[{currency:'USD',count:1,worstMinor:0,atRiskMinor:0,actualCount:0,actualMinor:null,signedTermCount:0,signedTermMinor:null,inQuestionCount:0,inQuestionMinor:0,notOfferedMinor:0,endedMinor:0,...fields}]
+const inUsd=fields=>[{currency:'USD',count:1,confirmed:unconfirmed,worstMinor:0,atRiskMinor:0,actualCount:0,actualMinor:null,signedTermCount:0,signedTermMinor:null,inQuestionCount:0,inQuestionMinor:0,notOfferedMinor:0,endedMinor:0,...fields}]
 export async function signedForecastJourney(){
  let time=Date.parse('2054-01-31T23:59:58Z')
  const app=await pairedWorker({clock:()=>time}),{api,signed,origin,cookie}=app
@@ -59,7 +59,8 @@ export async function signedForecastJourney(){
   const state=await api('/state'),book=await api('/renewals')
   const closed=await compare(app,token)
   assert.equal(closed.comparison,'comparable')
-  assert.deepEqual(closed.summary,{count:1,currencies:inUsd({expectedMinor:51000,worstMinor:51000,actualCount:1,actualMinor:51000}),expectedUsdMinor:51000,worstUsdMinor:51000,atRiskUsdMinor:0,actualCount:1,actualUsdMinor:51000,signedTermCount:0,signedTermUsdMinor:null,notJudgedCount:0,...noneSetAside,gaps:[]})
+  assert.deepEqual(closed.summary,{count:1,currencies:inUsd({expectedMinor:51000,worstMinor:51000,actualCount:1,actualMinor:51000,
+   confirmed:{contracts:1,unresolvedSources:0,renewed:1,churned:0,comparable:1,resolvedDueArrMinor:73000,resultArrMinor:51000,retainedArrMinor:51000,expansionArrMinor:0,contractionArrMinor:22000,lostArrMinor:0}}),expectedUsdMinor:51000,worstUsdMinor:51000,atRiskUsdMinor:0,actualCount:1,actualUsdMinor:51000,signedTermCount:0,signedTermUsdMinor:null,notJudgedCount:0,...noneSetAside,gaps:[]})
   assert.deepEqual(closed.accuracy,{errorUsdMinor:-22000,absoluteErrorUsdMinor:22000})
   assert.deepEqual(closed.retained,open.retained)
   const ongoing=await compare(app,token,quarter)

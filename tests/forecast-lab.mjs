@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {code,content,rpc} from './retention-fixture.mjs'
 
 export const scope='renewals.forecast',name='buoy.'+scope
+export const unconfirmed={contracts:1,unresolvedSources:0,renewed:0,churned:0,comparable:0,resolvedDueArrMinor:null,resultArrMinor:null,
+ retainedArrMinor:null,expansionArrMinor:null,contractionArrMinor:null,lostArrMinor:null}
 export const january={period:'month',start:'2054-01-01'}
 export const forecast=(app,token,args=january,requestState)=>rpc(app,token,'tools/call',{name,arguments:args,requestState})
 export const staff=async(app,args=january,cookie=app.cookie)=>{
@@ -35,7 +37,7 @@ function staffGaps(rows){
  return [
   ['missing_fx',/reporting rate/],['stale_billing',/source stale/],
   ['billing_unavailable',/source (reconnect|binding|failed)/],
-  ['missing_actual',/no later provider actual/],['deferred',/Deferred outcome/],
+  ['missing_actual',/no later provider actual|Conflicting contract rates|original contract is missing|Conflicting decisions|not yet shown by reported billing|Missing approval evidence/],['deferred',/Deferred outcome/],
  ].filter(([,pattern])=>gaps.some(gap=>pattern.test(gap))).map(([key])=>key)
 }
 

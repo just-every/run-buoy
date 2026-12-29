@@ -20,10 +20,11 @@ const counts=fields({
  due:group,retained:group,expanded:group,contracted:group,lost:group,unresolved:group,renewed:group,
  decidedByEnd:count,decidedLater:count,
 })
+const pairs={comparable:count,resolvedDueArrMinor:money,retainedArrMinor:money,
+ expansionArrMinor:money,contractionArrMinor:money,lostArrMinor:money,resultArrMinor:money}
+export const confirmedSchema=fields({contracts:count,unresolvedSources:count,renewed:count,churned:count,...pairs})
 const totals=fields({
- currency,counts,knownDue:count,dueArrMinor:money,knownOpening:count,openingArrMinor:money,
- unresolvedArrMinor:money,comparable:count,resolvedDueArrMinor:money,retainedArrMinor:money,
- expansionArrMinor:money,contractionArrMinor:money,lostArrMinor:money,resultArrMinor:money,
+ currency,counts,knownDue:count,dueArrMinor:money,knownOpening:count,openingArrMinor:money,unresolvedArrMinor:money,...pairs,
 })
 const source={oneOf:[{type:'null'},fields({id:identifier,on:string,recordedAt:string,currency,arrMinor:count})]}
 const row=fields({

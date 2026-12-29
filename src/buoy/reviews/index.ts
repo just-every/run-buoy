@@ -51,7 +51,16 @@ export async function generateReview(db:D1Database,actor:Actor,input:Record<stri
   {title:'Product adoption',commentary:'Current reviewed mappings and observation windows apply. Missing completeness is not zero adoption.',facts:Object.entries(adoption.summary.metrics.current).map(([k,v])=>fact(adoptionLabels[k]??k,Array.isArray(v)?v.length?v.map(m=>m.name+': '+(m.fraction??'Unavailable')).join('; '):'No configured measurements':v,'/app/adoption?accountId='+encodeURIComponent(accountId),'Current observed adoption report · month '+adoption.windows.current.month.start+' through '+adoption.windows.current.month.end))},
   {title:'Support evidence',commentary:'A current manual support snapshot is not a complete support history for the review window.',facts:[fact('Open tickets',a.support?.openTickets,path+'#health',a.support?.reference??'Support source missing'),fact('Urgent tickets',a.support?.urgentTickets,path+'#health',a.support?.reference??'Support source missing'),fact('Support observed',a.support?.observedAt,path+'#health','Current manual support snapshot')]},
   {title:'Received customer surveys',commentary:'Actual received survey observations in this window; no provider delivery is inferred.',facts:surveys.results.length?surveys.results.map(s=>fact(s.kind,s.value,path+'#surveys',s.reference+' · '+s.observedAt)):[fact('Received responses',0,path+'#surveys','No received response in the selected window')]},
-  {title:'Renewals and next steps',commentary:'Expected ARR is not a billing change. Agree follow-up work with the customer.',facts:renewals.results.length?renewals.results.flatMap(row=>{const r=readRenewal(JSON.parse(row.document) as Renewal,null,row.judgedAt);return [fact(r.name+' expected ARR',r.expectedArrMinor,'/app/renewals?renewal='+encodeURIComponent(row.id),'Yearly rate · '+r.currency+' native minor units · '+r.sourceReference),fact(r.name+' signed term',r.termMinor===null?null:r.termMinor+' in all for '+r.termMonths+' months','/app/renewals?renewal='+encodeURIComponent(row.id),r.currency+' native minor units · '+r.sourceReference),fact('Stage / forecast / outcome',r.stage+' / '+r.forecast+' / '+recorded(r.outcome,book.disputedIds.has(row.id)),'/app/renewals?renewal='+encodeURIComponent(row.id),r.sourceReference)]}):[fact('Renewal opportunity','Unavailable','/app/renewals','No generated current renewal source')]},
+  {title:'Renewals and next steps',commentary:'Expected ARR is not a billing change. Agree follow-up work with the customer.',facts:renewals.results.length?renewals.results.flatMap(row=>{
+   const r=readRenewal(JSON.parse(row.document) as Renewal,null,row.judgedAt),href='/app/renewals?renewal='+encodeURIComponent(row.id)
+   const history=book.sourceIssues.has(row.id),when=history?' at approval':''
+   const outcome=recorded(r.outcome,book.disputedIds.has(row.id))
+   return [
+    fact(r.name+' expected ARR'+when,r.expectedArrMinor,href,'Yearly rate · '+r.currency+' native minor units · '+r.sourceReference),
+    fact(r.name+' signed term'+when,r.termMinor===null?null:r.termMinor+' in all for '+r.termMonths+' months',href,r.currency+' native minor units · '+r.sourceReference),
+    fact('Stage / forecast / outcome',r.stage+' / '+r.forecast+' / '+outcome+(history?' · yearly change unresolved':''),href,r.sourceReference),
+   ]
+  }):[fact('Renewal opportunity','Unavailable','/app/renewals','No generated current renewal source')]},
  ]
  // Keep documents bounded and retain an explicit missing-state slide when a
  // source has no supplied measurements.

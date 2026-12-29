@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {autonomousPolicy,heldPolicy} from '../src/modules/agent-door/conformance/crypto.mjs'
 import {pairedWorker} from './cohort-journey.mjs'
+import {contractComparisonJourney} from './contract-comparisons.mjs'
 import {retentionBilling} from './retention-billing.mjs'
 import {code,content,fixture,managerBook,mixedBook,name,report,rpc,scope,window} from './retention-fixture.mjs'
 
@@ -197,4 +198,5 @@ export async function renewalRetentionJourney(){
   await checkPolicy(app,token)
  }finally{await app.close()}
  await retentionBilling()
+ await contractComparisonJourney()
 }

@@ -45,6 +45,7 @@ generated opportunities and makes no inference about cash or collections.
 | Field | Interpretation |
 | --- | --- |
 | `summary.currencies` | For each `currency`: `count`, `expectedMinor`, `worstMinor`, `atRiskMinor`, `actualCount`, `actualMinor`, `signedTermCount`, `signedTermMinor`, `inQuestionCount`, `inQuestionMinor`, `notOfferedMinor` and `endedMinor`, by the same rules as the USD figures below |
+| `summary.currencies[].confirmed` | Comparable recorded contracts, their yearly rates before and after renewal, and the movements below |
 | `summary.expectedUsdMinor` | Open expected ARR plus known closed actuals, without probability weighting. Every ARR here is a yearly rate: USD 420.00 a month signed for three months counts 504000 |
 | `summary.signedTermUsdMinor`, `summary.signedTermCount` | What the signed terms are worth in all, 126000 in that example, and how many renewals it covers. Compare the count with `summary.count` |
 | `summary.notJudgedCount` | Open renewals nobody has forecast. They count in expected ARR and neither as commit nor at risk |
@@ -60,6 +61,32 @@ generated opportunities and makes no inference about cash or collections.
 Renewals set aside this way stay in `summary.count` and in the signed term
 figures. A renewal that is both counts once, as not offered. The end of a
 Stripe billing period sets nothing aside, because the subscription can run on.
+
+## Compare recorded contracts
+
+In **Confirmed renewal changes**, or in each currency's `confirmed`, start
+with `comparable` out of `contracts`. Use `resolvedDueArrMinor` before and
+`resultArrMinor` after. Both cover the same `renewed` and `churned` terms.
+An empty set has null amounts. A confirmed loss gives zero after.
+`retainedArrMinor` adds the smaller amount in each pair. Add
+`expansionArrMinor` to get the result. Starting from the before amount,
+add expansion and subtract `contractionArrMinor` and `lostArrMinor` once.
+
+`unresolvedSources` counts missing or conflicting original rates. The
+effective paper for the same agreement, start and end must agree with
+the source at approval in both currency and yearly rate. Changing only
+the line frequency with the same annual total preserves the pair. A
+different end date leaves a final decision on its original period.
+See the [worked correction](renewal-comparison.md).
+
+The full forecast includes generated opportunities and can include
+subscription observations. This comparison covers recorded contracts
+only. The [due-term report](renewal-retention.md) can include a term
+without a generated renewal and can have a narrower account scope.
+Check the dates and visible accounts before comparing the two. Portfolio
+retention measures account balances at two boundaries.
+
+## Read a week or a closed period
 
 After a deferral, a correction supplies the open rate once in the corrected
 due period. A rate change on unchanged dates works the same way. The
@@ -93,12 +120,14 @@ genuinely contribute zero. `gaps` distinguishes `missing_fx`, `stale_billing`,
 `billing_unavailable`, `missing_actual` and `deferred`. A later disconnection
 does not erase an already observed actual. Check the gaps alongside it.
 
-If account and named approvals disagree on a single agreement, the term
+If account and named approvals disagree, or a same-period correction
+disputes the original currency or yearly rate, the term
 stays in `count` and drops out of `actualCount`. Look for `missing_actual`
 and the explanation in `definition`. The full actual and accuracy stay null.
-In a weekly image that predates the conflict flag, Buoy checks the agreements
-present that week against account answers recorded by capture time. The
-original snapshot remains unchanged.
+The staff view keeps the rate and approved result as history. For a week
+that predates the check, Buoy considers only contract versions and account
+answers recorded by capture time. Later corrections affect the live book.
+The original snapshot remains unchanged.
 
 `comparison` distinguishes `empty`, `open`, `no_snapshot`, `cohort_changed`,
 `forecast_unavailable`, `incomplete_actuals` and `comparable`. Equal counts

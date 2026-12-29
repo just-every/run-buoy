@@ -10,7 +10,7 @@ import type {ConfirmedContract} from '../revenue/types'
 import {TERM_MEANING,statedBy} from '../revenue/model'
 import type {Renewal} from '../renewals'
 import {decisionSnapshot} from '../renewals/decisions'
-import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
+import {JUDGED_SQL,offerLinks,readRenewal} from '../renewals/judged'
 import type {RoleAccess} from '../roles/access'
 import {nativeAuthority} from './native'
 
@@ -58,7 +58,7 @@ export async function renewalEvidenceLinks(db:D1Database,accountIds:string[],acc
  return [...links.values()]
 }
 
-const RENEWAL_AMOUNTS='expectedArrMinor and resultArrMinor are yearly rates. '+TERM_MEANING.replace('arrMinor is','expectedArrMinor is')
+const RENEWAL_AMOUNTS='expectedArrMinor and resultArrMinor are yearly rates. A sourceIssue or sourceGap means these amounts describe the approval only. '+TERM_MEANING.replace('arrMinor is','expectedArrMinor is')
 type ContractRow={id:string;revision:string;sourceKind:string;recordedBy:string;recordedAt:string;document:string}
 type ObservationRow={id:string;accountId:string;bindingId:string;connectionId:string;customerId:string;sourceSystem:string;sourceReference:string;observedAt:string;receivedAt:string;accountRevision:string;document:string}
 
@@ -88,7 +88,7 @@ export function buoyResources(env:Bindings):ResourceDefinition[]{
    }:undefined
    return {untrusted:true,json:{
     // What Stripe bills is billing evidence. Without it the reader still learns that something is open.
-    ...renewal,currentTerms,...(evidence.billing?{...where,agreement}:{counted:where.counted,decisionConflict:where.decisionConflict,sumFrom:where.sumFrom,dayFrom:where.dayFrom,openQuestions:where.questions.length}),amounts:RENEWAL_AMOUNTS,offerHref:offerHref(row.id),suggestOfferHref:suggestOfferHref(row.id,row.revision),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
+    ...renewal,currentTerms,...(evidence.billing?{...where,agreement}:{counted:where.counted,decisionConflict:where.decisionConflict,sourceGap:where.sourceIssue?.gap,sumFrom:where.sumFrom,dayFrom:where.dayFrom,openQuestions:where.questions.length}),amounts:RENEWAL_AMOUNTS,...offerLinks(row.id,row.revision,renewal.outcome),pipelineUpdate,id:row.id,accountId:row.accountId,revision:row.revision,createdAt:row.createdAt,
     ...(evidence.billing&&(!grant||DATA_CLASSES.every(kind=>grant.policy.dataClasses.includes(kind)))?{outreach:await outreachEvidence(env,row.id,row.revision)}:{}),
     confirmedContract:document?{...source,contract:JSON.parse(document) as ConfirmedContract}:null,
     sourceObservationUri:observationUri(row.sourceObservationId),

@@ -120,8 +120,11 @@ are in `quarters()`.
   on the account before reporting a result.
 * A conflicting amount or currency for the **same period** leaves the old
   `source`, the `conflictingSource` and any verified `approvedArrMinor`
-  visible. Keep the comparison unknown until the evidence agrees.
-  Use `resultArrMinor` for totals. An approval alone may supply no result.
+  visible. With `conflicting_source`, both `dueArrMinor` and `resultArrMinor`
+  are null. The pair contributes to neither sum. Another paper with the
+  same annual rate and currency can still support the comparison.
+  Compare with [Forecast](renewal-forecast.md#compare-recorded-contracts)
+  on the same permitted accounts and due dates.
 * Check whether the next paper corrects earlier terms or covers a new
   term. A correction can name an earlier start. Older papers can also
   overlap under the [recorded term rules](revenue-reporting.md). A genuine

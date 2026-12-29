@@ -11,7 +11,9 @@ import {refusal} from './refusal'
 
 const scope='renewals.forecast'
 const name='buoy.'+scope
-const revisions=(rows:ForecastRecord[])=>rows.map(r=>[r.id,r.revision])
+// A closed renewal keeps its revision when the original contract is
+// corrected. Even equal totals can now cover a different set of pairs.
+const revisions=(rows:ForecastRecord[])=>rows.map(r=>[r.id,r.revision,r.sourceIssue?.gap,r.sourceIssue?.latest?.id])
 
 async function read(env:Bindings,args:Record<string,unknown>,ctx:ToolContext){
  if(ctx.door!=='mcp'||!ctx.consent)throw refusal('insufficient_scope')
@@ -37,7 +39,7 @@ export function forecastTool(env:Bindings):ToolDefinition{
  const admitted=preparedRead(targeted.take)
  return {
   name,scope,title:'Forecast renewal ARR and check closed-period accuracy',
-  description:'Private UTC month or quarter totals for a signed CS manager, owner or admin. currencies gives them in each currency the customers pay in, without an exchange rate; the Usd fields are USD cents at renewal-date rates. ARR is a yearly rate, also for a contract signed for fewer months: read signedTermUsdMinor for what the contracts bring over their own terms. notJudgedCount is renewals nobody has given a forecast. One agreement counts once; inQuestionCount, inQuestionUsdMinor and inQuestionMinor of each currency give apart what may be a second agreement until somebody says so. Renewals the owner decided not to offer, and ended ones without an answer, count at zero and are given apart. Worst case includes commits and known closed actuals. Closed error is actual minus the last eligible weekly forecast for the same complete book. Null means unavailable. No collections or guaranteed prediction.',
+  description:'Private UTC month or quarter totals for a signed CS manager, owner or admin. currencies gives them in each currency the customers pay in, without an exchange rate; the Usd fields are USD cents at renewal-date rates. ARR is a yearly rate, also for a contract signed for fewer months: read signedTermUsdMinor for what the contracts bring over their own terms. notJudgedCount is renewals nobody has given a forecast. One agreement counts once; inQuestionCount, inQuestionUsdMinor and inQuestionMinor of each currency give apart what may be a second agreement until somebody says so. Renewals the owner decided not to offer, and ended ones without an answer, count at zero and are given apart. Read confirmed in each currency for the comparable recorded contracts and their yearly rates before and after renewal. Worst case includes commits and known closed actuals. Closed error is actual minus the last eligible weekly forecast for the same complete book. Null means unavailable. No collections or guaranteed prediction.',
   readOnly:true,classes:['standard'],clauses:['RENEW-004','SURFACE-001'],untrusted:true,
   inputSchema:forecastInput,outputSchema:forecastOutput,
   target:(args,ctx)=>nativeCall(async()=>({kind:'renewal-forecast',id:(await targeted.prepare(args,ctx)).id})),

@@ -3,7 +3,8 @@ import {pairedWorker} from './cohort-journey.mjs'
 import {billingSource,billingFixtureKey} from './billing-journey.mjs'
 import {fixture} from './retention-fixture.mjs'
 import {hold} from './pipeline-lab.mjs'
-import {compare,holdForecast,refused,scope,staff} from './forecast-lab.mjs'
+import {compare,holdForecast,refused,scope,staff,unconfirmed} from './forecast-lab.mjs'
+import {correctedWeekJourney} from './contract-comparisons.mjs'
 
 const month=start=>({period:'month',start})
 const rate=(currency,usdPerUnit)=>({currency,usdPerUnit,from:'2053-01-01',to:'2053-12-31',source:'Private budget'})
@@ -32,7 +33,7 @@ export async function forecastEvidenceJourney(){
   assert.equal(missing.summary.expectedUsdMinor,null)
   assert.deepEqual(missing.summary.gaps,['missing_fx'])
   // Nobody needs an exchange rate to read what is due in the currency it is paid in.
-  assert.deepEqual(missing.summary.currencies,[{currency:'CAD',count:1,expectedMinor:500,worstMinor:0,atRiskMinor:0,
+  assert.deepEqual(missing.summary.currencies,[{currency:'CAD',count:1,confirmed:unconfirmed,expectedMinor:500,worstMinor:0,atRiskMinor:0,
    actualCount:0,actualMinor:null,signedTermCount:1,signedTermMinor:458,inQuestionCount:0,inQuestionMinor:0,notOfferedMinor:0,endedMinor:0}])
   await api('/renewals/forecast/snapshots','POST',{})
   const baseline=(await staff(app,oct)).baseline
@@ -53,6 +54,8 @@ export async function forecastEvidenceJourney(){
   assert.deepEqual(noRate.summary.gaps,['missing_fx'])
   assert.equal(noRate.summary.actualUsdMinor,null)
   assert.equal(noRate.summary.worstUsdMinor,null)
+  assert.deepEqual(noRate.summary.currencies[0].confirmed,{contracts:1,unresolvedSources:0,renewed:1,churned:0,comparable:1,
+   resolvedDueArrMinor:1004,resultArrMinor:1250,retainedArrMinor:1004,expansionArrMinor:246,contractionArrMinor:0,lostArrMinor:0})
   assert.equal(noRate.retained.expectedUsdMinor,1130)
   assert.equal(noRate.accuracy,null)
   // Changing just the reporting rates leaves the renewal IDs, revisions
@@ -95,6 +98,7 @@ export async function forecastEvidenceJourney(){
   assert.deepEqual(again.retained,restated.retained)
   assert.deepEqual(again.accuracy,restated.accuracy)
  }finally{await app.close()}
+ await correctedWeekJourney()
 }
 
 export async function forecastBillingJourney(){
@@ -139,6 +143,7 @@ export async function forecastBillingJourney(){
   const actual=await checked()
   assert.deepEqual(actual.summary.gaps,[])
   assert.equal(actual.summary.actualUsdMinor,115200)
+  assert.deepEqual(actual.summary.currencies[0].confirmed,{...unconfirmed,contracts:0},'Billing evidence is separate from a recorded renewal pair')
   assert.equal(actual.retained.expectedUsdMinor,90000)
   assert.deepEqual(actual.accuracy,{errorUsdMinor:25200,absoluteErrorUsdMinor:25200})
   await api('/connections/'+connection.id,'DELETE',{})

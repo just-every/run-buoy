@@ -36,7 +36,7 @@ export interface Task {
 }
 export interface Person { id: string; displayName: string; role: string; managerId: string | null; away: { coverId: string; startsOn: string; endsOn: string }[] }
 export interface Reminder { id: string; kind: 'due-soon' | 'due-today' | 'escalated'; onDate: string; email: string; emailLabel: string; taskId: string; title: string; dueDate: string; accountId: string; accountName: string }
-export interface Decision { id: string; decisionConflict?: boolean; accountId: string; renewalId: string | null; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; approvedBy?: { name: string; at: string } | null; billing?: import('../subscription').BillingConfirmation | null }
+export interface Decision { id: string; decisionConflict?: boolean; sourceGap?: string; accountId: string; renewalId: string | null; proposalId: string; outcome: string; reason: string; evidence: string; renewalDate: string; recordedBy: string; recordedAt: string; approvedBy?: { name: string; at: string } | null; billing?: import('../subscription').BillingConfirmation | null }
 export interface State {
   operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null; noticeMail: boolean } };
   accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};

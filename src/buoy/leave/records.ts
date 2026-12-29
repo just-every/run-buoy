@@ -67,7 +67,7 @@ export async function companyRecords(db:D1Database){
  const rows=Object.fromEntries(await Promise.all(names.map(async name=>[name,await reads[name](db)]))) as Record<keyof typeof reads,Row[]>
  const accounts=rows.accounts.map(({document,owner,ownerEmail})=>({...JSON.parse(document!) as Account,owner,ownerEmail}))
  const versions=rows.contracts.map(row=>({id:row.id!,accountId:row.accountId!,recordedAt:row.recordedAt!,last:Number(row.last),contract:JSON.parse(row.document!) as ConfirmedContract})),states=contractStates(versions,today())
- const {terms,disputedIds,reasons}=await decisionSnapshot(db),byId=new Map(terms.map(t=>[t.renewalId,t]))
+ const {terms,disputedIds,reasons,sourceIssues}=await decisionSnapshot(db),byId=new Map(terms.map(t=>[t.renewalId,t]))
  return {...rows,accounts,terms,disputedIds,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),yes:new Set(rows.yes.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
   contracts:versions.map(version=>({...version,state:states.get(version.id)??'replaced'})),
   renewals:rows.renewals.map(({id,accountId,document,paperwork})=>{
@@ -79,7 +79,7 @@ export async function companyRecords(db:D1Database){
     (o.renewalId?o.renewalId===id&&o.outcome===term.outcome:sole))
    const disputed=disputedIds.has(id!)
    const opposing=disputed&&match?rows.outcomes.filter(o=>o.accountId===accountId&&!o.renewalId&&o.endsOn===match.renewalDate&&o.outcome!=='deferred'):[]
-   return {accountId,term,disputed,excluded:reasons.get(id!),opposing,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork,answer:answer?.outcome,
+   return {accountId,term,disputed,sourceIssue:sourceIssues.get(id!),excluded:reasons.get(id!),opposing,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork,answer:answer?.outcome,
     reason:answer?.reason,evidence:answer?.evidence,answeredAt:answer?.answeredAt}
   })}
 }

@@ -31,8 +31,8 @@ export async function joinedRenewalJourney(check=assert.deepEqual){
   const old={observedAt:today(),reference:'Subscription S-1',currency:'USD',arrMinor:1200000,termStart:'2053-01-10',termEnd:'2054-01-10'}
   const failedPayment={on:today(),reason:'insufficient_funds'}
   const add=(accountId,renewalDate,extra={})=>write('account.save',{accountId,name:'Customer '+accountId,renewalDate,noticeDays:7,renewalEvidence:'Order '+accountId,support,billing:invoice,...extra})
-  const terms=async(accountId,contractEnd)=>write('account.contract',{accountId,accountRevision:(await inspect(accountId)).revision,contract:{currency:'USD',contractStart:'2053-01-10',contractEnd,
-   lines:[{product:'Seats',quantity:1,amountMinor:1200000,frequency:'annual',entitlements:'One'}],source:{reference:'Order',confirmedOn:'2053-01-10'}}})
+  const terms=async(accountId,contractEnd,amountMinor=1200000)=>write('account.contract',{accountId,accountRevision:(await inspect(accountId)).revision,contract:{currency:'USD',contractStart:'2053-01-10',contractEnd,
+   lines:[{product:'Seats',quantity:1,amountMinor,frequency:'annual',entitlements:'One'}],source:{reference:'Order',confirmedOn:'2053-01-10'}}})
 
   // Agent saves and carried billing keep each other's facts.
   await add('card','2054-03-20')
@@ -86,6 +86,20 @@ export async function joinedRenewalJourney(check=assert.deepEqual){
   }
   const both=(...facts)=>[facts,facts]
   check(await story(),{seen:both('awaiting','awaiting','awaiting-billing',4,'unresolved',null),totals:[0,2400000],counted:0},'awaiting billing')
+  // This closed term is still on the worklist for a separate reason.
+  // Neither its rank nor the amount awaiting confirmation can rely on a disputed price.
+  instant+=1000
+  await terms('agent','2054-01-10',1250000)
+  const listed=await cohort('worklist'),review=row(listed,'agent')
+  check([review.arrMinor,review.termMinor,review.priority,row(listed,'person').arrMinor],[null,null,4,1200000],'hold only the disputed rates on the worklist')
+  check(review.signals.some(s=>s.kind==='contract-rate'),true,'explain why the closed term has no comparable rate')
+  const totals=(await cohort('decisions')).native[0]
+  check([totals.awaitingBilling.arrMinor,totals.confirmed.unresolvedSources,totals.confirmed.comparable],[1200000,1,0],'two different reasons for missing results')
+  const evidence=(await api('/renewals/forecast?period=month&start=2054-01-01')).records.find(r=>r.accountId==='agent')
+  check([evidence.approvedArrMinor,evidence.approvedSource,evidence.actualNativeMinor],[1200000,'Agent-recorded outcome Call',null],'retain the agent record even when its actual was already missing')
+  instant+=1000
+  await terms('agent','2054-01-10')
+  check(await story(),{seen:both('awaiting','awaiting','awaiting-billing',4,'unresolved',null),totals:[0,2400000],counted:0},'restoring the price leaves the other check in force')
   for(const id of pair)await carry(id,{subscription:{...old,endsOn:'2054-01-10'}})
   check(await story(),{seen:both('contradicted','contradicted','billing-contradicts',1,'unresolved',null),totals:[0,2400000],counted:0},'contradicted by billing')
   instant=Date.parse('2054-01-10T12:00:00Z');await app.refresh()

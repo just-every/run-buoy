@@ -1,7 +1,8 @@
 import {RENEWAL_OUTCOMES,verifiedDecision} from './outcomes'
 import {awaitsBilling,type Subscription} from '../subscription'
 import {standingTerms} from '../revenue/terms'
-import {termBook} from './term-book'
+import {duePeriod,termBook} from './term-book'
+import {conflictingPaper,sourceIssue} from './comparison'
 import {periodKey} from './replaced'
 import {replacementObservation,subscriptionEvidence,type BookAccount,type Opportunity,type Source,type Window} from './retention-sources'
 
@@ -11,7 +12,7 @@ const movement=new Map<string,Bucket>([
 ])
 type Evidence={
  start:string;end:string;currency:string;renewal?:Opportunity;pending?:Pick<Opportunity,'id'|'revision'|'decisionConflict'>;duplicate?:boolean;conflictingDecisions?:boolean
- due:Source|null;opening:Source|null;billing:Source|null;conflict?:Source;subscription:Subscription|null
+ due:Source|null;opening:Source|null;billing:Source|null;latest?:Source;subscription:Subscription|null
 }
 type Exclusion={accountId:string;dueOn:string;reason:string;renewalId:string|null;sourceId:string|null;replacementId:string|null}
 
@@ -38,7 +39,7 @@ function consistent(bucket:Bucket,before:number,after:number){
 }
 
 function detail(accountId:string,term:Evidence,window:Window){
- const {renewal:r,start,end,currency,due,billing,conflict}=term
+ const {renewal:r,start,end,currency,due,billing,latest}=term
  const future=window.from>window.asOf.slice(0,10)
  const opening=future?null:term.opening
  const gaps:string[]=[]
@@ -48,13 +49,12 @@ function detail(accountId:string,term:Evidence,window:Window){
  if(term.duplicate)gaps.push('duplicate_opportunity')
  // The owner said that this agreement goes by the sum Stripe bills.
  const answered=r?.agreement?.sum==='stripe'
- const disputed=!!conflict||!!r&&!!due&&!answered&&(r.expectedArrMinor!==due.arrMinor||r.currency!==due.currency)
- if(!due)gaps.push('missing_source')
- if(disputed)gaps.push('conflicting_source')
+ const issue=sourceIssue(r,due,latest)
+ if(issue)gaps.push(issue.gap)
  if(future)gaps.push('opening_not_yet_observed')
  else if(!opening)gaps.push(start>=window.from?'started_in_window':'no_opening_history')
  else if(opening.currency!==currency)gaps.push('opening_currency_changed')
- const dueArrMinor=due&&!disputed?answered?r.expectedArrMinor:due.arrMinor:null
+ const dueArrMinor=due&&!issue?answered?r.expectedArrMinor:due.arrMinor:null
  const proposed=r?.resultArrMinor
  const approvedArrMinor=proposed!==undefined&&Number.isSafeInteger(proposed)&&proposed>=0&&status.bucket!=='unresolved'?proposed:null
  if(status.bucket!=='unresolved'&&approvedArrMinor===null)gaps.push('missing_result')
@@ -85,7 +85,7 @@ function detail(accountId:string,term:Evidence,window:Window){
   accountId,href:term.pending?'/app/renewals?renewal='+encodeURIComponent(term.pending.id):r?'/app/forecast?period=month&start='+end.slice(0,7)+'-01#forecast-'+encodeURIComponent(r.id):'/app/accounts/'+encodeURIComponent(accountId),
   renewalId:r?.id??term.pending?.id??null,revision:r?.revision??term.pending?.revision??null,
   sourceKind:r?.sourceKind??due?.statedBy??'person-confirmed',contractStart:start,dueOn:end,currency,...status,
-  source:source(due),opening:source(opening),conflictingSource:source(conflict??null),billing:source(billing),differenceMinor,
+  source:source(due),opening:source(opening),conflictingSource:source(conflictingPaper(due,latest)),billing:source(billing),differenceMinor,
   dueArrMinor,approvedArrMinor,resultArrMinor,gaps,
  }
 }
@@ -108,10 +108,7 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
   for(const group of groups){
    // One final answer fixes the period even if no second opportunity was
    // generated. A decision to wait leaves the corrected terms outstanding.
-   const key=group.answeredKey&&group.renewal?.outcome!=='deferred'?group.answeredKey:group.key
-   const r=group.conflict?undefined:group.opportunities.get(key)
-   const versions=group.periods.get(key)!
-   const latest=key===group.key?group.standing.source:standingTerms(versions)[0].source
+   const {key,renewal:r,versions,latest:{source:latest},source}=duePeriod(group)
    const {start,end}=latest
    for(const [other,history] of group.periods){
     const record=group.opportunities.get(other),day=history[0].source.end
@@ -126,14 +123,13 @@ export function dueBook(book:Map<string,BookAccount>,window:Window){
     }
    }
    if(!inWindow(end))continue
-   const due=r?versions.find(v=>v.id===r.sourceVersionId)?.source??null:latest
+   const due=source?.source??null
    // A repeated paper can correct its own confirmation date. Resolve the
    // eligible versions of this exact period just as for the standing terms.
    const opening=start<window.from?standingTerms(versions.filter(v=>v.source.on<window.from))[0]?.source??null:null
    // A closed opportunity keeps its own version even if a subsequent
    // confirmation changes that period. Do not quietly reprice the decision.
-   const conflict=due&&(due.currency!==latest.currency||due.arrMinor!==latest.arrMinor)?latest:undefined
-   const row=detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,conflict,subscription,
+   const row=detail(accountId,{start,end,currency:r?.agreement?.sum==='stripe'?r.currency:due?.currency??latest.currency,renewal:r,due,opening,billing:null,latest,subscription,
     pending:!r&&group.current?.outcome==='deferred'?group.current:undefined,
     duplicate:group.duplicate,conflictingDecisions:group.conflict},window)
    if(!group.conflict&&!r?.outcome){

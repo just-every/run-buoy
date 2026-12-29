@@ -25,7 +25,7 @@ import type {departureEvidence,departureInbox} from '../notify'
 import {departureInboxPage} from './notifications'
 import {contactAnswered,contactAnsweredMessage,contactRequestsNotice,contactRequestsPanel,readContactRequests} from './contact-requests'
 import type {Fields} from './types'
-import {scopedAccountsPage} from './roles'
+import {scopedAccountsPage,showForecast} from './roles'
 import {searchPage,type SearchPage} from './search'
 import {shell} from './shell'
 import type {Api} from './types'
@@ -189,7 +189,7 @@ export async function scopedPage(request:Request,api:Api,state:ProjectedState,co
   status=403;body=section('Action unavailable','<p>This action is not available to your assigned profile.</p>')
  }else if(path==='/app/revenue'){
   title='Retention'
-  try{body=scopedReportsPage(url.searchParams,await apiCall<ScopedRetentionReport>(api,request,'/api/buoy/revenue/retention?'+url.searchParams))}
+  try{body=scopedReportsPage(url.searchParams,await apiCall<ScopedRetentionReport>(api,request,'/api/buoy/revenue/retention?'+url.searchParams),undefined,showForecast(state))}
   catch(caught){status=caught instanceof ApiError?caught.status:503;body=scopedReportsPage(url.searchParams,undefined,caught instanceof Error?caught.message:'The report is unavailable.')}
  }else if(path==='/app/workspace'){
   title='Your workspace'

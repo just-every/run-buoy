@@ -183,7 +183,7 @@ whenever a new customer may have signed.
 3. Ask for the [working list](#work-a-week-of-renewals). Its signals show which
    account is at risk and why. Create or prepare the next step as described below.
 4. Before anybody asks the customer, the owner decides whether to offer another
-   term and at what price. While `offer` in the renewal resource is null, give
+   term and at what price. On an open renewal with `offer` null, give
    the owner its `offerHref` with `termMinor`, the price of the same terms
    again. To propose a price, give them `suggestOfferHref` instead: put
    URL-encoded values in its braces, the price in minor units. Add `firstDay`,
@@ -247,13 +247,17 @@ whenever a new customer may have signed.
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
    new term. Without a reported subscription an undisputed decision counts.
+   For each currency compare `resolvedDueArrMinor` against `resultArrMinor`
+   for the same `comparable` terms. An approval with `conflicting_source`
+   stays in history. Ask the owner to check the signed terms for those dates.
 
 ### One agreement or two
 
 A customer can have a recorded contract and a Stripe subscription for the same
 agreement. `buoy.account.inspect` gives for each renewal `sumFrom`, `dayFrom` and,
-in words, `basis`. `counted` is false when another renewal stands for it, so add up
-only renewals with `counted` true. That sum agrees with `buoy.renewals.forecast`.
+in words, `basis`. `counted` identifies distinct agreements. A counted agreement
+can still have an unknown result. Use `summary.currencies[].confirmed` from
+`buoy.renewals.forecast` for comparable changes on recorded contracts.
 
 When the sums or the days differ, `questions` asks whether it is one agreement, and
 the working list shows the signal `one-agreement-or-two`. The forecast then counts
@@ -736,7 +740,13 @@ signed term's `termMinor`, the owner's `offer` decision, days left, recorded
   its notice day has passed.
 - Priority 2 has an open growth opportunity.
 - Priority 3 is any other renewal in the window.
-- Priority 4 is due later with a signal.
+- Priority 4 is due later with a signal, or decided and waiting for the
+  new term to start and appear in the reported subscription.
+
+A `contract-rate` signal means a closed decision is still listed for
+another reason. Its yearly and term amounts stay blank. Within each
+priority and notice deadline Buoy orders the work by days left. Review
+the original and corrected terms with the owner. Keep the decision closed.
 
 Read the account's `invoice` separately from renewal ARR. It is null without a
 recorded invoice. Otherwise `balanceMinor` is the balance in its own `currency`
@@ -829,7 +839,11 @@ currency. `awaitingBilling` holds renewals that reported billing does not show,
 outside every other total. Each row's `billing` gives the status. Decisions a
 person approved and outcomes an agent recorded count alike.
 
-`rows` give each customer, both amounts, the reason and the evidence. Saved
+`rows` give each customer, both amounts at approval, the reason and the evidence.
+A `sourceGap` leaves the change unresolved. The row stays visible and contributes
+no money. In each currency, `confirmed` compares final decisions on recorded
+contracts approved in the window. Its dates can differ from the forecast, which
+uses the due dates. Saved
 renewals were recorded at-risk before approval and are also in the renewed
 total. Keep the at-risk forecast current, or a rescue cannot be counted.
 Decisions in `unlinked` named no renewal and have no amount, so always pass
@@ -845,6 +859,8 @@ Call `buoy.renewals.list` and follow its MCP resource links with `resources/read
 
 - `buoy://renewals/{id}` returns the renewal amount, its exact contract version
   or Stripe observation link, and the latest retained comparison when available.
+  With a `sourceIssue` or `sourceGap`, the amounts describe the approval only.
+  Keep the decision closed and ask the owner to review the contract history.
   A provider comparison includes the expected ARR, observed ARR and difference in
   native minor units.
 - `buoy://observations/{id}` returns the specific Stripe billing observation,

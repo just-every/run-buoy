@@ -41,6 +41,29 @@ coverage without resolving the earlier decision. In the renewals CSV,
 answer. Check **Open question** for conflicts. **Amount a year after** stays
 blank for a conflict and shows zero for a confirmed loss.
 
+### Check a rate corrected after approval
+
+Open **Renewal forecast and confirmed changes** from home. Choose the month
+or quarter in which the term ended, then **Compare confirmed changes**.
+From the portfolio Retention summary, **Compare renewals due this month**
+or **Compare renewals due this quarter** opens those dates in Forecast.
+Select your filters there. Account scopes and filters can differ.
+Read the comparable count and the two yearly amounts for each currency.
+Both amounts cover exactly the contracts listed under **See confirmed
+results**. An unchanged net difference can hide an expansion and a loss.
+
+Under **Check contract rates**, follow the renewal to compare the original
+rate, the approved result and the correction for those dates. An owner or
+admin can open **Recurring contract history** and check the signed order.
+Keep the decision closed. If the correction is accurate, leave the change
+unresolved. Only record another version when the evidence warrants it.
+The comparison returns if the effective original currency and annual rate
+agree again and the other checks still pass.
+
+In the renewals CSV both yearly amounts are blank for a disputed source.
+**Open question** preserves the approval amounts and identifies the
+correction. **Counted** still identifies a distinct term.
+
 ## Finish a deferred contract renewal
 
 A deferral records the decision to wait. If the terms were corrected, the
@@ -453,13 +476,14 @@ not guaranteed predictions. A native closed actual is an outcome a person approv
 or an agent recorded under company policy, held back while reported billing does not show the new term; a Stripe actual requires a later provider observation. Deferred, open or
 missing actuals remain unavailable, including for a closed period.
 
-**Confirmed renewal changes** compares the old and new yearly rates of
-recorded contracts with known results, currency by currency. Expand the list
-to check each pair. A disputed term stays in the coverage count. Its actual
-and change are unknown and the full comparison stays unavailable.
-`buoy.renewals.forecast` reports `missing_actual`. Older weekly snapshots
-use the terms in that snapshot and account answers already recorded at
-capture. Reviewing a dispute does not edit the saved snapshot.
+**Confirmed renewal changes** compares recorded contracts with known
+results, currency by currency. A dispute about the decision or a
+[corrected rate](#check-a-rate-corrected-after-approval) keeps a distinct
+term in the coverage count. Its actual and change are unknown. Other
+pairs remain usable. The full actual and accuracy stay unavailable.
+`buoy.renewals.forecast` reports `missing_actual`. For older weekly snapshots
+Buoy checks the terms in the snapshot against contract versions and account
+answers recorded by capture. Reviewing a dispute leaves the snapshot intact.
 
 A deferral alone leaves the expected amount unknown. A correction supplies
 the open rate in the corrected period. On a term corrected to USD 3,600 a

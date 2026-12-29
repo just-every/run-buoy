@@ -1,3 +1,4 @@
+import {pairTotals} from './comparison'
 import type {DueRow} from './retention'
 
 function sum(values:number[]){
@@ -19,8 +20,6 @@ export function counts(rows:DueRow[]){
  }
 }
 
-// Bridge only comparable pairs, once per native opportunity. A known
-// zero is money, whereas an empty set has no measured sum.
 export function nativeTotals(rows:DueRow[]){
  return [...new Set(rows.map(row=>row.currency))].sort().map(currency=>{
   const terms=rows.filter(row=>row.currency===currency)
@@ -32,11 +31,7 @@ export function nativeTotals(rows:DueRow[]){
   return {
    currency,counts:counts(terms),knownDue:due.length,dueArrMinor:sum(due),
    knownOpening:opening.length,openingArrMinor:sum(opening),unresolvedArrMinor:sum(unresolved),
-   comparable:pairs.length,resolvedDueArrMinor:sum(pairs.map(p=>p.before)),
-   retainedArrMinor:sum(pairs.map(p=>Math.min(p.before,p.after))),
-   expansionArrMinor:sum(pairs.map(p=>Math.max(0,p.after-p.before))),
-   contractionArrMinor:sum(pairs.map(p=>p.lost?0:Math.max(0,p.before-p.after))),
-   lostArrMinor:sum(pairs.map(p=>p.lost?p.before:0)),resultArrMinor:sum(pairs.map(p=>p.after)),
+   ...pairTotals(pairs,sum),
   }
  })
 }

@@ -52,6 +52,17 @@ export async function forecastPolicyJourney(){
   const saved=()=>app.db.prepare(`SELECT state,json_extract(result,'$.result.summary.expectedUsdMinor') AS expected,
    json_type(result,'$.receipt') AS receipt FROM agent_door_approvals WHERE id=?`).bind(live.id).first()
   assert.deepEqual(await saved(),{state:'executed',expected:94000,receipt:'object'})
+  // A second correction changes the evidence behind a missing actual,
+  // even if every displayed aggregate and the closed revision stay put.
+  await term(accountId,end,96000)
+  const held=await request(),firstGap=await staff(app)
+  assert.equal(firstGap.records[0].sourceIssue.latest.arrMinor,96000)
+  await term(accountId,end,97000)
+  const otherGap=await staff(app)
+  assert.equal(otherGap.records[0].sourceIssue.latest.arrMinor,97000)
+  assert.equal(otherGap.records[0].revision,firstGap.records[0].revision)
+  assert.deepEqual(otherGap.summary,firstGap.summary)
+  assert.equal((await held.approve()).approval.code,'approval_evidence_changed')
   const erased=await request()
   await api('/accounts/'+accountId,'DELETE',{confirmation:'Lab '+accountId})
   assert.equal((await erased.approve()).approval.code,'approval_evidence_changed')

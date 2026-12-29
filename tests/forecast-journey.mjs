@@ -88,6 +88,89 @@ export async function forecastJourney({browser,evidence}={}){
   const weeklyAt=Date.parse(on+'T12:00:00Z')+7*86400000;await app.scheduled('0 * * * *',weeklyAt);await app.scheduled('0 * * * *',weeklyAt+3600000)
   const weekly=await forecast();assert.equal(weekly.snapshots.length,2,'Hourly Cron creates exactly one retained image per UTC week');assert.deepEqual((await forecast(new URLSearchParams({...Object.fromEntries(query),snapshotId:snapshot.id}))).baseline,retained)
   const histories=(await api('/renewals')).fields.history;assert.ok(histories.some(h=>h.key==='forecast-override'&&h.newValue.forecastOverride.reason==='Manager reviewed procurement approval'))
+  const original=await current(0),customer=(await api('/state')).accounts.find(a=>a.id===ids[0])
+  await api('/accounts/'+ids[0]+'/contract','POST',{revision:customer.revision,contract:{
+   contractStart:original.contractStart,contractEnd:end,currency:'USD',source:{reference:'Amended order',confirmedOn:on},
+   lines:[{product:'Forecast seats',quantity:1,amountMinor:125000,frequency:'annual',entitlements:'Named seats'}],
+  }})
+  const amended=await forecast(closedQuery,manager.cookie),row=amended.records.find(r=>r.id===original.id)
+  assert.equal(row.sourceIssue.gap,'conflicting_source')
+  assert.equal(row.revision,original.revision)
+  assert.deepEqual([amended.accuracy,amended.summary.actualCount,amended.summary.actualUsdMinor],[null,2,null])
+  assert.deepEqual(amended.baseline,retained)
+  for(const group of [amended.groups.csms.find(g=>g.id===csm.id),amended.groups.teams[0],amended.groups.segments[0]]){
+   assert.equal(group.actualCount,1)
+   assert.equal(group.currencies.find(c=>c.currency==='USD').confirmed.resolvedDueArrMinor,null)
+   assert.equal(group.currencies.find(c=>c.currency==='EUR').confirmed.resultArrMinor,50000)
+  }
+  if(browser)for(const width of [1440,390]){
+   const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true})
+   try{
+    await context.addCookies(manager.cookie.split('; ').map(pair=>{const [name,...parts]=pair.split('=');return {name,value:parts.join('='),url:app.origin}}))
+    const page=await context.newPage()
+    await page.goto(app.origin+'/app',{waitUntil:'networkidle'})
+    await page.getByRole('link',{name:'Renewal forecast and confirmed changes',exact:true}).click()
+    await page.getByLabel('Evaluation day',{exact:true}).fill(closed)
+    await page.getByLabel('Compare weekly snapshot',{exact:true}).selectOption(snapshot.id)
+    await submit(page,page.getByRole('button',{name:'Open forecast',exact:true}))
+    await page.getByRole('link',{name:'Compare confirmed changes',exact:true}).click()
+    assert.equal(new URL(page.url()).hash,'#forecast-confirmed')
+    const section=page.locator('#forecast-confirmed'),details=section.locator('details')
+    assert.match(await section.innerText(),/USD · 0 of 1 contract comparable\s+Before and after amounts unavailable/)
+    assert.match(await section.innerText(),/1 original rate needs review/)
+    assert.match(await section.innerText(),/EUR · 1 of 1 contract comparable\s+1 renewed · 0 churned · €1,000 → €500/)
+    assert.match(await section.innerText(),/GBP · 1 of 1 contract comparable\s+0 renewed · 1 churned · £900 → £0/)
+    assert.match(await page.locator('#forecast-accuracy').innerText(),/Accuracy unavailable/)
+    await details.locator('summary').click()
+    assert.equal(await details.locator('a').count(),2)
+    assert.doesNotMatch(await details.innerText(),/Forecast account 0/)
+    const review=section.locator('.judgment')
+    assert.match(await review.innerText(),/Ask an owner or administrator/)
+    assert.match(await review.innerText(),/\$1,200 a year at approval.*\$1,250 a year/)
+    await section.screenshot({path:join(evidence,'forecast-comparison-'+width+'.png')})
+    await review.getByRole('link',{name:/Forecast account 0/}).click()
+    assert.equal(new URL(page.url()).hash,'#forecast-'+original.id)
+    const detail=page.locator('#forecast-'+original.id)
+    assert.match(await detail.innerText(),/Approved result \(history only\)/)
+    assert.match(await detail.innerText(),/Signed forecast outcome 0/)
+    assert.match(await detail.innerText(),/Current forecast ARR\s+Unavailable/)
+    assert.equal(await detail.getByRole('button').count(),0)
+    assert.equal(await detail.getByRole('link',{name:'Review contract history'}).count(),0)
+    await detail.screenshot({path:join(evidence,'forecast-comparison-input-'+width+'.png')})
+    await scanPage(page,width,'changed-rate')
+    if(width===390){
+     // The portfolio starts with account balances. Its link should open
+     // the same dates in the manager's distinct renewal forecast scope.
+     await page.getByRole('link',{name:'Portfolio retention',exact:true}).click()
+     const lastMonth=day(new Date(Date.UTC(year,month-1,0)))
+     await page.getByLabel('Reporting period',{exact:true}).selectOption('month')
+     await page.getByLabel('Period ends (UTC)',{exact:true}).fill(lastMonth)
+     await submit(page,page.getByRole('button',{name:'Open retention report',exact:true}))
+     await page.getByRole('link',{name:'Compare renewals due this month',exact:true}).click()
+     assert.equal(new URL(page.url()).pathname,'/app/forecast')
+     assert.equal(await page.getByLabel('Forecast period',{exact:true}).inputValue(),'month')
+     assert.equal(await page.locator('#forecast-filters input[name=start]').inputValue(),lastMonth.slice(0,7)+'-01')
+    }
+   }finally{await context.close()}
+  }
+  if(browser){
+   const context=await browser.newContext({viewport:{width:390,height:1000},ignoreHTTPSErrors:true})
+   try{
+    await context.addCookies(cookie.split('; ').map(pair=>{const [name,...parts]=pair.split('=');return {name,value:parts.join('='),url:app.origin}}))
+    const page=await context.newPage()
+    await page.goto(app.origin+'/app/forecast?'+closedQuery,{waitUntil:'networkidle'})
+    await page.locator('#forecast-confirmed .judgment').getByRole('link',{name:'Forecast account 0'}).click()
+    await page.locator('#forecast-'+original.id).getByRole('link',{name:'Review contract history'}).click()
+    const history=page.locator('#contract-history')
+    await history.locator('li.record').first().waitFor({state:'visible'})
+    assert.equal(new URL(page.url()).pathname,'/app/accounts/'+ids[0])
+    assert.equal(new URL(page.url()).hash,'#contract-history')
+    const papers=await history.innerText()
+    assert.ok(papers.includes(original.sourceVersionId)&&papers.includes(row.sourceIssue.latest.id))
+    assert.match(papers,/\$1,200/)
+    assert.match(papers,/\$1,250/)
+   }finally{await context.close()}
+  }
   await api('/accounts/'+ids[3],'DELETE',{confirmation:'Forecast account 3'});const erased=await forecast(new URLSearchParams({period:'quarter',start:nextStart,on,snapshotId:snapshot.id}));assert.deepEqual(erased.records,[]);assert.deepEqual(erased.baseline,[]);assert.equal(erased.accuracy,null)
   if(browser)assert.deepEqual(failures,[])
   console.log('RENEW-004 current month/quarter, CSM/team/segment totals, exact USD/native/rate inputs, missing sources, once-weekly retained snapshots, scoped reasoned manager overrides, movement, closed complete-cohort accuracy, incomplete actual refusal, history and erasure passed'+(browser?' with native 1440/390, axe, keyboard, reflow and visibly named controls.':'.'))
