@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.49 (2026-12-30)
+## 0.1.49 (2026-12-29)
 
 **Which renewals count after a correction?** In **Renewal forecast and confirmed changes**, choose the due month or quarter and open **Compare confirmed changes**. Each currency shows how many contracts have two reliable yearly rates. Follow **Check contract rates** to see the original rate, the approved result and the correction. An owner or administrator can open **Recurring contract history** to check both versions against the signed terms.
 

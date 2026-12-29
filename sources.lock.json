@@ -104,7 +104,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2a90e3ce202aa2fc89489e8af6e6296817e1605052967835a6fb70bbbb9ffa2d",
+      "sha256": "f1950a0c9320dd948b11c2b2e7c8be66ada11f13e893573c2667229e431562c0",
       "executable": false
     },
     "COMMANDS.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "fb320bdf38eca47e42ff2e2faf35cf72f78cfd8ee6a04e9bf382268d298e9276",
+      "sha256": "9480642e20bd3b238eec3106e7d95e1963b9d4f0b05ab81743b168a6409bde74",
       "executable": false
     },
     "docs/usage.md": {
