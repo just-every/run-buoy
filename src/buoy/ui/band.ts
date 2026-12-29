@@ -1,6 +1,6 @@
 import { invoiceBalance } from '../health';
 import { outcomeName } from '../renewals/outcome-names';
-import { accountFinals } from '../renewals/paperwork';
+import { conflicting, decided, termFor } from '../renewals/decisions';
 import { button, clock, day, escape, form, hidden, healthLabel, money, pathId } from './html';
 import type { Sheet } from './runway';
 import { awaitsApproval, canManage, type Account, type State } from './types';
@@ -31,23 +31,33 @@ function pins(state: State, account: Account, today: string): Pin[] {
   return list.sort((a, b) => a.at.localeCompare(b.at)).slice(-4);
 }
 
+// Show the named terms when they confirm the account answer. A later
+// deferral cannot displace either, and competing answers have no winner.
+export function accountDecision(state: State, account: Account) {
+  const term = termFor(state.decisionTerms, account);
+  const review = term && (term.ambiguous || conflicting(term) || term.accountOutcomes.length > 1);
+  const decision = review ? null : state.decisions.find(d => d.accountId === account.id && d.renewalDate === account.renewalDate &&
+    (term?.namedOutcome ? d.renewalId === term.renewalId && d.outcome === term.namedOutcome
+      : term?.accountOutcomes.length ? !d.renewalId && d.outcome !== 'deferred' : d.outcome === 'deferred'));
+  return { term, decision, decided: decided(term) };
+}
+
 export function band(state: State, account: Account, sheet: Sheet, today: string): string {
   const base = `/app/accounts/${pathId(account.id)}`, status = account.health.status;
   const timeline = pins(state, account, today).map(pin => `<li class="${pin.tone}"><time>${when(pin.at)}</time><span>${pin.text} <span class="tag">${escape(pin.tag)}</span></span></li>`).join('');
   const prepared = state.proposals.find(item => item.accountId === account.id && awaitsApproval(item, account));
-  const finals = accountFinals(state.decisions, account);
+  const { term, decision, decided } = accountDecision(state, account);
   const reasons = account.health.reasons.map(reason => `<li>${escape(reason)}</li>`).join('');
   const finding = `<div class="rw-finding"><img src="/brand/mark.svg" alt="" width="44" height="44"><div><p><strong>${healthLabel(status)}</strong> · ${status === 'at-risk' ? 'what the evidence shows today' : status === 'unknown' ? 'evidence missing today' : status==='watch'?'configured health needs attention':'no risk signal today'}</p><ul>${reasons}</ul></div></div>`;
   let primary: string;
   if (prepared && canManage(state)) primary = `<p class="rw-proposal">${actorName(prepared.preparedBy)} prepared <b>${prepared.kind === 'playbook' ? escape(prepared.payload.title) : `Renewal decision: ${escape(outcomeName(prepared.payload.outcome))}`}</b>${prepared.payload.dueDate ? ` · due ${day(prepared.payload.dueDate)}` : ''}</p>` + approvalParts(prepared) + form(`runway-approve-${prepared.id}`, base, hidden('action', 'approve') + hidden('id', prepared.id) + button(prepared.kind === 'playbook' ? 'Approve and create task' : 'Approve renewal decision'));
   else if (status === 'at-risk') primary = `<a class="button" href="${base}#prepare-playbook">Prepare a playbook</a>`;
-  else if (finals.length) primary = `<a class="button" href="${base}#decisions">Review renewal decisions</a>`;
+  else if (decided) primary = `<a class="button" href="${base}#decisions">Review renewal decisions</a>`;
   else primary = `<a class="button" href="${base}#prepare-decision">Prepare a renewal decision</a>`;
   const task = state.tasks.find(item => item.accountId === account.id && !item.completedAt);
-  const decision = finals.length > 1 ? null : finals[0] ?? state.decisions.find(item => item.accountId === account.id && item.renewalDate === account.renewalDate);
   const ended = account.renewalDate < today;
   const due = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${account.renewalDate}T00:00:00Z`));
-  const note = finals.length ? `· ${due} · ${decision ? outcomeName(decision.outcome) : 'review decisions'}`
+  const note = decided || term?.ambiguous ? `· ${due} · ${decision ? outcomeName(decision.outcome) : term && conflicting(term) ? 'conflicting decisions' : 'review renewals'}`
     : ended ? `ended ${due}${decision ? '' : ', no decision recorded'}` : `renews by ${due}!`;
   const work = task ? `<a class="rw-card" href="${base}#tasks"><span class="rw-doc" aria-hidden="true"></span><span><strong>${escape(task.title)}</strong><small>Open task · due ${day(task.dueDate)}</small></span><span class="rw-chevron" aria-hidden="true">›</span></a>`
     : decision ? `<a class="rw-card" href="${base}#decisions"><span class="rw-doc" aria-hidden="true"></span><span><strong>Renewal decision: ${escape(capital(outcomeName(decision.outcome)))}</strong><small>Recorded by ${actorName(decision.recordedBy)} · ${day(decision.recordedAt)}</small></span><span class="rw-chevron" aria-hidden="true">›</span></a>` : '';

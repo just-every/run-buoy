@@ -3,6 +3,7 @@ import {majorAmount} from '../currencies'
 import {nameKey,plainAddress} from '../migrate/addresses'
 import {stoppedNow} from '../outreach/recorded-stops'
 import {ownKeys} from '../outreach/stops'
+import {conflicting,termFor} from '../renewals/decisions'
 import {renewalBasis} from '../renewals/agreements'
 import {quantityText} from '../renewals/offer-match'
 import {offerWorth} from '../revenue/model'
@@ -16,11 +17,14 @@ const customer=({named}:CompanyRecords,id:string|null)=>[id,named.get(id!)??null
 const first=['Customer ID','Customer']
 
 /** Whether terms run today, and what is recorded about their end. A customer who gave notice is still in force until the last day. */
-function standing({contracts,outcomes}:CompanyRecords,id:string,renewalDate:string){
+function standing({contracts,outcomes,terms}:CompanyRecords,id:string,renewalDate:string){
  const mine=contracts.filter(row=>row.accountId===id),state=(['in force','not started','ended'] as const).find(state=>mine.some(row=>row.state===state))
  const ends=new Set([renewalDate,...mine.filter(row=>row.state===state).map(row=>row.contract.contractEnd)])
- const answer=outcomes.find(row=>row.accountId===id&&(ends.has(row.endsOn!)||row.accountDate===renewalDate))
- return [state??'not recorded',answer?.outcome,answer?.endsOn]
+ const answer=outcomes.find(row=>row.accountId===id&&row.endsOn===renewalDate)
+  ??outcomes.find(row=>row.accountId===id&&(ends.has(row.endsOn!)||row.accountDate===renewalDate))
+ const term=answer?.endsOn&&termFor(terms,{id,renewalDate:answer.endsOn})
+ const outcome=term&&conflicting(term)?'conflicting decisions':term&&term.ambiguous?'review renewals':answer?.outcome
+ return [state??'not recorded',outcome,answer?.endsOn]
 }
 const customers:Table=records=>[
  [...first,'Contract','Recorded outcome','Outcome is for terms to','Previous product','ID there','Owner','Owner email','Last covered day','Notice days','Where the date comes from','Invoice','Invoice currency','Invoice total','Credits','Paid','Invoice due','Invoice seen on',
@@ -61,7 +65,9 @@ const renewals:Table=records=>[
   const {counted,sumFrom,dayFrom,questions}=renewalBasis(term),from={contract:'recorded contract',stripe:'Stripe'}
   // A subscription names the day its next period starts. The column holds the last day the customer paid for.
   const last=dayFrom==='stripe'?new Date(Date.parse(term.renewalDate)-86400000).toISOString().slice(0,10):term.renewalDate
-  return [...customer(records,accountId),term.contractStart,last,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(term.resultArrMinor,term.currency),day(answeredAt??term.approvedAt),
+  // An account answer carries no rate, even if a prior deferral did.
+  const after=answer&&answer!==term.outcome?null:term.resultArrMinor
+  return [...customer(records,accountId),term.contractStart,last,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(after,term.currency),day(answeredAt??term.approvedAt),
    reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,...(offer?.decision==='offer'?[offer.months,offer.firstDay,offer.quantities&&quantityText(offer.quantities)]:[null,null,null]),offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
    autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value,
    counted?'yes':'no',from[sumFrom],from[dayFrom],questions.map(({words})=>words).join(' ')||null,questions.map(({billed})=>`${billed.currency} ${majorAmount(billed.arrMinor,billed.currency)}`).join('; ')||null]

@@ -187,6 +187,15 @@ export async function renewalPaperworkJourney(){
   assert.deepEqual([decided.offer.termMinor,decided.offer.arrMinor,decided.offer.decidedBy,decided.outcome],[135000,540000,`person:${adminUser.id}`,null])
   assert.match(await readPage(next.id),/Offer 3 months at \$450 per month, \$1,350 in all<br>Pricing review · Decided by Contract administrator/)
 
+  // The administrator confirms the first term by name. The owner
+  // cannot give that date the opposite answer from the account.
+  const confirmedFirst=await api('/proposals','POST',{accountId,kind:'renewal',payload:{renewalId:periods[0].id,
+   outcome:'renewed-with-expansion',resultArrMinor:periods[0].expectedArrMinor+10000,reason:'Extra seats',evidence:'Order 12'}},201,admin)
+  await api('/proposals/'+confirmedFirst.id+'/approve','POST',{},200,admin)
+  const opposite=await request('/proposals','POST',{accountId,kind:'renewal',payload:{outcome:'churned',reason:'Left',evidence:'Letter 13'}})
+  assert.equal(opposite.status,409)
+  assert.match((await opposite.json()).error,/already recorded/)
+
   // An answer recorded from the account page names no renewal. It still ends the offer.
   const current=async()=>(await api('/state')).accounts.find(a=>a.id===accountId)
   const {revision,renewalEvidence,noticeDays}=await current()
@@ -197,6 +206,21 @@ export async function renewalPaperworkJourney(){
   assert.equal(late.status,409,await late.clone().text())
   assert.match(await late.text(),/customer’s answer is already recorded/)
   assert.deepEqual([(await readNext()).outcome,(await readNext()).offer.decision],[null,'offer'])
+
+  // The second colleague can confirm this answer, but cannot reverse
+  // it from an old form, even with a more specific renewal outcome.
+  const closedPage=await readPage(next.id,admin)
+  assert.doesNotMatch(closedPage,/no answer recorded yet|Save offer decision/)
+  const outcomeForm=closedPage.match(/<form id="renewal-outcome"[\s\S]*?<\/form>/)[0]
+  assert.match(outcomeForm,/value="churned" selected/)
+  assert.match(outcomeForm,/name="resultArrMinor" type="number" value="0"/)
+  assert.doesNotMatch(outcomeForm,/value="renewed/)
+  for(const [outcome,resultArrMinor] of [['renewed',next.expectedArrMinor],['renewed-with-expansion',150000],['renewed-with-contraction',100000]]){
+   const refused=await request('/proposals','POST',{accountId,kind:'renewal',payload:{renewalId:next.id,outcome,resultArrMinor,reason:'Accepted',evidence:'Another letter'}},admin)
+   assert.equal(refused.status,409)
+   assert.match((await refused.json()).error,/already recorded/)
+  }
+  assert.equal((await readNext()).outcome,null)
 
   // Only a decision naming the opportunity can settle it, even on the same date.
   const named=await api('/proposals','POST',{accountId,kind:'renewal',payload:{renewalId:next.id,outcome:'churned',resultArrMinor:0,reason:'customer-confirmed',evidence:'Customer letter'}},201)

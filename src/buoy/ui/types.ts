@@ -40,6 +40,7 @@ export interface Decision { id: string; accountId: string; renewalId: string | n
 export interface State {
   operator: { id: string; displayName: string; role: string }; settings: { staleness: { billingDays: number; supportDays: number }; tasks: { remindDaysBefore: number; escalateAfterDays: number; timeZone: string | null; noticeMail: boolean } };
   accountPicklist?: {key: string; label: string; options: string[]; values: Record<string, string>};
+  decisionTerms: import('../renewals/decisions').DecisionTerm[];
   accounts: Account[]; proposals: Proposal[]; tasks: Task[]; decisions: Decision[]; people: Person[]; notifications: Reminder[];
 }
 export type Api = (request: Request) => Promise<Response>;

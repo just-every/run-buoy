@@ -6,12 +6,14 @@ import {offerDraft} from './offer-suggestion'
 import {renewalApprovals,waitingApprovals} from './renewal-approvals'
 import {permissionPanel} from './renewal-permission'
 import {canManage,personName,type Fields,type State} from './types'
+import {agrees,conflicting,type DecisionTerm} from '../renewals/decisions'
 import {outcomeName} from '../renewals/outcome-names'
 import type {RenewalReadiness} from '../renewals/readiness'
 import type {Pairing} from '../renewals/agreements'
 import type {offerView} from '../revenue/model'
 import type {PaperworkConfirmation,RenewalPaperwork,RenewalTermValues} from '../revenue/types'
 interface Renewal {
+ decisionTerm?:DecisionTerm
  currentTerms?:Pick<Renewal,'contractStart'|'renewalDate'|'expectedArrMinor'|'noticeDeadline'|'currency'|'termMonths'|'termMinor'|'sourceReference'>&{sourceRecordedAt:string}
  readiness?:RenewalReadiness;goalReadiness?:{status:string;total:number;achieved:number;unavailable:number;awaitingConfirmation:number;interpretation:string};id:string;accountId:string;name:string;ownerId:string|null;contractStart:string;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:string;riskReasons:string[];outcome:string|null;billingReconciliation?:string;billingActual?:{sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};resultArrMinor?:number;sourceReference:string;revision:string;quarter:string;paperwork:RenewalPaperwork;sourceKind?:string;approvedBy?:string;asOffered?:{name:string};termMonths:number|null;termMinor:number|null;offer:ReturnType<typeof offerView>;counted:boolean;basis:string;questions:{subscriptionId:string;words:string}[];agreement?:Pairing['agreement'];separate?:Pairing['separate'];sourceSubscriptionId?:string}
 interface Definition {key:string;label:string;type:string;options?:string[];formula?:string}
@@ -47,7 +49,7 @@ function offerPanel(renewal:Renewal,manage:boolean,owner:boolean,fields?:Fields)
  const decided=!offer?'Not decided yet':offer.decision==='offer'
   ?`Offer ${months(offer.months)} ${offer.frequency==='term'?'for':`at ${money(offer.amountMinor,offer.currency)} per ${offer.frequency==='monthly'?'month':'year'},`} ${money(offer.termMinor!,offer.currency)} in all`:'Do not offer another term'
  const by=offer?`<br>${escape(offer.reference)} · Decided by ${escape(paperwork.offer!.confirmedByName)} on ${date(offer.decidedAt)}${offer.decision==='offer'?'<br>'+scopeText(offer):''}`:''
- const open=!renewal.outcome||renewal.outcome==='deferred',sent=offer?.sent
+ const open=!renewal.decisionTerm?.accountOutcomes.length&&(!renewal.outcome||renewal.outcome==='deferred'),sent=offer?.sent
  const reached=offer?.decision!=='offer'?'':`<dt>Sent to the customer</dt><dd>${sent?`Sent on ${date(sent.sentOn)}${open?', no answer recorded yet':''}<br>${escape(sent.reference)} · Recorded by ${escape(paperwork.offer!.sent!.confirmedByName)} on ${date(sent.recordedAt)}`:'Not recorded'}</dd>`
  let body=`<p>Whether to offer this customer another term, and at what price, is the company’s own decision. It sends nothing and is not the customer’s answer.</p><dl><dt>Decision</dt><dd>${decided}${by}</dd>${reached}<dt>For comparison</dt><dd>${escape(same)}.</dd></dl>`
  if(manage&&open){
@@ -124,15 +126,28 @@ function agreementPart(renewal:Renewal,accountRevision:string,manage:boolean,fie
   +(manage?answered.map(subscriptionId=>agreementAnswer({accountId,accountRevision,subscriptionId},path,back,'Change the answer about '+subscriptionId,fields)).join(''):'')
 }
 /** Where a renewal stands: its outcome, or what is known while nobody has recorded one. */
-function standing({outcome,offer,renewalDate}:Renewal){
+function standing({outcome,offer,renewalDate,decisionTerm}:Renewal){
+ if(decisionTerm&&conflicting(decisionTerm))return 'Conflicting decisions'
+ if(decisionTerm?.accountOutcomes.length&&(!outcome||outcome==='deferred'))return outcomeName(decisionTerm.accountOutcomes[0])+' on the account only'
  if(outcome)return outcomeName(outcome)
  const sent=offer?.sent?'Offer sent, no answer recorded yet':''
  return renewalDate<new Date().toISOString().slice(0,10)?(sent||'No decision recorded')+', term ended':sent||'Open'
 }
+function accountNote(renewal:Renewal,state:State,canConfirm:boolean){
+ const {accountId,renewalDate}=renewal
+ const term=renewal.decisionTerm??state.decisionTerms.find(t=>t.ambiguous&&t.accountId===accountId&&t.renewalDate===renewalDate)
+ if(!term?.accountOutcomes.length)return ''
+ const recorded='The account records <strong>'+escape(outcomeName(term.accountOutcomes[0]))+'</strong> for '+date(renewalDate)+'.'
+ const note=term.ambiguous?'The account answer for this date names no agreement. Review this renewal separately.'
+  :conflicting(term)?'<strong>Conflicting decisions.</strong> '+(term.accountOutcomes.length===1?recorded:'Review the original approvals.')
+  :recorded+(canConfirm?' Confirm that answer here to record the amount.':'')
+ return `<p>${note} <a href="/app/accounts/${encodeURIComponent(accountId)}#decisions">Review renewal decisions</a></p>`
+}
 export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview?:RenewalPreview,selectedId?:string){
  // The board and offer editor follow the running terms. Keep the decision
  // on the paper that was in front of the approver when they deferred it.
- const records=data.records.map(r=>r.currentTerms?{...r,...r.currentTerms}:r)
+ const byId=new Map(state.decisionTerms.map(t=>[t.renewalId,t]))
+ const records=data.records.map(r=>({...r,...r.currentTerms,decisionTerm:byId.get(r.id)}))
  const manage=canManage(state),selected=records.find(r=>r.id===selectedId)??records[0],mine=fields?.renewalId===selected?.id?fields:undefined
  let body=section('Renewal pipeline','<p>'+escape(data.interpretation)+'</p><p><a href="/app">Accounts</a> · <a href="/app/forecast">Renewal forecast</a> · <a href="/app/expansions">Expansion pipeline</a> · <a href="/app/renewals">All quarters</a></p><form method="get" action="'+path+'">'+select('quarter','Quarter',data.quarters,selected?.quarter)+button('Open quarter')+'</form>')+waitingApprovals(state)
  body+=section('Renewal board',data.settings.stages.map(stage=>'<h3>'+escape(stage)+'</h3><ul class="journal">'+records.filter(r=>r.stage===stage).map(r=>'<li class="record"><h4><a href="'+path+'?renewal='+encodeURIComponent(r.id)+'#renewal-record">'+escape(r.name)+'</a></h4><p>'+escape(r.quarter)+' · '+money(r.expectedArrMinor,r.currency)+' expected ARR, a yearly rate · '+escape(forecastName(r.forecast))+notCounted(r)+'</p><p>'+escape(termText(r))+'.</p><p>'+(r.sourceKind==='stripe-test'?'Billing period ends ':'Last covered day ')+date(r.renewalDate)+' · Notice '+(r.noticeDeadline?date(r.noticeDeadline):'not confirmed; the deadline may be earlier than the renewal date')+'</p><p>Owner '+escape(personName(state,r.ownerId))+' · '+escape(standing(r))+'</p></li>').join('')+'</ul>').join(''),'renewal-board')
@@ -140,19 +155,22 @@ export function renewalsPage(data:RenewalPage,state:State,fields?:Fields,preview
  if(selected){
   const recorded=data.records.find(r=>r.id===selected.id)!
   const pending=selected.outcome==='deferred'&&!selected.sourceKind&&selected.counted
-  const outcomes=['renewed','renewed-with-expansion','renewed-with-contraction','churned']
+  const term=selected.decisionTerm
+  const outcomes=['renewed','renewed-with-expansion','renewed-with-contraction','churned'].filter(outcome=>agrees(term,outcome))
   if(!pending)outcomes.push('deferred')
-  const base=hidden('renewalId',selected.id)+hidden('revision',valueOf(mine,'revision',selected.revision)),record=data.fields.records.find(r=>r.id===selected.id),v=(key:string,initial:unknown='')=>valueOf(mine,key,initial)
+  const draft=mine?.action==='renewal-outcome'&&!outcomes.includes(mine.outcome)?undefined:mine
+  const base=hidden('renewalId',selected.id)+hidden('revision',valueOf(mine,'revision',selected.revision)),record=data.fields.records.find(r=>r.id===selected.id),v=(key:string,initial:unknown='')=>valueOf(draft,key,initial)
   const linked=state.proposals.filter(p=>(p.payload as typeof p.payload&{renewalId?:string}).renewalId===selected.id),account=state.accounts.find(a=>a.id===selected.accountId)
   const yes=linked.flatMap(p=>state.decisions.find(d=>d.proposalId===p.id&&d.outcome===selected.outcome)?.approvedBy??[])[0]
   const by=(yes?'Approved by '+escape(yes.name)+' on '+date(yes.at)+' and recorded by an agent: ':selected.asOffered?`Recorded by an agent without asking, as ${escape(selected.asOffered.name)} allowed for papers signed exactly as offered: `:selected.approvedBy?.startsWith('agent:')?'Recorded by an agent under company policy: ':'Approved ')
+  const accountAnswer=accountNote(selected,state,!selected.outcome||pending)
   const decision=selected.currentTerms
-   ?'<p>'+by+'a deferral for the term ending '+date(recorded.renewalDate)+' at '+money(recorded.expectedArrMinor,recorded.currency)+' a year. The corrected term ends '+date(selected.renewalDate)+' at '+money(selected.expectedArrMinor,selected.currency)+' a year. A final answer is still due.</p>'
+   ?'<p>'+by+'a deferral for the term ending '+date(recorded.renewalDate)+' at '+money(recorded.expectedArrMinor,recorded.currency)+' a year. The corrected term ends '+date(selected.renewalDate)+' at '+money(selected.expectedArrMinor,selected.currency)+' a year.'+(term?.accountOutcomes.length?'':' A final answer is still due.')+'</p>'
    :selected.outcome?'<p>'+by+escape(outcomeName(selected.outcome))+' · '+money(selected.resultArrMinor??selected.expectedArrMinor,selected.currency)+' expected outcome ARR, a yearly rate. Billing reconciliation: '+escape(selected.billingReconciliation??'pending-provider-sync')+'.</p>'+(selected.billingActual?'<p>Provider actual ARR '+money(selected.billingActual.arrMinor,selected.currency)+' · Difference from approved expectation '+money(selected.billingActual.differenceMinor,selected.currency)+' · '+escape(selected.billingActual.observedAt)+' · '+escape(selected.billingActual.sourceReference)+'</p>':''):''
-  body+=section(selected.name,'<p><a href="/app/accounts/'+encodeURIComponent(selected.accountId)+'">Open account</a></p><p>Source: '+escape(selected.sourceReference)+'</p>'+agreementPart(selected,account?.revision??'',manage,fields)+'<p>Risk reasons: '+escape(selected.riskReasons.join('; ')||'None recorded')+'</p>'+decision
+  body+=section(selected.name,'<p><a href="/app/accounts/'+encodeURIComponent(selected.accountId)+'">Open account</a></p><p>Source: '+escape(selected.sourceReference)+'</p>'+agreementPart(selected,account?.revision??'',manage,fields)+'<p>Risk reasons: '+escape(selected.riskReasons.join('; ')||'None recorded')+'</p>'+accountAnswer+decision
    +(selected.goalReadiness?'<p>Success goal readiness: '+escape(selected.goalReadiness.status)+' · '+escape(selected.goalReadiness.achieved)+' of '+escape(selected.goalReadiness.total)+' achieved · '+escape(selected.goalReadiness.awaitingConfirmation)+' awaiting customer confirmation. <a href="/app/accounts/'+encodeURIComponent(selected.accountId)+'#success-plans">Review plan evidence</a>. '+escape(selected.goalReadiness.interpretation)+'</p>':'')
    +(manage&&!selected.outcome?disclosure('Edit renewal pipeline','Stage, forecast, owner and explicit risk reasons.',form('renewal-edit',path,hidden('action','renewal-edit')+base+select('stage','Renewal stage',data.settings.stages,v('stage',selected.stage))+select('forecast','Forecast category',['not-judged','commit','likely','at-risk'],v('forecast',selected.forecast))+personSelect('ownerId','Renewal owner',state.people,v('ownerId',selected.ownerId),'No owner',false)+textarea('riskReasons','Risk reasons (one per line)',v('riskReasons',selected.riskReasons.join('\n')),false,'aria-label="Risk reasons (one per line)"')+button('Save renewal pipeline')),'renewal-edit-panel',mine?.action==='renewal-edit'):'')
-   +(!selected.outcome||pending?disclosure('Prepare a renewal outcome','A person must separately review and approve. This changes no billing terms.',form('renewal-outcome',path,hidden('action','renewal-outcome')+base+hidden('accountId',selected.accountId)+select('outcome','Renewal outcome',outcomes,v('outcome','renewed'))+field('resultArrMinor','Expected outcome ARR (yearly rate, native minor units)',v('resultArrMinor',selected.expectedArrMinor),'number',true,'min="0" step="1"')+field('reason','Outcome reason code',v('reason'))+textarea('evidence','Outcome evidence',v('evidence'))+button('Prepare renewal outcome')),'renewal-outcome-panel',mine?.action==='renewal-outcome'):'')
+   +((!selected.outcome||pending)&&outcomes.length?disclosure('Prepare a renewal outcome','A person must separately review and approve. This changes no billing terms.',form('renewal-outcome',path,hidden('action','renewal-outcome')+base+hidden('accountId',selected.accountId)+select('outcome','Renewal outcome',outcomes,v('outcome',outcomes[0]))+field('resultArrMinor','Expected outcome ARR (yearly rate, native minor units)',v('resultArrMinor',outcomes[0]==='churned'?0:selected.expectedArrMinor),'number',true,'min="0" step="1"')+field('reason','Outcome reason code',v('reason'))+textarea('evidence','Outcome evidence',v('evidence'))+button('Prepare renewal outcome'),selected.id+':'+selected.renewalDate),'renewal-outcome-panel',mine?.action==='renewal-outcome'):'')
    +(record?fieldValues(record,data.fields.definitions):''),'renewal-record')
   body+=offerPanel(selected,manage,state.operator.role==='owner',mine)+(manage&&!selected.outcome?permissionPanel(path,selected.id,account,mine):'')+paperworkPanel(selected,manage,mine)
   if(selected.readiness)body+=readinessSections(selected.readiness,selected.currency)

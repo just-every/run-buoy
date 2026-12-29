@@ -23,7 +23,7 @@ export function renewalApprovals(renewalId:string,accountId:string,state:State){
  return section('Pending renewal approvals','<ul class="journal">'+state.proposals.filter(p=>renewalOf(p)===renewalId).map(p=>{
   const open=account&&awaitsApproval(p,account)
   return '<li class="record"><h3>'+escape(outcomeName(p.payload.outcome)||p.payload.title)+'</h3><p>'+escape(p.status)+' · '+escape(p.payload.reason??'')+'</p>'
-   +(p.status==='prepared'&&!open?'<p>The account or this renewal changed after this was prepared, so it can no longer be approved. Prepare it again.</p>':approvalParts(p))
+   +(p.status==='prepared'&&!open?'<p>This proposal can no longer be approved. Review the current terms and recorded decisions.</p>':approvalParts(p))
    +(open&&canManage(state)?form('renewal-approve-'+p.id,path,hidden('action','renewal-approve')+hidden('proposalId',p.id)+hidden('renewalId',renewalId)+button('Approve this renewal outcome')):'')+'</li>'
  }).join('')+'</ul>',anchor)
 }

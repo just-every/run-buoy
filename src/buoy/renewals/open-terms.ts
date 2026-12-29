@@ -7,6 +7,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {renewalBasis} from './agreements'
 import type {Renewal} from './index'
+import {byDecisionDate} from './decisions'
 import {deferredTerms} from './deferred'
 import {contractDates,periodKey} from './replaced'
 import {termBook} from './term-book'
@@ -60,6 +61,12 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
     open.push({...corrected,...signedTerm(corrected)})
    }
   }
+  // An account answer cannot close two distinct renewals. Use the
+  // corrected date of any open deferral, keeping closed siblings too.
+  const dates=new Map([...counted,...open].map(r=>[r.id,r]))
+  const ambiguous=new Set(byDecisionDate([...dates.values()].map(r=>({
+   id:r.id,accountId,renewalDate:r.renewalDate,outcome:r.outcome,uncertain:r.apart==='question'||!!r.questions?.length,
+  }))).filter(t=>t.ambiguous).map(t=>t.renewalDate))
   // A renewal that reported billing does not show is decided, but not won yet.
   const due=[...open,...counted.filter(r=>heldByBilling(r,account.subscription))]
   if(!due.length&&represented&&(last?last.renewal:all.at(-1))?.outcome==='churned')return []
@@ -77,20 +84,21 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
     contract?{currency:contract.currency,arrMinor:annualTotals(contract).arrMinor}:
     current&&current.revenue.arrMinor!==null&&current.revenue.arrMinor!==undefined?{currency:current.revenue.currency??null,arrMinor:current.revenue.arrMinor}:
     {currency:account.subscription?.currency??null,arrMinor:account.subscription?.arrMinor??null}
-   const answers=dueOn===null?[]:decisions.filter(d=>!d.renewalId&&d.accountId===accountId&&d.renewalDate===dueOn)
-   const loose=answers.find(d=>!String(d.recordedBy).startsWith('agent:'))
+   const answers=dueOn===null||ambiguous.has(dueOn)?[]:decisions.filter(d=>!d.renewalId&&d.accountId===accountId&&d.renewalDate===dueOn)
+   const answered=!!term?.outcome&&term.outcome!=='deferred'||answers.some(d=>d.outcome!=='deferred')
+   const personal=answers.filter(d=>!String(d.recordedBy).startsWith('agent:'))
+   const loose=personal.find(d=>d.outcome!=='deferred')??personal[0]
    // Without recorded terms there is no renewal to name, so a loss a person approved is the whole answer.
    const termless=!term&&!contract
    if(termless&&loose?.outcome==='churned')return []
    const deferredAt=term?.outcome==='deferred'?term.approvedAt:term&&deferrals.get(term.id)
-   return [{account,term,deferredAt,dueOn,daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
+   return [{account,term,deferredAt,dueOn,ambiguous:dueOn!==null&&ambiguous.has(dueOn),daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
     /** Subscriptions that may be this agreement or a second one. Their sums are in doubt. */
     questions:term?asked(term):beside?due.filter(r=>r.apart==='question'&&!r.noticeDeadline).flatMap(asked):[],
     /** Recorded terms without a renewal of their own yet, next to one read from billing. */
     beside:beside&&!term,
     /** The customer's answer to these terms is recorded, whoever recorded it and on whichever page. */
-    answered:!!term?.outcome&&term.outcome!=='deferred'||answers.some(d=>d.outcome!=='deferred'),
-    notice:noticeSignals({account,term,dueOn,held:!!held,answered:!!loose,today})}]
+    answered,notice:noticeSignals({account,term,dueOn,held:!!held,answered,today})}]
   })
  })
  return {rows,rates:inputs.value,warning:duplicates?'Multiple opportunities refer to the same corrected terms. Check the original decisions in renewal retention.':null}

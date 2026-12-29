@@ -1,3 +1,4 @@
+import {decisionSnapshot} from './decisions'
 import {nativeTermsSql,resolveRenewals} from './duplicates'
 import {generateBillingRenewals} from './billing'
 import {saveRenewal} from './pipeline'
@@ -16,7 +17,7 @@ import type {Account} from '../health'
 import {previewRenewalField,refreshRenewalFields,renewalFieldsState,saveRenewalField,saveRenewalValues} from './fields'
 import {RENEWAL_READINESS_DAYS,renewalReadinessState} from './readiness'
 import {asContract,contractDates,joinRenewals,periodKey,replacedRenewals,stored} from './replaced'
-import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,UNANSWERED,type RenewalPeriod} from './paperwork'
+import {contractNoticeRisk,noticeRisks,renewalNoticeDeadline,renewalPeriods,saveRenewalPaperwork,type RenewalPeriod} from './paperwork'
 
 export {saveRenewal}
 export interface Renewal extends Pairing {id:string;accountId:string;name:string;ownerId:string|null;renewalDate:string;noticeDeadline:string|null;expectedArrMinor:number;currency:string;stage:string;forecast:Forecast;riskReasons:string[];contractStart:string;sourceVersionId:string;sourceReference:string;outcome:string|null;approvedAt?:string;sourceKind?:'stripe-test';sourceCustomerId?:string;sourceSubscriptionId?:string;sourcePeriodStart?:string;sourcePeriodEnd?:string;billingBaselineSnapshotId?:string;billingReconciliation?:string;billingActual?:{snapshotId:string;sourceReference:string;observedAt:string;arrMinor:number;expectedArrMinor:number;differenceMinor:number};reason?:string;evidence?:string;resultArrMinor?:number;/** Recorded without a yes of its own, because it was signed exactly as offered. */asOffered?:AsOffered;approvedBy?:string;forecastOverride?:{from:string;to:string;reason:string;actor:string;at:string};revision:string;createdAt:string}
@@ -44,8 +45,11 @@ function isOpen(on:string,end:string,noticeDeadline:string|null,leadDays:number)
 export async function generateRenewals(db:D1Database,at=new Date()){
  const on=at.toISOString().slice(0,10),settings=await renewalSettings(db),source=await db.prepare('SELECT ('+GENERATION_SQL+') AS snapshot').first<{snapshot:string}>();insist(source,'Recurring source image unavailable.',503)
  const rows=JSON.parse(source.snapshot) as {id:string;document:string;revision:string;ownerId:string|null;terms:{id:string;recordedAt:string;last:number;contract:ConfirmedContract}[]}[]
- const byAccount=new Map<string,RenewalPeriod[]>()
- for(const renewal of await renewalPeriods(db))byAccount.set(renewal.accountId,[...byAccount.get(renewal.accountId)??[],renewal])
+ const byAccount=new Map<string,RenewalPeriod[]>(),decisions=await decisionSnapshot(db)
+ for(const renewal of await renewalPeriods(db)){
+  if(decisions.answered(stored(renewal)))renewal.open=0
+  byAccount.set(renewal.accountId,[...byAccount.get(renewal.accountId)??[],renewal])
+ }
  const book=await agreementBook(db),links=new Map<string,ReadonlyMap<string,Link>>()
  const statements:D1PreparedStatement[]=[],joins:D1PreparedStatement[]=[]
  let again=false
@@ -80,9 +84,10 @@ export async function generateRenewals(db:D1Database,at=new Date()){
   if(previous&&JSON.stringify(next)===prior!.document)continue
   const recordId=prior?.id??id(),stamp=now()
   again||=!prior&&!!answered
-  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??key,prior?.revision??null),...(moved?[guard(db,UNANSWERED,row.id,previous!.renewalDate),stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',key,prior.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,key,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',prior?.document??'null',JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
+  statements.push(stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),row.id),guard(db,'(SELECT revision FROM buoy_renewals WHERE account_id=? AND period_key=?) IS ?',row.id,prior?.periodKey??key,prior?.revision??null),...(moved?[stmt(db,'UPDATE buoy_renewals SET period_key=? WHERE id=?',key,prior.id)]:[]),stmt(db,'INSERT INTO buoy_renewals(id,account_id,period_key,document,revision,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,period_key) DO UPDATE SET document=excluded.document,revision=excluded.revision',recordId,row.id,key,JSON.stringify(next),id(),stamp),stmt(db,"INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?, ?,?,'system:renewals',?,?)",id(),recordId,'source',prior?.document??'null',JSON.stringify(next),contract.source.reference,stamp),stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals',?,?,?,?)",id(),prior?'renewal.source-refreshed':'renewal.created','renewal:'+recordId,'',stamp))
  }
- const fences=[guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),guard(db,`(${GENERATION_SQL})=?`,source.snapshot),book.unchanged()]
+ // Check every decision before the first move or join changes the image.
+ const fences=[decisions.fence(),guard(db,'EXISTS(SELECT 1 FROM buoy_renewal_settings WHERE revision=?)',settings.revision),guard(db,`(${GENERATION_SQL})=?`,source.snapshot),book.unchanged()]
  if(joins.length){
   await db.batch([...fences,...joins,stmt(db,'DELETE FROM buoy_assertions')])
   return generateRenewals(db,at)

@@ -14,6 +14,19 @@ Enter **Decision reason** and **Decision evidence reference**, then select **Pre
 
 Owners, admins and members can prepare a decision. A scoped [agent](/docs/agents) can prepare one too. Preparation alone changes no renewal outcome.
 
+When just one agreement ends on the account date, the account and the
+named renewal share one final answer. If you recorded the answer on the
+account first, follow **Review the named renewal** to confirm it with the
+yearly amount. A renewal can still be for more or less. The account answer
+stays in history without an amount. A later deferral leaves the answer in place.
+
+When several agreements end together, record each answer on its own
+renewal. The date alone cannot identify which agreement the customer meant. The
+customer file says **review renewals** when the date is ambiguous.
+If earlier approvals disagree on one term, open **Renewal decisions** to
+compare the evidence. The decisions report keeps both entries and excludes
+that term from the totals. The customer file marks it **conflicting decisions**.
+
 ## Finish a deferred contract renewal
 
 A deferral records the decision to wait. If the terms were corrected, the

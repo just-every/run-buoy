@@ -4,7 +4,7 @@ import {COMMUNICATION_SQL,type CommunicationImage} from './ai/communication-heal
 import {stripeEvidence} from './billing-evidence'
 import {currentScores} from './scorecards'
 import {outcomeWords} from './renewals/next-terms'
-import {accountFinals,isAccountFinal} from './renewals/paperwork'
+import {decided,decisionSql,decisionTerms} from './renewals/decisions'
 import {consumerMeasurements} from './adoption/consumers'
 import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
@@ -70,7 +70,7 @@ const PICKLIST_SQL = `SELECT d.document, (
 export async function state(db: D1Database, actor: Actor) {
  const taskDay = await taskToday(db)
  const picklistKey = customization.accountPicklist
- const [accounts, proposals, tasks, decisions, picklist] = await db.batch<Record<string, unknown>>([
+ const [accounts, proposals, tasks, decisions, answers, picklist] = await db.batch<Record<string, unknown>>([
   db.prepare('SELECT a.document,a.revision,o.owner_id AS ownerId FROM buoy_accounts a LEFT JOIN buoy_account_owners o ON o.account_id=a.id ORDER BY json_extract(a.document,\'$.renewalDate\'),a.id'),
   db.prepare('SELECT id,account_id AS accountId,kind,payload,status,account_revision AS accountRevision,snapshot,prepared_by AS preparedBy,prepared_at AS preparedAt,approved_by AS approvedBy,approved_at AS approvedAt FROM buoy_proposals ORDER BY prepared_at DESC,id'),
   db.prepare(TASKS_SQL).bind(taskDay, taskDay),
@@ -78,7 +78,9 @@ export async function state(db: D1Database, actor: Actor) {
    json_extract(p.payload,'$.renewalId') AS renewalId,${DECISION_DATE} AS renewalDate
    FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId')
    LEFT JOIN (${PRIOR_DEFERRALS}) wait ON wait.record_id=r.id AND d.outcome='deferred' ORDER BY d.recorded_at DESC,d.id`),
+  db.prepare(decisionSql()+' AS image'),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
+ const terms=decisionTerms(String(answers.results[0].image)).filter(t=>t.ambiguous||decided(t))
  const subscriptions = new Map(accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; return [a.id, a.subscription] as const}))
  const picklistRow = picklist?.results[0]
  const definition = picklistRow ? JSON.parse(String(picklistRow.document)) as Definition : undefined
@@ -99,10 +101,9 @@ export async function state(db: D1Database, actor: Actor) {
    const proposal = {...row, payload, snapshot: JSON.parse(String(row.snapshot))}
    if (!source) return proposal
    const current = {...JSON.parse(String(source.document)) as Account, revision: String(source.revision)}
-   const answered = isAccountFinal(payload) && accountFinals(decisions.results, current).length > 0
-   return {...proposal, approval: answered ? null : await outcomeWords(db, current, {accountRevision: String(row.accountRevision), payload})}
+   return {...proposal, approval: await outcomeWords(db, current, {accountRevision: String(row.accountRevision), payload},terms)}
   })),
   // An approved renewal and what reported billing shows about it stay separate facts.
   // The account date at approval can differ from the linked term. Keep both, and judge billing against the term.
-  tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(row.renewalDate), subscriptions.get(String(row.accountId)))}))}
+  decisionTerms:terms, tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(row.renewalDate), subscriptions.get(String(row.accountId)))}))}
 }

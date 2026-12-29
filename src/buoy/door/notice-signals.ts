@@ -16,7 +16,7 @@ export function noticeSignals({account,term,dueOn,held,answered,today}:Asked){
  // but the day it would give must not pass unheard. A billing period ends without any notice.
  const other=deadline===null&&dueOn!==null&&!term?.sourceKind&&account.noticeDays!==null
  const day=other?noticeDate({renewalDate:dueOn,noticeDays:account.noticeDays}):deadline
- const left=held||day===null||day===dueOn?null:daysUntil(day,today),soon=left!==null&&left>=0&&left<=SOON
+ const left=held||day===null||day===dueOn?null:daysUntil(day,today),soon=!answered&&left!==null&&left>=0&&left<=SOON
  // An offer without an answer is open work. Close to the notice day, or after it, the silence itself is the risk.
  const sent=term&&!term.outcome&&!answered?term.offer?.sent:undefined
  const silent=!!sent&&left!==null&&left<=SOON&&!(left<0&&term!.renewsItself)

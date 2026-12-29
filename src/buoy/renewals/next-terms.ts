@@ -1,3 +1,4 @@
+import {decisionSnapshot,decisionBlocked,type DecisionTerm} from './decisions'
 import {reviewedRenewal} from './deferred'
 import {duplicateReason} from './duplicates'
 import {accountAudit} from '../audit-records'
@@ -93,9 +94,10 @@ function offerWords(renewal:Renewal,paperwork:RenewalPaperwork,outcome:string,af
 }
 
 /** Everything one yes to a prepared outcome does, as sentences. Null when the draft is outdated and can no longer be approved. */
-export async function outcomeWords(db:D1Database,account:Account&{revision:string},proposal:{accountRevision:string;payload:Payload}):Promise<string[]|null>{
+export async function outcomeWords(db:D1Database,account:Account&{revision:string},proposal:{accountRevision:string;payload:Payload},terms?:DecisionTerm[]):Promise<string[]|null>{
  const {payload}=proposal,answer=answerOf(payload)
  if(proposal.accountRevision!==account.revision)return null
+ if(decisionBlocked(terms??(await decisionSnapshot(db,account.id)).terms,account,payload))return null
  const last=['Reason: '+payload.reason,'Evidence: '+payload.evidence,'A recorded outcome cannot be undone.']
  if(!payload.renewalId)return [`Records that ${account.name} ${answer}. No renewal is named, so renewal reports do not count it.`,...last]
  const row=await stmt(db,'SELECT document,paperwork,revision FROM buoy_renewals WHERE id=? AND account_id=?',payload.renewalId,account.id).first<{document:string;paperwork:string|null;revision:string}>()

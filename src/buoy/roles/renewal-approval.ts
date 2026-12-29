@@ -1,3 +1,4 @@
+import {decisionSnapshot,decisionBlocked} from '../renewals/decisions'
 import {reviewedRenewal} from '../renewals/deferred'
 import {guard,insist,stmt,text,type Actor} from '../core'
 import {approveWithAuthorization} from '../work'
@@ -30,11 +31,12 @@ export async function scopedRenewalApprovals(db:D1Database,actor:Actor,provided?
  const access=provided??await roleAccess(db,actor),image=await scopeImage(db)
  const rows=await db.prepare("SELECT p.id,p.account_id,p.account_revision,p.payload,a.document FROM buoy_proposals p JOIN buoy_accounts a ON a.id=p.account_id WHERE p.kind='renewal' AND p.status='prepared' AND p.account_revision=a.revision ORDER BY p.prepared_at,p.id").all<{id:string;account_id:string;account_revision:string;payload:string;document:string}>()
  const proposals:ScopedRenewalReview[]=[],fences:D1PreparedStatement[]=[]
+ const terms=rows.results.length?(await decisionSnapshot(db)).terms:[]
  for(const row of rows.results){
   if(!mayApproveScopedRenewal(image.value,actor,access,row.account_id))continue
-  const payload=JSON.parse(row.payload) as Record<string,string>,account=JSON.parse(row.document) as {name:string}
+  const payload=JSON.parse(row.payload) as Record<string,string>,account=JSON.parse(row.document) as {name:string;id:string;renewalDate:string}
   // An outcome that also records the next terms is an owner's or administrator's to approve.
-  if(payload.nextContract)continue
+  if(payload.nextContract||decisionBlocked(terms,account,payload))continue
   const hierarchy=await hierarchyApprovalImage(db,row.account_id)
   if(payload.hierarchyProof!==hierarchy.proof)continue
   const review:ScopedRenewalReview={id:row.id,accountId:row.account_id,accountName:account.name,revision:row.account_revision,sourceRevision:payload.renewalRevision??null,outcome:payload.outcome,reason:payload.reason,evidence:payload.evidence}

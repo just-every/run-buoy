@@ -1,3 +1,4 @@
+import {decisionSnapshot,decisionBlocked,type DecisionTerm} from './decisions'
 import {reviewedRenewal} from './deferred'
 import {digest} from '../access'
 import {stmt,type Actor} from '../core'
@@ -21,17 +22,18 @@ const SELECT=`SELECT p.id,p.account_id AS accountId,p.status,p.account_revision 
  FROM buoy_proposals p JOIN buoy_accounts a ON a.id=p.account_id JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId') AND r.account_id=p.account_id`
 
 /** Whether the approval would still take this draft: the customer, the renewal and the companies below it stand as they did. */
-async function fresh(db:D1Database,row:Stored){
+async function fresh(db:D1Database,row:Stored,terms?:DecisionTerm[]){
  const payload=JSON.parse(row.payload) as Record<string,string>
  return row.accountRevision===row.revision&&payload.renewalRevision===row.renewalRevision
+  &&(!terms||!decisionBlocked(terms,JSON.parse(row.account),payload))
   &&(!row.parent&&!payload.hierarchyProof||(await hierarchyApprovalImage(db,row.accountId)).proof===payload.hierarchyProof)
 }
 
 /** Everything one yes would agree to, or null when the draft is outdated. The seal stands for all of it. */
-async function outcomeRow(db:D1Database,stored:Stored){
+async function outcomeRow(db:D1Database,stored:Stored,terms?:DecisionTerm[]){
  if(!await fresh(db,stored))return null
  const payload=JSON.parse(stored.payload) as Record<string,string>,account=JSON.parse(stored.account) as Account,renewal=reviewedRenewal(JSON.parse(stored.renewal),payload)
- const words=await outcomeWords(db,{...account,revision:stored.revision},{accountRevision:stored.accountRevision,payload})
+ const words=await outcomeWords(db,{...account,revision:stored.revision},{accountRevision:stored.accountRevision,payload},terms)
  if(!words)return null
  const contract=nextTerms(payload),{currency}=renewal,leaves=payload.outcome==='churned',yearly=Number(payload.resultArrMinor)
  const months=contract&&termMonths(contract.contractStart,contract.contractEnd),arrMinor=contract?annualTotals(contract).arrMinor:yearly
@@ -52,9 +54,10 @@ export async function preparedOutcomes(db:D1Database,start:number,limit:number){
    json_extract(r.document,'$.outcome')='deferred' AND json_extract(p.payload,'$.resumedTerms') IS NOT NULL)
   ORDER BY COALESCE(json_extract(json_extract(p.payload,'$.resumedTerms'),'$.renewalDate'),json_extract(r.document,'$.renewalDate')),
    json_extract(a.document,'$.name'),p.id`).all<Stored>()
- const stands=await Promise.all(results.map(row=>fresh(db,row)))
+ const terms=results.length?(await decisionSnapshot(db)).terms:[]
+ const stands=await Promise.all(results.map(row=>fresh(db,row,terms)))
  const open=results.filter((_,index)=>stands[index]),from=open.length?Math.min(Math.max(0,Math.floor(start/limit)),Math.floor((open.length-1)/limit))*limit:0
- const rows=(await Promise.all(open.slice(from,from+limit).map(row=>outcomeRow(db,row)))).filter(row=>row!==null)
+ const rows=(await Promise.all(open.slice(from,from+limit).map(row=>outcomeRow(db,row,terms)))).filter(row=>row!==null)
  return {rows,total:open.length,from,outdated:results.filter((_,index)=>!stands[index]).map(row=>({account:(JSON.parse(row.account) as Account).name,renewalId:String((JSON.parse(row.payload) as Record<string,string>).renewalId)}))}
 }
 

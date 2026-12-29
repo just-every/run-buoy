@@ -1,3 +1,4 @@
+import {decisionSnapshot,conflicting} from '../renewals/decisions'
 import {DECISION_DATE,PRIOR_DEFERRALS} from '../renewals/deferred'
 import type {Account} from '../health'
 import {messageOf} from '../outreach/joined'
@@ -18,17 +19,14 @@ const reads={
   LEFT JOIN buoy_account_owners o ON o.account_id=a.id LEFT JOIN oa_operators p ON p.id=o.owner_id ORDER BY a.id`),
  contracts:list(`SELECT v.id,v.account_id AS accountId,v.document,v.source_kind AS sourceKind,v.recorded_at AS recordedAt,${lastSql('v')} AS last
   FROM buoy_recurring_contract_versions v ORDER BY v.account_id,v.recorded_at,v.id`),
- // One answer a renewal: a final one before a deferral. One recorded from the account page names no renewal, so its date says which one it answers.
- renewals:list(`SELECT r.account_id AS accountId,r.document,r.paperwork,d.reason,d.evidence,COALESCE(o.outcome,d.outcome) AS answer,d.recorded_at AS answeredAt FROM buoy_renewals r
-  LEFT JOIN buoy_decisions d ON d.id=(SELECT x.id FROM buoy_decisions x JOIN buoy_proposals p ON p.id=x.proposal_id WHERE x.account_id=r.account_id
-   AND (json_extract(p.payload,'$.renewalId')=r.id OR json_extract(p.payload,'$.renewalId') IS NULL AND x.renewal_date=json_extract(r.document,'$.renewalDate'))
-   ORDER BY x.outcome='deferred',json_extract(p.payload,'$.renewalId') IS NULL,x.recorded_at DESC,x.id LIMIT 1)
-  LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id ORDER BY json_extract(r.document,'$.renewalDate'),r.id`),
- // Every recorded answer with the last day of the terms it is about, the furthest day first and a final answer before a deferral.
- outcomes:list(`SELECT d.account_id AS accountId,COALESCE(o.outcome,d.outcome) AS outcome,d.renewal_date AS accountDate,${DECISION_DATE} AS endsOn
+ renewals:list(`SELECT id,account_id AS accountId,document,paperwork FROM buoy_renewals ORDER BY json_extract(document,'$.renewalDate'),id`),
+ // Preserve each answer on its own date. Prefer the specific approval to
+ // an account answer on the same day, and a final answer to a deferral.
+ outcomes:list(`SELECT d.account_id AS accountId,COALESCE(o.outcome,d.outcome) AS outcome,d.renewal_date AS accountDate,${DECISION_DATE} AS endsOn,
+   json_extract(p.payload,'$.renewalId') AS renewalId,d.reason,d.evidence,d.recorded_at AS answeredAt
   FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id LEFT JOIN buoy_proposals p ON p.id=d.proposal_id LEFT JOIN buoy_renewals r ON r.id=json_extract(p.payload,'$.renewalId')
    LEFT JOIN (${PRIOR_DEFERRALS}) wait ON wait.record_id=r.id AND d.outcome='deferred'
-  ORDER BY endsOn DESC,d.outcome='deferred',d.recorded_at DESC,d.id`),
+  ORDER BY endsOn DESC,d.outcome='deferred',renewalId IS NULL,d.recorded_at DESC,d.id`),
  tasks:list(`SELECT t.id,t.account_id AS accountId,t.title,t.due_date AS dueOn,${person('t.owner_id')} AS owner,t.completed_at AS completedAt,t.outcome,t.evidence
   FROM buoy_tasks t ORDER BY t.due_date,t.id`),
  people:list(`SELECT p.id,p.name,m.account_id AS accountId,json_extract(v.document,'$.email') AS email,
@@ -69,9 +67,19 @@ export async function companyRecords(db:D1Database){
  const rows=Object.fromEntries(await Promise.all(names.map(async name=>[name,await reads[name](db)]))) as Record<keyof typeof reads,Row[]>
  const accounts=rows.accounts.map(({document,owner,ownerEmail})=>({...JSON.parse(document!) as Account,owner,ownerEmail}))
  const versions=rows.contracts.map(row=>({id:row.id!,accountId:row.accountId!,recordedAt:row.recordedAt!,last:Number(row.last),contract:JSON.parse(row.document!) as ConfirmedContract})),states=contractStates(versions,today())
- return {...rows,accounts,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),yes:new Set(rows.yes.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
+ const terms=(await decisionSnapshot(db)).terms,byId=new Map(terms.map(t=>[t.renewalId,t]))
+ return {...rows,accounts,terms,named:new Map(accounts.map(account=>[account.id,account.name])),stops:new Set(rows.stops.map(row=>row.hash!)),yes:new Set(rows.yes.map(row=>row.hash!)),surveyStops:new Set(rows.surveyStops.map(row=>row.key!)),
   contracts:versions.map(version=>({...version,state:states.get(version.id)??'replaced'})),
-  renewals:rows.renewals.map(({accountId,reason,evidence,answer,answeredAt,document,paperwork})=>({accountId,reason,evidence,answer,answeredAt,term:JSON.parse(document!) as Term,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))}
+  renewals:rows.renewals.map(({id,accountId,document,paperwork})=>{
+   const term=JSON.parse(document!) as Term,match=byId.get(id)
+   // An unlinked answer can describe only one paper, never every
+   // agreement due that day or the old paper of a corrected deferral.
+   const sole=match&&match.renewalDate===term.renewalDate&&!conflicting(match)
+   const answer=rows.outcomes.find(o=>o.accountId===accountId&&o.endsOn===term.renewalDate&&
+    (o.renewalId?o.renewalId===id&&o.outcome===term.outcome:sole))
+   return {accountId,term,paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork,answer:answer?.outcome,
+    reason:answer?.reason,evidence:answer?.evidence,answeredAt:answer?.answeredAt}
+  })}
 }
 export type CompanyRecords=Awaited<ReturnType<typeof companyRecords>>
 interface Term extends Pairing {sourceKind?:string;sourceSubscriptionId?:string;contractStart:string;renewalDate:string;currency:string;expectedArrMinor:number;forecast:string;riskReasons:string[];outcome:string|null;resultArrMinor:number|null;approvedAt:string|null}

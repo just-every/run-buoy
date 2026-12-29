@@ -6,12 +6,12 @@ import {importedHealth} from './imported-health';
 import {linkedIssuesPanel,linkedIssuesStyle} from './linked-issues';
 import {localTime} from '../settings';
 import {outcomeName} from '../renewals/outcome-names';
-import {accountFinals} from '../renewals/paperwork';
+import {conflicting} from '../renewals/decisions';
 import type {LinkedIssue} from '../issues';
 import type {AccountCustomObjects} from '../custom-objects';
 import {customObjectPanel} from './custom-objects';
 import { accountForm } from './account-form';
-import { actorName, approvalParts } from './band';
+import { accountDecision, actorName, approvalParts } from './band';
 import { button, date, day, details, disclosure, escape, field, form, hidden, money, pathId, personSelect, pill, section, textarea, titleLine, valueOf } from './html';
 import { noMailPanel } from './no-mail';
 import { runway } from './runway';
@@ -131,8 +131,8 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const mine = (action: string) => values?.action === action;
   const billing = account.billing, support = account.support, subscription = account.subscription;
   const decisions = state.decisions.filter(d => d.accountId === account.id);
-  const finals = accountFinals(decisions, account);
-  const decided = finals.length > 0;
+  const { term, decision: final, decided } = accountDecision(state, account);
+  const draft = mine('renewal') && (!decided || values?.outcome === 'deferred');
   const provenance = (kind: 'billing' | 'support') => {
     const item = account.health.evidence.find(entry => entry.kind === kind);
     return item && !item.missing ? `<dt>Source system</dt><dd>Manual snapshot</dd><dt>Freshness</dt><dd>${item.stale ? `<strong>Stale</strong>: older than ${escape(item.staleAfterDays)} days` : `Current (stale after ${escape(item.staleAfterDays)} days)`}</dd>` : '';
@@ -157,7 +157,7 @@ export function accountPage(state: State, account: Account, values: Fields | und
   const proposalList = proposals.length ? proposals.map(proposal => {
     const stale = proposal.status === 'prepared' && !awaitsApproval(proposal, account), yes = state.decisions.find(d => d.proposalId === proposal.id)?.approvedBy;
     const action = proposal.approvedAt ? `<p>${yes ? `Approved by ${escape(yes.name)} on ${date(yes.at)}, recorded by agent` : proposal.approvedBy?.startsWith('agent:') ? 'Recorded under company policy by agent' : 'Approved by'} ${actorName(proposal.approvedBy)} on ${date(proposal.approvedAt)}</p>`
-      : stale && decided && proposal.kind === 'renewal' && !proposal.payload.renewalId ? '<p>This proposal can no longer be approved. <a href="#decisions">Review the recorded decision</a>.</p>'
+      : stale && decided && proposal.kind === 'renewal' && (!proposal.payload.renewalId || proposal.payload.renewalId === term?.renewalId) ? '<p>This proposal can no longer be approved. <a href="#decisions">Review the recorded decision</a>.</p>'
       : stale ? '<p>The account or its renewal changed after this proposal was prepared, so it can no longer be approved. Prepare a new proposal below.</p>'
       : canManage(state) ? approvalParts(proposal) + form(`approve-${proposal.id}`, base, hidden('action', 'approve') + hidden('id', proposal.id) + '<p>Approval records this proposal against the current account evidence. A source refresh may require a newly prepared proposal.</p>' + button(proposal.kind === 'playbook' ? 'Approve and create task' : 'Approve renewal decision'))
       : '<p>Awaiting owner or administrator approval.</p>';
@@ -176,9 +176,13 @@ export function accountPage(state: State, account: Account, values: Fields | und
     const issue = issueId ? `<p><a href="#issue-${pathId(issueId)}">View linked issue</a></p>` : '';
     return `<article class="record ${task.completedAt ? 'completed' : 'open'}"><div class="record-head"><h3>${escape(task.title)}</h3><span class="status ${task.completedAt ? 'completed' : 'open'}">${task.completedAt ? 'Completed' : 'Open'}</span></div><p class="record-meta">Due ${date(task.dueDate)} · ${escape(capital(task.priority))} priority · ${escape(capital(task.type))} · Owner ${escape(personName(state, task.ownerId))}${handling(task)}${task.completedAt ? ` · Completed ${date(task.completedAt)}` : ''}</p>${issue}${attribution}${task.completedBy ? `<p>Completed by ${actorName(task.completedBy)}</p>` : ''}${journeyTasks.has(task.proposalId) ? '<p>Assigned by a published lifecycle journey.</p>' : ''}${completion(task)}${details(`task-${task.id}`, 'Task audit', task)}</article>`;
   }).join('') : '<p class="empty-line">No follow-up tasks yet. Approve a prepared playbook or delegate a private task through Business.</p>';
-  const answer = finals.length > 1 ? `<p>More than one final account decision was recorded for ${date(account.renewalDate)}. Review the evidence below.</p>`
-    : decided ? `<p>Final account decision for ${date(account.renewalDate)}: <strong>${escape(capital(outcomeName(finals[0].outcome)))}</strong> by ${actorName(finals[0].recordedBy)}.</p>` : '';
-  const decisionList = decisions.length ? decisions.map(decision => `<article class="record approved"><div class="record-head"><h3>${escape(capital(outcomeName(decision.outcome)))}</h3><span class="status approved">Recorded</span></div><p>${escape(decision.reason)}</p><p>Evidence: ${escape(decision.evidence)}</p>${decision.billing ? `<p>Billing: ${escape(billingWords[decision.billing.status])}${decision.billing.reference ? ` (${escape(decision.billing.reference)}, observed ${date(decision.billing.observedAt!)})` : ''}</p>` : ''}<p class="record-meta">${decision.renewalId ? 'Named renewal' : 'Account renewal'} ${date(decision.renewalDate)} · ${decision.approvedBy ? `Approved by ${escape(decision.approvedBy.name)} on ${date(decision.approvedBy.at)}, recorded` : 'Recorded'} by ${actorName(decision.recordedBy)} on ${date(decision.recordedAt)}</p>${details(`decision-${decision.id}`, 'Renewal decision audit', decision)}</article>`).join('') : '<p class="empty-line">No approved renewal decisions recorded.</p>';
+  const conflicts = state.decisionTerms.filter(t => t.accountId === account.id && conflicting(t))
+    .map(t => `<p><strong>Conflicting decisions for ${date(t.renewalDate)}.</strong> Review the original approvals below.</p>`).join('');
+  const answer = term?.ambiguous ? '<p>The date alone does not identify one agreement. Review each named renewal separately.</p>'
+    : term && term.accountOutcomes.length > 1 ? `<p>More than one final account decision was recorded for ${date(account.renewalDate)}. Review the evidence below.</p>`
+    : decided && final ? `<p>Final ${final.renewalId ? 'renewal' : 'account'} decision for ${date(account.renewalDate)}: <strong>${escape(capital(outcomeName(final.outcome)))}</strong> by ${actorName(final.recordedBy)}.</p>` : '';
+  const named = term?.renewalId ? `<p><a href="/app/renewals?renewal=${pathId(term.renewalId)}#renewal-record">Review the named renewal</a>${!term.namedOutcome && !conflicting(term) ? ' to confirm this answer and record the amount' : ''}.</p>` : '';
+  const decisionList = decisions.length ? decisions.map(decision => `<article class="record approved"><div class="record-head"><h3>${escape(capital(outcomeName(decision.outcome)))}</h3><span class="status approved">Recorded</span></div><p>${escape(decision.reason)}</p><p>Evidence: ${escape(decision.evidence)}</p>${decision.billing ? `<p>Billing: ${escape(billingWords[decision.billing.status])}${decision.billing.reference ? ` (${escape(decision.billing.reference)}, observed ${date(decision.billing.observedAt!)})` : ''}</p>` : ''}<p class="record-meta">${decision.renewalId ? `<a href="/app/renewals?renewal=${pathId(decision.renewalId)}#renewal-record">Named renewal</a>` : 'Account renewal'} ${date(decision.renewalDate)} · ${decision.approvedBy ? `Approved by ${escape(decision.approvedBy.name)} on ${date(decision.approvedBy.at)}, recorded` : 'Recorded'} by ${actorName(decision.recordedBy)} on ${date(decision.recordedAt)}</p>${details(`decision-${decision.id}`, 'Renewal decision audit', decision)}</article>`).join('') : '<p class="empty-line">No approved renewal decisions recorded.</p>';
 
   const handovers = account.handovers?.length ? section('Account handovers', `<ul class="journal">${account.handovers.map(h=>`<li class="record"><strong>${escape(personName(state,h.fromId))} → ${escape(personName(state,h.toId))}</strong><p>${escape(h.note)}</p><p class="record-meta">${escape(personName(state,h.actorId))} · ${date(h.recordedAt)}</p></li>`).join('')}</ul>`, 'handovers') : '';
   const actions = [
@@ -188,14 +192,14 @@ export function accountPage(state: State, account: Account, values: Fields | und
     disclosure(decided ? 'Prepare a deferral' : 'Prepare a renewal decision',
       decided ? 'A deferral leaves the final answer for this date in place.' : 'Renewed, churned or deferred, with its reason and evidence.',
       form('renewal', base, hidden('action', 'renewal') + select('outcome', 'Outcome', decided ? ['deferred'] : ['renewed', 'churned', 'deferred'], String(v('outcome')), 'Choose outcome')
-        + textarea('reason', 'Decision reason', mine('renewal') ? v('reason') : '') + textarea('evidence', 'Decision evidence reference', mine('renewal') ? v('evidence') : '')
-        + '<p>Approval records the decision. Preparing it alone does not change the account’s renewal outcome.</p>' + button(decided ? 'Prepare deferral' : 'Prepare decision')), 'prepare-decision', mine('renewal')),
+        + textarea('reason', 'Decision reason', draft ? v('reason') : '') + textarea('evidence', 'Decision evidence reference', draft ? v('evidence') : '')
+        + '<p>Approval records the decision. Preparing it alone does not change the account’s renewal outcome.</p>' + button(decided ? 'Prepare deferral' : 'Prepare decision'), account.renewalDate), 'prepare-decision', mine('renewal')),
     canManage(state) ? disclosure('Account owner', `Owned by ${personName(state, account.ownerId)}. A new owner takes over the open tasks the previous owner held here.`, form('account-owner', base, hidden('action', 'account-owner') + personSelect('ownerId', 'Account owner', state.people, mine('account-owner') ? v('ownerId') : account.ownerId ?? '', 'Choose a person') + textarea('note','Handover note (optional)',mine('account-owner') ? v('note') : '',false,'maxlength="2000"') + button('Save account owner')), 'account-owner', mine('account-owner')) : '',
     canManage(state) ? disclosure('Refresh account sources', 'New billing and support observations, with their dates and references.', accountForm(account, mine('account-update') ? values : undefined), 'source-refresh', mine('account-update'), 'wide') : '',
     state.operator.role === 'owner' ? disclosure('Delete account', 'Removes this account’s domain records.', `<p>Deleting this account removes its domain records. Export a backup first if they need to be retained.</p>${form('delete', base, hidden('action', 'delete') + field('confirmation', `Type ${account.name} to confirm deletion`, mine('delete') ? v('confirmation') : '', 'text', true, 'autocomplete="off"') + button('Delete account', true))}`, 'delete-account', mine('delete'), 'danger') : '',
   ].join('');
 
   const historyPanel = healthHistoryPanel(base, history.data, history.before, history.selection);
-  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Follow-up tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', answer + decisionList, 'decisions')}</div><div class="work-facts">${health}${historyPanel}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
+  const body = `${view.html}${issuePanel}<div class="workbench"><div class="work-records">${riskPanel(account, risks, values, base)}${section('Proposals awaiting review and approval history', proposalList, 'proposals')}${section('Follow-up tasks', taskList, 'tasks')}${handovers}${section('Renewal decisions', conflicts + answer + named + decisionList, 'decisions')}</div><div class="work-facts">${health}${historyPanel}${evidence}</div></div><section class="actions-area" aria-labelledby="actions-heading"><h2 id="actions-heading">Work on this account</h2><div class="actions-grid">${actions}</div></section>`;
   return { head, body:body+customObjectPanel(account.id,customObjects,canManage(state),values), style: `${view.css}\nhtml.rer-themed .buoy-app .workbench button.details-button { min-height: 44px; min-width: 44px; }\n${linkedIssuesStyle}` };
 }

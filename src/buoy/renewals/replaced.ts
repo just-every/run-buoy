@@ -7,7 +7,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import type {Renewal} from './index'
 import {NOT_JUDGED} from './judged'
 import {ONLY_OWNER} from './owner'
-import {UNANSWERED,contractNoticeRisk,subscriptionNoticeRisk,type RenewalPeriod} from './paperwork'
+import {contractNoticeRisk,subscriptionNoticeRisk,type RenewalPeriod} from './paperwork'
 
 type Dates=Pick<Stated['contract'],'contractStart'|'contractEnd'>
 export const periodKey=({contractStart,contractEnd}:Dates)=>JSON.stringify([contractStart,contractEnd])
@@ -67,7 +67,7 @@ async function remarks(db:D1Database,keep:RenewalPeriod,gone:RenewalPeriod):Prom
  * read from billing stays and becomes the one of the contract.
  */
 export async function joinRenewals(db:D1Database,accountId:string,own:RenewalPeriod,left:RenewalPeriod):Promise<D1PreparedStatement[]>{
- const {sourceKind,outcome,renewalDate}=stored(left)
+ const {sourceKind,outcome}=stored(left)
  const [keep,gone]=outcome||!await worked(db,own)&&await worked(db,left)?[left,own]:[own,left],stamp=now()
  const had=JSON.parse(keep.paperwork??'{}') as RenewalPaperwork,adds=JSON.parse(gone.paperwork??'{}') as RenewalPaperwork
  // An answered renewal keeps the paperwork it was answered on.
@@ -79,7 +79,7 @@ export async function joinRenewals(db:D1Database,accountId:string,own:RenewalPer
  const follow=(table:string,column:string)=>stmt(db,`UPDATE OR IGNORE ${table} SET ${column}=? WHERE ${column}=?`,keep.id,gone.id)
  return [
   ...[keep,gone].map(r=>guard(db,'EXISTS(SELECT 1 FROM buoy_renewals WHERE id=? AND revision=?)',r.id,r.revision)),
-  ...messages.guards,...(outcome?[]:[guard(db,UNANSWERED,accountId,renewalDate)]),
+  ...messages.guards,
   stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),accountId),
   stmt(db,'UPDATE buoy_renewals SET document=?,paperwork=?,revision=? WHERE id=?',JSON.stringify(document),paperwork,id(),keep.id),
   ...messages.writes,

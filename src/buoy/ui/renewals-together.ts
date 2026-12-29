@@ -84,5 +84,5 @@ export async function togetherPage(api:Api,request:Request,state:State,results?:
    +(rows.some(row=>row.kind!=='unusable'&&row.seal)?'<p>Nothing is ticked for you. What changed since this page was drawn is not approved, and the answer names it.</p>'+button('Approve what I ticked'):'')).replace(' data-draft','')+more
   :'<p>No prepared answer waits for you.</p>'
  return (results?resultsView(results):'')+section(offers.length?'Offers filled in for you':'Prepared answers that wait for you',body+'<p><a href="/app/renewals">Back to the renewal pipeline</a></p>')
-  +(outdated.length?section('Has to be prepared again',`<p>The account or the renewal changed after these were prepared, so nobody can approve them any more.</p><ul class="journal">${outdated.map(({account,renewalId})=>`<li class="record"><a href="${escape(renewalHref(renewalId))}#renewal-approvals">${escape(account)}</a></li>`).join('')}</ul>`,'together-outdated'):'')
+  +(outdated.length?section('No longer available for approval',`<p>Review the current terms and recorded decisions before preparing another answer.</p><ul class="journal">${outdated.map(({account,renewalId})=>`<li class="record"><a href="${escape(renewalHref(renewalId))}#renewal-approvals">${escape(account)}</a></li>`).join('')}</ul>`,'together-outdated'):'')
 }

@@ -1,5 +1,5 @@
 import { accountForm } from './account-form';
-import { accountFinals } from '../renewals/paperwork';
+import { decided, termFor } from '../renewals/decisions';
 import { button, date, disclosure, escape, field, form, hidden, money, pathId, personSelect, section, titleLine, valueOf } from './html';
 import { axisFor, quarters, runway } from './runway';
 import { canManage, personName, type Account, type Fields, type State } from './types';
@@ -36,7 +36,7 @@ export function workPage(state: State, values: Fields | undefined, open: string 
     [`<a href="${href()}">Review health and its source evidence</a>`, '', false],
     [`<a href="${href('#prepare-playbook')}">Prepare a playbook</a>`, playbooks.length > 0 ? 'preparation recorded' : 'still needed', playbooks.length > 0],
     [`<a href="${href('#proposals')}">Approve the playbook and complete its task with evidence</a>`, completed ? 'completed work recorded' : 'still needed', completed],
-    [first && accountFinals(state.decisions, first).length ? `<a href="${href('#decisions')}">Review renewal decisions</a>` : `<a href="${href('#prepare-decision')}">Prepare a renewal decision for approval</a>`, state.decisions.length ? 'approved decision recorded' : 'still needed', state.decisions.length > 0],
+    [first && decided(termFor(state.decisionTerms, first)) ? `<a href="${href('#decisions')}">Review renewal decisions</a>` : `<a href="${href('#prepare-decision')}">Prepare a renewal decision for approval</a>`, state.decisions.length ? 'approved decision recorded' : 'still needed', state.decisions.length > 0],
   ];
   const checklist = `<ol class="checklist">${steps.map(([step, note, done]) => `<li${done ? ' class="done"' : ''}>${step}${note ? ` <span class="step-note">— ${note}</span>` : ''}</li>`).join('')}</ol>`;
   const purpose = identity.purpose.replaceAll('{deployment}', () => identity.deployment);
