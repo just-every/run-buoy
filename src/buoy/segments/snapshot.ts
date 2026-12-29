@@ -1,7 +1,7 @@
 import {COMMUNICATION_SQL,type CommunicationImage} from '../ai/communication-health'
 import {BILLING_EVIDENCE_SQL,stripeValues,type StripeEvidence} from '../billing-evidence'
 import {descendantIds} from '../fields/model'
-import {RENEWAL_FIELDS_SQL,renewalRuleRecords} from '../renewals/fields'
+import {RENEWAL_FIELDS_SQL,renewalRuleRecords,type RenewalImage} from '../renewals/fields'
 import {surveyImageSql,parseSurveyImage} from '../surveys/snapshot'
 import {surveyValues} from '../surveys/model'
 import type {SurveyImage} from '../surveys/types'
@@ -50,7 +50,7 @@ export const SNAPSHOT = `SELECT json_set(json_object(
  ) AS snapshot`
 interface Row {id:string;document:string;revision:string;createdAt:string}
 interface Classification {accountId:string;tier:string|null;stage:string|null;tierManual:number;stageManual:number}
-export interface Image {communications?:CommunicationImage;stripeBilling?:StripeEvidence[];hierarchyStaff:{accountId:string;accountExecutiveId:string|null;executiveSponsorId:string|null;supportOwnerId:string|null}[];stakeholders:{accountId:string;personId:string;role:string}[];renewals:FieldImage;surveys:SurveyImage;revenue:RevenueImage;scorecards:ScorecardHealth[];consumers:ConsumerRule[];adoption:AdoptionImage;accounts:Row[];segments:Row[];classifications:Classification[];owners:{accountId:string;ownerId:string}[];territories:{accountId:string;territory:string}[];sentiments:(Sentiment&{accountId:string})[];tasks:{accountId:string;completedAt:string|null}[];entries:{id:string;segmentId:string;accountId:string;enteredAt:string;exitedAt:string|null;proposalId:string|null}[];staleness:string|null;tiers:string|null;custom:FieldImage;people:PeopleImage}
+export interface Image {communications?:CommunicationImage;stripeBilling?:StripeEvidence[];hierarchyStaff:{accountId:string;accountExecutiveId:string|null;executiveSponsorId:string|null;supportOwnerId:string|null}[];stakeholders:{accountId:string;personId:string;role:string}[];renewals:RenewalImage;surveys:SurveyImage;revenue:RevenueImage;scorecards:ScorecardHealth[];consumers:ConsumerRule[];adoption:AdoptionImage;accounts:Row[];segments:Row[];classifications:Classification[];owners:{accountId:string;ownerId:string}[];territories:{accountId:string;territory:string}[];sentiments:(Sentiment&{accountId:string})[];tasks:{accountId:string;completedAt:string|null}[];entries:{id:string;segmentId:string;accountId:string;enteredAt:string;exitedAt:string|null;proposalId:string|null}[];staleness:string|null;tiers:string|null;custom:FieldImage;people:PeopleImage}
 
 export const fence=(db:D1Database,image:{raw:string;sql:string})=>guard(db,`(${image.sql})=?`,image.raw)
 export const tierNames=(image:Image):string[]=>image.tiers?JSON.parse(image.tiers):TIERS
@@ -59,7 +59,7 @@ export function accountValues(image:Image,on:string,aggregate=true) {
  const adoption=adoptionRuleValues(image.adoption),healthRules=image.consumers.filter(rule=>rule.health&&(aggregate||rule.scope!=='segment'))
  const revenue=new Map(parseRevenueImage(JSON.stringify(image.revenue),on).map(a=>[a.accountId,revenueValues(a.revenue)]))
  const surveys=new Map(parseSurveyImage(JSON.stringify(image.surveys),on).map(a=>[a.accountId,surveyValues(a)]))
- const custom=evaluate(image.custom)
+ const custom=evaluate(image.custom),renewals=renewalRuleRecords(image.renewals)
  const people=evaluatePeople(image.people)
  const limits=image.staleness?JSON.parse(image.staleness):DEFAULT_STALENESS
  const rows=image.accounts.map(row=>{
@@ -71,7 +71,7 @@ export function accountValues(image:Image,on:string,aggregate=true) {
   for(const e of h.evidence){values[`health.${e.kind}Missing`]=Number(e.missing);values[`health.${e.kind}Stale`]=Number(e.stale)}
   if(sentiment)for(const key of ['rating','reason','recordedBy','recordedAt','expiresOn'] as const)values[`sentiment.${key}`]=sentiment[key]
   const roles=(personId:string)=>{const selected=image.stakeholders.filter(s=>s.accountId===a.id&&s.personId===personId).map(s=>s.role);return {'stakeholder.roles':JSON.stringify(selected),...Object.fromEntries(['champion','executive-sponsor','economic-buyer','admin','billing-contact','end-user'].map(role=>['stakeholder.'+role,Number(selected.includes(role))]))}}
-  const related={renewal:renewalRuleRecords(image.renewals,a.id),contact:people.filter(person=>person.kind==='contact'&&person.accountIds.includes(a.id)).map(person=>({...personRuleValues(image.people.definitions,person),...roles(person.id),...adoption.get(`person:${person.id}`)})),user:people.filter(person=>person.kind==='user'&&person.accountIds.includes(a.id)).map(person=>({...personRuleValues(image.people.definitions,person),...roles(person.id),...adoption.get(`person:${person.id}`)}))}
+  const related={renewal:renewals.get(a.id)??[],contact:people.filter(person=>person.kind==='contact'&&person.accountIds.includes(a.id)).map(person=>({...personRuleValues(image.people.definitions,person),...roles(person.id),...adoption.get(`person:${person.id}`)})),user:people.filter(person=>person.kind==='user'&&person.accountIds.includes(a.id)).map(person=>({...personRuleValues(image.people.definitions,person),...roles(person.id),...adoption.get(`person:${person.id}`)}))}
   return {account:{...a,revision:row.revision},values,people:related,classification,assessment:h}
  })
  return rows.map(item=>{

@@ -71,6 +71,7 @@ export function retentionTool(env:Bindings):ToolDefinition{
     const partial=unfinished||missingHistoryAccounts>0||excluded.length>0||rows.some(row=>row.gaps.length)||accountEvidence?.some(e=>e.unlinkedDecisions.length)
     const coverage=missingHistoryAccounts===book.size?'no_source':partial?'partial':'complete'
     const reason=coverage==='no_source'?'No term history in the selected book.':
+     rows.some(r=>r.gaps.includes('conflicting_decisions'))?'Conflicting decisions excluded from movement. Review the original approvals on the account.':
      partial?'Check unfinished dates, missing history, exclusions, unlinked decisions and row gaps.':'All applicable retained terms assessed.'
     const result={from,to,ownerId:args.ownerId??null,timezone:'UTC',asOf,definition,coverage,reason,unfinished,
      scopeAccounts:book.size,missingHistoryAccounts,counts:counts(rows),native:nativeTotals(rows),rows,excluded,accountEvidence}

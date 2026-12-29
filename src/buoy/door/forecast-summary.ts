@@ -30,7 +30,7 @@ function flags(rows:ForecastRecord[]){
   if(row.gaps.includes(billingGaps.stale))found.add('stale_billing')
   if([billingGaps.disconnected,billingGaps.changed,billingGaps.failed].some(g=>row.gaps.includes(g)))found.add('billing_unavailable')
   if(row.outcome==='deferred'||row.correctedDeferral)found.add('deferred')
-  else if(row.outcome&&row.actualNativeMinor===null)found.add('missing_actual')
+  else if(row.decisionConflict||row.outcome&&row.actualNativeMinor===null)found.add('missing_actual')
  }
  return issues.filter(issue=>found.has(issue))
 }
@@ -45,8 +45,10 @@ export function forecastSummary({book,sameCohort}:Awaited<ReturnType<typeof prep
  }:null
  const comparison=!count?'empty':!window.closed?'open':!retained?'no_snapshot':!sameCohort?'cohort_changed':
   retained.expectedUsdMinor===null?'forecast_unavailable':!accuracy?'incomplete_actuals':'comparable'
+ const currentConflict=records.some(r=>r.decisionConflict),priorConflict=retained&&baseline.some(r=>r.decisionConflict)
+ const warning=currentConflict||priorConflict?' Conflicting decisions in '+(currentConflict&&priorConflict?'both periods':currentConflict?'the current results':'the retained week')+'. Review the original approvals on the account.':''
  return {
-  definition,window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
+  definition:definition+warning,window:{period:window.period,start:window.start,end:window.end,on:window.on,closed:window.closed},
   summary:{count,currencies:summary.currencies,expectedUsdMinor:count?summary.expectedUsdMinor:null,worstUsdMinor:count?summary.worstUsdMinor:null,
    atRiskUsdMinor:count?summary.atRiskUsdMinor:null,actualCount,actualUsdMinor:count?summary.actualUsdMinor:null,
    signedTermCount:summary.signedTermCount,signedTermUsdMinor:count?summary.signedTermUsdMinor:null,notJudgedCount:summary.notJudgedCount,

@@ -1,5 +1,4 @@
-import {decisionSnapshot} from './decisions'
-import {nativeTermsSql,resolveRenewals} from './duplicates'
+import {decisionBook,decisionSnapshot,decisionSql} from './decisions'
 import {generateBillingRenewals} from './billing'
 import {saveRenewal} from './pipeline'
 import {Hono} from 'hono'
@@ -102,10 +101,10 @@ export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearc
  insist(actor.kind==='person','Renewals require a staff session.',403)
  const quarter=query.get('quarter');insist(!quarter||/^\d{4}-Q[1-4]$/.test(quarter),'Choose a quarter such as 2027-Q1.')
  const [history,rows]=await db.batch<Record<string,string>>([
-  db.prepare(`SELECT (${nativeTermsSql()}) AS accounts`),
+  db.prepare(decisionSql()+' AS image'),
   db.prepare(`SELECT id,document,paperwork,revision,created_at AS createdAt,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id`),
  ])
- const {details}=resolveRenewals(JSON.parse(history.results[0].accounts))
+ const {details}=decisionBook(JSON.parse(history.results[0].image))
  const records=rows.results
   .map(({document,paperwork,judgedAt,...row})=>({...readRenewal({...JSON.parse(document),...row} as Renewal,paperwork,judgedAt),paperwork:(paperwork?JSON.parse(paperwork):{}) as RenewalPaperwork}))
   .map(renewal=>({...renewal,...details(renewal.id,renewal)}))
@@ -117,7 +116,7 @@ export async function renewalsState(db:D1Database,actor:Actor,query=new URLSearc
  const visible=all.filter(r=>!quarter||r.quarter===quarter)
  const evidence=visible.length&&['owner','admin'].includes(actor.role)?await renewalReadinessState(db,actor,
   visible.map(r=>r.currentTerms?{...r,...r.currentTerms,resultArrMinor:undefined}:r),now().slice(0,10)):null
- return {settings:await renewalSettings(db),asOffered:await asOfferedSetting(db),recordedAsOffered:all.filter(r=>r.asOffered).sort((a,b)=>b.approvedAt!.localeCompare(a.approvedAt!)).map(({id,name,outcome,approvedAt,resultArrMinor,currency})=>({id,name,outcome,approvedAt,resultArrMinor,currency})),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:visible.map(r=>({...r,goalReadiness:evidence?.plans.get(r.accountId)?.summary,readiness:evidence?.readiness.get(r.id)})),fields:await renewalFieldsState(db),interpretation:'Expected ARR is a yearly rate in native-currency minor units: the recorded contract counted over twelve months, also when it was signed for fewer. The signed term shows what the contract brings in all, and what renewing it on the same terms would bring again. A forecast is not judged until a person or an agent sets one. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. Each term has one renewal. A Stripe subscription with the same yearly sum as the recorded contract, for days that line up with it, is the same agreement and has none of its own. Where the sums or the days differ, the question stands on the renewal, and only the recorded contract counts until an owner or administrator answers it. Every renewal says whether it counts, and where its sum and its day come from. Corrected terms guide open work and offers, including after a deferral. The deferral keeps its original terms in history. A final answer fixes the terms for that renewal.'}
+ return {settings:await renewalSettings(db),asOffered:await asOfferedSetting(db),recordedAsOffered:all.filter(r=>r.asOffered).sort((a,b)=>b.approvedAt!.localeCompare(a.approvedAt!)).map(({id,name,outcome,approvedAt,resultArrMinor,currency,decisionConflict})=>({id,name,outcome,approvedAt,resultArrMinor,currency,decisionConflict})),quarters:[...new Set(all.map(r=>r.quarter))].sort(),records:visible.map(r=>({...r,goalReadiness:evidence?.plans.get(r.accountId)?.summary,readiness:evidence?.readiness.get(r.id)})),fields:await renewalFieldsState(db),interpretation:'Expected ARR is a yearly rate in native-currency minor units: the recorded contract counted over twelve months, also when it was signed for fewer. The signed term shows what the contract brings in all, and what renewing it on the same terms would bring again. A forecast is not judged until a person or an agent sets one. Renewal outcomes do not change billing. Provider-backed approved outcomes compare expected ARR with the next successful subscription snapshot, retaining matches and differences separately; no provider write occurs. Dates and quarters use UTC. Each term has one renewal. A Stripe subscription with the same yearly sum as the recorded contract, for days that line up with it, is the same agreement and has none of its own. Where the sums or the days differ, the question stands on the renewal, and only the recorded contract counts until an owner or administrator answers it. Every renewal says whether it counts, and where its sum and its day come from. Corrected terms guide open work and offers, including after a deferral. The deferral keeps its original terms in history. A final answer fixes the terms for that renewal.'}
 }
 export const renewalsApi=new Hono<{Bindings:Bindings;Variables:{actor:Actor}}>()
 renewalsApi.get('/api/buoy/renewals',async c=>c.json(await renewalsState(c.env.DB,c.get('actor'),new URL(c.req.url).searchParams)))

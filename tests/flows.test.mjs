@@ -1,4 +1,5 @@
 import {sameTermJourney} from './same-term.mjs'
+import {disputedDecisionsJourney} from './disputed-decisions.mjs'
 import {correctedBookJourney,deferredDecisionJourney,correctedDeferralJourney} from './corrected-book.mjs'
 import {renewalWorklistJourney,answeredCorrectionJourney} from './renewal-worklist.mjs'
 import {firstRenewalJourney} from './first-renewal-journey.mjs'
@@ -743,6 +744,7 @@ test('AGENT-005 EMAIL-002 a stop said elsewhere holds the drafts and surveys tha
 test('RENEW-001 REPORT-001 native renewal and churn cohorts through MCP',async()=>{
  await termCohortJourney()
  await sameTermJourney()
+ await disputedDecisionsJourney()
  await answeredCorrectionJourney()
  await correctedBookJourney()
  await deferredDecisionJourney()

@@ -113,6 +113,11 @@ are in `quarters()`.
   count one unresolved term on the corrected date. Look for
   `conflicting_decisions` in `excluded` under the original dates to identify
   both renewals and sources. Neither wins.
+* On a single due term, `conflicting_decisions` in `gaps` means the account
+  and named approvals disagree. The due amount stays in unresolved ARR.
+  The original `outcome` and `approvedArrMinor` are evidence only.
+  `resultArrMinor` is null. Compare both approvals under **Renewal decisions**
+  on the account before reporting a result.
 * A conflicting amount or currency for the **same period** leaves the old
   `source`, the `conflictingSource` and any verified `approvedArrMinor`
   visible. Keep the comparison unknown until the evidence agrees.

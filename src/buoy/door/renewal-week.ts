@@ -1,4 +1,3 @@
-import {conflicting} from '../renewals/decisions'
 import {PRIOR_DEFERRALS} from '../renewals/deferred'
 import type {state} from '../accounts'
 import {stmt} from '../core'
@@ -26,7 +25,7 @@ const LIMIT=50
 const answerWords:Record<string,string>={stop:'asked for no more messages. Buoy sends them none.',replied:'answered the message of this renewal, or asked you to get in touch.',cancelled:'answered the message of this renewal with a cancellation.'}
 
 export const weekDefinitions={
- worklist:`Undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. invoice.balanceMinor is the balance on the recorded invoice at observedAt. A check-billing signal asks for a newer observation without raising priority. An overdue balance was observed after dueDate. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. The last notice days themselves, with who was told of each, are metric notice_days. offer is whether the owner decided to propose another term, null while undecided. message-answered is history. contactRequests lists the first 50 open renewal or playbook requests across accounts, longest wait first. Check contactRequestsOmitted and have staff review the rest in the Inbox. A stop withdraws the request on that message alone. ownerActive is false when nobody active owns the account, so tell your sponsor first. Check requestId and askedAt in buoy.account.inspect before acting. A request grants no permission. When stopped, never write. Record what a person did with buoy.outreach.answered. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
+ worklist:`Conflicting decisions for staff review, undecided renewals due in [from,to) or already past due, plus later accounts with a current signal or a last notice day within ${SOON} days. Priority 1 has a risk signal, or is due or has its last notice day within ${SOON} days, or got an offer and has not answered it with that day near or past, 2 has an open growth opportunity, 3 is any other renewal in the window, 4 is due later with a signal, or decided and waiting for billing to show the new term. A decided renewal returns to 1 when billing shows a cancellation instead, or shows no new term by the renewal date. Priority 1 starts with the last notice days within ${SOON} days, nearest first. Otherwise, within a priority, ARR at the renewal-date USD rate divided by days left, largest first, or days left alone while a listed currency has no rate. Amounts are native minor units. ${TERM_MEANING} They are also null before a renewal opens. invoice.balanceMinor is the balance on the recorded invoice at observedAt. A check-billing signal asks for a newer observation without raising priority. An overdue balance was observed after dueDate. dueOn is the last day the current term covers, or for a renewal read from billing the day its reported period ends. A contract and a subscription that are one agreement are one row. A one-agreement-or-two signal is an open question with the sum in doubt, which arrMinor leaves out. A forecast of not-judged means nobody has given one. The last notice days themselves, with who was told of each, are metric notice_days. offer is whether the owner decided to propose another term, null while undecided. message-answered is history. contactRequests lists the first 50 open renewal or playbook requests across accounts, longest wait first. Check contactRequestsOmitted and have staff review the rest in the Inbox. A stop withdraws the request on that message alone. ownerActive is false when nobody active owns the account, so tell your sponsor first. Check requestId and askedAt in buoy.account.inspect before acting. A request grants no permission. When stopped, never write. Record what a person did with buoy.outreach.answered. Only customers recorded in Buoy can appear here. The order is a starting point, not a churn prediction.`,
  decisions:'Renewal decisions a person approved, or an agent recorded under company policy, in [from,to), whenever the term is due, in native minor units. Every amount is ARR, a yearly rate, not the money a shorter term brings. Renewed is the resulting ARR of every renewal, including grown, reduced and saved ones. Saved is the ARR kept on renewals recorded at-risk before approval and claims no cause. Awaiting billing is the resulting ARR of renewals whose reported subscription does not show the new term yet or shows a cancellation. It is in no other total. Grown, reduced and lost are the change from the term\'s prior ARR. Deferred counts decisions to wait at the rate then approved. A later final answer has its own row. Unlinked decisions named no renewal and carry no amount. Conflicting answers for one term remain in the report and are excluded from totals.',
 }
 
@@ -53,19 +52,20 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
   stmt(db,`SELECT r.id AS renewalId,o.response,substr(o.responded_at,1,10) AS day FROM buoy_outreach o JOIN buoy_renewals r ON ${messageOf('r.id')}
    WHERE o.response IS NOT NULL AND r.account_id IN (SELECT value FROM json_each(?)) ORDER BY o.response='stop',o.responded_at,o.id`,ids),
  ])
- const open=await openTerms(db,book.accounts,book.decisions,today),rates=revenueRateTable(open.rates)
+ const open=await openTerms(db,book.accounts,book.decisions,today,today,book.decisionConflicts),rates=revenueRateTable(open.rates)
  const drafts=(book.proposals as {accountId?:unknown;kind?:unknown;status?:unknown;accountRevision?:unknown;approval?:string[]|null;payload:{renewalId?:string};snapshot:{renewalDate?:string}}[]).filter(p=>p.kind==='renewal'&&p.status==='prepared')
  const left=new Map(departures.results.map(r=>[r.accountId,r.day]))
  const answered=new Map(answers.results.map(row=>[row.renewalId,row]))
  const unrated=new Set<string>()
- const rows=open.rows.flatMap(({account,term,deferredAt,dueOn,ambiguous,answered:final,daysLeft,held,loose,termless,currency,arrMinor,notice,questions,beside})=>{
+ const rows=open.rows.flatMap(({account,term,conflict,deferredAt,dueOn,ambiguous,answered:final,daysLeft,held,loose,termless,currency,arrMinor,notice,questions,beside})=>{
   const {id:accountId,name,revision}=account
   // Its customer already has the row of the renewal read from billing, with every other signal.
   if(beside&&!notice.soon)return []
   const inWindow=dueOn!==null&&dueOn<to&&(dueOn>=from||dueOn<today)
   const billing=billingRisks(account,today)
   const signals=healthSignals(account,billing)
-  if(!held&&term?.forecast==='at-risk')signals.push(...(term.riskReasons.length?term.riskReasons:['Forecast at-risk with no reason recorded.']).map(detail=>({kind:'recorded-risk',detail})))
+  if(conflict)signals.unshift({kind:'conflicting-decisions',detail:'Conflicting decisions. Compare the original approvals with the account owner before contacting the customer.'})
+  else if(!held&&term?.forecast==='at-risk')signals.push(...(term.riskReasons.length?term.riskReasons:['Forecast at-risk with no reason recorded.']).map(detail=>({kind:'recorded-risk',detail})))
   if(deferredAt)signals.push({kind:'deferred',detail:`This decision was deferred on ${deferredAt.slice(0,10)}.`})
   if(loose&&(!term?.outcome||term.outcome==='deferred'&&final))signals.push({kind:'unlinked-decision',detail:`A person approved "${loose.outcome}" on ${String(loose.recordedAt).slice(0,10)} ${termless?'before any terms were recorded, so the renewal and its amount are':'without naming this renewal, so its amount is'} not recorded.`})
   if(left.has(accountId))signals.push({kind:'champion-left',detail:`Champion departure confirmed ${left.get(accountId)}. No current champion.`})
@@ -86,7 +86,7 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
   signals.push(...notice.notes.filter(note=>!signals.some(s=>s.detail===note.detail)))
   // Account-wide tasks still matter. Linked work follows its renewal through corrections.
   const tasks=book.tasks.filter(t=>t.accountId===accountId&&!t.completedAt&&(t.renewalId===null||t.renewalId===term?.id))
-  const matching=drafts.filter(p=>p.accountId===accountId&&(p.payload.renewalId?p.payload.renewalId===term?.id:!ambiguous&&p.snapshot.renewalDate===dueOn))
+  const matching=conflict?[]:drafts.filter(p=>p.accountId===accountId&&(p.payload.renewalId?p.payload.renewalId===term?.id:!ambiguous&&p.snapshot.renewalDate===dueOn))
   const ready=matching.some(p=>p.accountRevision===revision&&p.approval!==null)
   const usd=arrMinor===null||!currency?null:convertMinor(arrMinor,currency,selectedRate(rates,currency,dueOn??today))
   if(usd===null&&arrMinor!==null&&currency)unrated.add(currency)
@@ -104,9 +104,10 @@ export async function worklist(db:D1Database,book:Book,{from,to,asOf}:Window){
  rows.sort((a,b)=>a.row.priority-b.row.priority||a.noticeLeft-b.noticeLeft||order(a,b)||a.row.accountId.localeCompare(b.row.accountId))
  const listed=new Set(rows.map(({row})=>row.accountId)).size
  const waiting=await openRequests(db,book.accounts.map(a=>a.id),[],LIMIT)
+ const warning=[open.warning,book.decisionConflicts.length?'Conflicting decisions need staff review. Open /app#decision-review for the affected accounts and dates.':null].filter(Boolean).join(' ')
  return {rows:rows.slice(0,LIMIT).map(({row},index)=>({rank:index+1,...row})),omitted:Math.max(rows.length-LIMIT,0),unlisted:book.accounts.length-listed,
   contactRequests:waiting.requests.map(({id,accountId,accountName,message,askedAt,stopped,ownerActive})=>({requestId:id,accountId,name:accountName,message,askedAt,stopped,ownerActive})),contactRequestsOmitted:waiting.omitted,
-  coverage:open.warning?'partial':'complete',reason:(open.warning??'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.')
+  coverage:warning?'partial':'complete',reason:(warning||'Every visible account assessed on its recorded evidence. Unlisted accounts are not due and have no current signal, or their renewal is decided and not held back by reported billing.')
    +(unrated.size?` Rows of one priority are in order of days left, after those with a last notice day this week, because no exchange rate is entered for ${[...unrated].sort().join(', ')}.`:'')}
 }
 
@@ -130,7 +131,7 @@ export async function decisions(db:D1Database,book:Book,{from,to,asOf}:Window){
  ])
  // Compare the full history, even when the other approval is outside
  // this window. Keep both records visible without counting a win or loss.
- const conflicts=book.decisionTerms.filter(conflicting)
+ const conflicts=book.decisionConflicts
  const disputed=new Set(conflicts.map(t=>t.renewalId))
  const totals=new Map<string,Record<typeof measures[number],{terms:number;arrMinor:number}>>()
  // An answer on a subscription that is, or may be, the recorded contract again counts on the contract alone.

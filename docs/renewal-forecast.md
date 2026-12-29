@@ -93,6 +93,13 @@ genuinely contribute zero. `gaps` distinguishes `missing_fx`, `stale_billing`,
 `billing_unavailable`, `missing_actual` and `deferred`. A later disconnection
 does not erase an already observed actual. Check the gaps alongside it.
 
+If account and named approvals disagree on a single agreement, the term
+stays in `count` and drops out of `actualCount`. Look for `missing_actual`
+and the explanation in `definition`. The full actual and accuracy stay null.
+In a weekly image that predates the conflict flag, Buoy checks the agreements
+present that week against account answers recorded by capture time. The
+original snapshot remains unchanged.
+
 `comparison` distinguishes `empty`, `open`, `no_snapshot`, `cohort_changed`,
 `forecast_unavailable`, `incomplete_actuals` and `comparable`. Equal counts
 alone cannot establish the same set of renewals. Subsequent rate changes

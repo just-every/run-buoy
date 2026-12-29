@@ -246,7 +246,7 @@ whenever a new customer may have signed.
 7. Read the outcome in `buoy.renewals.retention` for the window holding the
    term's end date. A loss enters the churn cohort after the term ends. A renewal
    stays unresolved while a subscription reported on the account does not show the
-   new term. Without a reported subscription the recorded decision counts.
+   new term. Without a reported subscription an undisputed decision counts.
 
 ### One agreement or two
 
@@ -809,6 +809,14 @@ needs a person. Prepare an `out-of-date` draft again from current evidence.
 Open the row's `uri` before changing its forecast. A customer record can
 change the order the next morning. Judge the signals yourself, because the
 order is no prediction.
+
+The `conflicting-decisions` signal asks for staff review. Follow the row's
+`uri` or look up the account with `buoy.account.inspect`. A renewal with
+`decisionConflict` can still be a distinct counted term. Its recorded
+outcome and amount are evidence only. Ask the owner to compare **Renewal
+decisions** on the account before contacting the customer. The decisions
+report keeps the receipts on their approval dates and excludes the disputed
+result from the money totals even when only one receipt falls in the window.
 
 Report the week by approval date, whenever each term ends:
 

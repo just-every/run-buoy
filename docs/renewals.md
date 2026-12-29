@@ -23,9 +23,23 @@ stays in history without an amount. A later deferral leaves the answer in place.
 When several agreements end together, record each answer on its own
 renewal. The date alone cannot identify which agreement the customer meant. The
 customer file says **review renewals** when the date is ambiguous.
-If earlier approvals disagree on one term, open **Renewal decisions** to
-compare the evidence. The decisions report keeps both entries and excludes
-that term from the totals. The customer file marks it **conflicting decisions**.
+
+### Review conflicting decisions
+
+Start at **Conflicting decisions** on the home page or in the selected
+person’s workspace. Choose a date to see that month’s results across the
+accounts you can read. Choose the account to compare **Renewal decisions**
+against the signed order with the account owner. If you can only see the
+dates, ask an owner or admin to check the evidence. Record what you learn
+in a follow-up task before contacting the customer. The later approval
+does not settle a disagreement.
+
+Both entries stay in history. The term remains unresolved and contributes
+neither a win nor a loss. A separate signed successor can establish continued
+coverage without resolving the earlier decision. In the renewals CSV,
+**Counted** identifies a distinct term. **Decision** preserves the recorded
+answer. Check **Open question** for conflicts. **Amount a year after** stays
+blank for a conflict and shows zero for a confirmed loss.
 
 ## Finish a deferred contract renewal
 
@@ -438,6 +452,14 @@ at-risk ARR includes open at-risk opportunities. These are unweighted judgments,
 not guaranteed predictions. A native closed actual is an outcome a person approved
 or an agent recorded under company policy, held back while reported billing does not show the new term; a Stripe actual requires a later provider observation. Deferred, open or
 missing actuals remain unavailable, including for a closed period.
+
+**Confirmed renewal changes** compares the old and new yearly rates of
+recorded contracts with known results, currency by currency. Expand the list
+to check each pair. A disputed term stays in the coverage count. Its actual
+and change are unknown and the full comparison stays unavailable.
+`buoy.renewals.forecast` reports `missing_actual`. Older weekly snapshots
+use the terms in that snapshot and account answers already recorded at
+capture. Reviewing a dispute does not edit the saved snapshot.
 
 A deferral alone leaves the expected amount unknown. A correction supplies
 the open rate in the corrected period. On a term corrected to USD 3,600 a

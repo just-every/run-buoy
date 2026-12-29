@@ -1,4 +1,6 @@
-import {resolveRenewals,nativeTermsSql,disputed,type NativeTerms} from './duplicates'
+import {disputed} from './duplicates'
+import {verifiedDecision} from './outcomes'
+import {byDecisionDate,conflicting,decisionBook,decisionSql,type DecisionImage} from './decisions'
 import {Hono} from 'hono'
 import type {Bindings} from '../../auth.server'
 import {jsonBody} from '../access'
@@ -19,7 +21,7 @@ import {atRisk,currencyTotals,deferredGap,expected,rateGap} from './forecast-cur
 // retained weekly item owns its own rate and evidence, never a mutable total.
 const IMAGE=`SELECT json_object(
  'renewals',json((SELECT json_group_array(json_object('id',r.id,'revision',r.revision,'offer',json_extract(r.paperwork,'$.offer.decision'),'document',json(r.document))) FROM(SELECT * FROM buoy_renewals ORDER BY id) r)),
- 'terms',json((${nativeTermsSql()})),
+ 'decisions',json((${decisionSql()})),
  'judged',json((SELECT json_group_object(record_id,judgedAt) FROM (${JUDGED_SQL} ORDER BY record_id))),
  'subscriptions',json((SELECT json_group_object(id,json_extract(document,'$.subscription')) FROM(SELECT * FROM buoy_accounts WHERE json_type(document,'$.subscription')='object' ORDER BY id))),
  'rateDocument',(SELECT v.document FROM buoy_fx_current c JOIN buoy_fx_versions v ON v.id=c.version_id WHERE c.singleton=1),
@@ -28,13 +30,13 @@ const IMAGE=`SELECT json_object(
  'people',json((SELECT json_group_array(json_object('id',id,'name',display_name)) FROM(SELECT * FROM oa_operators WHERE status='active' AND ${COLLEAGUE} ORDER BY id))),
  'segments',json((SELECT json_group_array(json_object('id',s.id,'name',json_extract(s.document,'$.name'),'accountId',e.account_id)) FROM buoy_segments s LEFT JOIN buoy_segment_entries e ON e.segment_id=s.id AND e.exited_at IS NULL)),
  'providers',json((SELECT json_group_array(json_object('accountId',p.account_id,'customerId',s.customer_id,'observedAt',s.observed_at,'disconnected',c.disconnected_at,'credential',k.connection_id,'error',b.last_error,'staleDays',b.stale_days)) FROM buoy_billing_current p JOIN buoy_billing_snapshots s ON s.id=p.snapshot_id JOIN buoy_connections c ON c.id=s.connection_id JOIN buoy_billing_settings b ON b.connection_id=c.id LEFT JOIN buoy_connection_credentials k ON k.connection_id=c.id)))`
-interface Image {terms:NativeTerms;renewals:{id:string;revision:string;offer:'offer'|'do-not-offer'|null;document:Renewal&{approvedBy?:string;forecastOverride?:Override}}[];judged:Record<string,string>;subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
+interface Image {decisions:DecisionImage;renewals:{id:string;revision:string;offer:'offer'|'do-not-offer'|null;document:Renewal&{approvedBy?:string;forecastOverride?:Override}}[];judged:Record<string,string>;subscriptions:Record<string,Subscription>;rateDocument:string|null;rateVersionId:string|null;teams:string;people:{id:string;name:string}[];segments:{id:string;name:string;accountId:string|null}[];providers:{accountId:string;customerId:string;observedAt:string;disconnected:string|null;credential:string|null;error:string|null;staleDays:number}[]}
 /** Why an unanswered renewal brings nothing to the forecast: the owner decided against another term, or its term ended. */
 export type SetAside='not-offered'|'ended'
 interface Override {from:string;to:string;reason:string;actor:string;at:string}
 /** A sum nobody has said belongs to the recorded contract or stands beside it. */
 type InQuestion=ReturnType<typeof renewalBasis>['questions'][number]&{usdMinor:number|null}
-export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;correctedDeferral?:boolean;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
+export interface ForecastRecord {id:string;revision:string;sourceKind?:string;accountId:string;name:string;ownerId:string|null;teamIds:string[];segmentIds:string[];renewalDate:string;stage:string;category:string;currency:string;nativeArrMinor:number;usdArrMinor:number|null;termMonths?:number|null;termMinor?:number|null;usdTermMinor?:number|null;forecastUsdMinor:number|null;decisionConflict?:boolean;correctedDeferral?:boolean;/** Absent in weekly images recorded before it was told apart. */setAside?:SetAside|null;/** Set where another renewal, or an open question, stands for this one. It is in no total. */apart?:Apart;/** Where the sum and the day come from. */basis?:string;questions?:InQuestion[];actualUsdMinor:number|null;actualNativeMinor:number|null;actualSource:string|null;rate:ReturnType<typeof selectedRate>;sourceReference:string;sourceVersionId:string;outcome:string|null;override:Override|null;gaps:string[];canOverride?:boolean}
 async function image(db:D1Database){const raw=(await db.prepare(IMAGE+' AS snapshot').first<{snapshot:string}>())!.snapshot;return {raw,value:JSON.parse(raw) as Image}}
 function rates(v:Image):RateTable{return v.rateDocument?{...JSON.parse(v.rateDocument),revision:v.rateVersionId}:{name:'Corporate budget rates',mode:'corporate',rates:[],revision:null}}
 // These labels are part of the retained weekly document format.
@@ -44,15 +46,17 @@ export const billingGaps={
  failed:'Stripe source failed; expected ARR is retained evidence',
  stale:'Stripe source stale; expected ARR is retained evidence',
 } as const
+const conflictGap='Conflicting decisions. An owner or admin can compare the original approvals on the account.'
 function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
- const {reasons,correction,waiting}=resolveRenewals(value.terms)
+ const {reasons,correction,waiting,disputedIds}=decisionBook(value.decisions)
  const table=rates(value),teams=(JSON.parse(value.teams) as {teams:Team[]}).teams
  return value.renewals.filter(row=>!visible||visible.has(row.document.accountId)).map(row=>{
-  const reason=reasons.get(row.id),change=correction(row.id,row.document)
+  const reason=reasons.get(row.id),decisionConflict=disputedIds.has(row.id),change=correction(row.id,row.document)
   const r=change?{...row.document,...change}:row.document
   const correctedDeferral=!!change||!r.outcome&&waiting.has(row.id)
   const rate=selectedRate(table,r.currency,r.renewalDate),gaps:string[]=[],provider=value.providers.find(p=>p.accountId===r.accountId)
   if(reason)gaps.push(reason)
+  else if(decisionConflict)gaps.push(conflictGap)
   if(!rate)gaps.push(rateGap(r.currency,r.renewalDate))
   if(r.sourceKind==='stripe-test'||r.agreement?.sum==='stripe'){
    if(!provider||provider.disconnected||!provider.credential)gaps.push(billingGaps.disconnected)
@@ -60,16 +64,22 @@ function records(value:Image,on:string,visible?:Set<string>):ForecastRecord[]{
    else if(provider.error)gaps.push(billingGaps.failed)
    else if(Date.parse(on)-Date.parse(provider.observedAt.slice(0,10))>provider.staleDays*86400000)gaps.push(billingGaps.stale)
   }
-  const awaiting=heldByBilling(r,value.subscriptions[r.accountId])
-  const usd=convertMinor(r.expectedArrMinor,r.currency,rate),actualNative=!reason&&r.outcome&&r.outcome!=='deferred'&&!awaiting?(r.sourceKind==='stripe-test'?r.billingActual?.arrMinor??null:r.resultArrMinor??null):null
-  if(awaiting)gaps.push('Approved renewal is not yet shown by reported billing')
-  else if(!reason&&r.outcome&&r.outcome!=='deferred'&&actualNative===null)gaps.push('Approved outcome has no later provider actual')
+  const usd=convertMinor(r.expectedArrMinor,r.currency,rate)
+  let actualNative:number|null=null
+  if(!decisionConflict&&!reason&&r.outcome&&r.outcome!=='deferred'){
+   if(heldByBilling(r,value.subscriptions[r.accountId]))gaps.push('Approved renewal is not yet shown by reported billing')
+   else if(r.sourceKind==='stripe-test'){
+    actualNative=r.billingActual?.arrMinor??null
+    if(actualNative===null)gaps.push('Approved outcome has no later provider actual')
+   }else if(verifiedDecision(r)&&r.resultArrMinor!=null&&Number.isSafeInteger(r.resultArrMinor)&&r.resultArrMinor>=0)actualNative=r.resultArrMinor
+   else gaps.push('Missing approval evidence or yearly amount. Check the original decision.')
+  }
   if(r.outcome==='deferred'||correctedDeferral)gaps.push(deferredGap)
   const actual=actualNative===null?null:convertMinor(actualNative,r.currency,rate),{termMonths,termMinor}=change??signedTerm(r)
   // The end of a Stripe billing period says nothing about a signed term: the subscription can run on.
-  const setAside:SetAside|null=r.outcome&&!correctedDeferral?null:row.offer==='do-not-offer'?'not-offered':!r.sourceKind&&r.renewalDate<on?'ended':null
+  const setAside:SetAside|null=decisionConflict||r.outcome&&!correctedDeferral?null:row.offer==='do-not-offer'?'not-offered':!r.sourceKind&&r.renewalDate<on?'ended':null
   const money={renewalDate:r.renewalDate,category:judgedForecast(r.forecast,value.judged[row.id]),currency:r.currency,
-   nativeArrMinor:r.expectedArrMinor,termMonths,termMinor,setAside,actualNativeMinor:actualNative,outcome:r.outcome,gaps,...(correctedDeferral?{correctedDeferral}:{})}
+   nativeArrMinor:r.expectedArrMinor,termMonths,termMinor,setAside,decisionConflict,actualNativeMinor:actualNative,outcome:r.outcome,gaps,...(correctedDeferral?{correctedDeferral}:{})}
   const forecastUsdMinor=reason?null:setAside||r.apart?0:expected(money)===null?null:actualNative===null?usd:actual
   const {basis,questions}=renewalBasis(r),asked=questions.map(question=>({...question,usdMinor:convertMinor(question.billed.arrMinor,question.billed.currency,selectedRate(table,question.billed.currency,question.billed.until))}))
   return {id:row.id,revision:row.revision,...(reason?{apart:'same' as const}:r.apart?{apart:r.apart}:{}),basis:reason??basis,...(asked.length?{questions:asked}:{}),...(r.sourceKind?{sourceKind:r.sourceKind}:{}),accountId:r.accountId,name:r.name,ownerId:r.ownerId,teamIds:teams.filter(t=>r.ownerId&&t.personIds.includes(r.ownerId)).map(t=>t.id),segmentIds:[...new Set(value.segments.filter(s=>s.accountId===r.accountId).map(s=>s.id))],stage:r.stage,
@@ -85,6 +95,22 @@ export async function snapshotForecast(db:D1Database,at=new Date(),actor?:Actor)
  const current=await image(db),items=records(current.value,on),snapshotId=id(),stamp=now()
  await db.batch([...(actor?[roleFence(db,actor,await roleAccess(db,actor))]:[]),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'INSERT INTO buoy_forecast_snapshots(id,week_start,captured_at,evaluation_day) VALUES(?,?,?,?)',snapshotId,start,stamp,on),...items.map(r=>stmt(db,'INSERT INTO buoy_forecast_snapshot_items(snapshot_id,renewal_id,account_id,document) VALUES(?,?,?,?)',snapshotId,r.id,r.accountId,JSON.stringify(r))),...(actor?[auditRecord(db,actor,'renewal.forecast-snapshot','forecast:'+snapshotId)]:[stmt(db,"INSERT INTO buoy_audit(id,actor,action,subject,detail,occurred_at) VALUES(?,'system:renewals','renewal.forecast-snapshot',?,'',?)",id(),'forecast:'+snapshotId,stamp)]),stmt(db,'DELETE FROM buoy_assertions')])
  return {id:snapshotId,created:true}
+}
+// Earlier weekly rows did not distinguish a disputed actual from a true
+// zero. Use only the names, dates and open questions in that week's book
+// and account receipts already recorded then. Never alter the saved rows.
+async function weekly(db:D1Database,snapshot:{id:string;capturedAt:string},current:Image){
+ const {results}=await stmt(db,'SELECT document FROM buoy_forecast_snapshot_items WHERE snapshot_id=? ORDER BY renewal_id',snapshot.id).all<{document:string}>()
+ const rows=results.map(({document})=>JSON.parse(document) as ForecastRecord)
+ const named=rows.filter(r=>!r.apart||r.apart==='question').map(r=>({...r,uncertain:!!r.apart||!!r.questions?.length}))
+ const answers=current.decisions.answers.filter(a=>a.recordedAt<=snapshot.capturedAt)
+ const conflicts=new Set(byDecisionDate(named,answers).filter(conflicting).map(t=>t.renewalId))
+ return rows.map(r=>{
+  const category=judgedForecast(r.category,current.judged[r.id],snapshot.capturedAt)
+  if(r.decisionConflict===undefined&&r.gaps.includes(disputed))return {...r,category,decisionConflict:true}
+  if(r.decisionConflict!==undefined||!conflicts.has(r.id))return {...r,category}
+  return {...r,category,decisionConflict:true,setAside:null,actualNativeMinor:null,actualUsdMinor:null,actualSource:null,forecastUsdMinor:null,gaps:[...r.gaps,conflictGap]}
+ })
 }
 function window(query:URLSearchParams){
  const period=query.get('period')??'quarter';insist(['month','quarter'].includes(period),'Choose month or quarter.')
@@ -105,7 +131,7 @@ function totals(listed:ForecastRecord[]){
  return {count:rows.length,currencies:currencyTotals(rows,questions),inQuestionCount:questions.length,inQuestionUsdMinor:sum(questions.map(question=>question.usdMinor)),notOfferedCount:notOffered.count,notOfferedUsdMinor:notOffered.usdMinor,endedCount:ended.count,endedUsdMinor:ended.usdMinor,expectedUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),commitUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),atRiskUsdMinor:sum(rows.filter(atRisk).map(r=>r.forecastUsdMinor)),bestUsdMinor:sum(rows.map(r=>r.forecastUsdMinor)),worstUsdMinor:sum(rows.filter(r=>r.outcome&&r.outcome!=='deferred'||r.category==='commit').map(r=>r.forecastUsdMinor)),actualUsdMinor:sum(rows.map(r=>r.actualUsdMinor)),actualCount:rows.filter(r=>r.actualUsdMinor!==null).length,
  // ARR totals are yearly rates. This is the money the same contracts bring over their own signed terms.
  signedTermUsdMinor:sum(rows.map(r=>r.usdTermMinor??null)),signedTermCount:rows.filter(r=>r.termMinor!=null).length,
- notJudgedCount:rows.filter(r=>!r.setAside&&(!r.outcome||r.outcome==='deferred')&&r.category===NOT_JUDGED).length}}
+ notJudgedCount:rows.filter(r=>!r.decisionConflict&&!r.setAside&&(!r.outcome||r.outcome==='deferred')&&r.category===NOT_JUDGED).length}}
 async function access(db:D1Database,actor:Actor,provided?:RoleAccess){
  const role=provided??await roleAccess(db,actor),scope=await scopeImage(db)
  const visible=new Set(readableIds(scope.value,actor,role))
@@ -124,16 +150,16 @@ export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchP
  const owner=query.get('ownerId'),team=query.get('teamId'),segment=query.get('segmentId')
  for(const [selected,list]of [[owner,scopedPeople],[team,scopedTeams],[segment,scopedSegments]] as const)insist(!selected||list.some(v=>v.id===selected),'A selected filter is unavailable in your current scope.',403)
  const cohort=new Set(all.filter(r=>(!owner||r.ownerId===owner)&&(!team||r.teamIds.includes(team))&&(!segment||r.segmentIds.includes(segment))).map(r=>r.accountId))
- const filtered=all.filter(r=>cohort.has(r.accountId)&&r.renewalDate>=w.start&&r.renewalDate<=w.end).map(r=>({...r,canOverride:!r.outcome&&!r.apart&&mayOverride(actor,a,r)}))
+ const filtered=all.filter(r=>cohort.has(r.accountId)&&r.renewalDate>=w.start&&r.renewalDate<=w.end).map(r=>({...r,canOverride:!r.decisionConflict&&!r.outcome&&!r.apart&&mayOverride(actor,a,r)}))
  const snapshots=(await db.prepare('SELECT id,week_start AS weekStart,captured_at AS capturedAt,evaluation_day AS evaluationDay FROM buoy_forecast_snapshots ORDER BY evaluation_day DESC,captured_at DESC,id DESC').all<{id:string;weekStart:string;capturedAt:string;evaluationDay:string}>()).results
  const selected=query.get('snapshotId')?snapshots.find(s=>s.id===query.get('snapshotId')):snapshots.find(s=>!w.closed||s.evaluationDay<=w.end)
  insist(!query.get('snapshotId')||selected,'Snapshot unavailable.',404);insist(!selected||!w.closed||selected.evaluationDay<=w.end,'A closed period needs a snapshot captured before it ended.')
- const baseline=selected?(await stmt(db,'SELECT document FROM buoy_forecast_snapshot_items WHERE snapshot_id=? ORDER BY renewal_id',selected.id).all<{document:string}>()).results.map(({document})=>{const r=JSON.parse(document) as ForecastRecord;return {...r,category:judgedForecast(r.category,current.value.judged[r.id],selected.capturedAt)}}).filter(r=>cohort.has(r.accountId)&&r.renewalDate>=w.start&&r.renewalDate<=w.end):[]
+ const baseline=selected?(await weekly(db,selected,current.value)).filter(r=>cohort.has(r.accountId)&&r.renewalDate>=w.start&&r.renewalDate<=w.end):[]
  const summary=totals(filtered),previous=selected?totals(baseline):null
  const retained=new Map(baseline.map(r=>[r.id,r]))
  const present=counted(filtered),prior=new Map(counted(baseline).map(r=>[r.id,r.accountId]))
  const sameCohort=prior.size===present.length&&present.every(r=>prior.get(r.id)===r.accountId)
- const conflict=[...filtered,...baseline].some(r=>r.gaps.includes(disputed))
+ const conflict=[...filtered,...baseline].some(r=>r.decisionConflict||r.gaps.includes(disputed))
  const accuracy=w.closed&&!conflict&&present.length>0&&previous&&previous.expectedUsdMinor!==null&&summary.actualUsdMinor!==null&&sameCohort?{forecastUsdMinor:previous.expectedUsdMinor,actualUsdMinor:summary.actualUsdMinor,errorUsdMinor:summary.actualUsdMinor-previous.expectedUsdMinor,absoluteErrorUsdMinor:Math.abs(summary.actualUsdMinor-previous.expectedUsdMinor)}:null
  const book={window:w,records:filtered,baseline,summary,previous,snapshot:selected??null,accuracy}
  const verify=async(...fences:D1PreparedStatement[])=>{
@@ -145,9 +171,10 @@ export async function prepareForecast(db:D1Database,actor:Actor,query:URLSearchP
   await db.batch([...fences,roleFence(db,actor,a.role),scopeFence(db,a.scope),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'DELETE FROM buoy_assertions')])
  }
  const staff=()=>{
-  const movements=filtered.map(r=>{const before=retained.get(r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.outcome??null,currentOutcome:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
+  const movements=filtered.map(r=>{const before=retained.get(r.id);return {renewalId:r.id,previousStage:before?.stage??null,currentStage:r.stage,previousCategory:before?.category??null,currentCategory:r.category,previousOutcome:before?.decisionConflict?null:before?.outcome??null,currentOutcome:r.decisionConflict?null:r.outcome,deltaUsdMinor:before&&before.forecastUsdMinor!==null&&r.forecastUsdMinor!==null?r.forecastUsdMinor-before.forecastUsdMinor:null}})
   const grouping=(key:'ownerId'|'teamIds'|'segmentIds')=>[...new Set(filtered.flatMap(r=>key==='ownerId'?[r.ownerId??'unassigned']:r[key]))].sort().map(keyValue=>({id:keyValue,...totals(filtered.filter(r=>key==='ownerId'?(r.ownerId??'unassigned')===keyValue:r[key].includes(keyValue)))}))
   const gaps=[...new Set(filtered.filter(r=>!r.apart||r.gaps.includes(disputed)).flatMap(r=>r.gaps.map(g=>r.name+': '+g)))]
+  if(baseline.some(r=>r.decisionConflict))gaps.push('Retained week: '+conflictGap)
   if(!selected)gaps.push('No retained weekly snapshot is available for this period')
   if(w.closed&&summary.actualCount<summary.count)gaps.push('Closed period actual coverage is incomplete: '+summary.actualCount+' of '+summary.count)
   const revisions=new Map(a.scope.value.accounts.map(account=>[account.id,account.revision]))
@@ -167,6 +194,7 @@ export async function overrideForecast(db:D1Database,actor:Actor,renewalId:strin
  const reason=text(input.reason,'Override reason',1000);insist(['commit','likely','at-risk'].includes(String(input.category)),'Choose commit, likely or at-risk.')
  const source=current.value.renewals.find(r=>r.id===renewalId)!
  insist(source.revision===input.revision&&!source.document.outcome,'Renewal changed or closed. Reload before overriding.',409)
+ insist(!record.decisionConflict,conflictGap,409)
  insist(!record.apart,'This renewal is not counted. '+record.basis,409)
  const override={from:record.category,to:String(input.category),reason,actor:'person:'+actor.id,at:now()},next={...source.document,forecast:input.category,forecastOverride:override}
  await db.batch([roleFence(db,actor,a.role),scopeFence(db,a.scope),guard(db,`(${IMAGE})=?`,current.raw),stmt(db,'UPDATE buoy_renewals SET document=?,revision=? WHERE id=?',JSON.stringify(next),id(),renewalId),stmt(db,'INSERT INTO buoy_renewal_history(id,record_id,field_key,old_value,new_value,actor,source,recorded_at) VALUES(?,?,?,?,?,?,?,?)',id(),renewalId,'forecast-override',JSON.stringify(source.document),JSON.stringify(next),'person:'+actor.id,'Reasoned forecast override',override.at),stmt(db,'UPDATE buoy_accounts SET revision=? WHERE id=?',id(),record.accountId),...accountAudit(db,actor,record.accountId,'renewal.forecast-overridden'),stmt(db,'DELETE FROM buoy_assertions')])

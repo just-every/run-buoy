@@ -17,13 +17,13 @@ const customer=({named}:CompanyRecords,id:string|null)=>[id,named.get(id!)??null
 const first=['Customer ID','Customer']
 
 /** Whether terms run today, and what is recorded about their end. A customer who gave notice is still in force until the last day. */
-function standing({contracts,outcomes,terms}:CompanyRecords,id:string,renewalDate:string){
+function standing({contracts,outcomes,terms,disputedIds}:CompanyRecords,id:string,renewalDate:string){
  const mine=contracts.filter(row=>row.accountId===id),state=(['in force','not started','ended'] as const).find(state=>mine.some(row=>row.state===state))
  const ends=new Set([renewalDate,...mine.filter(row=>row.state===state).map(row=>row.contract.contractEnd)])
  const answer=outcomes.find(row=>row.accountId===id&&row.endsOn===renewalDate)
   ??outcomes.find(row=>row.accountId===id&&(ends.has(row.endsOn!)||row.accountDate===renewalDate))
  const term=answer?.endsOn&&termFor(terms,{id,renewalDate:answer.endsOn})
- const outcome=term&&conflicting(term)?'conflicting decisions':term&&term.ambiguous?'review renewals':answer?.outcome
+ const outcome=term&&conflicting(term)||answer?.renewalId&&disputedIds.has(answer.renewalId)?'conflicting decisions':term&&term.ambiguous?'review renewals':answer?.outcome
  return [state??'not recorded',outcome,answer?.endsOn]
 }
 const customers:Table=records=>[
@@ -59,18 +59,20 @@ const contracts:Table=records=>[
 
 const renewals:Table=records=>[
  [...first,'First day','Last covered day','Currency','Amount a year before','Decision','Amount a year after','Decided on','Reason','Evidence','Forecast','Risk reasons','Offered','Offered for the term','Offered months','Offered from','Offered quantities','Offer sent on','Signed on','Signed document','Renews by itself','Agreed notice days','Price increase','Termination','Counted','Sum comes from','Day comes from','Open question','Sum in doubt'],
- ...records.renewals.map(({accountId,term,paperwork,reason,evidence,answer,answeredAt})=>{
+ ...records.renewals.map(({accountId,term,disputed,excluded,opposing,paperwork,reason,evidence,answer,answeredAt})=>{
   // A term nobody confirmed stays blank. It is unknown, not a no.
   const {offer,signature,autoRenew,noticeDays,priceUplift,terminationRights}=paperwork,worth=offer?.decision==='offer'?offerWorth(offer):null
   const {counted,sumFrom,dayFrom,questions}=renewalBasis(term),from={contract:'recorded contract',stripe:'Stripe'}
   // A subscription names the day its next period starts. The column holds the last day the customer paid for.
   const last=dayFrom==='stripe'?new Date(Date.parse(term.renewalDate)-86400000).toISOString().slice(0,10):term.renewalDate
   // An account answer carries no rate, even if a prior deferral did.
-  const after=answer&&answer!==term.outcome?null:term.resultArrMinor
+  const after=disputed||answer&&answer!==term.outcome?null:term.resultArrMinor
+  const review=disputed?'Conflicting decisions. '+opposing.map(a=>'Account recorded '+a.outcome+' on '+day(a.answeredAt)+' · '+a.evidence+'. ').join('')+
+   (term.resultArrMinor==null?'':'Named approval recorded '+term.currency+' '+amount(term.resultArrMinor,term.currency)+' a year. ')+'Review the original approvals.':excluded
   return [...customer(records,accountId),term.contractStart,last,term.currency,amount(term.expectedArrMinor,term.currency),answer??term.outcome??'not decided',amount(after,term.currency),day(answeredAt??term.approvedAt),
    reason,evidence,term.forecast,term.riskReasons.join('; '),offer&&(offer.decision==='offer'?'yes':'no'),offer?.decision==='offer'?amount(worth?.termMinor,offer.currency):null,...(offer?.decision==='offer'?[offer.months,offer.firstDay,offer.quantities&&quantityText(offer.quantities)]:[null,null,null]),offer?.sent?.sentOn,signature?.signedOn,signature?.documentUrl,
    autoRenew&&(autoRenew.value?'yes':'no'),noticeDays?.value,priceUplift?.value,terminationRights?.value,
-   counted?'yes':'no',from[sumFrom],from[dayFrom],questions.map(({words})=>words).join(' ')||null,questions.map(({billed})=>`${billed.currency} ${majorAmount(billed.arrMinor,billed.currency)}`).join('; ')||null]
+   counted&&!excluded?'yes':'no',from[sumFrom],from[dayFrom],[review,...questions.map(({words})=>words)].filter(Boolean).join(' ')||null,questions.map(({billed})=>`${billed.currency} ${majorAmount(billed.arrMinor,billed.currency)}`).join('; ')||null]
  })]
 
 const work:Table=records=>{

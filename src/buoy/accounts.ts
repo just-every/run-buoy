@@ -4,7 +4,7 @@ import {COMMUNICATION_SQL,type CommunicationImage} from './ai/communication-heal
 import {stripeEvidence} from './billing-evidence'
 import {currentScores} from './scorecards'
 import {outcomeWords} from './renewals/next-terms'
-import {decided,decisionSql,decisionTerms} from './renewals/decisions'
+import {decided,decisionBook,decisionSql} from './renewals/decisions'
 import {consumerMeasurements} from './adoption/consumers'
 import { canonicalJson } from '../modules/import-kit/src/d1/index.ts'
 import { Problem, insist, stmt, guard, commit, id, now, requirePerson, type Actor } from './core'
@@ -80,7 +80,8 @@ export async function state(db: D1Database, actor: Actor) {
    LEFT JOIN (${PRIOR_DEFERRALS}) wait ON wait.record_id=r.id AND d.outcome='deferred' ORDER BY d.recorded_at DESC,d.id`),
   db.prepare(decisionSql()+' AS image'),
   ...(picklistKey ? [stmt(db, PICKLIST_SQL, picklistKey)] : [])])
- const terms=decisionTerms(String(answers.results[0].image)).filter(t=>t.ambiguous||decided(t))
+ const book=decisionBook(JSON.parse(String(answers.results[0].image)))
+ const terms=book.terms.filter(t=>t.ambiguous||decided(t))
  const subscriptions = new Map(accounts.results.map(row => {const a = JSON.parse(String(row.document)) as Account; return [a.id, a.subscription] as const}))
  const picklistRow = picklist?.results[0]
  const definition = picklistRow ? JSON.parse(String(picklistRow.document)) as Definition : undefined
@@ -105,5 +106,10 @@ export async function state(db: D1Database, actor: Actor) {
   })),
   // An approved renewal and what reported billing shows about it stay separate facts.
   // The account date at approval can differ from the linked term. Keep both, and judge billing against the term.
-  decisionTerms:terms, tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => ({...row, approvedBy: approvals.outcome(row.proposalId), billing: billingConfirmation(String(row.outcome), String(row.renewalDate), subscriptions.get(String(row.accountId)))}))}
+  decisionTerms:terms, decisionConflicts:book.conflicts, tasks: tasks.results, decisions: decisions.results.map((row): Record<string, unknown> => {
+   const accountId=String(row.accountId),outcome=String(row.outcome),renewalDate=String(row.renewalDate)
+   const conflict=book.contested({accountId,outcome,renewalDate,renewalId:row.renewalId as string|null})
+   return {...row,...(conflict?{decisionConflict:true}:{}),approvedBy:approvals.outcome(row.proposalId),
+    billing:billingConfirmation(outcome,renewalDate,subscriptions.get(accountId))}
+  })}
 }

@@ -1,4 +1,5 @@
 import { accountForm } from './account-form';
+import { decisionReview } from './decision-review';
 import { decided, termFor } from '../renewals/decisions';
 import { button, date, disclosure, escape, field, form, hidden, money, pathId, personSelect, section, titleLine, valueOf } from './html';
 import { axisFor, quarters, runway } from './runway';
@@ -43,6 +44,7 @@ export function workPage(state: State, values: Fields | undefined, open: string 
   const intro = `<section class="panel introduction" id="first-use"><div class="intro-head"><h2>First use</h2><a href="/app?intro=hidden">Hide this checklist</a></div><p>${escape(purpose)} Health describes the recorded evidence; it is not a churn prediction.</p>${checklist}</section>`;
   const empty = `<div class="rw-empty"><img src="/brand/mark.svg" alt="" width="56" height="56"><p><strong>No accounts yet.</strong> ${manage ? 'Create an account or import your existing source records to begin.' : 'Your owner or administrator adds accounts and their source records.'}</p>${manage ? '<div class="rw-actions"><a class="button" href="#create-account">Create account</a><a class="button secondary" href="/app/imports">Import accounts</a></div>' : ''}</div>`;
   const view = runway(state, state.accounts, today, open, '/app', empty);
+  const conflicts = decisionReview(state.accounts, state.decisionConflicts);
   const create = manage
     ? disclosure('Create account', 'Name, renewal date, notice period and the billing and support evidence you hold.', accountForm(undefined, values, state.accountPicklist), 'create-account', !state.accounts.length || values?.action === 'account-create')
     : '<section class="panel note-panel"><h2>Adding accounts</h2><p>Your owner or administrator can add and refresh account sources. You can prepare work and renewal decisions on an existing account.</p></section>';
@@ -60,5 +62,5 @@ export function workPage(state: State, values: Fields | undefined, open: string 
     + form('manager', '/app', hidden('action', 'manager') + personSelect('personId', 'Person', state.people, mine('manager') ? valueOf(values, 'personId') : '', 'Choose a person') + personSelect('managerId', 'Their manager', state.people, mine('manager') ? valueOf(values, 'managerId') : '', 'No manager named', false) + button('Save manager'))
     + form('away', '/app', hidden('action', 'away') + personSelect('personId', 'Person away', state.people, mine('away') ? valueOf(values, 'personId') : '', 'Choose a person') + personSelect('coverId', 'Named cover', state.people, mine('away') ? valueOf(values, 'coverId') : '', 'Choose cover') + `<div class="form-grid">${field('startsOn', 'Away from', mine('away') ? valueOf(values, 'startsOn') : '', 'date')}${field('endsOn', 'Away through', mine('away') ? valueOf(values, 'endsOn') : '', 'date')}</div>` + button('Save away period'))
     + (away ? `<ul class="reasons">${away}</ul>` : ''), 'task-cover', ['task-timing', 'manager', 'away'].some(mine)) : '';
-  return { head: runwayHead('Renewals', state.accounts, today), body: `${view.html}${state.accounts.length ? `<p>${escape(state.accounts[0].health.interpretation)}</p>` : ''}<div class="below"><div data-introduction>${intro}</div><div class="below-side">${reminders}${create}${freshness}${cover}</div></div>`, style: view.css };
+  return { head: runwayHead('Renewals', state.accounts, today), body: `${conflicts}${view.html}${state.accounts.length ? `<p>${escape(state.accounts[0].health.interpretation)}</p>` : ''}<div class="below"><div data-introduction>${intro}</div><div class="below-side">${reminders}${create}${freshness}${cover}</div></div>`, style: view.css };
 }

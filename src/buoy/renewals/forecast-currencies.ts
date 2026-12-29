@@ -2,11 +2,11 @@ import type {ForecastRecord} from './forecast'
 
 export const rateGap=(currency:string,day:string)=>'No '+currency+' reporting rate for '+day
 export const deferredGap='Deferred outcome has no closed actual'
-type Row=Pick<ForecastRecord,'currency'|'renewalDate'|'nativeArrMinor'|'termMinor'|'category'|'outcome'|'setAside'|'actualNativeMinor'|'gaps'|'correctedDeferral'>
+type Row=Pick<ForecastRecord,'currency'|'renewalDate'|'nativeArrMinor'|'termMinor'|'category'|'outcome'|'setAside'|'actualNativeMinor'|'gaps'|'correctedDeferral'|'decisionConflict'>
 type InDoubt={billed:{arrMinor:number;currency:string}}
 const sum=(values:(number|null)[])=>values.some(value=>value===null)?null:values.reduce<number>((total,value)=>total+value!,0)
 const closed=(row:Row)=>!!row.outcome&&row.outcome!=='deferred'
-export const atRisk=(row:Row)=>(!row.outcome||row.correctedDeferral)&&row.category==='at-risk'
+export const atRisk=(row:Row)=>!row.decisionConflict&&(!row.outcome||row.correctedDeferral)&&row.category==='at-risk'
 
 /** What one renewal brings in its own currency, by the rules of the USD forecast. A missing exchange rate takes nothing from it. */
 export function expected(row:Row){

@@ -7,7 +7,7 @@ import type {RenewalPaperwork} from '../revenue/types'
 import {billingConfirmation,heldByBilling} from '../subscription'
 import {renewalBasis} from './agreements'
 import type {Renewal} from './index'
-import {byDecisionDate} from './decisions'
+import {byDecisionDate,type DecisionConflict} from './decisions'
 import {deferredTerms} from './deferred'
 import {contractDates,periodKey} from './replaced'
 import {termBook} from './term-book'
@@ -17,7 +17,8 @@ type Decision={accountId?:unknown;renewalId?:unknown;renewalDate?:unknown;outcom
 
 /** Every term that still needs an answer, or whose answer billing does not show yet, with the money it is about.
  * The agent's worklist, the weekly mail and the first page read the same ones, so none of them knows a day the others miss. */
-export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[],decisions:Decision[],today:string,revenueOn=today){
+export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[],decisions:Decision[],today:string,revenueOn=today,review:DecisionConflict[]=[]){
+ const disputed=new Set(review.map(r=>r.renewalId))
  const renewals=await stmt(db,`SELECT id,account_id AS accountId,document,paperwork,judgedAt FROM buoy_renewals LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id
   WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY json_extract(document,'$.renewalDate'),id`,JSON.stringify(accounts.map(a=>a.id))).all<Record<string,string>>()
  const inputs=await revenueInputs(db,revenueOn)
@@ -68,7 +69,9 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    id:r.id,accountId,renewalDate:r.renewalDate,outcome:r.outcome,uncertain:r.apart==='question'||!!r.questions?.length,
   }))).filter(t=>t.ambiguous).map(t=>t.renewalDate))
   // A renewal that reported billing does not show is decided, but not won yet.
-  const due=[...open,...counted.filter(r=>heldByBilling(r,account.subscription))]
+  // The manager can also ask to see conflicting approvals for review.
+  // They never reopen a customer notice or a billing follow-up.
+  const due=[...open,...counted.filter(r=>heldByBilling(r,account.subscription)||disputed.has(r.id)&&r.outcome&&r.outcome!=='deferred')]
   if(!due.length&&represented&&(last?last.renewal:all.at(-1))?.outcome==='churned')return []
   // A renewal opens some months ahead. Later accounts use their recorded date.
   // One read from billing opens on its own period, so it says nothing of the recorded terms and their last notice day.
@@ -77,8 +80,9 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
   const upcoming=contract&&!represented&&due.some(r=>!r.sourceKind||r.separate)
   const work=due.length&&!beside&&!upcoming?due:[...due,null]
   return work.flatMap(term=>{
-   const held=term?.outcome?.startsWith('renewed')?billingConfirmation(term.outcome,term.renewalDate,account.subscription):null
    const dueOn=term?.renewalDate??(represented?null:contractEnd)
+   const conflict=term?disputed.has(term.id):review.some(c=>!c.renewalId&&c.accountId===accountId&&c.renewalDate===dueOn)
+   const held=!conflict&&term?.outcome?.startsWith('renewed')?billingConfirmation(term.outcome,term.renewalDate,account.subscription):null
    // Without recorded terms the reported subscription still gives the money at stake.
    const {currency,arrMinor}=term?{currency:term.currency,arrMinor:term.expectedArrMinor}:
     contract?{currency:contract.currency,arrMinor:annualTotals(contract).arrMinor}:
@@ -87,12 +91,12 @@ export async function openTerms<Row extends Account>(db:D1Database,accounts:Row[
    const answers=dueOn===null||ambiguous.has(dueOn)?[]:decisions.filter(d=>!d.renewalId&&d.accountId===accountId&&d.renewalDate===dueOn)
    const answered=!!term?.outcome&&term.outcome!=='deferred'||answers.some(d=>d.outcome!=='deferred')
    const personal=answers.filter(d=>!String(d.recordedBy).startsWith('agent:'))
-   const loose=personal.find(d=>d.outcome!=='deferred')??personal[0]
+   const loose=conflict?undefined:personal.find(d=>d.outcome!=='deferred')??personal[0]
    // Without recorded terms there is no renewal to name, so a loss a person approved is the whole answer.
    const termless=!term&&!contract
    if(termless&&loose?.outcome==='churned')return []
    const deferredAt=term?.outcome==='deferred'?term.approvedAt:term&&deferrals.get(term.id)
-   return [{account,term,deferredAt,dueOn,ambiguous:dueOn!==null&&ambiguous.has(dueOn),daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
+   return [{account,term,conflict,deferredAt,dueOn,ambiguous:dueOn!==null&&ambiguous.has(dueOn),daysLeft:dueOn===null?null:daysUntil(dueOn,today),held,loose,termless,currency,arrMinor,
     /** Subscriptions that may be this agreement or a second one. Their sums are in doubt. */
     questions:term?asked(term):beside?due.filter(r=>r.apart==='question'&&!r.noticeDeadline).flatMap(asked):[],
     /** Recorded terms without a renewal of their own yet, next to one read from billing. */

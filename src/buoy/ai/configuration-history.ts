@@ -2,6 +2,7 @@ import {insist,stmt} from '../core'
 import {ATTRIBUTED,MAPPED_JOIN} from '../usage/mappings'
 import {calculate} from '../scorecards/calculate'
 import type {ScorecardConfig,ScorecardResult} from '../scorecards/types'
+import {decisionSnapshot} from '../renewals/decisions'
 import {staleness} from '../settings'
 
 export interface Signal {name:string;weeklyDropPercent:number;urgentTickets:number}
@@ -35,11 +36,23 @@ export async function history(db:D1Database,signal:Signal){
   const missing=[...(r.previous===0?['Prior weekly active baseline unavailable.']:[]),...(!support||Date.parse(on)-Date.parse(support.observedAt)>limits.supportDays*86400000?['Historical support unavailable or stale.']:[])]
   return {accountId:r.accountId,on,current:r.current,previous:r.previous,urgent:support?.urgentTickets??null,supportReference:support?.reference??null,missing,matched:missing.length===0&&r.current*100<=r.previous*(100-signal.weeklyDropPercent)&&support!.urgentTickets>=signal.urgentTickets}
  })
- const churns=(await stmt(db,`SELECT d.account_id accountId,d.renewal_date onDay FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id WHERE COALESCE(o.outcome,d.outcome)='churned' AND d.renewal_date>=? AND d.renewal_date<?
- UNION SELECT account_id,json_extract(document,'$.renewalDate') FROM buoy_renewals WHERE json_extract(document,'$.outcome')='churned' AND json_extract(document,'$.renewalDate')>=? AND json_extract(document,'$.renewalDate')<? ORDER BY accountId,onDay`,start,end,start,end).all<{accountId:string;onDay:string}>()).results
+ return backtest(db,start,end,observations,observations.filter(r=>r.missing.length).length,interpretation)
+}
+
+// Check each receipt before grouping by account. A later independent loss
+// still counts, on its own term day even if the account date has moved.
+async function backtest(db:D1Database,start:string,end:string,observations:Observation[],missingWeeks:number,explanation:string){
+ const book=await decisionSnapshot(db)
+ const within=({renewalDate}: {renewalDate:string})=>renewalDate>=start&&renewalDate<end
+ const churns=[
+  ...book.named.filter(r=>!book.reasons.has(r.id)&&!book.disputedIds.has(r.id)),
+  ...book.answers.filter(a=>!book.contested({...a,renewalId:null})),
+ ].filter(r=>r.outcome==='churned'&&within(r))
  const churned=[...new Set(churns.map(c=>c.accountId))].sort(),matched=observations.filter(r=>r.matched)
- const caught=churned.filter(id=>matched.some(r=>r.accountId===id&&churns.some(c=>c.accountId===id&&r.on<c.onDay)))
- return {start,end,fireCount:matched.length,matchedAccountIds:[...new Set(matched.map(r=>r.accountId))].sort(),churnedAccountIds:churned,caughtAccountIds:caught,churnCapture:{caught:caught.length,total:churned.length,rate:churned.length?caught.length/churned.length:null},missingWeeks:observations.filter(r=>r.missing.length).length,observations,interpretation}
+ const caught=churned.filter(id=>matched.some(r=>r.accountId===id&&churns.some(c=>c.accountId===id&&r.on<c.renewalDate)))
+ return {start,end,fireCount:matched.length,matchedAccountIds:[...new Set(matched.map(r=>r.accountId))].sort(),churnedAccountIds:churned,caughtAccountIds:caught,
+  churnCapture:{caught:caught.length,total:churned.length,rate:churned.length?caught.length/churned.length:null},missingWeeks,observations,
+  interpretation:explanation+(book.conflicts.some(within)?' Conflicting decisions are excluded. Review the original approvals.':'')}
 }
 // The publication fence includes source changes even when aggregate counts stay equal.
 export const SOURCE_SQL=`SELECT json_object(
@@ -65,8 +78,7 @@ export async function scorecardHistory(db:D1Database,config:ScorecardConfig){
   const retained=JSON.parse(row.document) as ScorecardResult,result=calculate(config,retained.inputs,{accountId:retained.accountId,accountRevision:retained.accountRevision,configRevision:'backtest',versionId:'backtest',calculatedAt:row.at})
   return {accountId:retained.accountId,on:row.at.slice(0,10),current:null,previous:null,urgent:null,supportReference:null,score:result.score,matched:result.band==='at-risk',missing:result.score===null?['Required retained scorecard inputs unavailable.']:[]}
  }).sort((a,b)=>a.on.localeCompare(b.on)||a.accountId.localeCompare(b.accountId))
- const churns=(await stmt(db,`SELECT d.account_id accountId,d.renewal_date onDay FROM buoy_decisions d LEFT JOIN buoy_decision_outcomes o ON o.decision_id=d.id WHERE COALESCE(o.outcome,d.outcome)='churned' AND d.renewal_date>=? AND d.renewal_date<? UNION SELECT account_id,json_extract(document,'$.renewalDate') FROM buoy_renewals WHERE json_extract(document,'$.outcome')='churned' AND json_extract(document,'$.renewalDate')>=? AND json_extract(document,'$.renewalDate')<?`,start,end,start,end).all<{accountId:string;onDay:string}>()).results
  const accountCount=Number((await db.prepare('SELECT count(*) n FROM buoy_accounts').first<{n:number}>())?.n??0),weeks=Math.ceil((Date.parse(end)-Date.parse(start))/604800000)
- const matched=observations.filter(r=>r.matched),churned=[...new Set(churns.map(c=>c.accountId))].sort(),caught=churned.filter(id=>matched.some(r=>r.accountId===id&&churns.some(c=>c.accountId===id&&r.on<c.onDay)))
- return {start,end,fireCount:matched.length,matchedAccountIds:[...new Set(matched.map(r=>r.accountId))].sort(),churnedAccountIds:churned,caughtAccountIds:caught,churnCapture:{caught:caught.length,total:churned.length,rate:churned.length?caught.length/churned.length:null},missingWeeks:accountCount*weeks-observations.filter(r=>r.missing.length===0).length,observations,interpretation:'Retained scorecard inputs only; the latest recorded calculation in each account week is replayed with the draft. Weeks without retained calculations are unavailable, never filled from current values. '+interpretation}
+ return backtest(db,start,end,observations,accountCount*weeks-observations.filter(r=>r.missing.length===0).length,
+  'Retained scorecard inputs only. The latest recorded calculation in each account week is replayed with the draft. Weeks without retained calculations are unavailable, never filled from current values. '+interpretation)
 }

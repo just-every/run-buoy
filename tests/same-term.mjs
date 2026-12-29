@@ -157,6 +157,8 @@ export async function sameTermJourney(){
   // withhold just that term from totals until the dates are corrected.
   const distinct=await report()
   assert.equal(distinct.native[0].lost.terms,3)
+  const actual=async()=>(await api('/renewals/forecast?period=month&start='+end.slice(0,7)+'-01')).records.find(r=>r.id===original).actualNativeMinor
+  assert.equal(await actual(),0,'two agreements ending together leave the named loss intact')
   await term('birch',day(22),60000,{start:day(-8),confirmedOn:day(-3)})
   const conflict=await report()
   assert.match(conflict.reason,/Conflicting decisions.*birch/)
@@ -165,6 +167,7 @@ export async function sameTermJourney(){
   assert.deepEqual(conflict.unlinked,distinct.unlinked)
   assert.deepEqual(conflict.native[0].lost,{terms:2,arrMinor:240000})
   assert.deepEqual(conflict.native[0].deferred,distinct.native[0].deferred)
+  assert.equal(await actual(),null,'a correction reveals the disagreement on a unique date')
   const disputed=await read(path('birch'))
   assert.match(disputed,/Conflicting decisions/)
   assert.deepEqual(await file('customers','birch','Recorded outcome'),['conflicting decisions'])
@@ -173,6 +176,7 @@ export async function sameTermJourney(){
   assert.match(await read(board+'?renewal='+original),/Conflicting decisions/)
   await term('birch',end,50000,{start:day(-8),confirmedOn:day(-1)})
   assert.deepEqual((await report()).native,distinct.native)
+  assert.equal(await actual(),0,'the corrected dates can separate the agreements again')
   await approve((await prepare('birch',{...accountAnswer,renewalId:other.id,resultArrMinor:50000})).id)
   assert.deepEqual((await rows('birch')).map(r=>r.outcome).sort(),['churned','renewed'])
   assert.deepEqual(await file('renewals','birch','Decision'),['churned','renewed'])

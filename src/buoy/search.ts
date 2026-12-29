@@ -1,4 +1,4 @@
-import {activityParts} from './activity'
+import {activityParts,markDecisionActivity} from './activity'
 import { authority, insist, stmt, text, type Actor } from './core'
 
 // Search the same live records and native timeline projections staff can read.
@@ -63,6 +63,7 @@ export async function search(db:D1Database,actor:Actor,query:URLSearchParams){
    :'/app/accounts/'+encodeURIComponent(accountIds[0])+(row.kind==='task'?'#tasks':'')
   return {...row,accountIds,href}
  })
+ await markDecisionActivity(db,results)
  const last=results.at(-1)
  return {query:q,results,nextCursor:rows.length>limit&&last?btoa(JSON.stringify([encodeURIComponent(q),last.kind,last.id])):null}
 }

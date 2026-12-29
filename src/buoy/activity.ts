@@ -1,6 +1,7 @@
 import {insist,stmt,type Actor} from './core'
 import {meetingReadScope} from './meetings'
 import {roleAccess,roleFence} from './roles/access'
+import {decisionBook,decisionSql,type DecisionConflict} from './renewals/decisions'
 import type {Account} from './health'
 import {ATTRIBUTED,MAPPED_JOIN} from './usage/mappings'
 
@@ -61,6 +62,24 @@ export function activityParts(mode:'account'|'search'){
   `SELECT 'renewal-history:'||h.id,CASE h.field_key WHEN 'source' THEN 'renewal-source' WHEN 'pipeline' THEN 'renewal-pipeline' ELSE 'renewal-field' END,h.recorded_at,NULL,h.field_key,h.source,'renewal:'||r.id,'native',r.account_id FROM buoy_renewal_history h JOIN buoy_renewals r ON r.id=h.record_id WHERE 1=1 ${filter('r.account_id')}`
  ]
 }
+// A filtered timeline or search can show only one side of a disagreement.
+// Keep the receipt searchable by its original words and mark either hit.
+export async function markDecisionActivity(db:D1Database,rows:{kind:string;id:string;title:string;accountIds?:string[]}[],accountId?:string){
+ const hits=rows.filter(r=>r.kind==='renewal-outcome'||r.kind==='activity'&&r.id.startsWith('decision:'))
+ if(!hits.length)return
+ const accounts=accountId?[accountId]:hits.flatMap(r=>r.accountIds??[])
+ const [source,receipts]=await db.batch<DecisionConflict&{image:string;id:string;outcome:string}>([
+  stmt(db,decisionSql(true)+' AS image',JSON.stringify(accounts)),
+  stmt(db,`SELECT 'decision:'||d.id AS id,d.account_id AS accountId,d.renewal_date AS renewalDate,
+   json_extract(p.payload,'$.renewalId') AS renewalId,d.outcome
+   FROM buoy_decisions d JOIN buoy_proposals p ON p.id=d.proposal_id
+   WHERE d.id IN (SELECT value FROM json_each(?))`,JSON.stringify(hits.map(r=>r.id.slice('decision:'.length)))),
+ ])
+ const {contested}=decisionBook(JSON.parse(source.results[0].image))
+ const disputed=new Set(receipts.results.filter(contested).map(r=>r.id))
+ for(const hit of hits)if(disputed.has(hit.id))hit.title='Conflicting decisions · recorded '+hit.title
+}
+
 export async function accountActivity(db:D1Database,actor:Actor,accountId:string,query:URLSearchParams){
  insist(actor.kind==='person','Record activity requires a staff session.',403)
  insist([...query.keys()].every(key=>['cursor','limit','kind','personId','source','entry'].includes(key)),'Unsupported activity filter.')
@@ -96,6 +115,7 @@ export async function accountActivity(db:D1Database,actor:Actor,accountId:string
  const rows=results.slice(fences.length,fences.length+groups.length).flatMap(result=>result.results) as {accountId:string;id:string;kind:string;occurredAt:string;personId:string|null;title:string;reference:string;fragment:string;source:string}[]
  const compare=(a:string,b:string)=>a===b?0:a>b?1:-1;rows.sort((a,b)=>compare(b.occurredAt,a.occurredAt)||compare(b.id,a.id))
  const records=rows.slice(0,limit).map(({fragment,accountId:_accountId,...r})=>({...r,href:fragment.startsWith('/app/')?fragment:r.kind==='field-change'?'/app/fields?account='+encodeURIComponent(accountId)+'#field-history':fragment.startsWith('renewal:')?'/app/renewals?renewal='+encodeURIComponent(fragment.slice(8))+'#renewal-history':'/app/accounts/'+encodeURIComponent(accountId)+fragment})),last=records.at(-1)
+ await markDecisionActivity(db,records,accountId)
  const native={id:'native',name:'Native actions'},meetingKind={id:'meeting',name:'Customer meeting'}
  const sources=role.restricted?[native]:[native,{id:'customer-portal',name:'Customer portal'},{id:'manual',name:'Manual observations and fields'},{id:'received-survey',name:'Received customer surveys'},{id:'person-confirmed-contract',name:'Confirmed recurring contracts'},{id:'agent-recorded-contract',name:'Recurring contracts recorded by an agent'},{id:'recorded-support',name:'Recorded support observations'},...(canReadStripe?[{id:'stripe-test',name:'Stripe test mode'}]:[]),...usageSources!.results as {id:string;name:string}[]],kinds=role.restricted?[meetingKind]:Object.entries({'custom-object-created':'Custom object created','custom-object-updated':'Custom object updated','customer-risk-confirmation':'Customer confirmed feature recovery','success-plan':'Success plan updated','business-review':'Business review prepared','review-meeting':'Business review meeting','playbook-step':'Playbook run step','playbook-prepared':'Playbook prepared','renewal-prepared':'Renewal prepared','playbook-approved':'Playbook approved','renewal-approved':'Renewal approved','task-created':'Task created','task-completed':'Task completed','issue-released':'Product fix shipped','renewal-outcome':'Renewal outcome',sentiment:'CSM sentiment','survey-response':'Survey response','recurring-contract':'Recurring contract','field-change':'Custom field change','organization-change':'Organization and stakeholders','person-license':'Customer license','usage-event':'Product usage','account.created':'Account created','account.updated':'Account sources refreshed','account.reassigned':'CSM reassigned','health.scorecard-assigned':'Scorecard assigned','renewal-source':'Renewal sources refreshed','renewal-pipeline':'Renewal pipeline change','renewal-field':'Renewal field change'}).map(([id,name])=>({id,name}))
  if(meeting&&!role.restricted)kinds.unshift(meetingKind)

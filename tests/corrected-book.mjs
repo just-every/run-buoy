@@ -118,6 +118,7 @@ export async function correctedBookJourney(){
    [wait.id,null,300000,360000,null])
   assert.deepEqual([second.native[0].expansionArrMinor,second.native[0].comparable,first.native[0].lostArrMinor],[30000,1,150000])
   assert.deepEqual([decisions.native[0].deferred.arrMinor,decisions.native[0].grown.arrMinor],[300000,30000])
+  assert.deepEqual([decisions.native[0].lost,decisions.native[0].renewed],[{terms:2,arrMinor:150000},{terms:1,arrMinor:150000}])
   assert.equal(baseline.length,3)
   assert.deepEqual((await api(forecast)).baseline,baseline)
   assert.deepEqual(await records(),saved)

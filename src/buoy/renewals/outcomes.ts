@@ -12,6 +12,8 @@ export const RENEWAL_OUTCOMES=['renewed','renewed-with-expansion','renewed-with-
  * record for its sponsor that company policy permitted. */
 export const APPROVER_SQL="(json_extract(r.document,'$.approvedBy') LIKE 'person:%' OR json_extract(r.document,'$.approvedBy') LIKE 'agent:% for person:%')"
 export const namedApprover=(value:string|undefined)=>/^(?:person:|agent:.+ for person:)/.test(value??'')
+export const verifiedDecision=(r:Renewal)=>!!(r.outcome&&RENEWAL_OUTCOMES.includes(r.outcome)&&
+ r.approvedAt&&Number.isFinite(Date.parse(r.approvedAt))&&namedApprover(r.approvedBy)&&r.reason?.trim()&&r.evidence?.trim())
 export async function linkedRenewal(db:D1Database,accountId:string,recordId:unknown){
  const key=text(recordId,'Renewal opportunity',100),row=await stmt(db,'SELECT document,paperwork,revision FROM buoy_renewals WHERE id=? AND account_id=?',key,accountId).first<{document:string;paperwork:string|null;revision:string}>()
  insist(row,'Renewal opportunity not found on this account.',404)

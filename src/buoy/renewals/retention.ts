@@ -1,4 +1,4 @@
-import {RENEWAL_OUTCOMES,namedApprover} from './outcomes'
+import {RENEWAL_OUTCOMES,verifiedDecision} from './outcomes'
 import {awaitsBilling,type Subscription} from '../subscription'
 import {standingTerms} from '../revenue/terms'
 import {termBook} from './term-book'
@@ -10,7 +10,7 @@ const movement=new Map<string,Bucket>([
  ['renewed','retained'],['renewed-with-expansion','expanded'],['renewed-with-contraction','contracted'],['churned','lost'],
 ])
 type Evidence={
- start:string;end:string;currency:string;renewal?:Opportunity;pending?:Pick<Opportunity,'id'|'revision'>;duplicate?:boolean;conflictingDecisions?:boolean
+ start:string;end:string;currency:string;renewal?:Opportunity;pending?:Pick<Opportunity,'id'|'revision'|'decisionConflict'>;duplicate?:boolean;conflictingDecisions?:boolean
  due:Source|null;opening:Source|null;billing:Source|null;conflict?:Source;subscription:Subscription|null
 }
 type Exclusion={accountId:string;dueOn:string;reason:string;renewalId:string|null;sourceId:string|null;replacementId:string|null}
@@ -21,7 +21,7 @@ function decision(r:Opportunity|undefined,window:Window,gaps:string[],conflictin
  let bucket:Bucket='unresolved'
  if(!r)gaps.push(conflicting?'conflicting_decisions':'no_opportunity')
  else if(!r.outcome)gaps.push('open_forecast')
- else if(!outcome||!approvedAt||!namedApprover(r.approvedBy)||!r.reason?.trim()||!r.evidence?.trim())gaps.push('unverified_decision')
+ else if(!outcome||!approvedAt||!verifiedDecision(r))gaps.push('unverified_decision')
  else if(outcome==='deferred')gaps.push('deferred')
  else bucket=movement.get(outcome)??'unresolved'
  const timing=!outcome?'open':!approvedAt?'current_only':approvedAt.slice(0,10)<window.to?'by_end':'after_end'
@@ -63,8 +63,12 @@ function detail(accountId:string,term:Evidence,window:Window){
   gaps.push('inconsistent_result')
   status.bucket='unresolved'
  }
- // A person approved the renewal, but reported billing does not show the new term yet.
- if(r&&r.sourceKind!=='stripe-test'&&awaitsBilling(status.outcome,end,term.subscription)){
+ // Keep the signed amount as evidence. It cannot establish movement
+ // when another approval for this term says the opposite.
+ if(r?.decisionConflict||term.pending?.decisionConflict){
+  gaps.push('conflicting_decisions')
+  status.bucket='unresolved'
+ }else if(r&&r.sourceKind!=='stripe-test'&&awaitsBilling(status.outcome,end,term.subscription)){
   gaps.push('billing_not_confirmed')
   status.bucket='unresolved'
  }

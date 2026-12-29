@@ -1,3 +1,4 @@
+import type {DecisionConflict} from '../renewals/decisions'
 import {mayEditScopedAccount} from './account-edit'
 import {guard,insist,stmt,type Actor} from '../core'
 import {minorUnitDigits} from '../currencies'
@@ -12,7 +13,7 @@ function arrBand(amount:number|null,currency:string|null){
 export interface ProjectedAccount {
  id:string;name:string;revision:string;renewalDate:string;ownerId:string|null;
  health:{status:string};canEdit:boolean;commercialAccess:'full'|'band'|'none';
- arrBand?:{currency:string|null;label:string};commercial?:{currency:string|null;arrMinor:number|null;mrrMinor:number|null}
+ decisionReview?:string[];arrBand?:{currency:string|null;label:string};commercial?:{currency:string|null;arrMinor:number|null;mrrMinor:number|null}
 }
 export interface ProjectedState {
  operator:{id:string;displayName:string;role:string};
@@ -22,7 +23,7 @@ export interface ProjectedState {
 }
 /** Explicit allowlists only: nested health explanations, source text, custom
  * fields, timeline and immutable proposal snapshots are unported and absent. */
-export async function projectState(db:D1Database,actor:Actor,raw:{accounts:unknown[]},provided?:RoleAccess):Promise<ProjectedState>{
+export async function projectState(db:D1Database,actor:Actor,raw:{accounts:unknown[];decisionConflicts?:DecisionConflict[]},provided?:RoleAccess):Promise<ProjectedState>{
  const access=provided??await roleAccess(db,actor)
  insist(access.restricted,'Scoped projection requires an assigned profile.',403)
  insist(!access.stale,'Role assignment changed with native identity. An administrator must assign it again.',403)
@@ -34,6 +35,12 @@ export async function projectState(db:D1Database,actor:Actor,raw:{accounts:unkno
   const mode=commercialFor(access,actor,source.ownerId),health=row.health as {status?:unknown}|undefined
   const result:ProjectedAccount={id:accountId,name:String(row.name),revision:String(row.revision),renewalDate:String(row.renewalDate),ownerId:source.ownerId,health:{status:['at-risk','unknown','watch','healthy'].includes(String(health?.status))?String(health!.status):'unknown'},commercialAccess:mode,canEdit:mayEditScopedAccount(image.value,actor,access,accountId)}
   const values=revenue.accounts.find(account=>account.accountId===accountId)?.revenue
+  // Full-access managers can see the same dates in Forecast. Keep the
+  // underlying approvals and their evidence out of this projection.
+  if(mode==='full'&&access.roleId==='cs-manager'){
+   const days=raw.decisionConflicts?.filter(c=>c.accountId===accountId).map(c=>c.renewalDate)
+   if(days?.length)result.decisionReview=[...new Set(days)].sort()
+  }
   if(mode==='band')result.arrBand=arrBand(values?.arrMinor??null,values?.currency??null)
   if(mode==='full')result.commercial={currency:values?.currency??null,arrMinor:values?.arrMinor??null,mrrMinor:values?.mrrMinor??null}
   return [result]

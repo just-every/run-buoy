@@ -4,7 +4,8 @@ import { authority, guard, id, insist, now, requirePerson, stmt, text, type Acto
 import { evaluated } from '../segments'
 import { snapshot, fence, definitions } from '../segments/snapshot'
 
-import type { Definition, Decision } from './types'
+import type { Definition } from './types'
+import {readRenewals} from './renewals'
 
 export async function startOutcome(db:D1Database,actor:Actor,input:Record<string,unknown>) {
  requirePerson(actor)
@@ -29,13 +30,14 @@ export async function startOutcome(db:D1Database,actor:Actor,input:Record<string
  const accounts=evaluated(image.value,new Date().toISOString().slice(0,10))
  const members=new Set(image.value.entries.filter(e=>e.segmentId===segmentId&&!e.exitedAt).map(e=>e.accountId))
  insist(selected.every(t=>members.has(t.account_id)),'Every enrolled account must currently belong to the chosen segment.')
- const decisions=(await db.prepare('SELECT id,account_id,outcome,recorded_at,reason,evidence FROM buoy_decisions ORDER BY recorded_at DESC,id DESC').all<Decision>()).results
- const satisfied=(aid:string)=>kind==='healthy'?accounts.find(a=>a.account.id===aid)?.values['health.status']==='healthy':decisions.find(d=>d.account_id===aid)?.outcome==='renewed'
+ const latest=kind==='renewed'?(await readRenewals(db,image.value.renewals.decisions)).latest:null
+ insist(!selected.some(t=>latest?.get(t.account_id)?.disputed),'Conflicting decisions leave the baseline unknown. Review the original approvals.')
+ const satisfied=(aid:string)=>kind==='healthy'?accounts.find(a=>a.account.id===aid)?.values['health.status']==='healthy':latest?.get(aid)?.outcome==='renewed'
  insist(selected.every(t=>!satisfied(t.account_id)),'The intended outcome is already satisfied for an enrolled account. Choose an unsatisfied baseline.')
  const definition:Definition={name,segmentId,segmentName:segment.name,kind,windowDays:Number(input.windowDays)},reportId=id(),startedAt=now(),deadline=new Date(Date.parse(startedAt)+definition.windowDays*86400000).toISOString()
  const enrolled=new Map(selected.map(t=>[t.account_id,t.id]))
  // Freeze both source revisions and the cohort membership in the same fenced batch.
- const subjects=accounts.filter(a=>members.has(a.account.id)&&(enrolled.has(a.account.id)||!satisfied(a.account.id)))
+ const subjects=accounts.filter(a=>members.has(a.account.id)&&!latest?.get(a.account.id)?.disputed&&(enrolled.has(a.account.id)||!satisfied(a.account.id)))
  await db.batch([authority(db,actor,true),fence(db,image),
   stmt(db,'INSERT INTO buoy_outcomes(id,document,started_at,deadline,created_by,operation_key) VALUES(?,?,?,?,?,?)',reportId,JSON.stringify(definition),startedAt,deadline,actor.id,operationKey),
   ...(trackingRuns?selected.map(r=>guard(db,"EXISTS(SELECT 1 FROM buoy_playbook_runs WHERE id=? AND account_id=? AND status<>'exited')",r.id,r.account_id)):[]),

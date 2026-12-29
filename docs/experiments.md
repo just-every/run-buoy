@@ -76,6 +76,11 @@ To withdraw delegation, revoke the consent and reconcile pending approvals. Befo
 
 ## Observations and custody
 
+A disputed baseline cannot establish eligibility. Once enrolled, an account
+stays in its assigned group. If a renewal is disputed, its report keeps the
+evidence and withholds the rate difference and interval. A separate verified
+renewal inside the observation window can still count. See [Playbook outcomes](outcomes.md).
+
 Both health and renewal are measured even when only one is the approved success metric. PLAY-004 captures first observed healthy evidence and new approved renewed decisions within the inclusive UTC observation window; task completion invents neither. Existing Playbook outcomes screens show the two frozen cohorts, source records and observed rates. The experiment API and agent report add the intervention-minus-holdout rate difference, actual sample sizes and a descriptive 95 percent Newcombe interval based on Wilson score bounds. Values use proportions, so 0.50 means 50 percentage points. Open windows remain provisional; an absent observation is not a verified negative outcome. The report names small samples, selection, missing outcomes, contamination and unmeasured confounding, and states the independent binary observation assumption. Pair dependence and multiple comparisons are not adjusted. No interval is a causal guarantee, and a health increase never proves retained revenue.
 
 New experiment command grants are opt-in. Existing credentials and default new grants retain only their original three commands. Experiment preparation and reading require all four current data classes, inherit credential expiry, revocation, minute reservations, the owner kill switch and durable attempt outcomes, and incur no metered agent charge. No external provider is introduced. API approval and reporting use the existing full owner and administrator account authority; ROLE-001 inherits scoped access before extending this door to other profiles. Existing single-recipient internal notifications keep their ordinary provider behavior.

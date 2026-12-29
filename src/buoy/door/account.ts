@@ -17,7 +17,7 @@ import {TERM_MEANING,annualTotals,signedTerm} from '../revenue/model'
 import {revenueInputs} from '../revenue/snapshot'
 import type {ConfirmedContract,RevenueSourceKind} from '../revenue/types'
 import type {Renewal} from '../renewals'
-import {accountRenewals} from '../renewals/duplicates'
+import {decisionSnapshot} from '../renewals/decisions'
 import {JUDGED_SQL,offerHref,readRenewal,suggestOfferHref} from '../renewals/judged'
 import {commercialFor,readableIds,roleFence,scopeFence,scopeImage} from '../roles/access'
 import {doorAuthority,type AccountScope} from './authority'
@@ -55,7 +55,7 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
   return {status,contractStart,contractEnd,currency,lines,arrMinor,...signedTerm({contractStart,renewalDate:contractEnd,expectedArrMinor:arrMinor}),source,sourceKind,...(manager?{recordedBy,recordedAt}:{})}
  }
  // Keep forecasts, verified decisions and current contracted ARR independent.
- const book=manager?await accountRenewals(db,id):null
+ const book=manager?await decisionSnapshot(db,id):null
  const renewals=book?(await stmt(db,`SELECT id,revision,document,paperwork,judgedAt FROM buoy_renewals
   LEFT JOIN (${JUDGED_SQL}) j ON j.record_id=id WHERE account_id=? ORDER BY id`,id).all<{id:string;revision:string;document:string;paperwork:string|null;judgedAt:string|null}>()).results.map(({id,revision,document,paperwork,judgedAt})=>{
    const renewal=readRenewal(JSON.parse(document) as Renewal,paperwork,judgedAt),{renewalDate,forecast,outcome,approvedAt,expectedArrMinor,termMonths,termMinor,currency,offer}=renewal
@@ -70,7 +70,7 @@ async function inspect(db:D1Database,{person,access,account,manager,actor}:Admis
   contactRequests:(await openRequests(db,[id])).requests.map(({id,message,askedAt,stopped,contactName,ownerActive})=>({requestId:id,message,askedAt,stopped,...(manager?{contactName,ownerActive}:{})})),
   ...(manager&&actor.door?.scopes.includes('task.create')?{delegatedTasks:await delegatedTasks(db,id)}:{}),
   ...(manager&&actor.door?.scopes.includes('task.complete')?{completableTaskIds:await completableTaskIds(db,actor,id)}:{}),
-  ...(manager?{owner:ownerId===null?null:ownerId===person.id?SPONSOR:'another-person',renewals,tasks:raw.tasks.filter(t=>t.accountId===id),decisions:raw.decisions.filter(d=>d.accountId===id)}:{}),
+  ...(manager?{owner:ownerId===null?null:ownerId===person.id?SPONSOR:'another-person',renewals,decisionConflicts:raw.decisionConflicts.filter(c=>c.accountId===id),tasks:raw.tasks.filter(t=>t.accountId===id),decisions:raw.decisions.filter(d=>d.accountId===id)}:{}),
   ...(manager&&row.moveIn?{moveIn:await movedIn(db,id,row.moveIn)}:{}),
   ...(plans?{
    risks:(await riskChecklist(db,person,id,new Date().toISOString())).risks,

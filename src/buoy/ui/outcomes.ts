@@ -11,7 +11,7 @@ interface OutcomeAccount {
   reachedAt: string | null;
   evidence: string | null;
   elapsedHours:number|null;
-  status: 'observing' | 'reached' | 'missed';
+  status: 'observing' | 'reached' | 'missed' | 'disputed';
 }
 interface OutcomeReport {
   interpretation: string;
@@ -58,20 +58,20 @@ function startForm(data: OutcomesPage, fields?: Fields): string {
 
 function cohort(title: string, accounts: OutcomeAccount[], rate: number, meanHours: number | null): string {
   const reached = accounts.filter(account => account.status === 'reached').length;
-  const records = accounts.map(account => `<li class="record"><h3><a href="/app/accounts/${pathId(account.accountId)}">${escape(account.name)}</a></h3>`
-    + `<dl><dt>Status</dt><dd>${escape({ observing: 'Observing', reached: 'Reached', missed: 'Missed' }[account.status])}</dd>`
+  const records = accounts.map(account => `<li class="record"><h3><a href="/app/accounts/${pathId(account.accountId)}${account.status === 'disputed' ? '#decisions' : ''}">${escape(account.name)}</a></h3>`
+    + `<dl><dt>Status</dt><dd>${escape({ observing: 'Observing', reached: 'Reached', missed: 'Missed', disputed: 'Conflicting decisions' }[account.status])}</dd>`
     + `<dt>Attached task</dt><dd>${account.taskId ? `<a href="/app/accounts/${pathId(account.accountId)}#tasks">Task ${escape(account.taskId)}</a>` : account.runId?`<a href="/app/accounts/${pathId(account.accountId)}#playbooks">Playbook run ${escape(account.runId)}</a>`:'No attached task'}</dd>`
-    + `<dt>First observed outcome (UTC)</dt><dd>${account.reachedAt ? timestamp(account.reachedAt) : 'No observed outcomes'}</dd>`
-    + `<dt>Elapsed UTC hours</dt><dd>${elapsed(account.elapsedHours)}</dd>`
+    + `<dt>First observed outcome (UTC)</dt><dd>${account.reachedAt ? timestamp(account.reachedAt) : account.status === 'reached' || account.status === 'disputed' ? 'Unknown' : 'No observed outcomes'}</dd>`
+    + `<dt>Elapsed UTC hours</dt><dd>${(account.status === 'reached' || account.status === 'disputed') && account.elapsedHours === null ? 'Unknown' : elapsed(account.elapsedHours)}</dd>`
     + `<dt>Outcome evidence</dt><dd>${account.evidence ? escape(account.evidence) : 'No observed evidence'}</dd><dt>Current inputs (not the baseline or outcome snapshot)</dt><dd>As of ${escape(account.currentInputs.asOf)}. Billing: ${account.currentInputs.billing ? `${escape(account.currentInputs.billing.reference)} observed ${escape(account.currentInputs.billing.observedAt)}` : 'missing'}. Support: ${account.currentInputs.support ? `${escape(account.currentInputs.support.reference)} observed ${escape(account.currentInputs.support.observedAt)}` : 'missing'}. ${escape(account.currentInputs.health.reasons.join('; '))}</dd></dl></li>`).join('');
-  return `<h3>${escape(title)}</h3><dl><dt>Accounts</dt><dd>${accounts.length}</dd><dt>Reached outcome</dt><dd>${reached} of ${accounts.length} · ${percentage(rate)}</dd><dt>Mean elapsed UTC hours among reached accounts</dt><dd>${elapsed(meanHours)}</dd></dl>`
+  return `<h3>${escape(title)}</h3><dl><dt>Accounts</dt><dd>${accounts.length}</dd><dt>Reached outcome</dt><dd>${reached} of ${accounts.length} · ${percentage(rate)}</dd><dt>Mean elapsed UTC hours among reached accounts</dt><dd>${reached && meanHours === null ? 'Unknown' : elapsed(meanHours)}</dd></dl>`
     + (records ? `<ul class="journal">${records}</ul>` : '<p>No accounts in this frozen cohort.</p>');
 }
 
 function reportView(report: OutcomeReport, index: number): string {
   const definition = report.kind === 'plan-objective' ? 'Plan objective: the frozen metric target or authenticated customer statement is achieved within the UTC window. A changed objective or customer owner cannot satisfy the original definition.' : report.kind === 'healthy'
     ? 'Healthy: current account evidence is healthy. Task completion alone does not satisfy this outcome.'
-    : 'Renewed: a new approved renewal decision records “renewed” during the tracking window. Task completion alone does not satisfy this outcome.';
+    : 'A renewal needs a new, undisputed approval during the tracking window. Task completion alone does not satisfy this outcome.';
   return section(report.name, `<p>${escape(definition)}</p>`
     + `<dl><dt>Segment at tracking start</dt><dd><a href="/app/segments#segment-${pathId(report.segmentId)}">${escape(report.segmentName)}</a></dd>`
     + `<dt>Tracking started (UTC)</dt><dd>${timestamp(report.startedAt)}</dd><dt>Observation window</dt><dd>${report.windowDays} days</dd>`

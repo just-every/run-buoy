@@ -1,4 +1,5 @@
 import {stmt} from '../core'
+import {decisionBook,decisionSql} from './decisions'
 import type {BillingDocument} from '../billing/types'
 import type {ConfirmedContract} from '../revenue/types'
 import type {Stated} from '../revenue/recorded'
@@ -8,7 +9,7 @@ import type {Renewal} from './index'
 import type {Subscription} from '../subscription'
 
 export type Window={from:string;to:string;asOf:string}
-export type Opportunity=Renewal & {approvedBy?:string;sourcePeriodStart?:string;sourcePeriodEnd?:string}
+export type Opportunity=Renewal & {decisionConflict?:boolean;approvedBy?:string;sourcePeriodStart?:string;sourcePeriodEnd?:string}
 export type Source={id:string;on:string;recordedAt:string;currency:string;arrMinor:number;statedBy?:'person-confirmed'|'agent-recorded'}
 type Contract=Source & {start:string;end:string;terms:Stated}
 type Observation={id:string;observedAt:string;receivedAt:string;document:BillingDocument}
@@ -45,7 +46,7 @@ function accountEvidence(db:D1Database,allowed:string,{from,to,asOf}:Window){
 // opportunity and the account date can differ from its actual period end.
 export async function retentionSources(db:D1Database,ids:string[],{from,to,asOf}:Window,full:boolean,fences:D1PreparedStatement[]){
  const allowed=JSON.stringify(ids)
- const [accounts,contracts,renewals,snapshots,extra]=(await db.batch<Record<string,string>>([
+ const [accounts,contracts,renewals,snapshots,decisions,extra]=(await db.batch<Record<string,string>>([
   ...fences,
   stmt(db,`SELECT id,json_extract(document,'$.renewalDate') AS due,json_extract(document,'$.subscription') AS subscription FROM buoy_accounts
    WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`,allowed),
@@ -66,9 +67,11 @@ export async function retentionSources(db:D1Database,ids:string[],{from,to,asOf}
     WHERE json_extract(document,'$.sourceKind')='stripe-test'
     AND json_extract(document,'$.renewalDate')>=? AND json_extract(document,'$.renewalDate')<?)
    ORDER BY s.observed_at DESC,s.received_at DESC,s.id DESC`,allowed,asOf,asOf,from,to),
+  stmt(db,decisionSql(true)+' AS image',allowed),
   ...(full?[accountEvidence(db,allowed,{from,to,asOf})]:[]),
   db.prepare('DELETE FROM buoy_assertions'),
  ])).slice(fences.length)
+ const {disputedIds}=decisionBook(JSON.parse(decisions.results[0].image),asOf)
  const book=new Map<string,BookAccount>()
  for(const {id,due,subscription} of accounts.results)book.set(id,{accountId:id,renewalDate:due,subscription:subscription?JSON.parse(subscription):null,contracts:[],observations:[],renewals:new Map()})
  for(const {accountId,id,recordedBy,recordedAt,last,document} of contracts.results){
@@ -80,7 +83,7 @@ export async function retentionSources(db:D1Database,ids:string[],{from,to,asOf}
   })
  }
  for(const {accountId,id,period,revision,document} of renewals.results)
-  book.get(accountId)!.renewals.set(period,{...JSON.parse(document),id,accountId,revision})
+  book.get(accountId)!.renewals.set(period,{...JSON.parse(document),id,accountId,revision,decisionConflict:disputedIds.has(id)})
  for(const {accountId,id,customerId,subscriptions,observedAt,receivedAt} of snapshots.results)
   book.get(accountId)!.observations.push({id,observedAt,receivedAt,document:{
    customerId,subscriptions:JSON.parse(subscriptions),invoices:[],payments:[],refunds:[],creditNotes:[],revenue:[],risks:[],

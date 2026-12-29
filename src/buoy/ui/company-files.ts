@@ -5,7 +5,7 @@ const files:Record<CompanyFile,string>={
  customers:'Customers, who looks after them, their last covered day, latest invoice and support tickets',
  people:'People at your customers, and who asked for no mail or no surveys',
  contracts:'What each customer pays, with every earlier version',
- renewals:'Every renewal: won, lost and still open, with offers and signatures',
+ renewals:'Offers, signatures and recorded decisions. Counted identifies distinct terms. Check Open question for conflicting decisions. Their amount after renewal is blank',
  work:'Tasks, done and open',
  notes:'Notes, judgements and handovers',
  messages:'Messages to customers, and their answers',

@@ -10,7 +10,7 @@ import {termBook} from './term-book'
 // Resolve whole agreements before filtering by date. Even a single native
 // renewal can keep an older paper after a deferral. Only those accounts need
 // priced lines in the fenced image. Stripe periods have their own identity.
-export const nativeTermsSql=(oneAccount=false)=>`SELECT json_group_array(json_object(
+export const nativeTermsSql=(scoped=false)=>`SELECT json_group_array(json_object(
  'renewalDate',json_extract(c.document,'$.renewalDate'),'noticeDays',json_extract(c.document,'$.noticeDays'),
  'terms',json((SELECT json_group_array(json_object('id',v.id,'recordedAt',v.recorded_at,'last',${lastSql('v')},
   'contract',json_object(
@@ -25,7 +25,7 @@ export const nativeTermsSql=(oneAccount=false)=>`SELECT json_group_array(json_ob
   SELECT account_id,max(json_extract(document,'$.outcome')='deferred') AS deferred,
    json_group_array(json_object('id',id,'period',period_key,'sourceVersionId',json_extract(document,'$.sourceVersionId'),
     'noticeDays',json_extract(paperwork,'$.noticeDays.value'),'outcome',json_extract(document,'$.outcome'))) AS renewals
-  FROM buoy_renewals WHERE ${oneAccount?'account_id=? AND ':''}json_extract(document,'$.sourceKind') IS NULL
+  FROM buoy_renewals WHERE ${scoped?'account_id IN (SELECT value FROM json_each(?1)) AND ':''}json_extract(document,'$.sourceKind') IS NULL
   GROUP BY account_id HAVING count(*)>1 OR deferred ORDER BY account_id) a JOIN buoy_accounts c ON c.id=a.account_id`
 
 type Notice=Pick<Account,'renewalDate'|'noticeDays'>
@@ -70,7 +70,7 @@ export function resolveRenewals(accounts:NativeTerms){
 }
 
 export async function accountRenewals(db:D1Database,accountId:string){
- const raw=await db.prepare(`SELECT (${nativeTermsSql(true)}) AS accounts`).bind(accountId).first<string>('accounts')
+ const raw=await db.prepare(`SELECT (${nativeTermsSql(true)}) AS accounts`).bind(JSON.stringify([accountId])).first<string>('accounts')
  return resolveRenewals(JSON.parse(raw!))
 }
 

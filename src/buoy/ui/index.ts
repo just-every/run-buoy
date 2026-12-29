@@ -277,7 +277,7 @@ export async function buoyPage(request: Request, env: Bindings, api: Api): Promi
     if (url.searchParams.get('intro') === 'hidden') body = body.replace('<div data-introduction>', '<div data-introduction hidden>');
     body+=section('Your workspace','<p><a href="/app/workspace">Open today’s work, live account/user lists and saved views</a>.</p>');
     body+=section('Revenue and retention','<p><a href="/app/revenue">Open revenue and retention reporting</a> from confirmed terms and explicit reporting rates.</p>');
-    body+=section('Renewals and expansion','<p><a href="/app/renewals">Open the contract-driven renewal board, list and approved outcomes</a>.</p><p><a href="/app/expansions">Open the seat expansion pipeline</a>.</p>');
+    body+=section('Renewals and expansion','<p><a href="/app/forecast">Renewal forecast and confirmed changes</a></p><p><a href="/app/renewals">Open the contract-driven renewal board, list and approved outcomes</a>.</p><p><a href="/app/expansions">Open the seat expansion pipeline</a>.</p>');
     body+=scorecardsPage(await apiCall<ScorecardPage>(api,request,'/api/buoy/scorecards'),state,fields,scorecardPreview);
     if (url.searchParams.get('intro') === 'hidden') body = body.replace('<div class="below">', '<div class="below"><p class="show-intro"><a data-show-introduction href="/app?intro=show#first-use">Show first-use checklist</a></p>');
   }

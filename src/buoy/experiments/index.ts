@@ -6,6 +6,7 @@ import {authority,date,id,insist,now,requirePerson,stmt,text,type Actor} from '.
 import {snapshot,evaluated,definitions,fence} from '../segments/snapshot'
 import {enrollmentPlan,advance} from '../play/engine'
 import {outcomeReport} from '../outcomes/report'
+import {decisionBook} from '../renewals/decisions'
 import {canonicalJson} from '../../modules/import-kit/src/d1/index.ts'
 import {get,subjects,signedRevision,type Baseline,type Assignment} from './records'
 import {checkInBook,enrollmentWrites} from './enrollment'
@@ -30,7 +31,11 @@ export async function proposeExperiment(db:D1Database,actor:Actor,input:Record<s
  const members=new Set(image.value.entries.filter(e=>e.segmentId===segmentId&&!e.exitedAt).map(e=>e.accountId))
  const candidates=evaluated(image.value,on).filter(a=>members.has(a.account.id)),groups=new Map<string,{accountId:string;baseline:Baseline}[]>(),excluded:{accountId:string;reason:string}[]=[]
  const decisions=(await db.prepare("SELECT DISTINCT account_id FROM buoy_decisions WHERE outcome='renewed'").all<{account_id:string}>()).results
+ const disputed=new Set(decisionBook(image.value.renewals.decisions).conflicts.map(c=>c.accountId))
  for(const a of candidates){
+  if(disputed.has(a.account.id)){
+   excluded.push({accountId:a.account.id,reason:'Conflicting decisions. Review the original approvals before matching.'});continue
+  }
   const v=a.values,since=v[tenureField],amount=v['revenue.arrMinor'],currency=v['revenue.currency'],reference=v['revenue.reference']
   if(typeof since!=='string'||since>on||typeof amount!=='number'||typeof currency!=='string'||typeof reference!=='string'||v['revenue.status']!=='active'||v['health.status']==='unknown'||v['health.status']==='healthy'||decisions.some(d=>d.account_id===a.account.id)){
    excluded.push({accountId:a.account.id,reason:'Missing baseline factor, already healthy or already renewed.'});continue
@@ -78,7 +83,8 @@ function wilson(successes:number,n:number){const z=1.959963984540054,p=successes
 function estimate(report:Awaited<ReturnType<typeof outcomeReport>>){
  const a=report.enrolled,b=report.comparison
  if(!a.length||!b.length)return null
- const pa=report.rate,pb=report.comparisonRate,[la,ua]=wilson(a.filter(a=>a.reachedAt).length,a.length),[lb,ub]=wilson(b.filter(a=>a.reachedAt).length,b.length),difference=pa-pb
+ if([...a,...b].some(s=>s.status==='disputed'))return {difference:null,interval:null,confidence:null,method:'Conflicting decisions prevent a binary comparison.',interventionN:a.length,holdoutN:b.length,report}
+ const pa=report.rate,pb=report.comparisonRate,[la,ua]=wilson(a.filter(s=>s.status==='reached').length,a.length),[lb,ub]=wilson(b.filter(s=>s.status==='reached').length,b.length),difference=pa-pb
  return {difference,interval:[Math.max(-1,difference-Math.sqrt((pa-la)**2+(ub-pb)**2)),Math.min(1,difference+Math.sqrt((ua-pa)**2+(pb-lb)**2))],confidence:0.95,method:'Newcombe difference of Wilson score intervals',interventionN:a.length,holdoutN:b.length,report}
 }
 export async function experimentReport(db:D1Database,key:string){

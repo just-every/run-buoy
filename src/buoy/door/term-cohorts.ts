@@ -1,5 +1,6 @@
 import {periodKey} from '../renewals/replaced'
 import {termBook} from '../renewals/term-book'
+import {decisionBook,decisionSql} from '../renewals/decisions'
 import {APPROVER_SQL} from '../renewals/outcomes'
 import type {TermQuery} from './cohorts'
 import {awaitsBilling} from '../subscription'
@@ -9,13 +10,13 @@ import {lastSql,termsOn} from '../revenue/terms'
 type Term={
  accountId:string;start:string;end:string;lossDay:string;confirmedOn:string;reference:string;corrects:string|null;versionId:string;recordedAt:string;last:number
  renewalId:string|null;sourceVersionId:string;recordedOutcome:string|null
- positive:number;outcome:string|null;forecast:number;subscription:string|null
+ positive:number;outcome:string|null;forecast:number;subscription:string|null;disputed?:boolean
 }
 
 // The native period key survives contract revisions. Project only dates,
 // activity and decision facts, without invoice, amount or evidence prose.
 async function history(db:D1Database,asOf:string){
- const {results}=await db.prepare(`SELECT a.id AS accountId,
+ const [{results},decisions]=await db.batch<Term&{image:string}>([db.prepare(`SELECT a.id AS accountId,
   json_extract(v.document,'$.contractStart') AS start,json_extract(v.document,'$.contractEnd') AS end,
   date(json_extract(v.document,'$.contractEnd'),'+1 day') AS lossDay,
   json_extract(v.document,'$.source.confirmedOn') AS confirmedOn,json_extract(v.document,'$.source.reference') AS reference,json_extract(v.document,'$.corrects') AS corrects,
@@ -31,13 +32,17 @@ async function history(db:D1Database,asOf:string){
   LEFT JOIN buoy_recurring_contract_versions v ON v.account_id=a.id AND v.source_kind='person-confirmed' AND v.recorded_at<=?
   LEFT JOIN buoy_renewals r ON r.account_id=a.id AND r.period_key=json_array(json_extract(v.document,'$.contractStart'),json_extract(v.document,'$.contractEnd'))
    AND json_extract(r.document,'$.sourceKind') IS NULL AND r.created_at<=?
-  ORDER BY confirmedOn DESC,v.recorded_at DESC,v.id DESC`).bind(asOf,asOf,asOf).all<Term>()
+  ORDER BY confirmedOn DESC,v.recorded_at DESC,v.id DESC`).bind(asOf,asOf,asOf),
+  db.prepare(decisionSql()+' AS image')])
+ const {disputedIds}=decisionBook(JSON.parse(decisions.results[0].image),asOf)
  const accounts=new Map<string,Term[]>()
  for(const row of results){
   const terms=accounts.get(row.accountId)??[]
   accounts.set(row.accountId,terms)
-  // Reported billing that does not show the new term leaves the renewal unresolved.
-  if(row.subscription&&awaitsBilling(row.outcome,row.end,JSON.parse(row.subscription)))row.outcome=null
+  // Keep the recorded answer to anchor the period, even when it cannot
+  // establish a result. A separate successor can still continue coverage.
+  row.disputed=!!row.renewalId&&disputedIds.has(row.renewalId)
+  if(row.disputed||row.subscription&&awaitsBilling(row.outcome,row.end,JSON.parse(row.subscription)))row.outcome=null
   if(row.start)terms.push(row)
  }
  return accounts
@@ -54,6 +59,7 @@ function loss(opening:Term,terms:Term[],agreedOn:(term:Term)=>string,to:string,t
   const continuation=terms.find(term=>term.positive&&term.start<=current.lossDay&&term.end>=current.lossDay)
    ??terms.filter(term=>term.positive&&term.start>current.lossDay&&agreedOn(term)<=current.lossDay).sort((a,b)=>a.start.localeCompare(b.start))[0]
   if(!continuation){
+   if(current.disputed)return 'disputed'
    if(current.outcome==='churned')return 'lost'
    return renewed(current)?'retained':'unknown'
   }
@@ -64,7 +70,7 @@ function loss(opening:Term,terms:Term[],agreedOn:(term:Term)=>string,to:string,t
 
 export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
  const accounts=await history(db,asOf),today=asOf.slice(0,10)
- let numerator=0,denominator=0,forecasts=0,unknown=0,missingAccounts=0,duplicates=false
+ let numerator=0,denominator=0,forecasts=0,unknown=0,missingAccounts=0,duplicates=false,conflict=false
  for(const versions of accounts.values()){
   if(!versions.length){missingAccounts++;continue}
   const stated=versions.map(term=>({id:term.versionId,recordedAt:term.recordedAt,last:term.last,term,
@@ -80,7 +86,8 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
     if(end<from||end>=to)continue
     duplicates||=duplicate
     denominator++
-    if(renewal&&renewed(renewal.term))numerator++
+    if(renewal?.term.disputed){unknown++;conflict=true}
+    else if(renewal&&renewed(renewal.term))numerator++
     else if(renewal?.term.forecast)forecasts++
     else if(renewal?.term.outcome!=='churned')unknown++
    }
@@ -95,16 +102,17 @@ export async function termCounts(db:D1Database,{metric,from,to,asOf}:TermQuery){
   const agreed=corrections(stated).agreedOn,versionOf=new Map(stated.map(version=>[version.id,version]))
   // Only standing dates can continue coverage. Leaving a corrected-away
   // version here would let the expired term continue itself.
-  const coverage=groups.map(({standing,renewal})=>({...standing.term,outcome:renewal?.term.outcome??null}))
+  const coverage=groups.map(({standing,renewal,conflict})=>({...standing.term,outcome:renewal?.term.outcome??null,disputed:conflict||renewal?.term.disputed}))
   const atStart=coverage.find(term=>term.versionId===opening.versionId)??opening
   const result=loss(atStart,coverage,term=>agreed(versionOf.get(term.versionId)!),to,today)
   if(result==='lost')numerator++
-  if(result==='unknown')unknown++
+  if(result==='disputed')conflict=true
+  if(result==='unknown'||result==='disputed')unknown++
  }
  if(missingAccounts===accounts.size)return {coverage:'no_source',reason:metric==='renewals'?'No recorded contract history.':'No confirmed opening account history.',numerator:null,denominator:null}
  if(metric==='churn'&&from>today)return {coverage:'partial',reason:'The opening boundary has not been observed.',numerator:null,denominator:null}
  const partial=duplicates||missingAccounts>0||unknown>0||forecasts>0||to>today
  return {numerator,denominator,unknown,missingAccounts,...(metric==='renewals'?{forecasts}:{}),
   coverage:partial?'partial':'complete',
-  reason:duplicates?'Multiple opportunities for corrected terms. Check the original decisions.':partial?'Missing terms, unresolved outcomes or an unfinished window limit coverage.':'All applicable retained native terms assessed.'}
+  reason:conflict?'Conflicting decisions leave outcomes unknown. Review the original approvals.':duplicates?'Multiple opportunities for corrected terms. Check the original decisions.':partial?'Missing terms, unresolved outcomes or an unfinished window limit coverage.':'All applicable retained native terms assessed.'}
 }

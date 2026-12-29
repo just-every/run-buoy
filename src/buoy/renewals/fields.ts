@@ -1,14 +1,43 @@
 import {authority,guard,id,insist,now,object,requirePerson,stmt,text,type Actor} from '../core'
 import {definition,evaluate,fieldValue,ordered,ruleFields,ruleValues,type Image} from '../fields/model'
 import {auditRecord} from '../audit-records'
+import {decisionBook,decisionSql,type DecisionImage} from './decisions'
+
+export type RenewalImage=Image&{decisions:DecisionImage}
+
 export const RENEWAL_BASE=['id','name','accountId','ownerId','renewalDate','noticeDeadline','expectedArrMinor','currency','stage','forecast','outcome','contractStart','sourceVersionId']
+// Keep the decision query in FROM. Nesting it inside the JSON value
+// exceeds D1's expression depth when a segment snapshot is fenced.
 export const RENEWAL_FIELDS_SQL=`SELECT json_object(
+ 'decisions',json(d.image),
  'definitions',json((SELECT json_group_array(json(document)) FROM(SELECT document FROM buoy_renewal_fields ORDER BY key))),
- 'accounts',json((SELECT json_group_array(json_object('id',r.id,'name',json_extract(r.document,'$.name'),'revision',r.revision,'document',r.document,'manual',json(COALESCE(v.document,'{}')),'previous',json(COALESCE(c.document,'{}')))) FROM(SELECT * FROM buoy_renewals ORDER BY id) r LEFT JOIN buoy_renewal_values v ON v.record_id=r.id LEFT JOIN buoy_renewal_results c ON c.record_id=r.id)))`
-export async function renewalFieldImage(db:D1Database){const row=await db.prepare(RENEWAL_FIELDS_SQL+' AS snapshot').first<{snapshot:string}>();insist(row,'Renewal fields unavailable.',503);return {raw:row.snapshot,value:JSON.parse(row.snapshot) as Image}}
+ 'accounts',json((SELECT json_group_array(json_object('id',r.id,'name',json_extract(r.document,'$.name'),'revision',r.revision,'document',r.document,'manual',json(COALESCE(v.document,'{}')),'previous',json(COALESCE(c.document,'{}')))) FROM(SELECT * FROM buoy_renewals ORDER BY id) r LEFT JOIN buoy_renewal_values v ON v.record_id=r.id LEFT JOIN buoy_renewal_results c ON c.record_id=r.id))) AS snapshot
+ FROM (${decisionSql()} AS image) d`
+// Formulas and segment conditions use the same result. Project a missing
+// value without editing the source document or its revision.
+function inputs(image:RenewalImage):Image{
+ const {disputedIds}=decisionBook(image.decisions)
+ if(!disputedIds.size)return image
+ return {...image,accounts:image.accounts.map(row=>disputedIds.has(row.id)?
+  {...row,document:JSON.stringify({...JSON.parse(row.document),outcome:null})}:row)}
+}
+export async function renewalFieldImage(db:D1Database){const row=await db.prepare(RENEWAL_FIELDS_SQL).first<{snapshot:string}>();insist(row,'Renewal fields unavailable.',503);return {raw:row.snapshot,value:inputs(JSON.parse(row.snapshot))}}
 export const renewalFieldResults=(image:Image)=>evaluate(image,RENEWAL_BASE)
 export function renewalRuleFields(image:Image):Record<string,'text'|'number'>{return Object.fromEntries(Object.entries({...Object.fromEntries(RENEWAL_BASE.map(k=>[k,k==='expectedArrMinor'?'number':'text'])),...ruleFields(image.definitions)}).map(([key,type])=>['records.renewal.'+key,type as 'text'|'number']))}
-export function renewalRuleRecords(image:Image,accountId:string){return renewalFieldResults(image).filter(r=>JSON.parse(image.accounts.find(a=>a.id===r.id)!.document).accountId===accountId).map(r=>{const doc=JSON.parse(image.accounts.find(a=>a.id===r.id)!.document);return {...Object.fromEntries(RENEWAL_BASE.map(key=>[key,doc[key]??null])),id:r.id,...ruleValues(image.definitions,r.values)}})}
+export function renewalRuleRecords(source:RenewalImage){
+ const image=inputs(source)
+ const rows=renewalFieldResults(image).map((r,index)=>{
+  const doc=JSON.parse(image.accounts[index].document)
+  return {...Object.fromEntries(RENEWAL_BASE.map(key=>[key,doc[key]??null])),id:r.id,accountId:doc.accountId as string,...ruleValues(image.definitions,r.values)}
+ })
+ const related=new Map<string,typeof rows>()
+ for(const row of rows){
+  const group=related.get(row.accountId)??[]
+  group.push(row)
+  related.set(row.accountId,group)
+ }
+ return related
+}
 export function renewalCalculationWrites(db:D1Database,image:Image,actor:string,source:string){
  const results=renewalFieldResults(image),stamp=now(),rows:unknown[]=[],history:unknown[]=[]
  for(const result of results){const before=image.accounts.find(a=>a.id===result.id)!.previous,changed=[...new Set([...Object.keys(before),...Object.keys(result.values)])].filter(k=>JSON.stringify(before[k]??null)!==JSON.stringify(result.values[k]??null));if(!changed.length)continue
